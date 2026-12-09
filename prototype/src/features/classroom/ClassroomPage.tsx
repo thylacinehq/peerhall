@@ -14,7 +14,7 @@ import { Icon } from '../../ui/Icon';
 import { ago } from '../../ui/time';
 
 /** Who teaches what (demo). Subjects without a teacher on Scholia yet show none. */
-export const TEACHER: Record<string, string> = { cn: 'u-meera', daa: 'u-joseph' };
+export const TEACHER: Record<string, string> = { cn: 'u-meera', daa: 'u-joseph', ml: 'u-anjali', ai: 'u-harish', mc: 'u-binu' };
 
 /** Notices for the class: anything brought in from outside, plus posts by faculty and the rep. */
 const NOTICE_CHANNELS = new Set(['c-ann', 'c-s5b', 'c-cn', 'c-daa', 'c-cnlab']);
@@ -42,7 +42,7 @@ export function ClassroomPage() {
     <div className="mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7">
       <PageHeader
         title="S5 CSE B"
-        sub="Periyar College of Engineering · Computer Science, semester 5 · KTU 2019 scheme · 62 students"
+        sub="Periyar College of Engineering · Computer Science, semester 5 · KTU 2024 scheme · 62 students"
         pill={<Pill>{notices} new notices</Pill>}
       />
 
@@ -94,7 +94,7 @@ export function ClassroomPage() {
             </span>
           </div>
           <div className="mt-auto rounded-[16px] border border-rule bg-paper p-3.5 [margin-top:1rem]">
-            <p className="text-[12.5px] text-ink-2">Modules 1 to 3 of every subject</p>
+            <p className="text-[12.5px] text-ink-2">Modules 3 and 4 of every subject</p>
             <p className="mt-1 flex items-baseline gap-2">
               <span className="text-[22px] font-semibold leading-none">
                 {solid}/{portion.length}

@@ -12,39 +12,46 @@ function at(days: number, hh: number, mm = 0): string {
   return d.toISOString();
 }
 
-export const SUBJECTS = ['daa', 'cn', 'flat', 'ss'] as const;
+export const SUBJECTS = ['daa', 'cn', 'ml', 'ai', 'mc'] as const;
 
 export const exams: Exam[] = [
-  { id: 'series2', name: 'Series 2', starts: at(6, 9, 30), subjectIds: ['cn', 'daa', 'flat', 'ss'] },
+  { id: 'series2', name: 'Series 2', starts: at(6, 9, 30), subjectIds: ['daa', 'cn', 'ml', 'ai', 'mc'] },
 ];
 
-/** Series 2 covers Modules 1 to 3 of each subject (from the exam cell's timetable notice). */
+/** Series 2 covers Modules 3 and 4 of each subject (from the exam cell's timetable notice). */
 export const examPortion: Record<string, string[]> = {
-  series2: ['cn-m1', 'cn-m2', 'cn-m3', 'daa-m1', 'daa-m2', 'daa-m3', 'flat-m1', 'flat-m2', 'flat-m3', 'ss-m1', 'ss-m2'],
+  series2: ['daa-m3', 'daa-m4', 'cn-m3', 'cn-m4', 'ml-m3', 'ml-m4', 'ai-m3', 'ai-m4', 'mc-m3', 'mc-m4'],
 };
 
 export const progress: Progress[] = [
-  { nodeId: 'daa-m1', state: 'solid', right: 9, wrong: 1, lastPractised: at(-12, 21) },
-  { nodeId: 'daa-m2', state: 'solid', right: 7, wrong: 2, lastPractised: at(-8, 22) },
+  { nodeId: 'daa-m1', state: 'solid', right: 9, wrong: 1, lastPractised: at(-30, 21) },
+  { nodeId: 'daa-m2', state: 'solid', right: 7, wrong: 2, lastPractised: at(-20, 22) },
   { nodeId: 'daa-m3', state: 'shaky', right: 3, wrong: 4, lastPractised: at(-2, 21, 30) },
-  { nodeId: 'daa-m4', state: 'untouched', right: 0, wrong: 0 },
-  { nodeId: 'cn-m1', state: 'solid', right: 6, wrong: 0, lastPractised: at(-15, 20) },
-  { nodeId: 'cn-m2', state: 'due', right: 5, wrong: 1, lastPractised: at(-11, 21) },
+  { nodeId: 'daa-m4', state: 'due', right: 4, wrong: 2, lastPractised: at(-9, 21) },
+  { nodeId: 'cn-m1', state: 'solid', right: 6, wrong: 0, lastPractised: at(-28, 20) },
+  { nodeId: 'cn-m2', state: 'solid', right: 8, wrong: 2, lastPractised: at(-18, 21) },
   { nodeId: 'cn-m3', state: 'shaky', right: 2, wrong: 3, lastPractised: at(-1, 22) },
-  { nodeId: 'cn-m4', state: 'untouched', right: 0, wrong: 0 },
-  { nodeId: 'cn-m5', state: 'untouched', right: 0, wrong: 0 },
-  { nodeId: 'flat-m1', state: 'solid', right: 8, wrong: 1, lastPractised: at(-6, 20) },
-  { nodeId: 'flat-m2', state: 'shaky', right: 2, wrong: 2, lastPractised: at(-3, 22) },
-  { nodeId: 'flat-m3', state: 'untouched', right: 0, wrong: 0 },
-  { nodeId: 'ss-m1', state: 'solid', right: 5, wrong: 0, lastPractised: at(-9, 19) },
-  { nodeId: 'ss-m2', state: 'untouched', right: 0, wrong: 0 },
+  { nodeId: 'cn-m4', state: 'solid', right: 6, wrong: 1, lastPractised: at(-4, 20) },
+  { nodeId: 'ml-m1', state: 'solid', right: 8, wrong: 1, lastPractised: at(-25, 20) },
+  { nodeId: 'ml-m2', state: 'solid', right: 7, wrong: 1, lastPractised: at(-16, 21) },
+  { nodeId: 'ml-m3', state: 'shaky', right: 2, wrong: 2, lastPractised: at(-3, 22) },
+  { nodeId: 'ml-m4', state: 'untouched', right: 0, wrong: 0 },
+  { nodeId: 'ai-m1', state: 'solid', right: 5, wrong: 0, lastPractised: at(-27, 19) },
+  { nodeId: 'ai-m2', state: 'solid', right: 6, wrong: 1, lastPractised: at(-19, 19) },
+  { nodeId: 'ai-m3', state: 'solid', right: 7, wrong: 1, lastPractised: at(-5, 21) },
+  { nodeId: 'ai-m4', state: 'due', right: 3, wrong: 1, lastPractised: at(-10, 22) },
+  { nodeId: 'mc-m1', state: 'solid', right: 5, wrong: 1, lastPractised: at(-26, 18) },
+  { nodeId: 'mc-m2', state: 'solid', right: 4, wrong: 1, lastPractised: at(-17, 18) },
+  { nodeId: 'mc-m3', state: 'solid', right: 5, wrong: 1, lastPractised: at(-6, 20) },
+  { nodeId: 'mc-m4', state: 'untouched', right: 0, wrong: 0 },
 ];
 
 export const marks: Mark[] = [
   { examName: 'Series 1', subjectId: 'daa', got: 26, max: 50 },
   { examName: 'Series 1', subjectId: 'cn', got: 31, max: 50 },
-  { examName: 'Series 1', subjectId: 'flat', got: 38, max: 50 },
-  { examName: 'Series 1', subjectId: 'ss', got: 41, max: 50 },
+  { examName: 'Series 1', subjectId: 'ml', got: 38, max: 50 },
+  { examName: 'Series 1', subjectId: 'ai', got: 41, max: 50 },
+  { examName: 'Series 1', subjectId: 'mc', got: 35, max: 50 },
 ];
 
 export const guideNotes: GuideNote[] = [
@@ -55,7 +62,7 @@ export const guideNotes: GuideNote[] = [
   { id: 'g5', kind: 'habit', text: 'Short sessions work for you; long ones you skip', because: 'You finished 11 of 12 sessions under 20 minutes and 1 of 5 longer ones.' },
 ];
 
-/** DAA Module 3, greedy method. Answers checked by hand. Card p2 is deliberately not covered by any source. */
+/** DAA Module 3, greedy and dynamic programming. Answers checked by hand. Card p2 is deliberately not covered by any source. */
 export const practiceCards: PracticeCard[] = [
   {
     id: 'p1', nodeId: 'daa-m3',
@@ -101,10 +108,10 @@ export const practiceCards: PracticeCard[] = [
   },
   {
     id: 'p7', nodeId: 'daa-m3',
-    prompt: 'Jobs (deadline, profit): J1 (2, 100), J2 (1, 19), J3 (2, 27), J4 (1, 25), J5 (3, 15). Maximum profit with greedy job sequencing?',
-    options: ['142', '127', '152'], answer: 0,
-    fix: 'Sort by profit: J1, J3, J4, J2, J5. J1 takes slot 2, J3 takes slot 1, J4 and J2 find no free slot by deadline 1, and J5 takes slot 3. Profit 100 + 27 + 15 = 142.',
-    citations: [{ kind: 'resource', id: 'r-daa-greedy' }],
+    prompt: 'Matrices A (10×20), B (20×30), C (30×40). How many scalar multiplications does the best order take?',
+    options: ['18,000', '32,000', '24,000'], answer: 0,
+    fix: '(AB)C costs 10·20·30 = 6,000 to make a 10×30, then 10·30·40 = 12,000: 18,000 in all. A(BC) costs 20·30·40 = 24,000 before it even multiplies by A, and ends at 32,000.',
+    citations: [{ kind: 'resource', id: 'r-daa-dp-photos' }],
   },
   {
     id: 'p8', nodeId: 'daa-m3',
@@ -158,7 +165,7 @@ export const presence: Record<string, Presence> = {
   'u-sneha': { state: 'studying', nodeId: 'cn-m2', minutes: 12 },
   'u-ameen': { state: 'studying', nodeId: 'daa-m3', minutes: 55 },
   'u-rahul': { state: 'online', note: 'Sorting the CN lab record list' },
-  'u-devika': { state: 'online', note: 'Answering FLAT doubts till 10 pm' },
+  'u-devika': { state: 'online', note: 'Answering ML doubts till 10 pm' },
   'u-joseph': { state: 'online', note: 'Office hour, room 204, till 5 pm' },
   'u-sanjay': { state: 'away', note: 'Back after 9 pm' },
   'u-nikhil': { state: 'offline', seen: at(0, 14, 10) },

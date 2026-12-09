@@ -592,7 +592,7 @@ export function NotesSidebar() {
     <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
         <p className="text-[15px] font-semibold">Notes</p>
-        <p className="text-[12px] text-ink-3">Placed on the KTU 2019 syllabus</p>
+        <p className="text-[12px] text-ink-3">Placed on the KTU 2024 syllabus</p>
         <div className="mt-3 flex rounded-full border border-rule bg-paper p-0.5" role="radiogroup" aria-label="Where to look">
           {CIRCLES.map((c) => (
             <button

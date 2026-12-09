@@ -1,7 +1,7 @@
 /**
  * Demo seed. Every college, person and message here is fictional.
- * Subject and module names follow the shape of a KTU B.Tech CSE syllabus but are
- * not copied from it. Times are relative to "now" so "this week" always has content.
+ * Subjects and modules follow the KTU 2024 scheme for S5 CSE; topic lists are
+ * written for the demo. Times are relative to "now" so "this week" always has content.
  */
 import type {
   Channel,
@@ -32,45 +32,59 @@ const rawNodes: KNode[] = [
   { id: 'ktu-cse', kind: 'program', name: 'B.Tech Computer Science', code: 'CSE', parentId: 'ktu' },
   { id: 's5', kind: 'semester', name: 'Semester 5', code: 'S5', parentId: 'ktu-cse' },
 
-  { id: 'cn', kind: 'subject', name: 'Computer Networks', code: 'CN', parentId: 's5' },
-  { id: 'cn-m1', kind: 'module', name: 'Introduction and physical layer', code: 'M1', parentId: 'cn' },
-  { id: 'cn-m2', kind: 'module', name: 'Data link layer', code: 'M2', parentId: 'cn' },
-  { id: 'cn-m3', kind: 'module', name: 'Network layer and routing', code: 'M3', parentId: 'cn' },
-  { id: 'cn-m4', kind: 'module', name: 'Transport layer', code: 'M4', parentId: 'cn' },
-  { id: 'cn-m5', kind: 'module', name: 'Application layer', code: 'M5', parentId: 'cn' },
-
   { id: 'daa', kind: 'subject', name: 'Design and Analysis of Algorithms', code: 'DAA', parentId: 's5' },
-  { id: 'daa-m1', kind: 'module', name: 'Asymptotic analysis', code: 'M1', parentId: 'daa' },
-  { id: 'daa-m2', kind: 'module', name: 'Divide and conquer', code: 'M2', parentId: 'daa' },
-  { id: 'daa-m3', kind: 'module', name: 'Greedy method and shortest paths', code: 'M3', parentId: 'daa' },
-  { id: 'daa-m4', kind: 'module', name: 'Dynamic programming', code: 'M4', parentId: 'daa' },
+  { id: 'daa-m1', kind: 'module', name: 'Complexity, recurrences and balanced trees', code: 'M1', parentId: 'daa' },
+  { id: 'daa-m2', kind: 'module', name: 'Graphs, disjoint sets and divide and conquer', code: 'M2', parentId: 'daa' },
+  { id: 'daa-m3', kind: 'module', name: 'Greedy, dynamic programming and backtracking', code: 'M3', parentId: 'daa' },
+  { id: 'daa-m4', kind: 'module', name: 'Complexity classes and advanced design', code: 'M4', parentId: 'daa' },
 
-  { id: 'flat', kind: 'subject', name: 'Formal Languages and Automata', code: 'FLAT', parentId: 's5' },
-  { id: 'flat-m1', kind: 'module', name: 'Finite automata', code: 'M1', parentId: 'flat' },
-  { id: 'flat-m2', kind: 'module', name: 'Regular languages and the pumping lemma', code: 'M2', parentId: 'flat' },
-  { id: 'flat-m3', kind: 'module', name: 'Context-free grammars', code: 'M3', parentId: 'flat' },
+  { id: 'cn', kind: 'subject', name: 'Computer Networks', code: 'CN', parentId: 's5' },
+  { id: 'cn-m1', kind: 'module', name: 'Internet architecture and application layer', code: 'M1', parentId: 'cn' },
+  { id: 'cn-m2', kind: 'module', name: 'Transport and network layer', code: 'M2', parentId: 'cn' },
+  { id: 'cn-m3', kind: 'module', name: 'Data link layer', code: 'M3', parentId: 'cn' },
+  { id: 'cn-m4', kind: 'module', name: 'Physical layer and network management', code: 'M4', parentId: 'cn' },
 
-  { id: 'ss', kind: 'subject', name: 'System Software', code: 'SS', parentId: 's5' },
-  { id: 'ss-m1', kind: 'module', name: 'Assemblers', code: 'M1', parentId: 'ss' },
-  { id: 'ss-m2', kind: 'module', name: 'Loaders and linkers', code: 'M2', parentId: 'ss' },
+  { id: 'ml', kind: 'subject', name: 'Machine Learning', code: 'ML', parentId: 's5' },
+  { id: 'ml-m1', kind: 'module', name: 'Introduction and regression', code: 'M1', parentId: 'ml' },
+  { id: 'ml-m2', kind: 'module', name: 'Classification', code: 'M2', parentId: 'ml' },
+  { id: 'ml-m3', kind: 'module', name: 'Neural networks and SVM', code: 'M3', parentId: 'ml' },
+  { id: 'ml-m4', kind: 'module', name: 'Clustering, dimensionality reduction and ensembles', code: 'M4', parentId: 'ml' },
+
+  { id: 'ai', kind: 'subject', name: 'Artificial Intelligence', code: 'AI', parentId: 's5' },
+  { id: 'ai-m1', kind: 'module', name: 'Introduction and intelligent agents', code: 'M1', parentId: 'ai' },
+  { id: 'ai-m2', kind: 'module', name: 'Search', code: 'M2', parentId: 'ai' },
+  { id: 'ai-m3', kind: 'module', name: 'Knowledge-based agents and logic', code: 'M3', parentId: 'ai' },
+  { id: 'ai-m4', kind: 'module', name: 'Reinforcement learning', code: 'M4', parentId: 'ai' },
+
+  { id: 'mc', kind: 'subject', name: 'Microcontrollers', code: 'MC', parentId: 's5' },
+  { id: 'mc-m1', kind: 'module', name: 'ARM Cortex-M architecture', code: 'M1', parentId: 'mc' },
+  { id: 'mc-m2', kind: 'module', name: 'STM32 and peripheral programming', code: 'M2', parentId: 'mc' },
+  { id: 'mc-m3', kind: 'module', name: 'Communication protocols and USB', code: 'M3', parentId: 'mc' },
+  { id: 'mc-m4', kind: 'module', name: 'IoT, wireless and RTOS', code: 'M4', parentId: 'mc' },
 ];
 
-/** Syllabus topics per module (shape of a KTU scheme, written for the demo). */
+/** Topics per module, following the KTU 2024 scheme for S5 CSE (written for the demo). */
 const TOPICS: Record<string, string[]> = {
-  'cn-m1': ['Network models (OSI, TCP/IP)', 'Transmission media', 'Switching'],
-  'cn-m2': ['Framing and error detection', 'Stop-and-wait', 'Go-back-N', 'Selective repeat', 'Ethernet'],
-  'cn-m3': ['IPv4 addressing and CIDR', 'Subnetting', 'Distance vector routing', 'Link state routing'],
-  'cn-m4': ['UDP', 'TCP connection management', 'Flow control', 'Congestion control'],
-  'cn-m5': ['DNS', 'HTTP', 'Email protocols'],
-  'daa-m1': ['Asymptotic notation', 'Recurrences', 'Master theorem'],
-  'daa-m2': ['Merge sort', 'Quick sort', 'Strassen multiplication'],
-  'daa-m3': ['Dijkstra', 'Prim', 'Kruskal', 'Job sequencing', 'Fractional knapsack'],
-  'daa-m4': ['0/1 knapsack', 'Matrix chain multiplication', 'Floyd-Warshall', 'Longest common subsequence'],
-  'flat-m1': ['DFA', 'NFA', 'Subset construction', 'Minimisation'],
-  'flat-m2': ['Regular expressions', 'Closure properties', 'Pumping lemma'],
-  'flat-m3': ['Context-free grammars', 'Derivations and parse trees', 'Ambiguity', 'Normal forms'],
-  'ss-m1': ['Two-pass assembler', 'Symbol table', 'Literals'],
-  'ss-m2': ['Absolute and relocating loaders', 'Linkage editors', 'Dynamic linking'],
+  'daa-m1': ['Asymptotic notation', 'Recurrences', 'Master theorem', 'AVL trees', 'Red-black trees'],
+  'daa-m2': ['BFS and DFS', 'Strongly connected components', 'Topological sort', 'Disjoint sets', 'Strassen multiplication'],
+  'daa-m3': ['Fractional knapsack', 'Kruskal', 'Prim', 'Dijkstra', 'Floyd-Warshall', '0/1 knapsack', 'Matrix chain multiplication', 'N-Queens'],
+  'daa-m4': ['P, NP and NP-complete', 'Randomized quicksort', 'Approximation algorithms', 'Branch and bound'],
+  'cn-m1': ['Layering (OSI, TCP/IP)', 'HTTP', 'DNS', 'Email protocols'],
+  'cn-m2': ['Stop-and-wait', 'Go-back-N', 'Selective repeat', 'TCP and congestion control', 'IPv4 addressing and CIDR', 'Subnetting', 'Distance vector routing', 'Link state routing'],
+  'cn-m3': ['Error detection (CRC, checksum)', 'HDLC', 'Random access (ALOHA, CSMA)', 'Ethernet and VLAN'],
+  'cn-m4': ['Line coding', 'Spread spectrum', 'ASN.1 and SNMP'],
+  'ml-m1': ['Learning paradigms', 'Feature representation and loss', 'MLE and MAP', 'Linear regression'],
+  'ml-m2': ['Logistic regression', 'Naive Bayes', 'KNN', 'Decision trees (ID3)', 'Regularisation', 'Performance measures'],
+  'ml-m3': ['Perceptron and neural networks', 'Backpropagation', 'Support vector machines'],
+  'ml-m4': ['K-means', 'Hierarchical clustering', 'PCA', 'Ensemble learning'],
+  'ai-m1': ['Foundations and history', 'Agents and environments', 'Problem-solving agents'],
+  'ai-m2': ['BFS, DFS and iterative deepening', 'Heuristic functions', 'A* search'],
+  'ai-m3': ['Wumpus world', 'Propositional logic', 'First-order logic', 'Inference'],
+  'ai-m4': ['Agent-environment loop', 'Markov decision processes', 'Q-learning'],
+  'mc-m1': ['Cortex-M processor family', 'Registers and memory map', 'Exceptions and NVIC'],
+  'mc-m2': ['STM32U575 and HAL', 'GPIO, displays and keypad', 'ADC and DAC'],
+  'mc-m3': ['USART', 'I2C and SPI', 'CAN', 'USB HID'],
+  'mc-m4': ['IoT systems', 'Wireless communication', 'RTOS basics'],
 };
 
 export const nodes: KNode[] = rawNodes.map((n) => (TOPICS[n.id] ? { ...n, topics: TOPICS[n.id] } : n));
@@ -92,6 +106,9 @@ export const people: Person[] = [
   { id: 'u-nikhil', name: 'Nikhil Varghese', role: 'student', institutionId: 'pce', cohort: 'S5 CSE B' },
   { id: 'u-meera', name: 'Prof. Meera Krishnan', role: 'faculty', institutionId: 'pce' },
   { id: 'u-joseph', name: 'Dr. Joseph Thomas', role: 'faculty', institutionId: 'pce' },
+  { id: 'u-anjali', name: 'Dr. Anjali Varma', role: 'faculty', institutionId: 'pce' },
+  { id: 'u-harish', name: 'Prof. Harish Kumar', role: 'faculty', institutionId: 'pce' },
+  { id: 'u-binu', name: 'Prof. Binu Mathew', role: 'faculty', institutionId: 'pce' },
   { id: 'u-examcell', name: 'Exam Cell, PCE', role: 'faculty', institutionId: 'pce' },
   { id: 'u-ameen', name: 'Ameen K', role: 'student', institutionId: 'mit', cohort: 'S5 CSE A' },
   { id: 'u-lakshmi', name: 'Dr. Lakshmi R', role: 'faculty', institutionId: 'mit' },
@@ -110,7 +127,7 @@ export const channels: Channel[] = [
   { id: 'c-s5b', workspaceId: 'ws-pce', name: 's5-cse-b', kind: 'class', visibility: 'public', topic: 'Class channel. Forwarded from the class WhatsApp group by the rep.', nodeId: 's5' },
   { id: 'c-cn', workspaceId: 'ws-pce', name: 'computer-networks', kind: 'subject', visibility: 'public', topic: 'CN with Prof. Meera Krishnan.', nodeId: 'cn' },
   { id: 'c-daa', workspaceId: 'ws-pce', name: 'algorithms', kind: 'subject', visibility: 'public', topic: 'Design and Analysis of Algorithms with Dr. Joseph Thomas.', nodeId: 'daa' },
-  { id: 'c-flat', workspaceId: 'ws-pce', name: 'automata', kind: 'subject', visibility: 'public', topic: 'FLAT. Questions welcome.', nodeId: 'flat' },
+  { id: 'c-ml', workspaceId: 'ws-pce', name: 'machine-learning', kind: 'subject', visibility: 'public', topic: 'Machine Learning with Dr. Anjali Varma.', nodeId: 'ml' },
   { id: 'c-ask', workspaceId: 'ws-pce', name: 'ask', kind: 'qa', visibility: 'public', topic: 'Ask anything about S5. Accepted answers are kept.', nodeId: 's5' },
   { id: 'c-cnlab', workspaceId: 'ws-pce', name: 'cn-lab', kind: 'lab', visibility: 'public', topic: 'Lab programs, records, viva.', nodeId: 'cn' },
   { id: 'c-study', workspaceId: 'ws-pce', name: 'study-group', kind: 'class', visibility: 'private', topic: 'Four of us. Exam prep.', nodeId: 's5' },
@@ -134,7 +151,7 @@ export const messages: Message[] = [
 
   // class channel
   { id: 'm10', channelId: 'c-s5b', authorId: 'u-rahul', at: at(-2, 20, 14), source: { kind: 'whatsapp', label: 'S5 CSE B (official)', originalSender: 'Prof. Meera Krishnan' },
-    body: 'CN Assignment 2 is up. Five questions from Module 3, handwritten, submit in class on Friday.' },
+    body: 'CN Assignment 2 is up. Five questions from Module 3 (CRC and ALOHA numericals), handwritten, submit in class on Friday.' },
   { id: 'm11', channelId: 'c-s5b', authorId: 'u-arjun', at: at(-2, 20, 31), source: { kind: 'native' }, body: 'Individual or group?' },
   { id: 'm12', channelId: 'c-s5b', authorId: 'u-rahul', at: at(-2, 20, 36), source: { kind: 'native' }, body: 'Individual. Ma\'am said so in class.', parentId: 'm11' },
   { id: 'm13', channelId: 'c-s5b', authorId: 'u-rahul', at: at(-1, 18, 2), source: { kind: 'whatsapp', label: 'S5 CSE B (official)', originalSender: 'Lab in-charge' },
@@ -146,34 +163,34 @@ export const messages: Message[] = [
 
   // computer networks
   { id: 'm20', channelId: 'c-cn', authorId: 'u-meera', at: at(-4, 11, 0), source: { kind: 'classroom', label: 'CN, S5 CSE B' },
-    body: 'Module 3 slides are uploaded: IPv4 addressing, subnetting, distance vector and link state routing.', resourceIds: ['r-cn-m3'] },
+    body: 'Module 2 slides are uploaded: IPv4 addressing, subnetting, distance vector and link state routing.', resourceIds: ['r-cn-m3'] },
   { id: 'm21', channelId: 'c-cn', authorId: 'u-fathima', at: at(-3, 21, 10), source: { kind: 'native' }, questionId: 'q2',
     body: 'What is the actual difference between flow control and congestion control in TCP? Both slow the sender down.' },
   { id: 'm22', channelId: 'c-cn', authorId: 'u-nikhil', at: at(-3, 21, 34), source: { kind: 'native' }, parentId: 'm21',
     body: 'Flow control protects the receiver: the receiver advertises a window and the sender stays inside it. Congestion control protects the network: the sender guesses capacity from losses and delays and keeps its own congestion window.' },
   { id: 'm23', channelId: 'c-cn', authorId: 'u-fathima', at: at(-3, 21, 40), source: { kind: 'native' }, parentId: 'm21', body: 'So the sender uses the smaller of the two windows?' },
   { id: 'm24', channelId: 'c-cn', authorId: 'u-nikhil', at: at(-3, 21, 42), source: { kind: 'native' }, parentId: 'm21', body: 'Yes, min(rwnd, cwnd).' },
-  { id: 'm25', channelId: 'c-cn', authorId: 'u-arjun', at: at(-1, 10, 15), source: { kind: 'native' }, body: 'Malabar\'s 2023 CN paper is in the library, Module 3 has a subnetting question almost every year.', resourceIds: ['r-cn-qp23'] },
+  { id: 'm25', channelId: 'c-cn', authorId: 'u-arjun', at: at(-1, 10, 15), source: { kind: 'native' }, body: 'Malabar\'s 2023 CN paper is in the library, Module 2 has a subnetting question almost every year.', resourceIds: ['r-cn-qp23'] },
 
   // algorithms
   { id: 'm30', channelId: 'c-daa', authorId: 'u-joseph', at: at(-5, 12, 0), source: { kind: 'classroom', label: 'DAA, S5 CSE B' },
-    body: 'Greedy method notes for Module 3 are shared. Read the Dijkstra proof before Thursday.' },
+    body: 'Greedy notes for Module 3 are shared. Read the Dijkstra proof before Thursday.' },
   { id: 'm31', channelId: 'c-daa', authorId: 'u-arjun', at: at(-2, 22, 5), source: { kind: 'native' }, questionId: 'q1',
     body: 'Why does Dijkstra fail when there is a negative edge? The algorithm still finishes.' },
   { id: 'm32', channelId: 'c-daa', authorId: 'u-fathima', at: at(-2, 22, 30), source: { kind: 'native' }, parentId: 'm31',
     body: 'It finishes, but with wrong distances. Dijkstra finalises the closest unvisited vertex and never revisits it. That is only safe if no later path can be shorter, which holds when every edge is non-negative. A negative edge found later can make an already finalised vertex cheaper, and Dijkstra will not update it. Use Bellman-Ford for graphs with negative edges.', resourceIds: ['r-daa-greedy'] },
   { id: 'm33', channelId: 'c-daa', authorId: 'u-arjun', at: at(-2, 22, 41), source: { kind: 'native' }, parentId: 'm31', body: 'That makes sense. Accepting this.' },
-  { id: 'm34', channelId: 'c-daa', authorId: 'u-sneha', at: at(-1, 9, 30), source: { kind: 'native' }, questionId: 'q6', body: 'Is the knapsack in the syllabus the 0/1 one or fractional? The notes have both.' },
+  { id: 'm34', channelId: 'c-daa', authorId: 'u-sneha', at: at(-1, 9, 30), source: { kind: 'native' }, questionId: 'q6', body: 'Module 3 has both knapsacks. Do we write the greedy one or the DP one if the question just says knapsack?' },
 
-  // automata
-  { id: 'm40', channelId: 'c-flat', authorId: 'u-nikhil', at: at(-1, 23, 2), source: { kind: 'native' }, questionId: 'q4',
-    body: 'Can someone explain how to choose the string when using the pumping lemma to show a language is not regular?' },
+  // machine learning
+  { id: 'm40', channelId: 'c-ml', authorId: 'u-nikhil', at: at(-1, 23, 2), source: { kind: 'native' }, questionId: 'q4',
+    body: 'Why does an SVM only care about the support vectors? The other points just drop out of the answer.' },
 
   // ask
   { id: 'm50', channelId: 'c-ask', authorId: ME, at: at(-1, 19, 5), source: { kind: 'native' }, questionId: 'q3',
-    body: 'Is the series exam portion for CN Modules 1 to 3 or only 3?' },
+    body: 'Is the series 2 portion for CN Modules 3 and 4, or does Module 2 come again?' },
   { id: 'm51', channelId: 'c-ask', authorId: 'u-rahul', at: at(-1, 19, 22), source: { kind: 'native' }, parentId: 'm50',
-    body: 'Modules 1 to 3. Ma\'am confirmed in class, and it is in the timetable notice.', resourceIds: ['r-series-tt'] },
+    body: 'Only 3 and 4. Ma\'am confirmed in class, and it is in the timetable notice.', resourceIds: ['r-series-tt'] },
 
   // cn lab
   { id: 'm60', channelId: 'c-cnlab', authorId: 'u-rahul', at: at(-6, 15, 0), source: { kind: 'whatsapp', label: 'CN Lab S5 B', originalSender: 'Lab in-charge' },
@@ -194,7 +211,7 @@ export const messages: Message[] = [
   { id: 'm90', channelId: 'c-kc-cn', authorId: 'u-ameen', at: at(-4, 19, 30), source: { kind: 'native' }, questionId: 'q5',
     body: 'Is go-back-N in our syllabus or only selective repeat? Malabar slides cover both.' },
   { id: 'm91', channelId: 'c-kc-cn', authorId: 'u-sanjay', at: at(-4, 20, 2), source: { kind: 'native' }, parentId: 'm90',
-    body: 'Both are in Module 2. Past papers ask you to compare them on window size and retransmission, so learn them together.' },
+    body: 'Both are in Module 2 under the transport layer. Past papers ask you to compare them on window size and retransmission, so learn them together.' },
   { id: 'm92', channelId: 'c-kc-daa', authorId: 'u-devika', at: at(-3, 18, 0), source: { kind: 'native' },
     body: 'Uploaded the 2024 DAA question paper from WGEC with answer outlines for the DP questions.', resourceIds: ['r-daa-qp24'] },
   { id: 'm93', channelId: 'c-kc-intro', authorId: 'u-devika', at: at(-8, 10, 0), source: { kind: 'native' }, body: 'Devika, S5 CSE rep at WGEC Thrissur. Happy to share our notes.' },
@@ -204,27 +221,31 @@ export const messages: Message[] = [
 // ---------- Resources ----------
 export const resources: Resource[] = [
   { id: 'r-series-tt', title: 'Series exam 2 timetable, S5', kind: 'notice', nodeId: 's5', institutionId: 'pce', uploaderId: 'u-examcell', at: at(-3, 10, 5), scope: 'college', pages: 1,
-    source: { kind: 'email', label: 'examcell@pce (demo)' }, excerpt: 'Series exam 2 for S5 from Wednesday. CN covers Modules 1 to 3. DAA covers Modules 1 to 3. One paper per day, 9:30 am.' },
-  { id: 'r-cn-m3', title: 'CN Module 3 slides: addressing and routing', kind: 'slides', nodeId: 'cn-m3', institutionId: 'pce', uploaderId: 'u-meera', at: at(-4, 11, 0), scope: 'college', pages: 48,
+    source: { kind: 'email', label: 'examcell@pce (demo)' }, excerpt: 'Series exam 2 for S5 from Wednesday. Every subject covers Modules 3 and 4. One paper per day, 9:30 am.' },
+  { id: 'r-cn-m3', title: 'CN Module 2 slides: addressing and routing', kind: 'slides', nodeId: 'cn-m2', institutionId: 'pce', uploaderId: 'u-meera', at: at(-4, 11, 0), scope: 'college', pages: 48,
     source: { kind: 'classroom', label: 'CN, S5 CSE B' }, excerpt: 'IPv4 classes, CIDR, subnetting with worked examples, distance vector routing (Bellman-Ford), count-to-infinity, link state routing with Dijkstra.' },
   { id: 'r-cn-qp23', title: 'Computer Networks, series paper 2023', kind: 'question-paper', nodeId: 'cn', institutionId: 'mit', uploaderId: 'u-lakshmi', at: at(-20, 9, 0), scope: 'global', pages: 3,
     source: { kind: 'lms', label: 'MIT-K portal' }, excerpt: 'Q4: Divide 192.168.10.0/24 into 6 subnets. Q7: Compare distance vector and link state routing. Q9: Explain TCP congestion control with slow start.' },
   { id: 'r-cn-lab', title: 'CN lab manual, S5', kind: 'lab-manual', nodeId: 'cn', institutionId: 'pce', uploaderId: 'u-rahul', at: at(-6, 15, 0), scope: 'college', pages: 36,
     source: { kind: 'whatsapp', label: 'CN Lab S5 B' }, excerpt: 'Program 5: TCP file server and client. Close the connection after the transfer so the client sees end of file.' },
-  { id: 'r-daa-greedy', title: 'Greedy method notes (Dijkstra, Prim, Kruskal, job sequencing)', kind: 'notes', nodeId: 'daa-m3', institutionId: 'pce', uploaderId: 'u-fathima', at: at(-5, 12, 0), scope: 'college', pages: 14,
-    source: { kind: 'classroom', label: 'DAA, S5 CSE B' }, excerpt: 'Dijkstra assumes non-negative edge weights: once a vertex is extracted its distance is final. Counter-example with a negative edge on page 6. Bellman-Ford handles negative edges in O(VE). Prim grows one tree from any start vertex; Kruskal adds the cheapest edge that makes no cycle. Job sequencing: sort jobs by profit and put each in the latest free slot on or before its deadline. Greedy-choice property: a locally best choice can be extended to an optimal solution.' },
+  { id: 'r-daa-greedy', title: 'Greedy method notes (knapsack, Kruskal, Prim, Dijkstra)', kind: 'notes', nodeId: 'daa-m3', institutionId: 'pce', uploaderId: 'u-fathima', at: at(-5, 12, 0), scope: 'college', pages: 14,
+    source: { kind: 'classroom', label: 'DAA, S5 CSE B' }, excerpt: 'Dijkstra assumes non-negative edge weights: once a vertex is extracted its distance is final. Counter-example with a negative edge on page 6. Bellman-Ford handles negative edges in O(VE). Prim grows one tree from any start vertex; Kruskal adds the cheapest edge that makes no cycle. Fractional knapsack: take items in order of value per kilogram. Greedy-choice property: a locally best choice can be extended to an optimal solution.' },
   { id: 'r-daa-qp24', title: 'DAA, university paper 2024 with DP outlines', kind: 'question-paper', nodeId: 'daa', institutionId: 'wgec', uploaderId: 'u-devika', at: at(-3, 18, 0), scope: 'global', pages: 5,
-    source: { kind: 'native' }, excerpt: 'Q11: 0/1 knapsack with dynamic programming, table method. Q12: Matrix chain multiplication. Q14: Prove Dijkstra correct for non-negative weights.' },
-  { id: 'r-flat-pump', title: 'Pumping lemma worked examples', kind: 'notes', nodeId: 'flat-m2', institutionId: 'wgec', uploaderId: 'u-sanjay', at: at(-12, 18, 0), scope: 'global', pages: 6,
-    source: { kind: 'telegram', label: 'WGEC CSE notes' }, excerpt: 'Pick a string that depends on p, like a^p b^p. Split xyz with |xy| <= p, so y is all a. Pump y and the count of a no longer matches b.' },
+    source: { kind: 'native' }, excerpt: 'Q11: 0/1 knapsack with dynamic programming, table method. Q12: Matrix chain multiplication. Q14: Prove Dijkstra correct for non-negative weights. Q16: Explain P, NP and NP-complete with an example.' },
+  { id: 'r-ml-svm', title: 'SVM margin, worked examples', kind: 'notes', nodeId: 'ml-m3', institutionId: 'wgec', uploaderId: 'u-sanjay', at: at(-12, 18, 0), scope: 'global', pages: 6,
+    source: { kind: 'telegram', label: 'WGEC CSE notes' }, excerpt: 'Maximise the margin 2/||w||. Only points on the margin get non-zero weight: these are the support vectors. A two-point example worked by hand, then the kernel trick for a ring of points.' },
+  { id: 'r-ai-m3', title: 'AI Module 3 notes: logic and the Wumpus world', kind: 'notes', nodeId: 'ai-m3', institutionId: 'pce', uploaderId: 'u-nikhil', at: at(-7, 21, 0), scope: 'college', pages: 18,
+    source: { kind: 'whatsapp', label: 'S5 CSE B (WhatsApp)' }, excerpt: 'Wumpus world percepts and what the agent can infer. Propositional logic, modus ponens, resolution. First-order logic with quantifiers and unification.' },
+  { id: 'r-mc-m3', title: 'MC Module 3: USART, I2C, SPI and CAN', kind: 'slides', nodeId: 'mc-m3', institutionId: 'pce', uploaderId: 'u-binu', at: at(-9, 10, 0), scope: 'college', pages: 30,
+    source: { kind: 'classroom', label: 'MC, S5 CSE B' }, excerpt: 'Serial frames and baud rate, I2C start and stop conditions, SPI modes, CAN arbitration between STM32 boards, a USB HID keyboard.' },
 ];
 
 // ---------- Questions ----------
 export const questions: Question[] = [
   { id: 'q1', messageId: 'm31', status: 'resolved', acceptedMessageId: 'm32', nodeId: 'daa-m3' },
-  { id: 'q2', messageId: 'm21', status: 'answered', nodeId: 'cn-m4' },
+  { id: 'q2', messageId: 'm21', status: 'answered', nodeId: 'cn-m2' },
   { id: 'q3', messageId: 'm50', status: 'answered', nodeId: 'cn' },
-  { id: 'q4', messageId: 'm40', status: 'open', nodeId: 'flat-m2' },
+  { id: 'q4', messageId: 'm40', status: 'open', nodeId: 'ml-m3' },
   { id: 'q5', messageId: 'm90', status: 'answered', nodeId: 'cn-m2' },
   { id: 'q6', messageId: 'm34', status: 'open', nodeId: 'daa-m3' },
 ];
@@ -241,20 +262,20 @@ export const knowledge: KnowledgeEntry[] = [
     citations: [{ kind: 'resource', id: 'r-daa-greedy' }] },
   { id: 'k5', title: 'Fractional knapsack is greedy, 0/1 knapsack is not', nodeId: 'daa-m3', institutionId: 'wgec', authorId: 'u-devika', scope: 'global', at: at(-6, 19, 0),
     usedBy: 141, licence: 'CC BY-SA 4.0',
-    body: 'Taking items in order of value per kilogram is optimal only when you may take a fraction of an item. With whole items only, a high-ratio item can block a better combination, so 0/1 knapsack needs dynamic programming (Module 4).',
+    body: 'Taking items in order of value per kilogram is optimal only when you may take a fraction of an item. With whole items only, a high-ratio item can block a better combination, so 0/1 knapsack needs dynamic programming, later in the same module.',
     citations: [{ kind: 'resource', id: 'r-daa-qp24' }] },
-  { id: 'k6', title: 'Subnetting into 6 subnets: why /27, not /26', nodeId: 'cn-m3', institutionId: 'pce', authorId: 'u-nikhil', scope: 'college', at: at(-1, 22, 0),
+  { id: 'k6', title: 'Subnetting into 6 subnets: why /27, not /26', nodeId: 'cn-m2', institutionId: 'pce', authorId: 'u-nikhil', scope: 'college', at: at(-1, 22, 0),
     usedBy: 34, licence: 'CC BY 4.0',
     body: 'Six subnets need 3 borrowed bits, because 2 bits give only 4 subnets. A /24 plus 3 bits is /27: 8 subnets of 32 addresses, 30 usable hosts each. /26 is only 4 subnets.',
     citations: [{ kind: 'resource', id: 'r-cn-m3' }, { kind: 'resource', id: 'r-cn-qp23' }] },
   { id: 'k2', title: 'Go-back-N and selective repeat are both in Module 2', nodeId: 'cn-m2', institutionId: 'wgec', authorId: 'u-sanjay', fromQuestionId: 'q5', scope: 'global', at: at(-4, 20, 2),
     usedBy: 57, licence: 'CC BY 4.0',
-    body: 'Both protocols are in the data link layer module. Past papers usually ask for a comparison on window size and retransmission, so study them together.',
+    body: 'Both protocols are in the transport layer half of Module 2. Past papers usually ask for a comparison on window size and retransmission, so study them together.',
     citations: [{ kind: 'message', id: 'm91' }] },
-  { id: 'k3', title: 'Choosing the string for the pumping lemma', nodeId: 'flat-m2', institutionId: 'wgec', authorId: 'u-sanjay', scope: 'global', at: at(-12, 18, 0),
+  { id: 'k3', title: 'Why only the support vectors decide an SVM', nodeId: 'ml-m3', institutionId: 'wgec', authorId: 'u-sanjay', scope: 'global', at: at(-12, 18, 0),
     usedBy: 309, licence: 'CC BY 4.0',
-    body: 'Pick a string whose length depends on p, such as a^p b^p. Because |xy| is at most p, y contains only a. Pumping y changes the number of a without changing b, so the pumped string leaves the language.',
-    citations: [{ kind: 'resource', id: 'r-flat-pump' }] },
+    body: 'An SVM places the boundary to make the margin as wide as possible, and the margin is set by the closest points of each class. Only those closest points, the support vectors, get non-zero weight in the solution. Move any other point without crossing the margin and the boundary does not change.',
+    citations: [{ kind: 'resource', id: 'r-ml-svm' }] },
 ];
 
 // ---------- Deadlines ----------
