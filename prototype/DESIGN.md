@@ -1,81 +1,92 @@
 # DESIGN.md: web prototype
 
-Working name Scholia. The look is called **Marginalia**.
+Scholia's look is a **dark bento dashboard in a Discord frame**. The visual reference is a Dribbble dashboard shot: big rounded tiles on near-black, white pill segmented controls, hatched bars and days, a calendar grid, an AI-help card and a donut. The frame comes from Discord: an icon rail, a sidebar that changes with the rail item, and the page.
 
-## The idea in one line
+The one idea carried over from the earlier light "Marginalia" design is **talk is temporary, knowledge stays**. Anything kept (an accepted answer, a teacher-checked note) is set in a reading serif with a copper margin rule. Everything else is sans. A student should see at a glance which text they can trust later.
 
-Talk is temporary and knowledge stays, and the interface shows that difference. Chat is set in a plain sans. Anything that has been kept (an accepted answer, a knowledge entry, an AI answer with sources) is set in a reading serif, with a copper margin rule and numbered source marks, like a scholion written in the margin of a book.
-
-That is the one aesthetic risk in this design, and it carries the product's claim. A student should be able to tell at a glance which text they can trust later.
-
-## Sources used
-
-The vault notes `typography-pairings`, `color-palettes`, `layout-patterns` and `design-aesthetics-catalog`. Pulse's layout (workspace rail, sidebar, main panel, thread panel) is the structural reference. Its indigo and slate colours and its system-font stack are not used, because the vault lists both as AI-default tells.
+Dark is the default. A light theme still exists in the tokens (`:root`), but every screen is designed and checked in dark (`[data-theme='dark']`).
 
 ## Type
 
-| Role | Face | Why |
+| Role | Face | Where |
 |---|---|---|
-| Interface, chat | Manrope 400/500/600/700 | Geometric with human adjustments; the vault pairs it with Newsreader for knowledge bases. |
-| Kept knowledge, AI answers, page titles | Newsreader (optical size axis, italic for notes) | Built for screen reading; marks "this stays". |
-| Source marks, codes, times | JetBrains Mono 500 | Citation markers like `[2]` and node codes read as references, not prose. |
+| Interface | Manrope 400 to 700 | Everything that is not below. |
+| Kept answers | Newsreader, upright | Kept answer bodies, with the copper rule. |
+| The guide's voice | Newsreader, italic | The guide's sentence on Home and Notebook, pencil notes. |
+| Codes and numbers | JetBrains Mono 500 | Subject and module codes (`DAA M3`), page ranges, counts, minutes, scores, chart axes. |
 
-Scale is Major Third (1.25) on a 15px interface base, because chat is dense. Titles use `clamp()`. Display sizes use line-height 1.1 and tracking -0.02em. Labels in capitals use tracking 0.06em. Reading text is capped at 68ch.
+- Page titles use `clamp()`; display numbers (61%, 26, 6) are 40 to 48px and tight.
+- **Labels are sentence case.** `.label-caps` is 13px semibold `ink-2` with no uppercase. Uppercase is left to mono codes only.
+- **Nothing under 12px** except mono chart axes (10.5 to 11px).
+- Inter, Roboto, Arial and the system stack are banned.
 
-## Colour (OKLCH, warm neutrals)
+## Colour (OKLCH tokens in `src/styles/index.css`)
 
-Adapted from the vault's **Mineral** palette: verdigris and copper are the same metal at different stages of oxidation, which fits a product about knowledge that ages well. All neutrals lean warm (hue 70 to 80) and stay at low chroma.
+Surfaces, darkest to lightest: `rail` (0.12) < `paper` (0.155, page) < `sheet` (0.2, tiles) < `sunk` (0.245, rows and fields inside tiles) < `rule` (0.315, borders and hatching). Text: `ink` 0.95, `ink-2` 0.79, `ink-3` 0.78. The placeholder colour `--ph` is 0.55 dark and 0.62 light.
 
-| Token | Value | Use |
+Two accents, the same metal at two stages:
+
+| Token | Dark value | Means |
 |---|---|---|
-| `--paper` | oklch(0.968 0.007 80) | App background |
-| `--sheet` | oklch(0.988 0.004 80) | Main reading surface |
-| `--sunk` | oklch(0.935 0.010 78) | Sidebar, inputs |
-| `--rule` | oklch(0.872 0.012 75) | Hairlines |
-| `--ink` | oklch(0.225 0.012 70) | Primary text (15.6:1 on paper) |
-| `--ink-2` | oklch(0.445 0.012 65) | Secondary text (6.9:1 on paper, 6.3:1 on sunk) |
-| `--ink-3` | oklch(0.510 0.010 65) | Meta text (5.3:1 on paper, 4.8:1 on sunk, its darkest surface) |
-| `--verdigris` | oklch(0.495 0.080 178) | Primary action, links, active channel |
-| `--verdigris-soft` | oklch(0.925 0.030 178) | Selected rows |
-| `--copper` | oklch(0.575 0.120 52) | Kept knowledge, AI, citation marks |
-| `--copper-soft` | oklch(0.935 0.035 60) | Knowledge card ground |
-| `--rail` | oklch(0.245 0.014 70) | Workspace rail (warm charcoal) |
+| `verdigris` | oklch(0.76 0.1 178) | Solid, primary action, live, today. |
+| `copper` | oklch(0.73 0.13 55) | Shaky, the weakest, exams, "this needs you". |
 
-The 60/30/10 split is paper and sheet at 60, ink and rules at 30, verdigris and copper at 10. No purple anywhere, and no gradients.
+Source tags (`WA`, `GC`, `EM`, `LMS`, `TG`) each get a low-chroma hue pair (`--src-*` / `--src-*-bg`). They are mono letter chips, never brand logos.
 
-**Measured contrast (WCAG, computed from the OKLCH values on 2026-12-05):** verdigris-ink on sheet 9.3:1, copper-ink on sheet 7.5:1, white on verdigris 5.7:1, rail-ink on rail 13.2:1, rail-dim on rail 6.5:1, every source tag on its own ground 5.3 to 5.7:1. White on plain `--copper` is only 4.4:1, so filled badges use `--copper-ink` (7.5:1). Plain `--copper` is for hairlines and marks only, never text.
+### The module colour code (the one system every chart uses)
 
-**Source colours** are quiet tags, not brand logos (we do not use other companies' marks). Each source gets a letter tag and a low-chroma hue:
+| Look | Means |
+|---|---|
+| Teal fill | Solid |
+| Copper fill | Shaky |
+| Dashed teal outline | Due for review |
+| Hatched grey | Not started, no notes yet, or outside the exam portion |
+| White ring | Selected |
 
-| Source | Tag | Hue |
-|---|---|---|
-| WhatsApp | WA | 150 (green) |
-| Google Classroom | GC | 85 (amber) |
-| Email | EM | 245 (slate blue) |
-| College portal / LMS | LMS | 35 (clay) |
-| Telegram | TG | 225 (sky) |
-| Posted here | none | none |
+**Score charts** (marks, minutes) are solid grey with the weakest bar in copper. They are not readiness, so they do not use teal.
 
 ## Layout
 
-Sidebar plus canvas (vault layout pattern 6), with Pulse's four panes:
+- **Laptop (1024px and up):** rail 68px, sidebar about 270px, then the page. Pages are bento grids, mostly `lg:grid-cols-3` with gap 14px.
+- **Tiles size to their content** (`lg:items-start`). Never stretch a tile to its row and leave a hole; that was the most repeated grading complaint. If a row is uneven, give the short tile a second job or move it.
+- **Phone (390px):** one column, bottom tabs Home / Notes / Classroom / Notebook. Phone pages stay short: Home's calendar shows only this week, file lists show one-line cards, and "Just came in" shows two arrivals.
+- **Practice** is a focus mode with no frame: a question tile plus a side tile on laptop.
+- **Drawers** (`Sheet`) open from the right on laptop and size to their content; on phone they are bottom sheets. The scrim is `oklch(0 0 0 / 0.75)` with a 4px blur.
+- Every change is checked with `npm run shots` (390 and 1440) before it is called done.
 
-- **1024px and up:** rail 68px, sidebar 264px, main panel, and a 400px thread panel that slides in.
-- **Below 1024px:** the main panel only. A top bar opens the rail and sidebar as a drawer, a bottom bar holds the five destinations (Home, Spaces, Library, Ask, Explore), and a thread opens as a full sheet.
-- Checked in screenshots at 390px and 1440px before any layer is called done.
+## Shape
 
-## Shape and depth
+| Token | Radius | Used for |
+|---|---|---|
+| `rounded-tile` | 22px | Bento tiles, drawers. |
+| `rounded-card` / `field` | 14px | Rows, cards and fields inside a tile. |
+| `rounded-ctl` | full | Buttons, pills, segmented controls, chips. |
 
-Radius is 6px on controls and 10px on cards, never pill-shaped except avatars. Elevation comes from a hairline rule and a lighter surface, not drop shadows. The thread panel takes one soft shadow because it overlaps the canvas.
+Depth comes from the surface steps above and a hairline `rule` border, not shadows. Only drawers cast a shadow.
+
+## Components (`src/ui`)
+
+- `Bento.tsx`: `PageHeader`, `Pill`, `HatchBars` (readiness and score bars; tones `solid`, `shaky`, `due`, `empty`, `plain`).
+- `Tile` (exported from `HomePage.tsx`): every bento tile. Title is sentence case, 18px semibold.
+- Buttons are CSS classes, not components: `btn btn-primary` (teal fill), `btn-secondary` (grey fill), `btn-tertiary` (text). A disabled primary is a dashed outline.
+- `ModuleTicks.tsx` (`Tick`): the module square in the colour code.
+- `Notch.tsx`: the margin tab that opens dated / kept / doubts for a module.
+- `PencilNote.tsx`: the guide's italic note, with the marked phrase in copper.
+- `Sheet.tsx`: drawers and bottom sheets.
+- `SourceTag.tsx`, `Stamp.tsx` ("Checked by a teacher", mono and stamped), `Avatar.tsx`, `Icon.tsx`.
+
+## Rail
+
+The active item is a white tile with a left pill marker. Inactive items have no fill and sit at 60% opacity; they fill with `rail-2` only on hover. College tiles (`PCE`) and the `KTU` tile are mono text tiles.
 
 ## Motion
 
-Things that appear fade in over 180ms and slide up 6px (ease-out). The thread panel slides in over 220ms. No bounce. Under `prefers-reduced-motion` the slide is removed and the fade drops to 1ms.
+Things that appear fade in and rise 6px over 180ms (`--ease-out`). Reading progress in "Just came in" moves for real, page by page. No bounce. Under `prefers-reduced-motion` the rise goes away, but progress still moves.
 
 ## Copy
 
-Plain and short. Name the source on every imported item ("via WhatsApp, S5 CSE B"). The AI never claims more than its sources hold; when it has nothing, it says so.
+Plain and short. Every imported item names where it came from ("Shared by Arjun · WhatsApp"). Files show the name Scholia read from the content; the raw arrival name ("Presentation1++++.pdf") is kept, struck through, so the student trusts the rename. The guide says why it thinks something ("Series 1: you lost 9 of the 12 marks on proofs"). The AI never claims more than its sources hold.
 
 ## Not allowed
 
-Inter, Roboto or system-font defaults; indigo or purple; gradient text; cards inside cards; three equal feature cards; bounce animations; brand logos of WhatsApp, Google or Telegram.
+Inter, Roboto or system-font defaults; indigo, purple or purple-to-blue gradients; gradient text; three equal feature cards; bounce animations; brand logos of WhatsApp, Google or Telegram; uppercase tile labels; tiles stretched to an empty row height; text under 12px outside chart axes; attendance (removed from the product: it needs portal scraping).

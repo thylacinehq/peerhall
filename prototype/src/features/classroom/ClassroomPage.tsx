@@ -46,7 +46,7 @@ export function ClassroomPage() {
         pill={<Pill>{notices} new notices</Pill>}
       />
 
-      <div className="mt-5 grid gap-3.5 lg:grid-cols-3 lg:items-start">
+      <div className="mt-5 grid gap-3.5 lg:grid-cols-3">
         <Tile title="Series 1 marks" action={<span className="text-[12.5px] text-ink-3">out of 50</span>}>
           <div className="mt-3">
             <HatchBars
@@ -148,7 +148,7 @@ function Subjects() {
             <li key={subj.id} className="rounded-[18px] border border-rule bg-paper p-4 transition-colors hover:border-ink-3">
               <Link to={`/classroom/${subj.id}`} className="group flex items-start gap-4">
                 <span className="min-w-0 flex-1">
-                  <span className="block font-mono text-[11.5px] font-medium text-ink-3">{subj.code}</span>
+                  <span className="block font-mono text-[12px] font-medium text-ink-3">{subj.code}</span>
                   <span className="block text-[clamp(1.1rem,1rem+0.4vw,1.25rem)] font-semibold leading-tight tracking-[-0.01em] group-hover:text-verdigris-ink">
                     {subj.name}
                   </span>
@@ -174,8 +174,8 @@ function Subjects() {
                         to={`/classroom/${subj.id}#${mod.id}`}
                         title={`Module ${mod.code?.replace('M', '')}: ${mod.name}. ${STATE_LABEL[st]}${inExam ? ', in Series 2' : ', not in Series 2'}`}
                         className={clsx(
-                          'flex h-8 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11.5px] transition-colors hover:border-ink-3 hover:bg-sheet',
-                          inExam ? 'border-rule text-ink-2' : 'hatch border-dashed border-rule text-ink-2',
+                          'flex h-8 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[12px] transition-colors hover:border-ink-3 hover:bg-sheet',
+                          inExam ? 'border-rule text-ink-2' : 'border-rule text-ink-2 opacity-40',
                         )}
                       >
                         <Tick state={st} size="sm" />
@@ -189,7 +189,7 @@ function Subjects() {
           );
         })}
       </ul>
-      <p className="mt-3 text-[12px] text-ink-3">Hatched modules are not in the Series 2 portion.</p>
+      <p className="mt-3 text-[12px] text-ink-3">Dimmed modules are not in the Series 2 portion.</p>
     </section>
   );
 }
@@ -225,7 +225,7 @@ function Stream() {
               </p>
               <p className="mt-1.5 line-clamp-4 text-[14px] leading-relaxed text-ink">{m.body}</p>
               {m.source.originalSender && who && (
-                <p className="mt-1 text-[11.5px] text-ink-3">Brought in by {who.name}</p>
+                <p className="mt-1 text-[12px] text-ink-3">Brought in by {who.name}</p>
               )}
             </li>
           );

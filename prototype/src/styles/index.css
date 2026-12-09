@@ -67,6 +67,7 @@
   --rail-2: oklch(0.235 0.005 70);
   --rail-ink: oklch(0.95 0.005 80);
   --rail-dim: oklch(0.74 0.008 70);
+  --hatch: oklch(0.42 0.006 70);
 
   --src-wa: oklch(0.8 0.1 150);
   --src-wa-bg: oklch(0.29 0.04 150);
@@ -89,7 +90,7 @@
 
 /* Hatched fill for empty bars and past days. */
 .hatch {
-  background-image: repeating-linear-gradient(135deg, var(--rule) 0 1px, transparent 1px 7px);
+  background-image: repeating-linear-gradient(135deg, var(--hatch, var(--rule)) 0 1px, transparent 1px 7px);
 }
 
 html,

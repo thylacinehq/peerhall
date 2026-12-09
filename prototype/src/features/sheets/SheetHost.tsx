@@ -47,7 +47,7 @@ function MarginSheet({ nodeId, initial, onClose }: { nodeId: string; initial: La
   return (
     <Sheet
       onClose={onClose}
-      kicker={<span className="font-mono text-[11.5px] text-ink-3">{subject?.code} · Module {node.code?.replace('M', '')}</span>}
+      kicker={<span className="font-mono text-[12px] text-ink-3">{subject?.code} · Module {node.code?.replace('M', '')}</span>}
       title={node.name}
       footer={
         <div className="flex gap-2">
@@ -90,10 +90,10 @@ export function ScopeSwitch({ value, onChange }: { value: Scope; onChange: (s: S
           onClick={() => onChange(s)}
           aria-pressed={value === s}
           className={`h-7 rounded-full border px-2.5 font-semibold transition-colors ${
-            value === s ? 'border-verdigris bg-verdigris-soft text-verdigris-ink' : 'border-rule text-ink-2 hover:bg-sunk'
+            value === s ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hover:bg-sunk'
           }`}
         >
-          {s === 'class' ? 'Your college' : 'All KTU colleges'}
+          {s === 'class' ? 'Your college' : 'All KTU'}
         </button>
       ))}
     </div>
@@ -128,7 +128,7 @@ function KeptSheet({ id, onClose }: { id: string; onClose: () => void }) {
       kicker={
         <span className="flex flex-col items-start gap-1.5">
           <Stamp kind={k.checkedBy ? 'checked' : 'kept'} />
-          <span className="font-mono text-[11.5px] text-ink-3">
+          <span className="font-mono text-[12px] text-ink-3">
             {subject?.code} · {mod?.name}
           </span>
         </span>

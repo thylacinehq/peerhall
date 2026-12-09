@@ -189,7 +189,7 @@ export function KeptCard({ k, onOpen }: { k: KnowledgeEntry; onOpen: () => void 
         <span className="min-w-0 flex-1 text-[14.5px] font-semibold leading-snug group-hover:text-verdigris-ink">{k.title}</span>
         <Stamp kind={k.checkedBy ? 'checked' : 'kept'} animate={false} />
       </span>
-      <span className="mt-2 line-clamp-2 block pl-3.5 font-read text-[15px] leading-[1.5] text-ink-2 [border-left:1px_solid_var(--copper)]">
+      <span className="mt-2 line-clamp-3 pl-3.5 font-read text-[15px] leading-[1.5] text-ink-2 [border-left:1px_solid_var(--copper)]">
         {k.body}
       </span>
       <span className="mt-2 block text-[12px] text-ink-3">
@@ -202,7 +202,7 @@ export function KeptCard({ k, onOpen }: { k: KnowledgeEntry; onOpen: () => void 
 function Empty({ children, nodeId }: { children: React.ReactNode; nodeId?: ID }) {
   const openSheet = useApp((s) => s.openSheet);
   return (
-    <div className="mt-3 flex flex-col items-center rounded-[16px] border border-dashed border-rule px-5 py-8 text-center">
+    <div className="mt-3 flex flex-col items-center rounded-[16px] border border-rule px-5 py-8 text-center">
       <span className="hatch grid h-12 w-12 place-items-center rounded-full border border-rule">
         <Icon name="ask" size={18} className="text-ink-2" />
       </span>

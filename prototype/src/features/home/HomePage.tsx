@@ -49,19 +49,19 @@ export function HomePage() {
         {exam && (
           <span className="inline-flex h-9 items-center gap-2 rounded-full border border-rule bg-sheet px-3.5 text-[13px]">
             <span className="h-2 w-2 rounded-full bg-copper" />
-            {exam.name} in <b className="font-semibold">{daysUntil(exam.starts)} days</b>
+            {exam.name} in {daysUntil(exam.starts)} days
           </span>
         )}
       </header>
 
-      <div className="mt-5 grid gap-3.5 lg:grid-cols-3 lg:items-start">
-        {/* phone: the guide and what is due come first; laptop: the bento order */}
-        <ReadinessTile className="order-3 lg:order-none lg:col-span-2" />
-        <MonthTile className="order-5 lg:order-none" />
+      <div className="mt-5 grid gap-3.5 lg:grid-cols-3">
+        {/* the guide leads on every size; on phone what is due comes next */}
         <GuideTile className="order-1 lg:order-none" />
+        <ReadinessTile className="order-2 lg:order-none lg:col-span-2" />
+        <DueTile className="order-3 lg:order-none" />
         <MarksTile className="order-6 lg:order-none" />
-        <DueTile className="order-2 lg:order-none" />
-        <StudyingTile className="order-4 lg:order-none lg:col-span-2" />
+        <MonthTile className="order-4 lg:order-none" />
+        <StudyingTile className="order-5 lg:order-none lg:col-span-2" />
         <AskedYouTile className="order-7 lg:order-none" />
       </div>
     </div>
@@ -151,7 +151,7 @@ function ReadinessTile({ className }: { className?: string }) {
     >
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-[38px] font-semibold leading-none tracking-[-0.03em]">{avg}%</span>
-        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-copper-soft px-2 font-mono text-[11.5px] font-medium text-copper-ink">
+        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-copper-soft px-2 font-mono text-[12px] font-medium text-copper-ink">
           {shaky} shaky
         </span>
         <span className="text-[12.5px] text-ink-3">right answers across {mods.length} modules</span>
@@ -231,7 +231,7 @@ function ReadinessTile({ className }: { className?: string }) {
       {sel && (
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] border border-rule bg-paper px-4 py-2.5">
           <span className="min-w-0 basis-full text-[13.5px] sm:basis-auto sm:flex-1">
-            <span className="font-mono text-[11.5px] text-ink-3">
+            <span className="font-mono text-[12px] text-ink-3">
               {subjectOf(sel)?.code} {nodesById.get(sel)?.code} ·{' '}
             </span>
             {nodesById.get(sel)?.name}
@@ -292,7 +292,7 @@ function MonthTile({ className }: { className?: string }) {
     >
       <div className="mt-3 grid grid-cols-7 gap-1.5 text-center">
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-          <span key={i} className="font-mono text-[10.5px] text-ink-3">
+          <span key={i} className="font-mono text-[11px] text-ink-3">
             {d}
           </span>
         ))}
@@ -313,34 +313,34 @@ function MonthTile({ className }: { className?: string }) {
                 isToday
                   ? 'border-verdigris bg-verdigris text-paper'
                   : isExam
-                    ? 'border-copper bg-copper-soft text-copper-ink'
+                    ? 'border-ink-2 font-semibold text-ink'
                     : past
-                      ? 'hatch border-rule text-ink-3'
+                      ? 'border-transparent text-ink-3 opacity-50'
                       : 'border-rule bg-sunk text-ink',
               )}
             >
               {format(d, 'd')}
-              {due.length > 0 && !isToday && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-copper" />}
+              {due.length > 0 && !isToday && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-ink-2" />}
               {isToday && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-paper" />}
             </span>
           );
         })}
       </div>
       <div className="mt-auto flex items-center gap-3 rounded-[16px] border border-rule bg-paper p-3 pt-3 [margin-top:1rem]">
-        <span className="grid h-10 w-10 place-items-center rounded-full bg-sunk text-copper-ink">
+        <span className="grid h-10 w-10 place-items-center rounded-full bg-sunk text-ink-2">
           <Icon name="practice" size={18} />
         </span>
         <span className="text-[30px] font-semibold leading-none tracking-[-0.03em]">{exam ? daysUntil(exam.starts) : '-'}</span>
         <span className="text-[12.5px] leading-tight text-ink-2">
           days to {exam?.name}
           <br />
-          <span className="text-[12px] text-copper-ink">starts {examStart ? format(examStart, 'EEE d MMM') : ''}</span>
+          <span className="text-[12px] text-ink-2">starts {examStart ? format(examStart, 'EEE d MMM') : ''}</span>
         </span>
       </div>
-      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-ink-2">
+      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-2">
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-verdigris" />Today</span>
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] border border-copper bg-copper-soft" />Exam days</span>
-        <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-copper" />Something due</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] border border-ink-2" />Exam days</span>
+        <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-ink-2" />Something due</span>
       </p>
     </Tile>
   );
@@ -435,8 +435,8 @@ function Stat({ label, n, pill, tone }: { label: string; n: number; pill: string
         <span className="text-[24px] font-semibold leading-none">{n}</span>
         <span
           className={clsx(
-            'rounded-full px-1.5 py-px font-mono text-[10.5px] font-medium',
-            tone === 'copper' ? 'bg-copper-soft text-copper-ink' : 'bg-verdigris-soft text-verdigris-ink',
+            'rounded-full px-1.5 py-px font-mono text-[11px] font-medium',
+            tone === 'copper' ? 'bg-sunk text-ink' : 'bg-verdigris-soft text-verdigris-ink',
           )}
         >
           {pill}
@@ -449,7 +449,7 @@ function Stat({ label, n, pill, tone }: { label: string; n: number; pill: string
 // ---------- 4. Where Series 1 marks went ----------
 
 // worst first: copper, then three greys that step down
-const SERIES = ['var(--copper)', 'oklch(0.72 0.006 70)', 'oklch(0.55 0.006 70)', 'oklch(0.42 0.006 70)'];
+const SERIES = ['var(--copper)', 'oklch(0.8 0.006 70)', 'oklch(0.67 0.006 70)', 'oklch(0.55 0.006 70)', 'oklch(0.45 0.006 70)'];
 
 function MarksTile({ className }: { className?: string }) {
   const base = marks.map((m) => ({ ...m, lost: m.max - m.got, code: nodesById.get(m.subjectId)?.code ?? m.subjectId }));
@@ -478,7 +478,7 @@ function MarksTile({ className }: { className?: string }) {
     <Tile title="Where Series 1 marks went" className={className}>
       <div className="mt-3 flex items-center gap-4">
         <div className="relative shrink-0">
-          <svg width="160" height="160" viewBox="0 0 160 160" className="-rotate-90">
+          <svg width="190" height="190" viewBox="0 0 160 160" className="-rotate-90">
             {arcs.map((a) => (
               <circle
                 key={a.subjectId}
@@ -499,7 +499,7 @@ function MarksTile({ className }: { className?: string }) {
           <span className="absolute inset-0 grid place-items-center text-center">
             <span>
               <span className="block text-[24px] font-semibold leading-none">{lost}</span>
-              <span className="text-[11.5px] text-ink-3">marks lost</span>
+              <span className="text-[12px] text-ink-3">marks lost</span>
             </span>
           </span>
         </div>
@@ -554,7 +554,7 @@ function DueTile({ className }: { className?: string }) {
                 <span className={clsx('block text-[12px]', status === 'Soon' && !isDone ? 'text-copper-ink' : 'text-ink-2')}>{left <= 0 ? 'today' : left === 1 ? 'tomorrow' : `in ${left} days`}</span>
               </span>
               <span className="min-w-0">
-                <span className={clsx('line-clamp-2 block text-[13px] font-medium leading-snug', isDone && 'text-ink-3 line-through')}>{d.title}</span>
+                <span className={clsx('line-clamp-2 text-[13px] font-medium leading-snug', isDone && 'text-ink-3 line-through')}>{d.title}</span>
                 {src && src.kind !== 'native' && <SourceTag kind={src.kind} className="mt-0.5" />}
               </span>
               <button
@@ -598,7 +598,7 @@ function StudyingTile({ className }: { className?: string }) {
           Studying now <span className="font-mono text-[12px] font-medium text-ink-3">{studying.length}</span>
         </>
       }
-      action={<span className="text-[12px] text-ink-2">Your circle is in the sidebar</span>}
+      action={<span className="text-[12px] text-ink-2 max-lg:hidden">Your circle is in the sidebar</span>}
     >
       <div className="mt-3 grid items-start gap-3 md:grid-cols-[1.1fr_1fr]">
         {topNode && crowd && (
@@ -754,7 +754,7 @@ function MiniStat({ n, label }: { n: string; label: string }) {
   return (
     <span className="leading-tight">
       <span className="block font-mono text-[16px] font-semibold">{n}</span>
-      <span className="block text-[11.5px] text-ink-2">{label}</span>
+      <span className="block text-[12px] text-ink-2">{label}</span>
     </span>
   );
 }

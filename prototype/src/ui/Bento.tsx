@@ -17,7 +17,7 @@ export function PageHeader({ title, sub, pill }: { title: ReactNode; sub: ReactN
 export function Pill({ children, tone = 'copper' }: { children: ReactNode; tone?: 'copper' | 'verdigris' | 'none' }) {
   return (
     <span className="inline-flex h-9 items-center gap-2 rounded-full border border-rule bg-sheet px-3.5 text-[13px]">
-      {tone !== 'none' && <span className={clsx('h-2 w-2 rounded-full', tone === 'copper' ? 'bg-copper' : 'bg-verdigris')} />}
+      {tone !== 'none' && <span className={clsx('h-2 w-2 rounded-full', tone === 'copper' ? 'bg-ink-2' : 'bg-verdigris')} />}
       {children}
     </span>
   );
@@ -116,7 +116,7 @@ export function HatchBars({ bars, height = 170, axis }: { bars: Bar[]; height?: 
               {b.label[1] && (
                 <>
                   <br />
-                  <span className="font-ui text-[10.5px]">{b.label[1]}</span>
+                  <span className="font-ui text-[11px]">{b.label[1]}</span>
                 </>
               )}
             </span>

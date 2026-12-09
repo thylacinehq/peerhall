@@ -27,7 +27,7 @@ export function Stamp({
 }) {
   const quiet = kind === 'unconfirmed' || kind === 'from-class';
   const cls = clsx(
-    'inline-flex h-[20px] shrink-0 items-center whitespace-nowrap rounded-[3px] border px-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em]',
+    'inline-flex h-[20px] shrink-0 items-center whitespace-nowrap rounded-[3px] border px-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em]',
     quiet ? 'border-rule text-ink-2' : 'border-copper text-copper-ink',
     kind === 'not-in-sources' && 'border-dashed',
     animate ? 'anim-stamp' : '[transform:rotate(-2deg)]',

@@ -20,7 +20,7 @@ const KIND_LABEL: Record<GuideNote['kind'], string> = {
 
 
 const btn =
-  'btn btn-secondary h-8 px-3 text-[12.5px]';
+  'btn btn-tertiary h-8 px-2 text-[12.5px]';
 
 function Slip({ note, onForgotten }: { note: GuideNote; onForgotten: () => void }) {
   const forgetNote = useApp((s) => s.forgetNote);
@@ -326,7 +326,7 @@ function AddNote() {
   const addNote = useApp((s) => s.addNote);
   const [text, setText] = useState('');
   return (
-    <li className="flex flex-col rounded-[16px] border border-dashed border-rule px-4 py-3.5">
+    <li className="flex flex-col rounded-[16px] border border-rule px-4 py-3.5">
       <p className="label-caps text-ink-3">Tell the guide something</p>
       <form
         className="mt-auto flex items-center gap-2 pt-3"

@@ -91,7 +91,7 @@ function Library() {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search every page, e.g. subnetting, master theorem"
+            placeholder="Search every page"
             className="h-full flex-1 bg-transparent text-[14px] outline-none placeholder:text-[var(--ph)]"
           />
         </label>
@@ -123,7 +123,7 @@ function Library() {
           }
         >
           {list.length === 0 ? (
-            <div className="mt-3 rounded-[18px] border border-dashed border-rule p-6 text-center">
+            <div className="mt-3 rounded-[18px] border border-rule bg-sunk/40 p-6 text-center">
               <p className="text-[14px] text-ink-2">
                 Nothing {circle === 'ktu' ? 'anywhere in KTU' : circle === 'college' ? 'in your college' : 'in your class'} covers this yet.
               </p>
@@ -134,7 +134,7 @@ function Library() {
               )}
             </div>
           ) : (
-            <ul className={clsx("mt-3 grid gap-3 md:auto-rows-fr", list.length > 2 && "md:grid-cols-2 xl:grid-cols-3")}>
+            <ul className={clsx("mt-3 grid items-start gap-3", list.length > 2 && "md:grid-cols-2 xl:grid-cols-3")}>
               {list.map(({ f, tags }) => (
                 <FileCard key={f.id} f={f} tags={tags.length ? tags : pageTags[f.id] ?? []} narrowed={!!(node || topic)} />
               ))}
@@ -157,7 +157,7 @@ function FileCard({ f, tags, narrowed }: { f: Resource; tags: PageTag[]; narrowe
       >
         <span className="flex items-center gap-2">
           <SourceTag kind={f.source.kind} />
-          <span className="font-mono text-[11.5px] text-ink-2">
+          <span className="font-mono text-[12px] text-ink-2">
             {f.pages ?? 1}p · {f.kind.replace('-', ' ')}
           </span>
           {other && <span className="ml-auto rounded-full border border-rule px-2 py-0.5 text-[11px] text-ink-2">from {other}</span>}
@@ -167,12 +167,12 @@ function FileCard({ f, tags, narrowed }: { f: Resource; tags: PageTag[]; narrowe
         {tags.length > 0 && (
           <span className="mt-3 flex flex-wrap gap-1.5 max-sm:hidden">
             {tags.slice(0, narrowed ? 6 : 3).map((t) => (
-              <span key={`${t.from}-${t.topic}`} className="inline-flex h-6 items-center gap-1.5 rounded-full border border-rule bg-sheet px-2.5 text-[11.5px]">
+              <span key={`${t.from}-${t.topic}`} className="inline-flex h-6 items-center gap-1.5 rounded-full border border-rule bg-sheet px-2.5 text-[12px]">
                 <span className="font-mono text-ink-2">{pagesText(t)}</span>
                 <span className="max-w-[10rem] truncate">{t.topic ?? where(t)}</span>
               </span>
             ))}
-            {!narrowed && tags.length > 3 && <span className="self-center text-[11.5px] text-ink-2">+{tags.length - 3}</span>}
+            {!narrowed && tags.length > 3 && <span className="self-center text-[12px] text-ink-2">+{tags.length - 3}</span>}
           </span>
         )}
       </Link>
@@ -237,7 +237,7 @@ function ArrivalsTile({ className }: { className?: string }) {
                       <span
                         key={`${t.from}-${t.topic}`}
                         className={clsx(
-                          'inline-flex h-6 max-w-full items-center gap-1.5 truncate whitespace-nowrap rounded-full border px-2.5 text-[11.5px]',
+                          'inline-flex h-6 max-w-full items-center gap-1.5 truncate whitespace-nowrap rounded-full border px-2.5 text-[12px]',
                           t.conf < 0.7 ? 'border-dashed border-copper text-copper-ink' : 'border-rule bg-paper',
                         )}
                       >
@@ -283,7 +283,7 @@ function ThinTile({ circle, className }: { circle: Circle; className?: string })
           if (!mine.length) return null;
           return (
             <div key={sj.id} className="flex items-center gap-2">
-              <span className="w-10 font-mono text-[11.5px] text-ink-2">{sj.code}</span>
+              <span className="w-10 font-mono text-[12px] text-ink-2">{sj.code}</span>
               {mine.map((m) => {
                 const n = counts.get(m) ?? 0;
                 return (
@@ -293,10 +293,10 @@ function ThinTile({ circle, className }: { circle: Circle; className?: string })
                     title={`${sj.code} ${nodesById.get(m)?.code}: ${n} pages`}
                     className={clsx(
                       'flex h-8 flex-1 items-center justify-center gap-1 rounded-[10px] border font-mono text-[11px]',
-                      n ? 'border-rule bg-paper text-ink' : 'hatch border-dashed border-rule text-ink-2',
+                      n ? 'border-[oklch(0.52_0.004_70)] bg-[oklch(0.42_0.004_70)] text-ink' : 'hatch border-rule text-ink-2',
                     )}
                   >
-                    {nodesById.get(m)?.code} <span className="text-ink-2">{n ? `${n}p` : '-'}</span>
+                    {nodesById.get(m)?.code} <span className={n ? "font-semibold" : "text-ink-2"}>{n ? `${n}p` : '-'}</span>
                   </button>
                 );
               })}
@@ -386,7 +386,7 @@ function Viewer({ fileId }: { fileId: string }) {
           <SourceTag kind={f.source.kind} />
           <h1 className="line-clamp-2 text-[18px] sm:truncate sm:text-[20px] font-semibold tracking-[-0.015em]">{f.title}</h1>
         </span>
-        <span className="ml-auto text-[12.5px] text-ink-2 sm:ml-0">
+        <span className="order-last basis-full text-[12.5px] text-ink-2 sm:order-none sm:ml-0 sm:basis-auto">
           {by ? `Shared by ${by}` : ''} · {f.source.label}
         </span>
       </div>
@@ -453,7 +453,7 @@ function Viewer({ fileId }: { fileId: string }) {
                       <Tick state={st} size="sm" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-medium">{fixed[t.from] ?? t.topic}</span>
-                        <span className="block font-mono text-[11.5px] text-ink-2">
+                        <span className="block font-mono text-[12px] text-ink-2">
                           {pagesText(t)} · {where(t)}
                         </span>
                       </span>
@@ -585,7 +585,7 @@ export function NotesSidebar() {
     else set(next);
   };
   const rowCls = (on: boolean) =>
-    clsx('mx-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pr-2 text-left transition-colors', on ? 'bg-verdigris-soft font-semibold text-verdigris-ink' : 'text-ink-2 hover:bg-paper hover:text-ink');
+    clsx('mx-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pr-2 text-left transition-colors', on ? 'bg-[oklch(1_0_0/0.08)] font-semibold text-ink' : 'text-ink-2 hover:bg-paper hover:text-ink');
   const Count = ({ n }: { n?: number }) => <span className="ml-auto shrink-0 font-mono text-[11px] text-ink-3">{n ? `${n}p` : '-'}</span>;
 
   return (
@@ -593,16 +593,17 @@ export function NotesSidebar() {
       <header className="border-b border-rule px-4 pb-3 pt-4">
         <p className="text-[15px] font-semibold">Notes</p>
         <p className="text-[12px] text-ink-3">Placed on the KTU 2024 syllabus</p>
-        <div className="mt-3 flex rounded-full border border-rule bg-paper p-0.5" role="radiogroup" aria-label="Where to look">
-          {CIRCLES.map((c) => (
+        <div className="-mx-2 mt-2 grid gap-0.5" role="radiogroup" aria-label="Where to look">
+          {CIRCLES.map((c, i) => (
             <button
               key={c.id}
               role="radio"
               aria-checked={circle === c.id}
               onClick={() => set({ in: c.id })}
-              className={clsx('h-7 flex-1 rounded-full text-[11.5px] font-semibold transition-colors', circle === c.id ? 'bg-ink text-paper' : 'text-ink-2 hover:text-ink')}
+              className={clsx('mx-2 flex h-8 w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pl-2 pr-2 text-left text-[13.5px] transition-colors', circle === c.id ? 'font-semibold text-ink' : 'text-ink-2 hover:bg-paper hover:text-ink')}
             >
-              {c.id === 'class' ? 'Class' : c.id === 'college' ? 'College' : 'KTU'}
+              <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', circle === c.id ? 'bg-ink' : 'bg-rule')} aria-hidden="true" data-i={i} />
+              {c.label}
             </button>
           ))}
         </div>
@@ -618,7 +619,7 @@ export function NotesSidebar() {
             <div key={s.id} className="mt-1">
               <div className="relative">
                 <button onClick={() => pick({ node: s.id, topic: null })} className={clsx(rowCls(node === s.id && !topic), 'h-8 pl-2 text-[14px]')}>
-                  <span className="w-9 shrink-0 font-mono text-[11.5px] font-medium">{s.code}</span>
+                  <span className="w-9 shrink-0 font-mono text-[12px] font-medium">{s.code}</span>
                   <span className="truncate">{s.name}</span>
                   <span className="mr-6 ml-auto shrink-0 font-mono text-[11px] text-ink-3">{counts.get(s.id) ? `${counts.get(s.id)}p` : '-'}</span>
                 </button>

@@ -52,7 +52,7 @@ export function Sheet({
             <Icon name="close" size={18} />
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        <div className={`min-h-0 flex-1 overflow-y-auto ${footer ? 'pb-10' : ''}`}>{children}</div>
         {footer && (
           <div className="relative border-t border-rule px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-8 h-8" style={{ background: 'linear-gradient(to top, var(--sheet), transparent)' }} />

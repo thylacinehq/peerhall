@@ -324,14 +324,14 @@ export function PracticePage() {
       </main>
       </div>
       {sheet && <SheetHost />}
-      <SideTile nodeId={nodeId} step={step} sessionLen={sessionLen} done={Math.round(progress * sessionLen)} right={rightCount} />
+      <SideTile nodeId={nodeId} step={step} sessionLen={sessionLen} done={Math.round(progress * sessionLen)} right={rightCount} checked={checked || finished} />
       </div>
     </div>
   );
 }
 
 /** The second bento tile in focus mode: where you are, this session, and one kept answer to lean on. */
-function SideTile({ nodeId, step, sessionLen, done, right }: { nodeId: string; step: number; sessionLen: number; done: number; right: number }) {
+function SideTile({ nodeId, step, sessionLen, done, right, checked }: { nodeId: string; step: number; sessionLen: number; done: number; right: number; checked: boolean }) {
   const node = nodesById.get(nodeId);
   const subject = subjectOf(nodeId);
   const state = useApp((s) => s.progress[nodeId]?.state ?? 'untouched');
@@ -356,7 +356,7 @@ function SideTile({ nodeId, step, sessionLen, done, right }: { nodeId: string; s
               )}
             >
               <span>Card {i + 1}</span>
-              <span className="font-mono text-[12px] text-ink-2">{i < done ? 'answered' : i === step ? 'now' : 'next'}</span>
+              <span className="font-mono text-[12px] text-ink-2">{i < done ? 'answered' : i === step ? 'now' : i === step + 1 ? 'next' : 'later'}</span>
             </li>
           ))}
         </ol>
@@ -364,11 +364,16 @@ function SideTile({ nodeId, step, sessionLen, done, right }: { nodeId: string; s
           <span className="font-mono text-ink">{right}</span> right so far
         </p>
       </section>
-      {kept && (
-        <section className="flex flex-1 flex-col rounded-tile border border-rule bg-sheet p-5">
+      {kept && !checked && (
+        <section className="flex flex-1 flex-col justify-center rounded-tile border border-rule bg-sheet p-5 text-center">
+          <p className="text-[13px] text-ink-2">A kept answer on this module opens here once you answer.</p>
+        </section>
+      )}
+      {kept && checked && (
+        <section className="anim-appear flex flex-1 flex-col rounded-tile border border-rule bg-sheet p-5">
           <p className="label-caps text-ink-3">Kept on this module</p>
           <p className="mt-2 text-[14px] font-semibold leading-snug">{kept.title}</p>
-          <p className="kept mt-2 line-clamp-5 text-[14px]">{kept.body}</p>
+          <p className="kept mt-2 max-h-[6.6rem] overflow-hidden text-[14px] [mask-image:linear-gradient(to_bottom,black_60%,transparent)]">{kept.body}</p>
           <button onClick={() => openSheet({ kind: 'kept', id: kept.id })} className="btn btn-tertiary mt-auto self-start px-0 pt-3">
             Read the whole answer
           </button>

@@ -114,7 +114,7 @@ function Row({
       className={clsx(
         'mx-2 flex items-center gap-2 rounded-ctl pr-2 transition-colors',
         depth === 0 ? 'h-8 pl-2 text-[14px]' : 'h-7 pl-7 text-[13px]',
-        active ? 'bg-verdigris-soft font-semibold text-verdigris-ink' : 'text-ink-2 hover:bg-paper hover:text-ink',
+        active ? 'bg-[oklch(1_0_0/0.08)] font-semibold text-ink' : 'text-ink-2 hover:bg-paper hover:text-ink',
       )}
     >
       {children}
@@ -163,7 +163,7 @@ function Sidebar() {
           <Row to="/classroom" active={pathname === '/classroom'}>
             <Icon name="hash" size={15} className="shrink-0 opacity-70" />
             <span className="truncate">class-stream</span>
-            <span className="ml-auto grid h-[18px] min-w-[18px] place-items-center rounded-[5px] bg-copper-ink px-1 font-mono text-[10.5px] text-sheet">
+            <span className="ml-auto grid h-[18px] min-w-[18px] place-items-center rounded-[5px] bg-ink px-1 font-mono text-[11px] text-sheet">
               {notices.length}
             </span>
           </Row>
@@ -177,7 +177,7 @@ function Sidebar() {
               <div key={s.id}>
                 <div className="group/subj relative">
                   <Row to={`/classroom/${s.id}`} active={current === s.id && !hash}>
-                    <span className="w-9 shrink-0 font-mono text-[11.5px] font-medium">{s.code}</span>
+                    <span className="w-9 shrink-0 font-mono text-[12px] font-medium">{s.code}</span>
                     <span className="mr-6 truncate">{s.name}</span>
                   </Row>
                   <button
@@ -229,7 +229,7 @@ function Sidebar() {
         <Avatar id={ME} size={30} />
         <span className="min-w-0 leading-tight">
           <span className="block truncate text-[13px] font-semibold">Aditi Nair</span>
-          <span className="block text-[11.5px] text-ink-3">Your notebook</span>
+          <span className="block text-[12px] text-ink-3">Your notebook</span>
         </span>
       </NavLink>
     </aside>
@@ -281,7 +281,7 @@ function HomeSidebar() {
                     </span>
                     <span className="min-w-0 leading-tight">
                       <span className="block truncate text-[13.5px] font-medium">{peopleById.get(c.id)?.name}</span>
-                      <span className={clsx('block truncate text-[12px]', p?.state === 'studying' ? 'text-verdigris-ink' : 'text-ink-3')}>{line}</span>
+                      <span className={clsx('block truncate text-[12px]', p?.state === 'studying' ? 'text-ink-2' : 'text-ink-3')}>{line}</span>
                     </span>
                   </div>
                 );
@@ -353,7 +353,7 @@ export function Shell() {
                 key={t.to}
                 to={t.to}
                 className={clsx(
-                  'flex h-[58px] flex-col items-center justify-center gap-0.5 text-[11.5px] font-semibold',
+                  'flex h-[58px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold',
                   active ? 'text-verdigris-ink' : 'text-ink-3',
                 )}
               >

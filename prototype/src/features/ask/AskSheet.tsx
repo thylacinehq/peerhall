@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { format } from 'date-fns';
 import type { ID, KnowledgeEntry } from '../../data/types';
@@ -150,7 +151,7 @@ export function AskSheet({ nodeId, draft, onClose }: { nodeId: ID; draft?: strin
   const scopeChip = (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span className="label-caps text-ink-3">Ask about</span>
-      <span className="inline-flex min-h-[28px] items-center gap-1.5 rounded-full border border-rule bg-sunk px-2.5 font-mono text-[11.5px] text-ink-2">
+      <span className="inline-flex min-h-[28px] items-center gap-1.5 rounded-full border border-rule bg-sunk px-2.5 font-mono text-[12px] text-ink-2">
         <span>{subject?.code}</span>
         <span aria-hidden="true">›</span>
         <span>Module {modNo}</span>
@@ -188,17 +189,17 @@ export function AskSheet({ nodeId, draft, onClose }: { nodeId: ID; draft?: strin
               ))}
             </span>
             <span className="min-w-0 truncate text-[12.5px] leading-tight text-ink-2">
-              Goes to {route.map((r) => peopleById.get(r.id)?.name.split(' ')[0]).join(', ')}
-              <span className="block truncate text-[11.5px] text-ink-3">they kept answers on {subject?.code} M{modNo}</span>
+              Goes to {route.length} who kept {subject?.code} M{modNo} answers
+              
             </span>
           </span>
-          <button onClick={post} disabled={!ready} className="btn btn-primary h-10 px-6">
+          <button onClick={post} disabled={!ready} className={clsx('btn h-10 px-6', answered ? 'btn-secondary' : 'btn-primary')}>
             Post
           </button>
         </div>
       }
     >
-      <div className="px-5 pb-4 pt-5" onKeyDown={onKey}>
+      <div className="px-5 pb-8 pt-5" onKeyDown={onKey}>
         {/* Stack Overflow shape: a one-line title is the hero, then matches, then details, then tags */}
         <label htmlFor="ask-q" className="block text-[13px] font-semibold text-ink">
           Your question, in one line
@@ -215,7 +216,7 @@ export function AskSheet({ nodeId, draft, onClose }: { nodeId: ID; draft?: strin
             el.style.height = 'auto';
             el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
           }}
-          placeholder="e.g. Why does Dijkstra fail with negative edges?"
+          placeholder="e.g. Why does Dijkstra fail here?"
           className="mt-2 block min-h-14 w-full resize-none rounded-[18px] border border-rule bg-paper px-4 py-3.5 leading-snug text-[clamp(1.05rem,0.98rem+0.3vw,1.2rem)] font-medium text-ink transition-[border-color,box-shadow] placeholder:font-normal placeholder:text-[var(--ph)] focus:border-verdigris focus:shadow-[0_0_0_4px_var(--verdigris-soft)] focus:outline-none"
         />
         {/* like Stack Overflow's "similar questions": shown under the title, before you write more */}
@@ -227,7 +228,7 @@ export function AskSheet({ nodeId, draft, onClose }: { nodeId: ID; draft?: strin
               </p>
               <KeptCard k={shown[0].k} onOpen={() => openSheet({ kind: 'kept', id: shown[0].k.id })} />
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                <button onClick={onClose} className="btn btn-secondary h-8 px-3 text-[12.5px]">
+                <button onClick={onClose} className="btn btn-primary h-9 px-4">
                   That answers it
                 </button>
                 <span className="text-[12px] text-ink-2">or add details and post anyway</span>
@@ -270,7 +271,7 @@ export function AskSheet({ nodeId, draft, onClose }: { nodeId: ID; draft?: strin
 
         <p className="mt-5 text-[13px] font-semibold text-ink">Tags</p>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex h-7 items-center rounded-full bg-sunk px-2.5 font-mono text-[11.5px] text-ink-2">
+          <span className="inline-flex h-7 items-center rounded-full bg-sunk px-2.5 font-mono text-[12px] text-ink-2">
             {subject?.code} M{modNo}
           </span>
           {topics.map((t) => (
@@ -290,14 +291,14 @@ export function AskSheet({ nodeId, draft, onClose }: { nodeId: ID; draft?: strin
               onClick={() => setOnExam(!onExam)}
               aria-pressed={onExam}
               className={`h-7 rounded-full border px-2.5 text-[12px] font-medium transition-colors ${
-                onExam ? 'border-copper bg-copper-soft text-copper-ink' : 'border-dashed border-rule text-ink-2'
+                onExam ? 'border-ink-2 bg-sunk text-ink' : 'border-rule text-ink-2'
               }`}
             >
               Exam {format(new Date(exam.starts), 'EEE d MMM')}
             </button>
           )}
         </div>
-        <p className="mt-4 text-[12px] text-ink-3">Ctrl + Enter to post. The tutor tries first once it exists.</p>
+        <p className="mt-4 text-[12px] text-ink-3">Ctrl + Enter to post.</p>
       </div>
     </Sheet>
   );

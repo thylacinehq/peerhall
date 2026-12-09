@@ -142,7 +142,7 @@ export function SubjectPage() {
         </div>
       )}
 
-      <div className="mt-5 grid gap-3.5 lg:grid-cols-3 lg:items-start">
+      <div className="mt-5 grid gap-3.5 lg:grid-cols-3">
         <Tile
           className="lg:col-span-2"
           title="Readiness by module"
