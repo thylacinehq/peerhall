@@ -163,16 +163,15 @@ function FileCard({ f, tags, narrowed }: { f: Resource; tags: PageTag[]; narrowe
           {other && <span className="ml-auto rounded-full border border-rule px-2 py-0.5 text-[11px] text-ink-2">from {other}</span>}
         </span>
         <span className="mt-2 line-clamp-2 text-[14.5px] font-semibold leading-snug">{f.title}</span>
-        <span className="mt-1 line-clamp-2 text-[12.5px] text-ink-2 max-sm:hidden">{f.excerpt}</span>
         {tags.length > 0 && (
-          <span className="mt-3 flex flex-wrap gap-1.5 max-sm:hidden">
-            {tags.slice(0, narrowed ? 6 : 3).map((t) => (
+          <span className="mt-4 flex flex-wrap gap-1.5 max-sm:hidden">
+            {tags.slice(0, narrowed ? 6 : 2).map((t) => (
               <span key={`${t.from}-${t.topic}`} className="inline-flex h-6 items-center gap-1.5 rounded-full border border-rule bg-sheet px-2.5 text-[12px]">
                 <span className="font-mono text-ink-2">{pagesText(t)}</span>
                 <span className="max-w-[10rem] truncate">{t.topic ?? where(t)}</span>
               </span>
             ))}
-            {!narrowed && tags.length > 3 && <span className="self-center text-[12px] text-ink-2">+{tags.length - 3}</span>}
+            {!narrowed && tags.length > 2 && <span className="self-center text-[12px] text-ink-3">+{tags.length - 2} more</span>}
           </span>
         )}
       </Link>
@@ -194,7 +193,7 @@ function ArrivalsTile({ className }: { className?: string }) {
   }, [read, total, live]);
 
   return (
-    <Tile className={className} title="Just came in" action={<span className="text-[12px] text-ink-2">Read once, kept for good</span>}>
+    <Tile className={className} title="Just came in">
       <ul className="mt-2">
         {arrivals.map((a, i) => {
           const f = files.find((x) => x.id === a.fileId)!;
@@ -204,7 +203,7 @@ function ArrivalsTile({ className }: { className?: string }) {
           const full = peopleById.get(f.uploaderId)?.name ?? '';
           const by = /^(Prof|Dr)\.?\s/.test(full) ? full : full.split(' ')[0];
           return (
-            <li key={`${a.fileId}-${i}`} className={clsx(i > 1 && "max-sm:hidden", "grid items-center gap-3 border-b border-rule py-3 last:border-0 sm:grid-cols-[1fr_auto]")}>
+            <li key={`${a.fileId}-${i}`} className={clsx(i > 1 && "max-sm:hidden", i === 1 && "max-sm:border-0", "grid items-center gap-3 border-b border-rule py-3.5 last:border-0 sm:grid-cols-[1fr_auto]")}>
               <span className="min-w-0">
                 <span className="flex items-center gap-2">
                   <SourceTag kind={f.source.kind} />
@@ -212,13 +211,9 @@ function ArrivalsTile({ className }: { className?: string }) {
                     {f.title}
                   </Link>
                 </span>
-                <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] text-ink-2">
-                  <span className="shrink-0">Arrived as</span>
-                  <span className="truncate font-mono text-[12px] text-ink-2 line-through decoration-ink-3">{a.arrivedAs}</span>
-                </span>
-                <span className="mt-0.5 block text-[12.5px] text-ink-2">
-                  {by ? `Shared by ${by}` : 'Shared'} · {formatDistanceToNowStrict(new Date(a.at), { addSuffix: true })}
-                  {a.copies > 1 && ` · ${a.copies} copies forwarded, kept once`}
+                <span className="mt-1 block text-[13px] text-ink-3" title={`Arrived as ${a.arrivedAs}`}>
+                  {by || 'Shared'} · {formatDistanceToNowStrict(new Date(a.at), { addSuffix: true })}
+                  {a.copies > 1 && ` · ${a.copies} copies merged`}
                 </span>
                 {reading ? (
                   <span className="mt-2 flex items-center gap-2">
@@ -232,18 +227,9 @@ function ArrivalsTile({ className }: { className?: string }) {
                     </span>
                   </span>
                 ) : (
-                  <span className="anim-appear mt-2 flex flex-wrap gap-1.5">
-                    {tags.slice(0, 4).map((t) => (
-                      <span
-                        key={`${t.from}-${t.topic}`}
-                        className={clsx(
-                          'inline-flex h-6 max-w-full items-center gap-1.5 truncate whitespace-nowrap rounded-full border px-2.5 text-[12px]',
-                          t.conf < 0.7 ? 'border-dashed border-copper text-copper-ink' : 'border-rule bg-paper',
-                        )}
-                      >
-                        <span className="shrink-0 font-mono">{pagesText(t)}</span> <span className="truncate">{where(t)} · {t.topic}</span>
-                      </span>
-                    ))}
+                  <span className="anim-appear mt-1 block text-[13px] text-ink-2">
+                    {tags.length} topic{tags.length === 1 ? '' : 's'} on{' '}
+                    <span className="font-mono text-[12px] text-ink">{[...new Set(tags.map(where))].join(', ')}</span>
                   </span>
                 )}
               </span>
