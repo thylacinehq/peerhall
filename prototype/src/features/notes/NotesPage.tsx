@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { arrivals, files, inCircle, pageTags, type Circle, type PageTag } from '../../data/seed-notes';
 import { examPortion } from '../../data/seed-student';
+import { pastQuestions, timesAsked } from '../../data/seed-pyq';
 import { institutionsById, modulesOf, nodesById, peopleById, subjectOf, subjects, useApp } from '../../data/store';
 import type { Resource } from '../../data/types';
 import { PageHeader, Pill } from '../../ui/Bento';
@@ -66,13 +67,8 @@ export function NotesPage() {
 
 function Library() {
   const { circle, node, topic, set } = useNotesFilter();
-  const [q, setQ] = useState('');
-  const list = useMemo(() => {
-    const base = matching(circle, node, topic);
-    const needle = q.trim().toLowerCase();
-    if (!needle) return base;
-    return base.filter(({ f, tags }) => [f.title, f.excerpt, ...tags.map((t) => t.topic ?? '')].join(' ').toLowerCase().includes(needle));
-  }, [circle, node, topic, q]);
+  const navigate = useNavigate();
+  const list = useMemo(() => matching(circle, node, topic), [circle, node, topic]);
   const all = files.filter((f) => inCircle(f, circle));
   const pages = all.reduce((n, f) => n + (f.pages ?? 1), 0);
   const merged = arrivals.reduce((n, a) => n + a.copies - 1, 0);
@@ -89,10 +85,12 @@ function Library() {
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <label className="flex h-11 min-w-[16rem] flex-1 items-center gap-2.5 rounded-full border border-rule bg-sheet px-4 focus-within:border-verdigris">
           <Icon name="search" size={17} className="text-ink-2" />
+          {/* Typing hands off to Search, which looks inside every page, not just titles. */}
           <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search every page"
+            value=""
+            onChange={(e) => navigate(`/search?in=${circle}&q=${encodeURIComponent(e.target.value)}`)}
+            aria-label="Search every page"
+            placeholder="Search every page, or paste a question"
             className="h-full flex-1 bg-transparent text-[14px] outline-none placeholder:text-[var(--ph)]"
           />
         </label>
@@ -142,8 +140,55 @@ function Library() {
             </ul>
           )}
         </Tile>
+
+        {topic && node && <PastQuestionsTile nodeId={node} topic={topic} className="order-1 lg:col-span-3" />}
       </div>
     </div>
+  );
+}
+
+/** Past exam questions on the chosen topic, newest first; a question in a paper we hold opens on its page. */
+function PastQuestionsTile({ nodeId, topic, className }: { nodeId: string; topic: string; className?: string }) {
+  const list = pastQuestions.filter((q) => q.nodeId === nodeId && q.topic === topic).sort((a, b) => b.year - a.year);
+  return (
+    <Tile
+      className={className}
+      title={
+        <>
+          Past questions <span className="font-mono text-[12px] font-medium text-ink-3">{list.length}</span>
+        </>
+      }
+      action={<span className="text-[12px] text-ink-2">From papers shared across KTU</span>}
+    >
+      {list.length === 0 ? (
+        <p className="mt-2 text-[13.5px] text-ink-2">No paper we hold has asked about {topic} yet.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-rule">
+          {list.map((q) => {
+            const body = (
+              <>
+                <span className="block text-[12.5px] text-ink-2">
+                  {q.year} {q.exam === 'University' ? 'university exam' : 'series exam'} · {q.marks} marks · {institutionsById.get(q.institutionId)?.short}
+                  {q.paperId && <span className="text-verdigris-ink"> · open the paper, p {q.page}</span>}
+                </span>
+                <span className="mt-0.5 block text-[14px] leading-relaxed">{q.text}</span>
+              </>
+            );
+            return (
+              <li key={q.id}>
+                {q.paperId ? (
+                  <Link to={`/notes/${q.paperId}?page=${q.page}`} className="-mx-2 block rounded-[12px] px-2 py-3 hover:bg-paper">
+                    {body}
+                  </Link>
+                ) : (
+                  <div className="py-3">{body}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Tile>
   );
 }
 
@@ -335,6 +380,14 @@ function Viewer({ fileId }: { fileId: string }) {
   const openSheet = useApp((s) => s.openSheet);
   const [fixed, setFixed] = useState<Record<number, string>>({});
   const [fixing, setFixing] = useState<number | null>(null);
+  const markRead = useApp((s) => s.markRead);
+
+  // Remember the page per subject, so the subject page can offer to pick up here.
+  useEffect(() => {
+    const t = (pageTags[fileId] ?? []).find((x) => page >= x.from && page <= x.to);
+    const subj = subjectOf(t?.nodeId ?? f?.nodeId ?? '');
+    if (f && subj) markRead(subj.id, f.id, page);
+  }, [f, fileId, page, markRead]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -600,6 +653,11 @@ export function NotesSidebar() {
                           >
                             <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', n ? 'bg-ink-2' : 'border border-ink-3')} />
                             <span className="truncate">{tp}</span>
+                            {timesAsked(m.id, tp) > 1 && (
+                              <span title={`Came ${timesAsked(m.id, tp)} times in past papers`} className="shrink-0 font-mono text-[11px] text-ink-2">
+                                {timesAsked(m.id, tp)}×
+                              </span>
+                            )}
                             <Count n={n} />
                           </button>
                         );

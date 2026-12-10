@@ -2,15 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import clsx from 'clsx';
 import { examPortion, practiceCards } from '../../data/seed-student';
-import { daysUntil, notesOf, marginOf, markFor, modulesOf, nextExam, nodesById, peopleById, useApp, type Layer } from '../../data/store';
+import { daysUntil, notesOf, marginOf, markFor, modulesOf, nextExam, nodesById, peopleById, subjectOf, useApp, type Layer } from '../../data/store';
 import type { ID } from '../../data/types';
 import { HatchBars, PageHeader, Pill } from '../../ui/Bento';
+import { Icon } from '../../ui/Icon';
 import { Tile } from '../home/HomePage';
 import { Notch } from '../../ui/Notch';
 import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';
 import { LayerTabs, MarginBody, keptAt, marginCounts, type Scope } from '../margin/Margin';
 import { ScopeSwitch } from '../sheets/SheetHost';
 import { TEACHER } from './ClassroomPage';
+import { askedIn, timesAsked } from '../../data/seed-pyq';
+import { files, HOME_COLLEGE } from '../../data/seed-notes';
 
 const LG = '(min-width: 1024px)';
 const useWide = () => {
@@ -37,12 +40,32 @@ export function SubjectPage() {
   const progress = useApp((s) => s.progress);
   const openSheet = useApp((s) => s.openSheet);
   const localDoubts = useApp((s) => s.doubts);
+  const lastRead = useApp((s) => s.lastRead);
   const [scope, setScope] = useState<Scope>('class');
   const [layer, setLayer] = useState<Layer>('kept');
   const mods = subj ? modulesOf(subj.id) : [];
-  const [active, setActive] = useState<ID | undefined>(hash ? hash.slice(1) : mods[0]?.id);
+  // With no module in the link, the margin opens on the module that needs work, not on Module 1.
+  const needsWork = mods.find((m) => progress[m.id]?.state === 'shaky' && examPortion.series2.includes(m.id))?.id;
+  const [active, setActive] = useState<ID | undefined>(hash ? hash.slice(1) : needsWork ?? mods[0]?.id);
   const refs = useRef<Record<string, HTMLElement | null>>({});
-  const pinned = useRef(false);
+  // Held until the student scrolls, so the first scroll-spy pass does not snap it back to Module 1.
+  const pinned = useRef(!hash && !!needsWork);
+
+  useEffect(() => {
+    const root = document.getElementById('main');
+    if (!root || !pinned.current) return;
+    const release = () => {
+      pinned.current = false;
+    };
+    root.addEventListener('wheel', release, { once: true, passive: true });
+    root.addEventListener('touchmove', release, { once: true, passive: true });
+    root.addEventListener('keydown', release, { once: true });
+    return () => {
+      root.removeEventListener('wheel', release);
+      root.removeEventListener('touchmove', release);
+      root.removeEventListener('keydown', release);
+    };
+  }, [subjectId]);
 
   // Arriving with #daa-m3: scroll that module into view and make it the margin's module.
   useEffect(() => {
@@ -85,6 +108,13 @@ export function SubjectPage() {
   const activeNode = active ? nodesById.get(active) : undefined;
   const am = active ? marginOf(active) : undefined;
   const activeLocal = localDoubts.filter((d) => d.nodeId === active).length;
+  const resume = lastRead[subj.id];
+  const elsewhere = files.filter((f) => f.institutionId !== HOME_COLLEGE && f.scope === 'global' && subjectOf(f.nodeId)?.id === subj.id).length;
+  const resumeFile = resume ? files.find((x) => x.id === resume.fileId) : undefined;
+  const mostAsked = mods
+    .flatMap((m) => askedIn(m.id).map((a) => ({ ...a, mod: m })))
+    .sort((a, b) => b.n - a.n)
+    .slice(0, 3);
 
   const openMargin = (id: ID, l: Layer = 'kept') => {
     if (wide) {
@@ -124,11 +154,13 @@ export function SubjectPage() {
         }
       />
 
+      {(weakest || resumeFile) && (
+      <div className={clsx('mt-4 grid gap-3.5', weakest && resumeFile && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]')}>
       {weakest && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-tile border border-rule bg-sheet py-4 pl-4 pr-5 [box-shadow:inset_3px_0_0_var(--copper)]">
+        <div className="flex flex-wrap items-center gap-3 rounded-tile border border-rule bg-sheet py-4 pl-4 pr-5 [box-shadow:inset_3px_0_0_var(--copper)]">
           <span className="min-w-0 flex-1 text-[14px]">
             <b className="font-semibold">{weakest.code} {weakest.name}</b> is shaky
-            <span className="text-ink-2"> · in Series 2, {exam ? daysUntil(exam.starts) : ''} days away</span>
+            <span className="text-ink-2"> · in the Series 2 portion</span>
           </span>
           {weakCards > 0 ? (
             <Link to={`/practice/${weakest.id}`} className="btn btn-primary">
@@ -140,6 +172,21 @@ export function SubjectPage() {
             </button>
           )}
         </div>
+      )}
+      {resumeFile && resume && (
+        <Link
+          to={`/notes/${resumeFile.id}?page=${resume.page}`}
+          className="flex items-center gap-3 rounded-tile border border-rule bg-sheet py-4 pl-4 pr-5 transition-colors hover:border-ink-3"
+        >
+          <Icon name="file" size={18} className="shrink-0 text-ink-2" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12.5px] text-ink-2">Pick up where you left off · page {resume.page}</span>
+            <span className="block truncate text-[14px] font-semibold">{resumeFile.title}</span>
+          </span>
+          <Icon name="chevron" size={16} className="shrink-0 text-ink-2" />
+        </Link>
+      )}
+      </div>
       )}
 
       <div className="mt-5 grid gap-3.5 lg:grid-cols-3">
@@ -175,22 +222,39 @@ export function SubjectPage() {
             <span className="text-[44px] font-semibold leading-none tracking-[-0.03em]">{mark ? mark.got : '-'}</span>
             <span className="pb-1 text-[13px] text-ink-2">out of {mark?.max ?? 50}</span>
           </div>
-          <div className="mt-auto flex items-center gap-3 rounded-full border border-rule bg-paper px-3.5 py-2 [margin-top:1rem]">
-            <span className="shrink-0 text-[12px] text-ink-2">Notes</span>
-            <span className="flex-1 font-mono text-[12px] text-ink">
-              {notes.files.length} file{notes.files.length === 1 ? "" : "s"} · {notes.pages} pages
-            </span>
-            <span className="text-[12px] text-ink-2">{notes.covered.size}/{modulesOf(subj.id).length} modules</span>
-          </div>
-          {exam && (
-            <div className="mt-2.5 flex items-center gap-3 rounded-[16px] border border-rule bg-paper px-3.5 py-2.5">
-              <span className="text-[26px] font-semibold leading-none">{daysUntil(exam.starts)}</span>
-              <span className="text-[12.5px] leading-tight text-ink-2">
-                days to {exam.name}
-                <br />
-                Modules {portionMods.join(', ')} in the portion
+          {notes.files.length > 0 ? (
+            <Link to={`/notes?node=${subj.id}`} className="mt-4 flex items-center gap-3 rounded-full border border-rule bg-paper px-3.5 py-2 hover:border-ink-3">
+              <span className="shrink-0 text-[12px] text-ink-2">Notes</span>
+              <span className="flex-1 font-mono text-[12px] text-ink">
+                {notes.files.length} file{notes.files.length === 1 ? '' : 's'} · {notes.pages} pages
               </span>
+              <span className="text-[12px] text-ink-2">{notes.covered.size}/{mods.length} modules</span>
+            </Link>
+          ) : (
+            <Link to={`/notes?in=ktu&node=${subj.id}`} className="mt-4 block rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 hover:border-ink-3">
+              <span className="block text-[12.5px] text-ink">No notes from your class yet</span>
+              <span className="block text-[12px] text-verdigris-ink">
+                {elsewhere > 0 ? `${elsewhere} file${elsewhere === 1 ? '' : 's'} from other KTU colleges` : 'See what other KTU colleges shared'}
+              </span>
+            </Link>
+          )}
+          {mostAsked.length > 0 ? (
+            <div className="mt-2.5 rounded-[16px] border border-rule bg-paper px-3.5 py-2.5">
+              <p className="text-[12px] text-ink-2">Asked most in past papers</p>
+              <ul className="mt-1 space-y-0.5">
+                {mostAsked.map((a) => (
+                  <li key={a.mod.id + a.topic} className="flex items-center gap-2 text-[13px]">
+                    <span className="w-6 shrink-0 font-mono text-[11px] text-ink-2">{a.mod.code}</span>
+                    <span className="min-w-0 flex-1 truncate">{a.topic}</span>
+                    <span className="shrink-0 font-mono text-[12px] text-ink-2">{a.n}×</span>
+                  </li>
+                ))}
+              </ul>
             </div>
+          ) : (
+            exam && (
+              <p className="mt-2.5 text-[12.5px] text-ink-2">Modules {portionMods.join(', ')} are in the {exam.name} portion.</p>
+            )
           )}
         </Tile>
       </div>
@@ -230,7 +294,23 @@ export function SubjectPage() {
                     {mod.name}
                   </h2>
                   {mod.topics && (
-                    <p className="mt-2 text-[14.5px] leading-relaxed text-ink-2">{mod.topics.join(' · ')}</p>
+                    <ul className="mt-2.5 flex flex-wrap gap-1.5">
+                      {mod.topics.map((tp) => {
+                        const n = timesAsked(mod.id, tp);
+                        return (
+                          <li key={tp}>
+                            <Link
+                              to={`/notes?in=ktu&node=${mod.id}&topic=${encodeURIComponent(tp)}`}
+                              title={n ? `Came ${n} time${n === 1 ? '' : 's'} in past papers` : 'Open the pages on this'}
+                              className="inline-flex h-7 items-center gap-1.5 rounded-full border border-rule px-2.5 text-[12.5px] text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
+                            >
+                              {tp}
+                              {n > 0 && <span className="font-mono text-[11px] font-semibold text-ink">{n}×</span>}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   )}
                   <div className="mt-4 flex items-center gap-3">
                     <span className="h-2 flex-1 overflow-hidden rounded-full bg-sunk" role="img" aria-label={`${right}% right`}>
@@ -240,7 +320,9 @@ export function SubjectPage() {
                       />
                     </span>
                     <span className="shrink-0 font-mono text-[12px] text-ink-2">
-                      {right}% right · {pages}p notes · {c.kept} kept · {c.doubts} doubts
+                      {[`${right}% right`, pages && `${pages}p notes`, c.kept && `${c.kept} kept`, c.doubts && `${c.doubts} doubt${c.doubts === 1 ? '' : 's'}`]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </span>
                   </div>
 

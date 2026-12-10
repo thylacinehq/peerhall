@@ -1,0 +1,336 @@
+import MiniSearch, { type SearchResult } from 'minisearch';
+import pageText from './page-text.json';
+import { files, pageTags, HOME_COLLEGE, type Circle } from './seed-notes';
+import { pastQuestions } from './seed-pyq';
+import { channels, knowledge, messages, nodes, people } from './seed';
+import type { ID } from './types';
+
+/**
+ * L4 search. One record per PDF page (so a hit opens on that page), plus past exam questions,
+ * kept answers and class messages. Everything carries the smallest circle that can see it:
+ * your class, your college, or all of KTU. A wider circle always includes the narrower ones.
+ *
+ * Text is extracted from the PDFs at build time (scripts/extract-page-text.mjs). A production
+ * backend does the same on upload and swaps MiniSearch for Meilisearch or Typesense.
+ */
+
+export type Kind = 'page' | 'pyq' | 'kept' | 'message';
+
+export interface Doc {
+  id: string;
+  kind: Kind;
+  /** File id, past question id, kept answer id or message id. */
+  ref: ID;
+  page?: number;
+  title: string;
+  topic: string;
+  /** Subject and module, in words and codes, so "cn m2" and "computer networks" both find it. */
+  where: string;
+  text: string;
+  nodeId?: ID;
+  circle: Circle;
+}
+
+export const RANK: Record<Circle, number> = { class: 0, college: 1, ktu: 2 };
+const MY_COHORT = 'S5 CSE B';
+const MY_TEACHERS = new Set(['u-meera', 'u-joseph', 'u-anjali', 'u-harish', 'u-binu']);
+const personById = new Map(people.map((p) => [p.id, p]));
+const fromMyClass = (personId: ID) => personById.get(personId)?.cohort === MY_COHORT || MY_TEACHERS.has(personId);
+
+function circleOf(institutionId: ID, scope: string, authorId: ID): Circle | null {
+  if (institutionId !== HOME_COLLEGE) return scope === 'global' ? 'ktu' : null;
+  return fromMyClass(authorId) ? 'class' : 'college';
+}
+
+// ---------- Words ----------
+
+const STOP = new Set(
+  'a an the is are was were be been do does did why how what when where which who whom can could should would will of in on at to for from with by and or but if then so as it its this that these those i my me we our you your not no vs about into than give show find explain write each every one'.split(' '),
+);
+
+// Old Malayalam text writes chillu letters as consonant + virama + ZWJ; new text uses one code point.
+const CHILLU: [RegExp, string][] = [
+  [/ണ്‍/g, 'ൺ'],
+  [/ന്‍/g, 'ൻ'],
+  [/ര്‍/g, 'ർ'],
+  [/ല്‍/g, 'ൽ'],
+  [/ള്‍/g, 'ൾ'],
+];
+const normalise = (s: string) => CHILLU.reduce((t, [re, ch]) => t.replace(re, ch), s.normalize('NFC'));
+
+/** Splits on anything that is not a letter, a combining mark or a digit. Keeping \p{M} stops
+ * Malayalam (and every Indic script) from being cut apart at its vowel signs. */
+export const tokenize = (s: string) => normalise(s).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+const processTerm = (t: string) => {
+  const w = t.toLowerCase();
+  return STOP.has(w) ? null : w;
+};
+export const queryWords = (q: string) => tokenize(q).map(processTerm).filter((x): x is string => !!x);
+
+// ---------- Documents ----------
+
+const nodeName = new Map<string, { subj: string; subjCode: string; mod: string; modCode: string }>();
+for (const n of nodes) {
+  if (n.kind !== 'module') continue;
+  const s = nodes.find((x) => x.id === n.parentId)!;
+  nodeName.set(n.id, { subj: s.name, subjCode: s.code ?? '', mod: n.name, modCode: n.code ?? '' });
+}
+const whereOf = (nodeId?: ID) => {
+  if (!nodeId) return '';
+  const w = nodeName.get(nodeId);
+  if (w) return `${w.subjCode} ${w.modCode} ${w.subj} ${w.mod} module ${w.modCode.replace('M', '')}`;
+  const s = nodes.find((x) => x.id === nodeId);
+  return s ? `${s.code ?? ''} ${s.name}` : '';
+};
+
+const PAGES = (pageText as { pages: Record<string, string[]> }).pages;
+// "DAA M3 6 / 14 " is the generated page header: useful to a reader, noise to a search.
+const stripHeader = (t: string) => t.replace(/^[A-Z]{2,3} M\d+ \d+ \/ \d+ /, '').replace(/^\d+ \/ \d+ /, '');
+
+function buildDocs(): Doc[] {
+  const docs: Doc[] = [];
+  for (const f of files) {
+    const circle = circleOf(f.institutionId, f.scope, f.uploaderId);
+    if (!circle) continue;
+    const texts = PAGES[f.id] ?? [];
+    const tags = pageTags[f.id] ?? [];
+    texts.forEach((text, i) => {
+      const p = i + 1;
+      const tag = tags.find((t) => p >= t.from && p <= t.to);
+      let body = stripHeader(text);
+      // Pages open with their topic as a heading; the result already shows the topic.
+      if (tag?.topic && body.startsWith(tag.topic)) body = body.slice(tag.topic.length).trim();
+      docs.push({
+        id: `page:${f.id}:${p}`, kind: 'page', ref: f.id, page: p, title: f.title,
+        topic: tag?.topic ?? '', where: whereOf(tag?.nodeId ?? f.nodeId), text: body,
+        nodeId: tag?.nodeId ?? f.nodeId, circle,
+      });
+    });
+  }
+  for (const q of pastQuestions) {
+    docs.push({
+      id: `pyq:${q.id}`, kind: 'pyq', ref: q.id, title: `${q.year} ${q.exam} · ${q.marks} marks`, topic: q.topic,
+      where: whereOf(q.nodeId), text: q.text, nodeId: q.nodeId,
+      // Your own college's old series papers stay in the college; university papers are open to all.
+      circle: q.institutionId === HOME_COLLEGE ? 'college' : 'ktu',
+    });
+  }
+  for (const k of knowledge) {
+    const circle = circleOf(k.institutionId, k.scope, k.authorId);
+    if (!circle) continue;
+    docs.push({ id: `kept:${k.id}`, kind: 'kept', ref: k.id, title: k.title, topic: '', where: whereOf(k.nodeId), text: k.body, nodeId: k.nodeId, circle });
+  }
+  const chan = new Map(channels.map((c) => [c.id, c]));
+  for (const m of messages) {
+    const c = chan.get(m.channelId);
+    // Private channels and DMs never show up in search, not even to their members' wider circles.
+    if (!c || c.visibility === 'private') continue;
+    const circle: Circle = c.workspaceId === 'ws-commons' ? 'ktu' : c.kind === 'announcements' ? 'college' : 'class';
+    docs.push({ id: `msg:${m.id}`, kind: 'message', ref: m.id, title: `#${c.name}`, topic: '', where: whereOf(c.nodeId), text: m.body, nodeId: c.nodeId, circle });
+  }
+  return docs;
+}
+
+export const docs = buildDocs();
+const byId = new Map(docs.map((d) => [d.id, d]));
+
+const index = new MiniSearch<Doc>({
+  fields: ['title', 'topic', 'where', 'text'],
+  storeFields: ['id'],
+  tokenize,
+  processTerm,
+  searchOptions: {
+    boost: { topic: 3, title: 2, where: 1.5 },
+    prefix: (t) => t.length > 2,
+    fuzzy: (t) => (t.length > 4 ? 0.2 : false),
+  },
+});
+index.addAll(docs);
+
+// ---------- Queries ----------
+
+/** A pasted exam question rather than a few keywords. */
+export function looksLikeQuestion(q: string) {
+  const t = q.trim();
+  if (!t) return false;
+  return (
+    t.split(/\s+/).length >= 7 ||
+    /\?$/.test(t) ||
+    /^(q\s?\d+[.:)]?\s|what|why|how|explain|define|compare|derive|prove|find|solve|describe|differentiate|trace|state|distinguish|illustrate)\b/i.test(t)
+  );
+}
+
+export interface Hit {
+  doc: Doc;
+  score: number;
+  terms: string[];
+}
+
+/**
+ * Short forms students type, each mapped to the words the notes use. "mst" then finds pages that
+ * say "minimum spanning tree", and still finds pages that say "MST". Two-letter forms are only
+ * expanded here, never fuzzy-matched, so "dp" does not drift into "dpi".
+ */
+export const SHORT_FORMS: Record<string, string> = {
+  mst: 'minimum spanning tree',
+  dp: 'dynamic programming',
+  dv: 'distance vector',
+  dvr: 'distance vector routing',
+  ls: 'link state',
+  lsr: 'link state routing',
+  bf: 'bellman ford',
+  fw: 'floyd warshall',
+  mcm: 'matrix chain multiplication',
+  scc: 'strongly connected components',
+  dsu: 'disjoint sets',
+  sssp: 'shortest paths',
+  gbn: 'go back n',
+  sr: 'selective repeat',
+  cwnd: 'congestion window',
+  rwnd: 'receiver window',
+  svm: 'support vector machines',
+  nn: 'neural networks',
+  ann: 'neural networks',
+  bp: 'backpropagation',
+  pca: 'principal component',
+  mle: 'maximum likelihood',
+  fol: 'first order logic',
+  pl: 'propositional logic',
+  mdp: 'markov decision',
+  rl: 'reinforcement learning',
+  qp: 'question paper',
+  pyq: 'past question',
+};
+
+type Query = string | { combineWith: 'AND' | 'OR'; queries: Query[] };
+
+/** The query as MiniSearch query objects, with each short form widened to "itself OR its long form". */
+function expand(q: string, combineWith: 'AND' | 'OR'): Query {
+  const words = queryWords(q);
+  if (!words.some((w) => SHORT_FORMS[w])) return q;
+  return {
+    combineWith,
+    queries: words.map((w) =>
+      SHORT_FORMS[w] ? { combineWith: 'OR' as const, queries: [w, { combineWith: 'AND' as const, queries: queryWords(SHORT_FORMS[w]) }] } : w,
+    ),
+  };
+}
+
+function run(q: string): Hit[] {
+  const question = looksLikeQuestion(q);
+  const many = queryWords(q).length > 3;
+  const mode = question || many ? 'OR' : 'AND';
+  // Short queries must match every word; long ones (pasted questions) rank by how many match.
+  // The cast: MiniSearch accepts nested query objects, its exported type for them is narrower.
+  let res: SearchResult[] = index.search(expand(q, mode) as Parameters<typeof index.search>[0], { combineWith: mode });
+  if (!res.length && !question) res = index.search(expand(q, 'OR') as Parameters<typeof index.search>[0], { combineWith: 'OR' });
+  if (question || many) {
+    // OR on a long question matches half the library on "the" level words; keep the strong part.
+    const top = res[0]?.score ?? 0;
+    res = res.filter((r) => r.score >= top * 0.3);
+  }
+  return res.map((r) => ({ doc: byId.get(r.id as string)!, score: r.score, terms: r.terms }));
+}
+
+export interface Group {
+  key: string;
+  kind: Kind;
+  hits: Hit[];
+  score: number;
+}
+
+/** Page hits of one file sit together; everything else stands alone. */
+function group(hits: Hit[]): Group[] {
+  const m = new Map<string, Group>();
+  for (const h of hits) {
+    const key = h.doc.kind === 'page' ? `file:${h.doc.ref}` : h.doc.id;
+    const g = m.get(key) ?? { key, kind: h.doc.kind, hits: [], score: 0 };
+    g.hits.push(h);
+    g.score = Math.max(g.score, h.score);
+    m.set(key, g);
+  }
+  return [...m.values()].sort((a, b) => b.score - a.score);
+}
+
+export interface TopicGuess {
+  nodeId: ID;
+  topic: string;
+}
+
+/** For a pasted question: the syllabus topic most of the strong hits sit on. */
+function guessTopic(hits: Hit[]): TopicGuess | undefined {
+  const tally = new Map<string, number>();
+  for (const h of hits.slice(0, 25)) {
+    if (!h.doc.nodeId || !h.doc.topic) continue;
+    const k = `${h.doc.nodeId}|${h.doc.topic}`;
+    tally.set(k, (tally.get(k) ?? 0) + h.score);
+  }
+  const best = [...tally.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (!best) return undefined;
+  const [nodeId, topic] = best[0].split('|');
+  return { nodeId, topic };
+}
+
+export interface Results {
+  query: string;
+  question: boolean;
+  groups: Group[];
+  /** Results (files count once) visible from each circle. */
+  counts: Record<Circle, number>;
+  byKind: Record<Kind, number>;
+  topic?: TopicGuess;
+  /** A spelling fix when nothing matched. */
+  suggestion?: string;
+}
+
+const EMPTY_KINDS: Record<Kind, number> = { page: 0, pyq: 0, kept: 0, message: 0 };
+
+export function search(q: string, circle: Circle, kind?: Kind): Results {
+  const query = q.trim();
+  if (!query) return { query, question: false, groups: [], counts: { class: 0, college: 0, ktu: 0 }, byKind: { ...EMPTY_KINDS } };
+  const all = run(query);
+  const counts = { class: 0, college: 0, ktu: 0 } as Record<Circle, number>;
+  for (const c of ['class', 'college', 'ktu'] as Circle[]) counts[c] = group(all.filter((h) => RANK[h.doc.circle] <= RANK[c])).length;
+  const visible = all.filter((h) => RANK[h.doc.circle] <= RANK[circle]);
+  const groups = group(visible);
+  const byKind = { ...EMPTY_KINDS };
+  groups.forEach((g) => byKind[g.kind]++);
+  const question = looksLikeQuestion(query);
+  let suggestion: string | undefined;
+  if (!all.length) {
+    const s = index.autoSuggest(query, { fuzzy: 0.3, prefix: true, combineWith: 'OR' })[0];
+    if (s && s.suggestion.toLowerCase() !== query.toLowerCase()) suggestion = s.suggestion;
+  }
+  return {
+    query,
+    question,
+    groups: kind ? groups.filter((g) => g.kind === kind) : groups,
+    counts,
+    byKind,
+    topic: question ? guessTopic(visible.length ? visible : all) : undefined,
+    suggestion,
+  };
+}
+
+// ---------- Snippets ----------
+
+export interface Piece {
+  t: string;
+  hit: boolean;
+}
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** About `len` characters around the first matched word, with matches marked. */
+export function snippet(text: string, terms: string[], len = 190): Piece[] {
+  const words = [...new Set(terms)].filter((t) => t.length > 1).sort((a, b) => b.length - a.length);
+  if (!words.length) return [{ t: text.length > len ? `${text.slice(0, len).replace(/\s\S*$/, '')}…` : text, hit: false }];
+  const re = new RegExp(`(${words.map(esc).join('|')})`, 'giu');
+  const first = text.search(re);
+  let start = Math.max(0, first - 50);
+  if (start > 0) start = text.indexOf(' ', start) + 1;
+  let end = Math.min(text.length, start + len);
+  if (end < text.length) end = text.lastIndexOf(' ', end);
+  const cut = `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
+  return cut.split(re).filter(Boolean).map((t) => ({ t, hit: words.some((w) => w.toLowerCase() === t.toLowerCase()) }));
+}

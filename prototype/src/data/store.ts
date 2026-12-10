@@ -50,9 +50,18 @@ interface AppState {
 
   doubts: LocalDoubt[];
   postDoubt: (nodeId: ID, text: string, tried?: string) => void;
+
+  /** Searches the student ran, newest first. Demo memory only. */
+  recent: string[];
+  remember: (q: string) => void;
+
+  /** The last page read in each subject, so a subject page can offer "pick up where you left off". */
+  lastRead: Record<ID, { fileId: ID; page: number; at: string }>;
+  markRead: (subjectId: ID, fileId: ID, page: number) => void;
 }
 
 let n = 0;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const useApp = create<AppState>((set) => ({
   done: {},
@@ -96,6 +105,22 @@ export const useApp = create<AppState>((set) => ({
   doubts: [],
   postDoubt: (nodeId, text, tried) =>
     set((s) => ({ doubts: [...s.doubts, { id: `local-q${++n}`, nodeId, text, tried, at: new Date().toISOString() }] })),
+
+  recent: ['dijkstra negative edge', 'subnetting'],
+  remember: (q) =>
+    set((s) => {
+      const t = q.trim();
+      if (t.length < 3) return s;
+      return { recent: [t, ...s.recent.filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, 6) };
+    }),
+
+  // Seeded so the demo shows the resume row: Aditi was last on the Dijkstra counter-example.
+  lastRead: {
+    daa: { fileId: 'r-daa-greedy', page: 6, at: new Date(Date.now() - 20 * 60 * 60 * 1000).toISOString() },
+    cn: { fileId: 'r-cn-m3', page: 17, at: new Date(Date.now() - 2 * DAY_MS).toISOString() },
+  },
+  markRead: (subjectId, fileId, page) =>
+    set((s) => ({ lastRead: { ...s.lastRead, [subjectId]: { fileId, page, at: new Date().toISOString() } } })),
 }));
 
 // ---------- Lookups ----------

@@ -31,6 +31,12 @@ const pages = [
   { name: 'viewer-p1', path: '/notes/r-daa-greedy?page=1', wait: 'canvas[role=img]' },
   { name: 'viewer-slides', path: '/notes/r-cn-m3?page=40', wait: 'canvas[role=img]' },
   { name: 'viewer-board', path: '/notes/r-daa-dp-photos?page=8', wait: 'canvas[role=img]' },
+  { name: 'search-start', path: '/search' },
+  { name: 'search-words', path: '/search?q=dijkstra', full: true },
+  { name: 'search-widen', path: '/search?q=support%20vectors' },
+  { name: 'search-question', path: '/search?in=ktu&q=Explain%20TCP%20congestion%20control%20with%20slow%20start', full: true },
+  { name: 'search-none', path: '/search?in=ktu&q=dijsktraa%20xyzzy' },
+  { name: 'subject-ml', path: '/classroom/ml' },
   { name: 'viewer-check', path: '/notes/r-cn-m2-notes?page=11', wait: 'canvas[role=img]', text: 'Wrong topic?' },
 ];
 // ONLY=viewer shoots just the pages whose name starts with that.

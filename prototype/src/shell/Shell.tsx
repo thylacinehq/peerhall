@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import { modulesOf, nodesById, peopleById, subjectOf, subjects, useApp } from '../data/store';
 import { ME } from '../data/seed';
@@ -10,6 +10,7 @@ import { Tick } from '../ui/ModuleTicks';
 import { SOURCE, SourceTag } from '../ui/SourceTag';
 import { SheetHost } from '../features/sheets/SheetHost';
 import { NotesSidebar } from '../features/notes/NotesPage';
+import { SearchSidebar } from '../features/search/SearchSidebar';
 import { classNotices } from '../features/classroom/ClassroomPage';
 import { circle, presence } from '../data/seed-student';
 import { Dot } from '../features/home/HomePage';
@@ -25,6 +26,7 @@ import { ago } from '../ui/time';
 const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/today', label: 'Home', icon: 'home' },
   { to: '/notes', label: 'Notes', icon: 'library' },
+  { to: '/search', label: 'Search', icon: 'search' },
   { to: '/classroom', label: 'Classroom', icon: 'classroom' },
   { to: '/me', label: 'Notebook', icon: 'me' },
 ];
@@ -52,6 +54,7 @@ function Rail() {
   const college = pathname.startsWith('/classroom');
   const me = pathname.startsWith('/me');
   const notes = pathname.startsWith('/notes');
+  const find = pathname.startsWith('/search');
   return (
     <nav aria-label="Places" className="flex h-full w-[68px] shrink-0 flex-col items-center gap-1 bg-rail py-3">
       <NavLink to="/today" title="Home" aria-label="Home" className="group relative flex w-full justify-center py-1">
@@ -64,6 +67,12 @@ function Rail() {
         <EdgeBar on={notes} />
         <span className={tile(notes)}>
           <Icon name="library" size={20} />
+        </span>
+      </NavLink>
+      <NavLink to="/search" title="Search (press /)" aria-label="Search" className="group relative flex w-full justify-center py-1">
+        <EdgeBar on={find} />
+        <span className={tile(find)}>
+          <Icon name="search" size={20} />
         </span>
       </NavLink>
       <div className="my-1.5 h-px w-7 bg-rail-2" />
@@ -328,12 +337,39 @@ function MeSidebar() {
 export function Shell() {
   const { pathname } = useLocation();
   const sheet = useApp((s) => s.sheet);
+  const navigate = useNavigate();
+
+  // Fetch search in the background once the app is up, so "/" opens it with nothing to wait for.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      void import('../features/search/SearchPage');
+    }, 1200);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  // "/" or Ctrl+K searches from anywhere, unless the student is typing somewhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+      const slash = e.key === '/' && !typing && !e.ctrlKey && !e.metaKey;
+      const ctrlK = e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey);
+      if (slash || ctrlK) {
+        e.preventDefault();
+        if (!pathname.startsWith('/search')) navigate('/search');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [navigate, pathname]);
 
   return (
     <div className="flex h-full bg-paper">
       <div className="hidden h-full lg:flex">
         <Rail />
-        {pathname.startsWith('/today') ? <HomeSidebar /> : pathname.startsWith('/me') ? <MeSidebar /> : pathname.startsWith('/notes') ? <NotesSidebar /> : <Sidebar />}
+        {pathname.startsWith('/today') ? <HomeSidebar /> : pathname.startsWith('/me') ? <MeSidebar /> : pathname.startsWith('/notes') ? <NotesSidebar /> : pathname.startsWith('/search') ? <SearchSidebar /> : <Sidebar />}
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -344,7 +380,7 @@ export function Shell() {
         {/* Phone tabs */}
         <nav
           aria-label="Main"
-          className="grid shrink-0 grid-cols-4 border-t border-rule bg-sheet pb-[env(safe-area-inset-bottom)] lg:hidden"
+          className="grid shrink-0 grid-cols-5 border-t border-rule bg-sheet pb-[env(safe-area-inset-bottom)] lg:hidden"
         >
           {TABS.map((t) => {
             const active = pathname.startsWith(t.to);
@@ -353,11 +389,11 @@ export function Shell() {
                 key={t.to}
                 to={t.to}
                 className={clsx(
-                  'flex h-[58px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold',
+                  'flex h-[58px] min-w-0 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold',
                   active ? 'text-verdigris-ink' : 'text-ink-3',
                 )}
               >
-                <span className={clsx('grid h-7 w-14 place-items-center rounded-full transition-colors', active && 'bg-verdigris-soft')}>
+                <span className={clsx('grid h-7 w-12 place-items-center rounded-full transition-colors', active && 'bg-verdigris-soft')}>
                   <Icon name={t.icon} size={19} />
                 </span>
                 {t.label}

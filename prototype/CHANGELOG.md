@@ -5,6 +5,25 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.6.0 (2026-12-10)
+Phase 2, part L4: library and search. Built after a research pass (KTU note sites, search design guidance from NN/g and Baymard, search tools, how students hunt for papers).
+- **Search** is new, on every screen: a tab on phone, an icon on laptop, or press `/` (or Ctrl+K). It looks inside every page of every PDF, not just file names, plus past exam questions, kept answers and class messages.
+- A hit opens the PDF on that exact page. Pages from one file are grouped together, with the matching words in bold.
+- It starts in your class and says so. Each search shows how many results your college and all of KTU hold, and one tap widens. It never widens on its own.
+- Paste a whole exam question and it names the syllabus topic first ("CN M2 · TCP and congestion control, came 2 times in past papers"), then the pages and past questions on it.
+- Spelling slips still match ("dijsktra" finds Dijkstra), and common short forms work: MST, DP, DV, GBN, SVM, FOL and about 20 more find the pages that spell them out. When nothing matches anywhere, it offers a spelling fix or "Ask your class instead".
+- Private groups and direct messages never show up in search.
+- **Past questions** now sit on the syllabus: each one tagged with year, exam, marks and topic. Topics in the Notes tree and on subject pages show how many times they came (for example "Dijkstra 3×"). Picking a topic in Notes lists its past questions; one from a paper we hold opens on its page.
+- **Subject pages no longer look alike:**
+  - The Series 2 countdown shows once, in the header.
+  - "Pick up where you left off" opens the last page you read in that subject.
+  - "Asked most in past papers" lists that subject's top topics.
+  - The margin opens on your shakiest module, not Module 1.
+  - Topics are tappable chips.
+  - Zero counts are hidden.
+  - A subject with no class notes says so and points to other colleges' notes.
+- Behind the scenes: page text is pulled from the PDFs at build time (`npm run pagetext`), and `node scripts/check-search.mjs` runs sample searches. Past questions are written for the demo, not copied from real papers.
+
 ## 0.5.3 (2026-12-10)
 - The GitHub repo is now `thylacinehq/peerhall`, and the site moved to https://thylacinehq.github.io/peerhall/. Old /Scholia/ links no longer work.
 
