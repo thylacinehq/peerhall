@@ -1,6 +1,8 @@
-# Scholia
+# Peerhall
 
-Working name. Not cleared (no trademark, store, domain or handle check yet).
+Formerly the working name Scholia. Named Peerhall on 2026-12-10. The domains and npm name were free on that date; no trademark search yet.
+
+Live prototype: https://thylacinehq.github.io/peerhall/
 
 An AI-native academic communication OS: workspaces, channels and threads for students, mentors and educators, with a built-in AI academic coach, persistent searchable Q&A, and strict professional-conduct moderation. Students talk, AI listens, knowledge accumulates.
 

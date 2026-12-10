@@ -1,7 +1,7 @@
 /**
  * The pdf.js side of the viewer. Only ever loaded through `import('./pdf')`, so pdf.js and its
  * worker stay out of the Home bundle. The worker is a Vite `?url` asset, which means its URL already
- * carries the base path (`/Scholia/` on Pages).
+ * carries the base path (`/peerhall/` on Pages).
  */
 import { GlobalWorkerOptions, getDocument, RenderingCancelledException, type PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -11,7 +11,7 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 export type { PDFDocumentProxy };
 export { RenderingCancelledException };
 
-/** Where a seeded file's PDF is served from. Goes through BASE_URL so Pages' /Scholia/ works. */
+/** Where a seeded file's PDF is served from. Goes through BASE_URL so Pages' /peerhall/ works. */
 export const pdfUrl = (fileId: string) => `${import.meta.env.BASE_URL}samples/${encodeURIComponent(fileId)}.pdf`;
 
 type Bytes = (loaded: number, total: number) => void;

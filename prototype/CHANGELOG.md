@@ -3,7 +3,10 @@
 Every push to the live site bumps the version in `package.json` and adds an entry here.
 The version shows at the bottom of the Me page, so anyone giving feedback can say which one they saw.
 
-Live: https://thylacinehq.github.io/Scholia/
+Live: https://thylacinehq.github.io/peerhall/
+
+## 0.5.3 (2026-12-10)
+- The GitHub repo is now `thylacinehq/peerhall`, and the site moved to https://thylacinehq.github.io/peerhall/. Old /Scholia/ links no longer work.
 
 ## 0.5.2 (2026-12-10)
 New Home layout, modelled on a calm dashboard pattern the team shared:

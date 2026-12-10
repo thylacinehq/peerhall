@@ -1,4 +1,4 @@
-# Discord and Slack design reference for Scholia
+# Discord and Slack design reference for Peerhall
 
 Sources: official docs only, fetched 2026-10-28. Discord base: https://docs.discord.com/developers/ (old discord.com/developers/docs 301s there). Slack base: https://docs.slack.dev/. Anything not confirmed is marked UNKNOWN.
 
@@ -76,7 +76,7 @@ Sources: official docs only, fetched 2026-10-28. Discord base: https://docs.disc
 
 ## Mapping table
 
-| Scholia | Discord | Slack | Recommended Scholia design |
+| Peerhall | Discord | Slack | Recommended Peerhall design |
 |---|---|---|---|
 | Workspace | Guild | Workspace/team (Enterprise org above) | One tenant per college, with courses/clubs as child spaces. |
 | Class channel | Text/forum channel in category | Public or private channel | Typed channel (class, club, announcements, Q&A) with role-based default visibility. |
