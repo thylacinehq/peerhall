@@ -5,6 +5,15 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/Scholia/
 
+## 0.5.0 (2026-12-10)
+Phase 2 begins: the notes viewer shows the real PDF.
+- Pages are drawn from the original PDF with pdf.js, exactly as uploaded, never reformatted. Sharp on high-density screens, redrawn on resize.
+- Loading shows real progress (file, then page), and a clear error with "Try again" if a file fails.
+- The PDF reader loads only when you open a file, so Home stays fast.
+- Demo PDFs are generated samples (marked as such on every page), one per seeded file: slides, handwritten-style notes, board photos.
+- Between 1024 and 1279px wide, the side panel now sits under the page so the page is not squeezed.
+- Not yet: in-app zoom on phone (pinch-zoom works), selectable text.
+
 ## 0.4.1 (2026-12-10)
 - Fixed: due dates now count calendar days. Two things due on the same date used to show different countdowns ("in 2 days" and "in 3 days") depending on the time of day.
 - The version number now shows at the bottom of the Me page.
