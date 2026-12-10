@@ -11,6 +11,7 @@ import { Icon } from '../../ui/Icon';
 import { SourceTag } from '../../ui/SourceTag';
 import { Tick } from '../../ui/ModuleTicks';
 import { Segmented, Tile } from '../home/HomePage';
+import { PdfPage } from './PdfPage';
 
 /**
  * Notes: one place for every file the class gets. Each file is read on arrival and its pages are
@@ -360,7 +361,6 @@ function Viewer({ fileId }: { fileId: string }) {
 
   const here = tags.find((t) => page >= t.from && page <= t.to);
   const by = peopleById.get(f.uploaderId)?.name;
-  const subj = here ? subjectOf(here.nodeId) : subjectOf(f.nodeId);
 
   return (
     <div className="mx-auto max-w-[84rem] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
@@ -377,22 +377,23 @@ function Viewer({ fileId }: { fileId: string }) {
         </span>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_20rem]">
         <section className="flex min-w-0 flex-col rounded-tile border border-rule bg-sheet p-4 sm:p-5">
           <div className="flex items-center gap-2">
             <button onClick={() => go(page - 1)} disabled={page <= 1} aria-label="Previous page" className="grid h-9 w-9 place-items-center rounded-full border border-rule disabled:opacity-40">
               <Icon name="chevron" size={16} className="rotate-180" />
             </button>
-            <span className="font-mono text-[13px]">
+            <span className="shrink-0 whitespace-nowrap font-mono text-[13px]">
               {page} <span className="text-ink-2">/ {total}</span>
             </span>
             <button onClick={() => go(page + 1)} disabled={page >= total} aria-label="Next page" className="grid h-9 w-9 place-items-center rounded-full border border-rule disabled:opacity-40">
               <Icon name="chevron" size={16} />
             </button>
             {here && (
-              <span className="ml-2 inline-flex h-7 items-center gap-1.5 truncate rounded-full border border-rule bg-paper px-3 text-[12px]">
+              <span className="ml-2 inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full border border-rule bg-paper px-3 text-[12px]">
                 <Tick state={progress[here.nodeId]?.state ?? 'untouched'} size="sm" />
-                <span className="font-mono">{where(here)}</span> · {fixed[here.from] ?? here.topic}
+                <span className="shrink-0 whitespace-nowrap font-mono">{where(here)}</span>
+                <span className="min-w-0 truncate">· {fixed[here.from] ?? here.topic}</span>
               </span>
             )}
           </div>
@@ -417,7 +418,7 @@ function Viewer({ fileId }: { fileId: string }) {
             })}
           </div>
 
-          <PaperPage f={f} page={page} total={total} tag={here} subjectCode={subj?.code} />
+          <PdfPage f={f} page={page} />
         </section>
 
         <aside className="flex flex-col gap-4">
@@ -508,44 +509,6 @@ function Viewer({ fileId }: { fileId: string }) {
           )}
         </aside>
       </div>
-    </div>
-  );
-}
-
-/** A stand-in for the rendered PDF page: paper on the dark desk, with the text the reader pulled out. */
-function PaperPage({ f, page, total, tag, subjectCode }: { f: Resource; page: number; total: number; tag?: PageTag; subjectCode?: string }) {
-  const hand = f.kind === 'notes' && f.source.kind !== 'classroom';
-  const lines = f.excerpt.split(/(?<=\.)\s+/);
-  return (
-    <div className="mt-4 flex justify-center rounded-[18px] bg-paper p-3 sm:p-6">
-      <article
-        key={page}
-        className={clsx(
-          'anim-appear aspect-[1/1.32] w-full max-w-[40rem] rounded-[6px] p-[7%] text-[oklch(0.22_0.01_70)] shadow-[0_12px_40px_oklch(0_0_0/0.5)]',
-          hand ? 'bg-[oklch(0.95_0.02_95)]' : 'bg-[oklch(0.97_0.004_80)]',
-        )}
-        style={hand ? { backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0 27px, oklch(0.8 0.04 240 / 0.5) 27px 28px)' } : undefined}
-      >
-        <p className="flex justify-between font-mono text-[11px] text-[oklch(0.45_0.01_70)]">
-          <span>
-            {subjectCode} {tag ? nodesById.get(tag.nodeId)?.code : ''}
-          </span>
-          <span>
-            {page} / {total}
-          </span>
-        </p>
-        <h2 className={clsx('mt-5 text-[clamp(1.05rem,0.9rem+0.8vw,1.5rem)] font-semibold leading-tight', hand && 'font-read italic')}>{tag?.topic ?? f.title}</h2>
-        <div className={clsx('mt-4 space-y-3 text-[clamp(0.8rem,0.72rem+0.35vw,0.95rem)] leading-[1.75]', hand && 'font-read italic')}>
-          {lines.map((l, i) => (
-            <p key={i}>{l}</p>
-          ))}
-          <div className="space-y-2 pt-2" aria-hidden="true">
-            {[92, 80, 86, 64, 88, 72, 54].map((w, i) => (
-              <span key={i} className="block h-[7px] rounded-full bg-[oklch(0.86_0.006_70)]" style={{ width: `${w}%` }} />
-            ))}
-          </div>
-        </div>
-      </article>
     </div>
   );
 }
