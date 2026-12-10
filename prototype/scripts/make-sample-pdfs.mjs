@@ -253,7 +253,7 @@ function drawDiagram(page, d, x, yTop, w, st, F) {
 async function makePdf(f) {
   const doc = await PDFDocument.create();
   doc.setTitle(f.title);
-  doc.setProducer('Scholia prototype sample generator');
+  doc.setProducer('Peerhall prototype sample generator');
   doc.setSubject('Generated demo file. Not real course material.');
   const F = {
     sans: await doc.embedFont(StandardFonts.Helvetica),
@@ -335,7 +335,7 @@ async function makePdf(f) {
     }
 
     // Every page says what it is, so a screenshot can never pass for real course material.
-    page.drawText('Scholia demo sample. Generated text, not real course material.', { x: m, y: st.slide ? 12 : 22, size: 7, font: F.sans, color: st.muted });
+    page.drawText('Peerhall demo sample. Generated text, not real course material.', { x: m, y: st.slide ? 12 : 22, size: 7, font: F.sans, color: st.muted });
   }
   return doc.save({ useObjectStreams: true });
 }

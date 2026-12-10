@@ -95,7 +95,7 @@ export interface Arrival {
   /** Same file forwarded again by others: kept once. */
   copies: number;
   state: 'reading' | 'placed' | 'check';
-  /** The name it arrived with. Real arrivals are rarely named; Scholia names them from the content. */
+  /** The name it arrived with. Real arrivals are rarely named; Peerhall names them from the content. */
   arrivedAs: string;
   /** Pages read so far, while reading. */
   read?: number;

@@ -13,7 +13,7 @@ import { SourceTag } from '../../ui/SourceTag';
 import { Icon } from '../../ui/Icon';
 import { ago } from '../../ui/time';
 
-/** Who teaches what (demo). Subjects without a teacher on Scholia yet show none. */
+/** Who teaches what (demo). Subjects without a teacher on Peerhall yet show none. */
 export const TEACHER: Record<string, string> = { cn: 'u-meera', daa: 'u-joseph', ml: 'u-anjali', ai: 'u-harish', mc: 'u-binu' };
 
 /** Notices for the class: anything brought in from outside, plus posts by faculty and the rep. */
@@ -153,7 +153,7 @@ function Subjects() {
                     {subj.name}
                   </span>
                   <span className="mt-1 block text-[12.5px] text-ink-2">
-                    {teacher ? teacher.name : 'Teacher not on Scholia yet'}
+                    {teacher ? teacher.name : 'Teacher not on Peerhall yet'}
                     <span className="text-ink-3">
                       {' '}
                       · {m.kept.length} kept · {m.doubts.length} open doubt{m.doubts.length === 1 ? '' : 's'}

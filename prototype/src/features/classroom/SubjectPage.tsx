@@ -114,7 +114,7 @@ export function SubjectPage() {
         sub={
           <>
             <Link to="/classroom" className="hover:text-ink">PCE / S5 CSE B</Link> / {subj.code} ·{' '}
-            {teacher ? teacher.name : 'Teacher not on Scholia yet'}
+            {teacher ? teacher.name : 'Teacher not on Peerhall yet'}
           </>
         }
         pill={

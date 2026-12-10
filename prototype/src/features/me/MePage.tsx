@@ -156,7 +156,7 @@ export function MePage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'scholia-my-data.json';
+    a.download = 'peerhall-my-data.json';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -317,7 +317,7 @@ export function MePage() {
           </div>
         </Tile>
       </div>
-      <p className="mt-8 text-center font-mono text-[11px] text-ink-3">Scholia prototype v{__APP_VERSION__}</p>
+      <p className="mt-8 text-center font-mono text-[11px] text-ink-3">Peerhall prototype v{__APP_VERSION__}</p>
     </div>
   );
 }

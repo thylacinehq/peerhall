@@ -112,7 +112,7 @@ function KeptSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
 
   const share = async () => {
-    const text = `${k.title}\n\n${k.body}\n\n${subject?.code} ${mod ? `Module ${mod.code?.replace('M', '')}` : ''} · ${who?.name}, ${inst?.short} · ${k.licence}\nRead it on Scholia (no login): scholia.app/k/${k.id}`;
+    const text = `${k.title}\n\n${k.body}\n\n${subject?.code} ${mod ? `Module ${mod.code?.replace('M', '')}` : ''} · ${who?.name}, ${inst?.short} · ${k.licence}\nRead it on Peerhall (no login): peerhall.app/k/${k.id}`;
     try {
       await navigator.clipboard.writeText(text);
     } catch {

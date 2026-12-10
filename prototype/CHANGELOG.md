@@ -5,6 +5,10 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/Scholia/
 
+## 0.5.1 (2026-12-10)
+- New name: **Peerhall**. The team picked it: your peers' notes and answers, in one shared hall, kept for the next batch.
+- The app, page title, demo PDFs and share links now say Peerhall. The web address stays /Scholia/ until the GitHub repo is renamed.
+
 ## 0.5.0 (2026-12-10)
 Phase 2 begins: the notes viewer shows the real PDF.
 - Pages are drawn from the original PDF with pdf.js, exactly as uploaded, never reformatted. Sharp on high-density screens, redrawn on resize.

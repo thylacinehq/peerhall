@@ -1,6 +1,6 @@
 # DESIGN.md: web prototype
 
-Scholia's look is a **dark bento dashboard in a Discord frame**. The visual reference is a Dribbble dashboard shot: big rounded tiles on near-black, white pill segmented controls, hatched bars and days, a calendar grid, an AI-help card and a donut. The frame comes from Discord: an icon rail, a sidebar that changes with the rail item, and the page.
+Peerhall's look is a **dark bento dashboard in a Discord frame**. The visual reference is a Dribbble dashboard shot: big rounded tiles on near-black, white pill segmented controls, hatched bars and days, a calendar grid, an AI-help card and a donut. The frame comes from Discord: an icon rail, a sidebar that changes with the rail item, and the page.
 
 The one idea carried over from the earlier light "Marginalia" design is **talk is temporary, knowledge stays**. Anything kept (an accepted answer, a teacher-checked note) is set in a reading serif with a copper margin rule. Everything else is sans. A student should see at a glance which text they can trust later.
 
@@ -85,7 +85,7 @@ Things that appear fade in and rise 6px over 180ms (`--ease-out`). Reading progr
 
 ## Copy
 
-Plain and short. Every imported item names where it came from ("Shared by Arjun · WhatsApp"). Files show the name Scholia read from the content; the raw arrival name ("Presentation1++++.pdf") is kept, struck through, so the student trusts the rename. The guide says why it thinks something ("Series 1: you lost 9 of the 12 marks on proofs"). The AI never claims more than its sources hold.
+Plain and short. Every imported item names where it came from ("Shared by Arjun · WhatsApp"). Files show the name Peerhall read from the content; the raw arrival name ("Presentation1++++.pdf") is kept, struck through, so the student trusts the rename. The guide says why it thinks something ("Series 1: you lost 9 of the 12 marks on proofs"). The AI never claims more than its sources hold.
 
 ## Not allowed
 
