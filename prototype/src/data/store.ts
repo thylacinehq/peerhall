@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { differenceInCalendarDays } from 'date-fns';
 import * as seed from './seed';
 import * as student from './seed-student';
 import * as notesSeed from './seed-notes';
@@ -139,7 +140,8 @@ export function marginOf(nodeId: ID) {
 
 // ---------- Time ----------
 export const DAY = 24 * 60 * 60 * 1000;
-export const daysUntil = (iso: string) => Math.ceil((new Date(iso).getTime() - Date.now()) / DAY);
+// Calendar days, not elapsed time: two things due on the same date always read the same.
+export const daysUntil = (iso: string) => differenceInCalendarDays(new Date(iso), new Date());
 
 export const nextExam = () =>
   [...student.exams].filter((e) => daysUntil(e.starts) >= 0).sort((a, b) => a.starts.localeCompare(b.starts))[0];

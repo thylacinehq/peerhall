@@ -1,0 +1,30 @@
+# Changelog
+
+Every push to the live site bumps the version in `package.json` and adds an entry here.
+The version shows at the bottom of the Me page, so anyone giving feedback can say which one they saw.
+
+Live: https://thylacinehq.github.io/Scholia/
+
+## 0.4.1 (2026-12-10)
+- Fixed: due dates now count calendar days. Two things due on the same date used to show different countdowns ("in 2 days" and "in 3 days") depending on the time of day.
+- The version number now shows at the bottom of the Me page.
+
+## 0.4.0 (2026-12-10), `ad36bde`
+Team feedback: pages felt crowded, and could be more organized.
+- Home goes from 7 tiles to 4: your guide, how ready you are, coming up (due list beside the calendar), your circle.
+- Each fact shows once. The exam countdown lives in the header only; repeated due and shaky counts are gone.
+- Boxes inside tiles became divider lines. Series 1 marks are one line on Home; the full breakdown stays on Me.
+- Notes: new files show one detail line and a module summary instead of four page tags. File cards drop the preview text and show two topics, then "+N more".
+
+## 0.3.0 (2026-12-09), `4d86f31`
+- Design rounds 10 to 12. Each colour means one thing: copper is shaky only, teal is solid and primary actions only.
+- Practice no longer shows the kept answer before you answer the card.
+- Kept answers now clamp to three lines (a CSS conflict had disabled it everywhere).
+- `DESIGN.md` rewritten for the dark bento system.
+- First version published on GitHub Pages.
+
+## 0.2.0 (2026-12-09), `4d001b4`
+- Re-seeded on the KTU 2024 S5 syllabus: DAA, CN, ML, AI and MC with their real module splits.
+
+## 0.1.0 (2026-12-05), `8cff240`
+- First web prototype: Home, Classroom and Subject pages, Notes with search and a viewer, Ask, Practice, Me.

@@ -317,6 +317,7 @@ export function MePage() {
           </div>
         </Tile>
       </div>
+      <p className="mt-8 text-center font-mono text-[11px] text-ink-3">Scholia prototype v{__APP_VERSION__}</p>
     </div>
   );
 }
