@@ -27,8 +27,14 @@ const pages = [
   { name: 'me', path: '/me', full: true },
   { name: 'notes', path: '/notes', full: true },
   { name: 'notes-topic', path: '/notes?node=daa-m3&topic=Dijkstra', laptopOnly: true },
-  { name: 'viewer', path: '/notes/r-daa-greedy?page=5' },
+  { name: 'viewer', path: '/notes/r-daa-greedy?page=5', wait: 'canvas[role=img]' },
+  { name: 'viewer-p1', path: '/notes/r-daa-greedy?page=1', wait: 'canvas[role=img]' },
+  { name: 'viewer-slides', path: '/notes/r-cn-m3?page=40', wait: 'canvas[role=img]' },
+  { name: 'viewer-board', path: '/notes/r-daa-dp-photos?page=8', wait: 'canvas[role=img]' },
+  { name: 'viewer-check', path: '/notes/r-cn-m2-notes?page=11', wait: 'canvas[role=img]', text: 'Wrong topic?' },
 ];
+// ONLY=viewer shoots just the pages whose name starts with that.
+const only = process.env.ONLY;
 
 mkdirSync('shots', { recursive: true });
 const browser = await chromium.launch({ executablePath: exe });
@@ -42,9 +48,11 @@ for (const v of views) {
     errors.length = 0;
     if (p.phoneOnly && v.name !== 'phone') continue;
     if (p.laptopOnly && v.name !== 'laptop') continue;
+    if (only && !p.name.startsWith(only)) continue;
     await page.goto('about:blank');
     await page.goto(BASE + p.path, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
+    if (p.wait) await page.locator(p.wait).first().waitFor({ timeout: 15000 });
     await page.waitForTimeout(150);
     if (p.click) await page.locator(p.click).first().click();
     if (p.text) await page.getByRole('button', { name: p.text, exact: true }).first().click();

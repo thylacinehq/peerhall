@@ -197,6 +197,20 @@ body {
 .anim-slide {
   animation: slide-in 220ms var(--ease-out) both;
 }
+/* The next cell of a progress strip while a step has no byte count yet. Left out of the
+   reduced-motion list on purpose: waiting must still look alive. */
+@keyframes cell-wait {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.anim-cell-wait {
+  animation: cell-wait 900ms ease-in-out infinite;
+}
 
 /* The Stamp lands: 1.15 -> 1, no overshoot, 120ms. */
 @keyframes stamp-land {
