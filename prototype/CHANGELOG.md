@@ -5,6 +5,18 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/Scholia/
 
+## 0.5.2 (2026-12-10)
+New Home layout, modelled on a calm dashboard pattern the team shared:
+- Four numbers up top: days to Series 2, how ready you are, things due this week, time studied.
+- How ready you are: one tall bar per module, shown against a striped 100% track. The module you pick turns solid.
+- Today's goal: a half-circle showing minutes practised against today's target.
+- Coming up: each due item has a ring that closes as the date gets near, and a tick to mark it done.
+- Your guide: one suggestion with one button. "Ask your class instead" sits underneath.
+- Focus module: right, tried and kept for the module to work on, with Practise and Read notes.
+- Your circle: who is studying now, and the questions sent to you.
+- On phone the guide comes first.
+- Behind the scenes: the light theme's colours were tuned so it is ready for a later light-mode switch. Dark stays the default.
+
 ## 0.5.1 (2026-12-10)
 - New name: **Peerhall**. The team picked it: your peers' notes and answers, in one shared hall, kept for the next batch.
 - The app, page title, demo PDFs and share links now say Peerhall. The web address stays /Scholia/ until the GitHub repo is renamed.

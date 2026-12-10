@@ -1,17 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
-import {
-  addDays,
-  addMonths,
-  differenceInCalendarDays,
-  endOfMonth,
-  format,
-  isSameDay,
-  startOfMonth,
-} from 'date-fns';
-import { deadlines } from '../../data/seed';
-import { askedYou, circle, examPortion, marks, presence } from '../../data/seed-student';
+import { format } from 'date-fns';
+import { deadlines, knowledge } from '../../data/seed';
+import { askedYou, circle, examPortion, presence } from '../../data/seed-student';
 import {
   daysUntil,
   messagesById,
@@ -29,37 +21,38 @@ import { SourceTag } from '../../ui/SourceTag';
 import { STATE_LABEL } from '../../ui/ModuleTicks';
 
 /**
- * Home answers four questions, each fact once:
- *  Now          the guide: what to do next, and a place to ask
- *  How am I     readiness per module, with Series 1 marks as one line
- *  When         what is due beside the month it falls in
- *  Who          who is studying now, and doubts routed to you
- * Marks and practice history live on Me; the countdown lives in the header.
+ * Home, laid out as a calm dashboard:
+ *  header      greeting, then four numbers (exam, ready, due, studied)
+ *  row 1       readiness per module (wide), today's goal (gauge)
+ *  row 2       coming up, the guide's one suggestion, the module to focus on
+ *  row 3       your circle: who is studying, doubts sent to you
+ * Each fact appears once.
  */
+
+// Minutes practised each day this week (demo), last entry is today.
+const WEEK_MINS = [20, 0, 35, 15, 0, 25, 10];
+
 export function HomePage() {
-  const exam = nextExam();
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto w-full max-w-[1220px] px-4 pb-14 pt-6 lg:px-8 lg:pt-8">
+      <header className="grid items-end gap-5 xl:grid-cols-[1fr_auto]">
         <div>
-          <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{hello}, Aditi</h1>
-          <p className="mt-0.5 text-[13px] text-ink-3">{format(new Date(), 'EEEE d MMMM')} · PCE · S5 CSE B</p>
+          <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.025em] lg:text-[36px]">{hello}, Aditi</h1>
+          <p className="mt-1 text-[14px] text-ink-2">{format(new Date(), 'EEEE d MMMM')} · S5 CSE B, Periyar College</p>
         </div>
-        {exam && (
-          <span className="inline-flex h-9 items-center gap-2 rounded-full border border-rule bg-sheet px-3.5 text-[13px]">
-            <span className="h-2 w-2 rounded-full bg-ink-2" />
-            {exam.name} in {daysUntil(exam.starts)} days
-          </span>
-        )}
+        <StatRow />
       </header>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
-        <GuideTile />
-        <ReadinessTile className="lg:col-span-2" />
-        <ComingUpTile className="lg:col-span-2" />
-        <CircleTile />
+        {/* phone order: what to do first, then how you stand, then the rest */}
+        <ReadinessTile className="order-2 lg:order-none lg:col-span-2" />
+        <GoalTile className="order-5 lg:order-none" />
+        <ComingUpTile className="order-3 lg:order-none" />
+        <GuideTile className="order-1 lg:order-none" />
+        <FocusTile className="order-4 lg:order-none" />
+        <CircleTile className="order-6 lg:order-none lg:col-span-3" />
       </div>
     </div>
   );
@@ -67,7 +60,7 @@ export function HomePage() {
 
 export function Tile({ id, title, action, className, children }: { id?: string; title: ReactNode; action?: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <section id={id} className={clsx('flex min-w-0 scroll-mt-5 flex-col rounded-tile border border-rule bg-sheet p-5', className)}>
+    <section id={id} className={clsx('flex min-w-0 scroll-mt-5 flex-col rounded-tile border border-rule bg-sheet p-5 lg:p-6', className)}>
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="flex items-center gap-2 whitespace-nowrap text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>
         {action}
@@ -97,95 +90,51 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
   );
 }
 
-/** A quiet section label inside a tile: replaces a box-in-a-box. */
-function SubHead({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <h3 className="text-[13px] font-semibold text-ink-2">{children}</h3>
-      {action}
-    </div>
-  );
-}
-
-// ---------- Now: the guide ----------
-
-function GuideTile({ className }: { className?: string }) {
-  const navigate = useNavigate();
-  const progress = useApp((s) => s.progress);
-  const notes = useApp((s) => s.notes);
-  const notToday = useApp((s) => s.notToday);
-  const tone = useApp((s) => s.tone);
-  const pressNotToday = useApp((s) => s.pressNotToday);
-  const openSheet = useApp((s) => s.openSheet);
-  const note = pencilNote({ progress, notes, notToday, tone });
-  const [q, setQ] = useState('');
-  const askNode = note.nodeId ?? 'daa-m3';
-  // The countdown is already in the header; the guide starts at the module.
-  const lead = note.state === 'nudge' || note.state === 'concern' ? '' : note.before;
-
-  return (
-    <Tile
-      className={className}
-      title={
-        <>
-          <Spark /> Your guide
-        </>
-      }
-    >
-      <p className="mt-2 font-read text-[18px] italic leading-[1.5] text-ink">
-        {lead}
-        <span className="text-copper-ink underline decoration-copper decoration-1 underline-offset-4">{note.mark.trim()}</span>
-        {note.after}
-      </p>
-      {note.nodeId && (
-        <div className="mb-6 mt-4 flex gap-2">
-          <button onClick={() => navigate(`/practice/${note.nodeId}`)} className="btn btn-primary">
-            Start, {note.minutes ?? 15} min
-          </button>
-          <button onClick={pressNotToday} className="btn btn-secondary">
-            Not today
-          </button>
-        </div>
-      )}
-      <form
-        className="mt-auto flex items-center gap-2 rounded-full border border-rule bg-paper pl-4 pr-1.5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          openSheet({ kind: 'ask', nodeId: askNode, draft: q.trim() || undefined });
-          setQ('');
-        }}
-      >
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Ask your class something..."
-          aria-label="Ask a question"
-          className="h-10 min-w-0 flex-1 bg-transparent text-[13.5px] text-ink placeholder:text-[var(--ph)] focus:outline-none"
-        />
-        <button aria-label="Ask" className="grid h-8 w-8 place-items-center rounded-full text-ink-2 hover:bg-sunk hover:text-ink">
-          <Icon name="send" size={16} />
-        </button>
-      </form>
-    </Tile>
-  );
-}
-
-function Spark() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" className="text-verdigris">
-      <path d="M12 2l2.2 6.3L20.5 10.5l-6.3 2.2L12 19l-2.2-6.3L3.5 10.5l6.3-2.2z" fill="currentColor" />
-      <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" fill="currentColor" opacity=".6" />
-    </svg>
-  );
-}
-
-// ---------- How am I doing: readiness, marks as one line ----------
-
 function mastery(id: ID, progress: Record<ID, { right: number; wrong: number; state: ModuleState }>) {
   const p = progress[id];
   if (!p || p.right + p.wrong === 0) return 0;
   return Math.round((p.right / (p.right + p.wrong)) * 100);
 }
+
+// ---------- Header numbers ----------
+
+function StatRow() {
+  const progress = useApp((s) => s.progress);
+  const done = useApp((s) => s.done);
+  const exam = nextExam();
+  const ready = Math.round(examPortion.series2.reduce((a, m) => a + mastery(m, progress), 0) / examPortion.series2.length);
+  const due = deadlines.filter((d) => d.id !== 'd4' && !done[d.id] && daysUntil(d.due) >= 0 && daysUntil(d.due) <= 7).length;
+  const mins = WEEK_MINS.reduce((a, b) => a + b, 0);
+  const stats = [
+    { label: exam?.name ?? 'Next exam', value: exam ? `${daysUntil(exam.starts)} days` : '-', sub: exam ? `from ${format(new Date(exam.starts), 'EEE d MMM')}` : '', icon: 'classroom' as const, tone: 'copper' },
+    { label: 'Ready', value: `${ready}%`, sub: 'Series 2 portion', icon: 'check' as const, tone: 'verdigris' },
+    { label: 'Due this week', value: String(due), sub: due === 1 ? 'thing to hand in' : 'things to hand in', icon: 'file' as const, tone: 'ink' },
+    { label: 'Studied', value: `${Math.floor(mins / 60)}h ${mins % 60}m`, sub: 'this week', icon: 'practice' as const, tone: 'ink' },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {stats.map((s) => (
+        <div key={s.label} className="min-w-[9.5rem] rounded-[18px] border border-rule bg-sheet px-4 py-3">
+          <p className="flex items-center justify-between gap-2 text-[13px] text-ink-2">
+            {s.label}
+            <span
+              className={clsx(
+                'grid h-7 w-7 place-items-center rounded-full',
+                s.tone === 'copper' ? 'bg-copper-soft text-copper-ink' : s.tone === 'verdigris' ? 'bg-verdigris-soft text-verdigris-ink' : 'bg-sunk text-ink-2',
+              )}
+            >
+              <Icon name={s.icon} size={15} />
+            </span>
+          </p>
+          <p className="mt-1.5 text-[26px] font-semibold leading-none tracking-[-0.02em]">{s.value}</p>
+          <p className="mt-1.5 text-[12px] text-ink-3">{s.sub}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------- Row 1: readiness, today's goal ----------
 
 function ReadinessTile({ className }: { className?: string }) {
   const navigate = useNavigate();
@@ -202,6 +151,7 @@ function ReadinessTile({ className }: { className?: string }) {
   const mods = ids.map((id) => nodesById.get(id)!).filter(Boolean);
   const [picked, setPicked] = useState<ID | undefined>(note.nodeId);
   const sel = picked && ids.includes(picked) ? picked : note.nodeId;
+  const shaky = mods.filter((m) => progress[m.id]?.state === 'shaky').length;
 
   const groups: [string, typeof mods][] = [];
   mods.forEach((m) => {
@@ -210,14 +160,7 @@ function ReadinessTile({ className }: { className?: string }) {
     if (g) g[1].push(m);
     else groups.push([code, [m]]);
   });
-  const avg = Math.round(mods.reduce((a, m) => a + mastery(m.id, progress), 0) / Math.max(1, mods.length));
-  const shaky = mods.filter((m) => progress[m.id]?.state === 'shaky').length;
-
-  const got = marks.reduce((a, m) => a + m.got, 0);
-  const max = marks.reduce((a, m) => a + m.max, 0);
-  const worst = [...marks].sort((a, b) => b.max - b.got - (a.max - a.got))[0];
   const selNode = sel ? nodesById.get(sel) : undefined;
-  const selState = sel ? progress[sel]?.state ?? 'untouched' : 'untouched';
 
   return (
     <Tile
@@ -234,228 +177,279 @@ function ReadinessTile({ className }: { className?: string }) {
         />
       }
     >
-      <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="text-[38px] font-semibold leading-none tracking-[-0.03em]">{avg}%</span>
-        <span className="text-[13px] text-ink-2">
-          right across {mods.length} modules, <span className="text-copper-ink">{shaky} shaky</span>
-        </span>
+      <p className="text-[13px] text-ink-2">
+        Right answers per module. <span className="text-copper-ink">{shaky} shaky</span>. Tap a bar.
       </p>
-
-      <div className="mt-5 grid grid-cols-[2rem_1fr] gap-2">
-        <div className="relative h-[170px] font-mono text-[11px] text-ink-3">
-          {[100, 50, 0].map((v) => (
-            <span key={v} className="absolute right-0 -translate-y-1/2" style={{ top: `${100 - v}%` }}>
-              {v}
-            </span>
+      <div className="mt-5 min-w-0 overflow-x-auto">
+        <div className="flex gap-3 sm:gap-6" style={{ minWidth: mods.length * 22 + groups.length * 12 }}>
+          {groups.map(([code, gm]) => (
+            <div key={code} className="flex min-w-0 flex-col" style={{ flex: gm.length }}>
+              <div className="flex h-[180px] items-end gap-1.5 sm:gap-2">
+                {gm.map((m) => {
+                  const v = mastery(m.id, progress);
+                  const st = progress[m.id]?.state ?? 'untouched';
+                  const on = m.id === sel;
+                  return (
+                    <button
+                      key={m.id}
+                      onClick={() => setPicked(m.id)}
+                      onDoubleClick={() => navigate(`/classroom/${m.parentId}#${m.id}`)}
+                      aria-label={`${code} ${m.code} ${m.name}: ${v}% right, ${STATE_LABEL[st]}`}
+                      aria-pressed={on}
+                      className="hatch relative flex h-full min-w-0 flex-1 flex-col justify-end overflow-hidden rounded-[14px] bg-sunk"
+                    >
+                      <span
+                        className={clsx(
+                          'relative grid w-full place-items-start justify-center rounded-[14px] pt-2 transition-colors',
+                          on ? 'bg-ink text-paper' : st === 'solid' ? 'bg-verdigris-soft text-verdigris-ink' : st === 'shaky' ? 'bg-copper-soft text-copper-ink' : st === 'due' ? 'border border-dashed border-verdigris bg-sheet text-verdigris-ink' : 'text-ink-3',
+                        )}
+                        style={{ height: `${Math.max(v, 14)}%` }}
+                      >
+                        <span className="font-mono text-[11px] font-semibold">{v}%</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-2 flex gap-1.5 sm:gap-2">
+                {gm.map((m) => (
+                  <span key={m.id} className={clsx('min-w-0 flex-1 text-center font-mono text-[11px]', m.id === sel ? 'font-semibold text-ink' : 'text-ink-3')}>
+                    <span className="max-sm:hidden">{m.code}</span><span className="sm:hidden">{m.code?.replace('M', '')}</span>
+                  </span>
+                ))}
+              </div>
+              <span className="mt-0.5 text-center text-[12.5px] font-semibold text-ink-2">{code}</span>
+            </div>
           ))}
         </div>
-        <div className="min-w-0 overflow-x-auto">
-          <div className="flex gap-2 sm:gap-5" style={{ minWidth: mods.length * 16 + groups.length * 10 }}>
-            {groups.map(([code, gm]) => (
-              <div key={code} className="flex min-w-0 flex-col" style={{ flex: gm.length }}>
-                <div className="flex h-[170px] items-end gap-1 sm:gap-1.5">
-                  {gm.map((m) => {
-                    const v = mastery(m.id, progress);
-                    const st = progress[m.id]?.state ?? 'untouched';
-                    const on = m.id === sel;
-                    return (
-                      <button
-                        key={m.id}
-                        onClick={() => setPicked(m.id)}
-                        onDoubleClick={() => navigate(`/classroom/${m.parentId}#${m.id}`)}
-                        aria-label={`${code} ${m.code} ${m.name}: ${v}% right, ${STATE_LABEL[st]}`}
-                        aria-pressed={on}
-                        className="relative flex h-full min-w-0 flex-1 flex-col justify-end"
-                      >
-                        <span
-                          className={clsx(
-                            'relative block w-full overflow-hidden rounded-[10px] border transition-colors',
-                            st === 'solid' ? 'hatch border-verdigris bg-verdigris-soft' : st === 'shaky' ? 'hatch border-copper bg-copper-soft' : st === 'due' ? 'hatch border-dashed border-verdigris bg-sunk' : 'hatch border-rule bg-sunk',
-                            on ? 'ring-2 ring-ink ring-offset-2 ring-offset-[var(--sheet)]' : 'hover:border-ink-3',
-                          )}
-                          style={{ height: `${Math.max(v, 6)}%` }}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="mt-1.5 flex gap-1 sm:gap-1.5">
-                  {gm.map((m) => (
-                    <span key={m.id} className="min-w-0 flex-1 text-center font-mono text-[11px] text-ink-3">
-                      <span className="max-sm:hidden">{m.code}</span><span className="sm:hidden">{m.code?.replace('M', '')}</span>
-                    </span>
-                  ))}
-                </div>
-                <span className="mt-1 text-center font-mono text-[11px] font-semibold text-ink-2">{code}</span>
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
-
       {selNode && (
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-rule pt-3">
-          <span className="min-w-0 basis-full text-[13.5px] sm:basis-auto sm:flex-1">
+          <span className="min-w-0 flex-1 text-[13.5px]">
             <span className="font-mono text-[12px] text-ink-3">{subjectOf(sel!)?.code} {selNode.code} </span>
-            {selNode.name} <span className="text-ink-3">· {STATE_LABEL[selState].toLowerCase()}</span>
+            {selNode.name}
           </span>
           <Link to={`/classroom/${selNode.parentId}#${sel}`} className="text-[13px] font-semibold text-ink-2 hover:text-ink">
             Open module
           </Link>
         </div>
       )}
-
-      <p className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-rule pt-3 text-[13px] text-ink-2 [margin-top:0.75rem]">
-        <span>
-          Series 1: <span className="font-semibold text-ink">{got}/{max}</span>. Most lost in{' '}
-          {nodesById.get(worst.subjectId)?.code} ({worst.max - worst.got} marks).
-        </span>
-        <Link to="/me#marks" className="font-semibold hover:text-ink">
-          All marks
-        </Link>
-      </p>
     </Tile>
   );
 }
 
-// ---------- When: due beside the month ----------
+function GoalTile({ className }: { className?: string }) {
+  const goal = 15;
+  const today = WEEK_MINS[WEEK_MINS.length - 1];
+  const pct = Math.min(1, today / goal);
+  // Semicircle gauge: an arc from 180deg to 0deg.
+  const R = 80;
+  const L = Math.PI * R;
+  return (
+    <Tile className={className} title="Today's goal">
+      <div className="relative mx-auto mt-4 w-full max-w-[260px]">
+        <svg viewBox="0 0 200 112" className="w-full" aria-hidden="true">
+          <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="var(--sunk)" strokeWidth="26" strokeLinecap="round" />
+          <path
+            d="M20 100 A80 80 0 0 1 180 100"
+            fill="none"
+            stroke="var(--verdigris)"
+            strokeWidth="26"
+            strokeLinecap="round"
+            strokeDasharray={`${L * pct} ${L}`}
+          />
+        </svg>
+        <div className="absolute inset-x-0 bottom-0 text-center">
+          <p className="text-[34px] font-semibold leading-none tracking-[-0.03em]">{Math.round(pct * 100)}%</p>
+        </div>
+      </div>
+      <p className="mt-3 text-center text-[13.5px] text-ink-2">
+        {today} of {goal} minutes practised today
+      </p>
+      <p className="mt-auto pt-4 text-center text-[12.5px] text-ink-3">{goal - today > 0 ? `${goal - today} more minutes and today is done.` : 'Done for today.'}</p>
+    </Tile>
+  );
+}
+
+// ---------- Row 2: coming up, guide, focus ----------
 
 function ComingUpTile({ className }: { className?: string }) {
-  return (
-    <Tile className={className} title="Coming up">
-      <div className="mt-3 grid gap-6 md:grid-cols-[1fr_17rem]">
-        <DueList />
-        <Month />
-      </div>
-    </Tile>
-  );
-}
-
-function DueList() {
   const done = useApp((s) => s.done);
   const toggleDone = useApp((s) => s.toggleDone);
   const rows = deadlines.filter((d) => d.id !== 'd4' && daysUntil(d.due) >= -1).sort((a, b) => a.due.localeCompare(b.due));
 
   return (
-    <div className="flex min-w-0 flex-col">
-      <SubHead>Due</SubHead>
-      <ul className="mt-1">
+    <Tile className={className} title="Coming up" action={<Link to="/classroom" className="text-[13px] font-semibold text-ink-2 hover:text-ink">All</Link>}>
+      <ul className="mt-2 space-y-2">
         {rows.map((d) => {
           const left = daysUntil(d.due);
           const isDone = !!done[d.id];
           const src = messagesById.get(d.sourceMessageId)?.source;
-          const soon = !isDone && left <= 1;
+          const urgency = isDone ? 1 : Math.max(0.08, 1 - left / 7);
           return (
-            <li key={d.id} className="grid grid-cols-[4rem_1fr_auto] items-center gap-3 border-b border-rule py-3 last:border-0">
-              <span className="leading-tight">
-                <span className="block text-[13px] font-semibold">{format(new Date(d.due), 'd MMM')}</span>
-                <span className={clsx('block text-[12px]', soon ? 'text-copper-ink' : 'text-ink-3')}>{left <= 0 ? 'today' : left === 1 ? 'tomorrow' : `in ${left} days`}</span>
-              </span>
-              <span className="min-w-0">
+            <li key={d.id} className={clsx('flex items-center gap-3 rounded-[16px] border p-3', isDone ? 'border-rule bg-paper' : 'border-rule')}>
+              <DaysRing value={urgency} label={isDone ? '' : String(Math.max(left, 0))} done={isDone} />
+              <span className="min-w-0 flex-1">
                 <span className={clsx('line-clamp-2 text-[14px] font-medium leading-snug', isDone && 'text-ink-3 line-through')}>{d.title}</span>
-                {src && src.kind !== 'native' && <SourceTag kind={src.kind} className="mt-1" />}
+                <span className="mt-0.5 flex items-center gap-2 text-[12px] text-ink-3">
+                  {format(new Date(d.due), 'EEE d MMM')}
+                  {src && src.kind !== 'native' && <SourceTag kind={src.kind} />}
+                </span>
               </span>
               <button
                 onClick={() => toggleDone(d.id)}
                 aria-pressed={isDone}
                 aria-label={isDone ? `Mark ${d.title} not done` : `Mark ${d.title} done`}
-                className="btn btn-tertiary h-8 px-3 text-[12px]"
+                className={clsx('grid h-8 w-8 shrink-0 place-items-center rounded-full border', isDone ? 'border-verdigris bg-verdigris text-paper' : 'border-rule text-ink-3 hover:border-ink-3 hover:text-ink')}
               >
-                {isDone ? 'Done' : 'Mark done'}
+                <Icon name="check" size={15} />
               </button>
             </li>
           );
         })}
       </ul>
-      <Link to="/classroom" className="mt-auto inline-flex items-center gap-1.5 pt-3 text-[13px] font-semibold text-ink-2 hover:text-ink">
-        Everything from your class <Icon name="arrow" size={14} />
-      </Link>
-    </div>
+    </Tile>
   );
 }
 
-function Month() {
-  const [offset, setOffset] = useState(0);
-  const today = new Date();
-  const month = addMonths(startOfMonth(today), offset);
-  const lead = (month.getDay() + 6) % 7; // Monday first
-  const days = differenceInCalendarDays(endOfMonth(month), month) + 1;
-  const exam = nextExam();
-  const examStart = exam ? new Date(exam.starts) : undefined;
-  // Four papers on consecutive weekdays from the start date.
-  const examDays: Date[] = [];
-  for (let d = examStart; d && examDays.length < 4; d = addDays(d, 1)) if (d.getDay() % 6 !== 0) examDays.push(d);
-  const done = useApp((s) => s.done);
-  const dueOn = (d: Date) => deadlines.filter((x) => x.id !== 'd4' && !done[x.id] && isSameDay(new Date(x.due), d));
+/** Days left, as a ring that closes as the date gets near. */
+function DaysRing({ value, label, done }: { value: number; label: string; done: boolean }) {
+  const R = 15;
+  const C = 2 * Math.PI * R;
+  return (
+    <span className="relative grid h-10 w-10 shrink-0 place-items-center">
+      <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" aria-hidden="true">
+        <circle cx="20" cy="20" r={R} fill="none" stroke="var(--sunk)" strokeWidth="4" />
+        <circle cx="20" cy="20" r={R} fill="none" stroke={done ? 'var(--verdigris)' : 'var(--ink-2)'} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${C * value} ${C}`} />
+      </svg>
+      <span className="font-mono text-[12px] font-semibold">{label}</span>
+    </span>
+  );
+}
 
-  const cells: (Date | null)[] = [
-    ...Array.from({ length: lead }, () => null),
-    ...Array.from({ length: days }, (_, i) => addDays(month, i)),
-  ];
-  while (cells.length % 7) cells.push(null);
-  const todayIdx = cells.findIndex((c) => c && isSameDay(c, today));
-  const todayRow = todayIdx < 0 ? 0 : Math.floor(todayIdx / 7);
+function GuideTile({ className }: { className?: string }) {
+  const navigate = useNavigate();
+  const progress = useApp((s) => s.progress);
+  const notes = useApp((s) => s.notes);
+  const notToday = useApp((s) => s.notToday);
+  const tone = useApp((s) => s.tone);
+  const pressNotToday = useApp((s) => s.pressNotToday);
+  const openSheet = useApp((s) => s.openSheet);
+  const note = pencilNote({ progress, notes, notToday, tone });
+  const askNode = note.nodeId ?? 'daa-m3';
+  // The heading names the module, so the sentence starts after it: "is still shaky, ..." becomes "Still shaky, ...".
+  const rest = note.after.replace(/^\s*is\s+/, '').replace(/^\s*,?\s*/, '');
+  const body = note.nodeId ? rest.charAt(0).toUpperCase() + rest.slice(1) : `${note.before}${note.mark}${note.after}`;
 
   return (
-    <div className="min-w-0">
-      <SubHead
-        action={
-          <span className="flex items-center gap-1">
-            <button onClick={() => setOffset(offset - 1)} aria-label="Previous month" className="grid h-7 w-7 place-items-center rounded-full text-ink-3 hover:bg-sunk hover:text-ink">
-              <Icon name="chevron" size={14} className="rotate-180" />
-            </button>
-            <button onClick={() => setOffset(offset + 1)} aria-label="Next month" className="grid h-7 w-7 place-items-center rounded-full text-ink-3 hover:bg-sunk hover:text-ink">
-              <Icon name="chevron" size={14} />
-            </button>
-          </span>
-        }
-      >
-        {format(month, 'MMMM yyyy')}
-      </SubHead>
-      <div className="mt-2 grid grid-cols-7 gap-1 text-center">
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-          <span key={i} className="font-mono text-[11px] text-ink-3">
-            {d}
-          </span>
-        ))}
-        {cells.map((d, i) => {
-          const phone = Math.floor(i / 7) === todayRow ? '' : 'max-sm:hidden';
-          if (!d) return <span key={i} className={phone} />;
-          const isToday = isSameDay(d, today);
-          const past = d < today && !isToday;
-          const isExam = examDays.some((e) => isSameDay(e, d));
-          const due = dueOn(d);
-          return (
-            <span
-              key={i}
-              title={isExam ? `${exam?.name}` : due.map((x) => x.title).join(', ') || undefined}
-              className={clsx(
-                'relative grid aspect-square place-items-center rounded-[8px] border text-[12.5px] font-medium',
-                phone,
-                isToday
-                  ? 'border-verdigris bg-verdigris text-paper'
-                  : isExam
-                    ? 'border-ink-2 font-semibold text-ink'
-                    : past
-                      ? 'border-transparent text-ink-3 opacity-50'
-                      : 'border-transparent text-ink-2',
-              )}
-            >
-              {format(d, 'd')}
-              {due.length > 0 && !isToday && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-ink-2" />}
+    <Tile className={className} title={<><Spark /> Your guide</>}>
+      <div className="mt-2 flex flex-1 flex-col rounded-[18px] bg-paper p-4">
+        {note.nodeId && (
+          <p className="flex items-center gap-2.5 text-[15px] font-semibold">
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-copper-soft text-copper-ink">
+              <Icon name="practice" size={16} />
             </span>
-          );
-        })}
+            Revise {note.mark.trim()}
+          </p>
+        )}
+        <p className="mt-3 font-read text-[16.5px] italic leading-[1.5] text-ink">{body}</p>
+        {note.nodeId && (
+          <button onClick={() => navigate(`/practice/${note.nodeId}`)} className="btn btn-primary mt-auto w-full justify-center [margin-top:auto]">
+            Start, {note.minutes ?? 15} min
+          </button>
+        )}
       </div>
-      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-3">
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] border border-ink-2" />Exam days</span>
-        <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-ink-2" />Something due</span>
-      </p>
-    </div>
+      <div className="mt-3 flex items-center justify-between gap-3 text-[13px]">
+        <button onClick={pressNotToday} className="font-semibold text-ink-2 hover:text-ink">
+          Not today
+        </button>
+        <button onClick={() => openSheet({ kind: 'ask', nodeId: askNode })} className="font-semibold text-ink-2 hover:text-ink">
+          Ask your class instead
+        </button>
+      </div>
+    </Tile>
   );
 }
 
-// ---------- Who: your circle ----------
+function Spark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" className="text-verdigris">
+      <path d="M12 2l2.2 6.3L20.5 10.5l-6.3 2.2L12 19l-2.2-6.3L3.5 10.5l6.3-2.2z" fill="currentColor" />
+      <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" fill="currentColor" opacity=".6" />
+    </svg>
+  );
+}
+
+function FocusTile({ className }: { className?: string }) {
+  const navigate = useNavigate();
+  const progress = useApp((s) => s.progress);
+  const notes = useApp((s) => s.notes);
+  const notToday = useApp((s) => s.notToday);
+  const tone = useApp((s) => s.tone);
+  const note = pencilNote({ progress, notes, notToday, tone });
+  const id = note.nodeId ?? 'daa-m3';
+  const node = nodesById.get(id);
+  const p = progress[id];
+  const right = mastery(id, progress);
+  const tried = (p?.right ?? 0) + (p?.wrong ?? 0);
+  const kept = knowledge.filter((k) => k.nodeId === id).length;
+  const ticks = 24;
+  const filled = Math.round((right / 100) * ticks);
+
+  return (
+    <Tile
+      className={className}
+      title={
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="font-mono text-[12px] text-ink-3">{subjectOf(id)?.code} {node?.code}</span>
+          <span className="truncate">Focus module</span>
+        </span>
+      }
+      action={
+        <Link to={`/classroom/${node?.parentId}#${id}`} aria-label="Open module" className="grid h-8 w-8 place-items-center rounded-full border border-rule text-ink-2 hover:text-ink">
+          <Icon name="arrow" size={15} className="-rotate-45" />
+        </Link>
+      }
+    >
+      <p className="mt-1 line-clamp-2 text-[15px] font-semibold leading-snug">{node?.name}</p>
+      <div className="mt-4 grid grid-cols-3 gap-2 rounded-[16px] border border-rule p-3">
+        <FocusStat dot="bg-copper" label="Right" value={`${right}%`} />
+        <FocusStat dot="bg-ink-2" label="Tried" value={String(tried)} />
+        <FocusStat dot="bg-verdigris" label="Kept" value={String(kept)} />
+      </div>
+      <div className="mt-5 flex h-9 items-end gap-[3px]" aria-label={`${right}% right`}>
+        {Array.from({ length: ticks }, (_, i) => (
+          <span
+            key={i}
+            className={clsx('flex-1 rounded-full', i === filled - 1 ? 'h-full bg-ink' : i < filled ? 'h-7 bg-copper-soft' : 'h-7 bg-sunk')}
+          />
+        ))}
+      </div>
+      <div className="mt-auto grid grid-cols-2 gap-2 pt-5">
+        <button onClick={() => navigate(`/practice/${id}`)} className="btn btn-secondary justify-center">
+          Practise
+        </button>
+        <Link to={`/notes?node=${id}`} className="btn btn-tertiary justify-center">
+          Read notes
+        </Link>
+      </div>
+    </Tile>
+  );
+}
+
+function FocusStat({ dot, label, value }: { dot: string; label: string; value: string }) {
+  return (
+    <span className="leading-tight">
+      <span className="flex items-center gap-1.5 text-[12px] text-ink-3">
+        <span className={clsx('h-2 w-2 rounded-full', dot)} />
+        {label}
+      </span>
+      <span className="mt-1 block text-[20px] font-semibold">{value}</span>
+    </span>
+  );
+}
+
+// ---------- Row 3: your circle ----------
 
 function CircleTile({ className }: { className?: string }) {
   const navigate = useNavigate();
@@ -472,29 +466,29 @@ function CircleTile({ className }: { className?: string }) {
 
   return (
     <Tile className={className} title="Your circle">
-      {topNode && crowd && (
-        <div className="mt-2">
-          <div className="flex items-center gap-3">
-            <span className="flex -space-x-2">
-              {crowd.map((c) => (
-                <span key={c.id} className="rounded-full ring-2 ring-[var(--sheet)]">
-                  <Avatar id={c.id} size={28} />
-                </span>
-              ))}
-            </span>
-            <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-verdigris-soft px-2.5 font-mono text-[11px] text-verdigris-ink">
-              <span className="h-1.5 w-1.5 rounded-full bg-verdigris" />live
-            </span>
+      <div className="mt-2 grid gap-6 md:grid-cols-[1fr_2fr]">
+        {topNode && crowd && (
+          <div>
+            <div className="flex items-center gap-3">
+              <span className="flex -space-x-2">
+                {crowd.map((c) => (
+                  <span key={c.id} className="rounded-full ring-2 ring-[var(--sheet)]">
+                    <Avatar id={c.id} size={30} />
+                  </span>
+                ))}
+              </span>
+              <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-verdigris-soft px-2.5 font-mono text-[11px] text-verdigris-ink">
+                <span className="h-1.5 w-1.5 rounded-full bg-verdigris" />live
+              </span>
+            </div>
+            <p className="mt-3 text-[14px] leading-snug">
+              {who} are on <span className="font-semibold">{subjectOf(topNode)?.code} {nodesById.get(topNode)?.code}</span> right now.
+            </p>
+            <button onClick={() => navigate(`/practice/${topNode}`)} className="btn btn-secondary mt-3">
+              Join them
+            </button>
           </div>
-          <p className="mt-2.5 text-[14px] leading-snug">
-            {who} are on <span className="font-semibold">{subjectOf(topNode)?.code} {nodesById.get(topNode)?.code}</span> right now.
-          </p>
-          <button onClick={() => navigate(`/practice/${topNode}`)} className="btn btn-secondary mt-3">
-            Join them
-          </button>
-        </div>
-      )}
-      <div className="mt-5 border-t border-rule pt-4">
+        )}
         <AskedYou />
       </div>
     </Tile>
@@ -506,11 +500,11 @@ function AskedYou() {
   const [sent, setSent] = useState<Record<string, boolean>>({});
   const [text, setText] = useState('');
   return (
-    <>
-      <SubHead>Asked you · {askedYou.filter((a) => !sent[a.id]).length}</SubHead>
-      <ul>
+    <div className="min-w-0">
+      <h3 className="text-[13px] font-semibold text-ink-2">Asked you · {askedYou.filter((a) => !sent[a.id]).length}</h3>
+      <ul className="mt-2 grid gap-3 sm:grid-cols-2">
         {askedYou.map((a) => (
-          <li key={a.id} className="border-b border-rule py-3 last:border-0">
+          <li key={a.id} className="rounded-[16px] border border-rule p-3.5">
             <p className="flex items-center gap-2 text-[12px] text-ink-3">
               <Avatar id={a.fromId} size={20} />
               <span className="font-semibold text-ink-2">{peopleById.get(a.fromId)?.name.split(' ')[0]}</span>·
@@ -548,14 +542,14 @@ function AskedYou() {
                 </div>
               </form>
             ) : (
-              <button onClick={() => { setOpen(a.id); setText(''); }} className="mt-1 text-[13px] font-semibold text-ink-2 hover:text-ink">
+              <button onClick={() => { setOpen(a.id); setText(''); }} className="mt-2 text-[13px] font-semibold text-ink-2 hover:text-ink">
                 Answer
               </button>
             )}
           </li>
         ))}
       </ul>
-    </>
+    </div>
   );
 }
 

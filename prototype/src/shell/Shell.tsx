@@ -114,7 +114,7 @@ function Row({
       className={clsx(
         'mx-2 flex items-center gap-2 rounded-ctl pr-2 transition-colors',
         depth === 0 ? 'h-8 pl-2 text-[14px]' : 'h-7 pl-7 text-[13px]',
-        active ? 'bg-[oklch(1_0_0/0.08)] font-semibold text-ink' : 'text-ink-2 hover:bg-paper hover:text-ink',
+        active ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hover:bg-paper hover:text-ink',
       )}
     >
       {children}

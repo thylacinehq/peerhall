@@ -534,7 +534,7 @@ export function NotesSidebar() {
     else set(next);
   };
   const rowCls = (on: boolean) =>
-    clsx('mx-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pr-2 text-left transition-colors', on ? 'bg-[oklch(1_0_0/0.08)] font-semibold text-ink' : 'text-ink-2 hover:bg-paper hover:text-ink');
+    clsx('mx-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pr-2 text-left transition-colors', on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hover:bg-paper hover:text-ink');
   const Count = ({ n }: { n?: number }) => <span className="ml-auto shrink-0 font-mono text-[11px] text-ink-3">{n ? `${n}p` : '-'}</span>;
 
   return (
