@@ -12,6 +12,7 @@ import { TermsPage } from './features/legal/TermsPage';
 import { PrivacyPage } from './features/legal/PrivacyPage';
 import { TakedownLogPage, TakedownPage } from './features/legal/TakedownPage';
 import { ConsentGate } from './features/legal/ConsentGate';
+import { AuthGate } from './features/auth/AuthGate';
 
 // Search carries the page-text index; it loads only when opened.
 const SearchPage = lazy(() => import('./features/search/SearchPage').then((m) => ({ default: m.SearchPage })));
@@ -19,6 +20,7 @@ const SearchPage = lazy(() => import('./features/search/SearchPage').then((m) =>
 export default function App() {
   return (
     <>
+    <AuthGate>
     <ConsentGate />
     <Routes>
       <Route element={<Shell />}>
@@ -46,6 +48,7 @@ export default function App() {
       {/* Practice is full screen, no chrome. */}
       <Route path="/practice/:nodeId" element={<PracticePage />} />
     </Routes>
+    </AuthGate>
     </>
   );
 }
