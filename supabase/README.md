@@ -43,3 +43,52 @@ Last run: 58 passed, 1 skipped (the pgmq test), about 3.5 s. Migrations 1 to 9 a
 - Account deletion: see the header of `migrations/20261211000009_account_deletion.sql`. Uploaded files are deleted, not anonymised.
 - Takedown requests need a signed-in requester. A rights holder with no account needs an Edge Function using the service role.
 - Search and `pages_for_topic_key` are SECURITY INVOKER, so RLS filters every hit. Search language is English only.
+
+## Connecting the app
+
+The front end (`prototype/`) reads and writes through one seam, `prototype/src/data/api/`. Two adapters sit behind the same `Api` interface: `demo` (the seed data and the Zustand store, the default) and `supabase` (this schema, through `@supabase/supabase-js`). `api/index.ts` picks the backend once, at build time.
+
+### Switch it on
+
+1. Create the project and push the migrations (see "When the Supabase account exists" above).
+2. In Authentication, enable the Email provider (magic link) and the Google provider, and add the app's URL (for local dev `http://localhost:5190/`) to the redirect URLs.
+3. In `prototype/`, copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Project settings, API: the project URL and the anon/publishable key). Never a service-role key: every `VITE_` variable ships to the browser.
+4. `npm run dev`. Both variables set means supabase mode; either one missing means demo mode, exactly as before.
+5. Make a class and give out its join code: insert into `classes`, then read the generated code from `class_join_codes` (it is created with a default). Add yourself as `rep` in `class_members` by hand once; every later student joins with the code.
+
+### What a student sees in supabase mode
+
+Sign-in screen (email link or Google), then a "Join your class" step that calls `join_class(p_code)`, then the app. `/terms` and `/privacy` stay readable signed out. Errors from `join_class` are turned into sentences (`P0002` bad code, `42501` another college, `28000` signed out).
+
+### Converted to the seam
+
+- Notes library (files for the class, college or all-KTU circle, their placed page ranges, the syllabus tree in the sidebar, past questions for a topic) and the viewer's file lookup.
+- Timetable page (read, plus rep-only edits) and study blocks (add, remove).
+- Study sessions: the Me heatmap, the Home "Studied" figure and the Home goal gauge (read). `sessions.record` exists but nothing calls it yet.
+
+Every converted read shows real progress (the same cell bar as the PDF reader) and an error with "Try again". The demo adapter returns already-settled promises, so demo screens render on the first frame, byte-identical to before.
+
+### On the interface and in the adapter, but no screen uses it yet
+
+Kept answers, class messages (read and post), progress (the schema has no per-module progress table, so supabase returns an empty list), consent, takedowns.
+
+### Not converted (still demo data in every mode)
+
+- Home: exam countdown, readiness, deadlines, the Today tile (it still reads the store's timetable), the guide's suggestion.
+- Classroom and subject pages, the margin sheet, Ask, kept answers on screen, practice, Me (guide notes, progress), Search (its index is the bundled page text), the legal screens (consent gate, takedown form and log, share sheet, delete account: they still use the local legal store).
+- The PDF itself: `pdf-early.ts` fetches `/samples/<id>.pdf`. In supabase mode it needs signed URLs from the `notes` bucket and the `previews` bucket.
+- Uploading a file, a "Sign out" button inside the app (only the join step has one), the "Just came in" feed and the Series 2 portion tile (both hidden in supabase mode: no table behind them).
+
+### Schema gaps the seam had to work around
+
+- `study_blocks` and `study_sessions` have `subject_id` and `topic_id` but no `module_id`. A block keeps its module in `note` as `module:<id>`; a session keeps only its subject.
+- `study_sessions` records when a session was logged, not when it began. The start is worked back as logged-at minus minutes, which is what the heatmap's time-of-day buckets use.
+- `timetable_entries` has no label for a lab or MOOC hour. An entry with no subject shows its `room` text as the slot name, and counts as a lab if that text contains the word "lab".
+- `takedown_requests.reason` is one free-text column. The app's reason id and details are packed as `<reason>\n<details>`.
+- Profiles are visible only within your own college, so an uploader from another college shows no name.
+
+### Tested and not tested
+
+Unit tests (`npx vitest run` in `prototype/`) cover the row-to-type mappers and, with a recording fake client, the queries each adapter function builds, the circle filters, the progress reports, the error paths, and the join and sign-in calls. A browser check against a dead local address confirmed the sign-in screen, the "Failed to fetch" message and the signed-in error state.
+
+Never run: any real PostgREST response, RLS as the app's users would hit it, magic-link and Google redirects, `join_class` against a real database, the `.limit(5000)` on placements at real scale (PostgREST's `max-rows` setting may cap it lower), embedded selects like `class:classes(... program:programs(code))` against the real foreign keys, and the React query hook on a genuinely slow network.
