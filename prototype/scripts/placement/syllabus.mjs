@@ -28,9 +28,4 @@ export function loadSyllabus(root = PROTO_ROOT) {
   return parseSeed(readFileSync(join(root, 'src', 'data', 'seed.ts'), 'utf8'));
 }
 
-/** Flat candidate list for one subject: one entry per topic. */
-export function candidatesFor(subjects, subjectId) {
-  const s = subjects[subjectId];
-  if (!s) throw new Error(`unknown subject "${subjectId}" (have: ${Object.keys(subjects).join(', ')})`);
-  return s.modules.flatMap((m) => m.topics.map((t) => ({ moduleId: m.id, module: m.code, moduleName: m.name, topic: t })));
-}
+export { candidatesFor } from '../../src/placement/syllabus.ts';
