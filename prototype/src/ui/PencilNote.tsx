@@ -78,7 +78,7 @@ export function PencilNote({
           <button
             onClick={() => setWhy(!why)}
             aria-expanded={why}
-            className="ml-auto h-10 px-1 text-[13px] font-semibold text-ink-3 underline decoration-rule underline-offset-4 hover:text-ink-2"
+            className="hit ml-auto h-10 px-1 text-[13px] font-semibold text-ink-3 underline decoration-rule underline-offset-4 hover:text-ink-2"
           >
             Why this?
           </button>

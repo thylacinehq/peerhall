@@ -319,4 +319,25 @@ body {
   .btn-tertiary {
     @apply px-2 text-ink-2 hover:text-ink;
   }
+
+  /*
+   * Touch target: at least 44 x 44 px to the finger, whatever size the control draws at. An
+   * invisible layer centred on the control grows it past its edges, so 28px chips and 36px buttons
+   * keep their look. Where two targets sit closer than 44px, the later one in the page wins the
+   * overlap, which is the one under the finger's centre in practice.
+   */
+  .btn,
+  .hit {
+    position: relative;
+  }
+  .btn::after,
+  .hit::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
 }

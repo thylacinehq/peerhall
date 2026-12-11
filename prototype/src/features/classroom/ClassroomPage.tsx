@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { channels, messages } from '../../data/seed';
+import { channels, messages, otherCourses } from '../../data/seed';
 import { examPortion } from '../../data/seed-student';
 import { daysUntil, notesOf, marginOf, markFor, modulesOf, nextExam, nodesById, peopleById, subjects, useApp } from '../../data/store';
 import { format } from 'date-fns';
@@ -148,7 +148,11 @@ function Subjects() {
             <li key={subj.id} className="rounded-[18px] border border-rule bg-paper p-4 transition-colors hover:border-ink-3">
               <Link to={`/classroom/${subj.id}`} className="group flex items-start gap-4">
                 <span className="min-w-0 flex-1">
-                  <span className="block font-mono text-[12px] font-medium text-ink-3">{subj.code}</span>
+                  <span className="block font-mono text-[12px] font-medium text-ink-3">
+                    {subj.code}
+                    {subj.course && ` · ${subj.course.code}`}
+                    {subj.course?.elective && <span className="font-ui"> · {subj.course.elective} elective</span>}
+                  </span>
                   <span className="block text-[clamp(1.1rem,1rem+0.4vw,1.25rem)] font-semibold leading-tight tracking-[-0.01em] group-hover:text-verdigris-ink">
                     {subj.name}
                   </span>
@@ -190,6 +194,22 @@ function Subjects() {
         })}
       </ul>
       <p className="mt-3 text-[12px] text-ink-3">Dimmed modules are not in the Series 2 portion.</p>
+      {/* The rest of the semester, so the list matches the student's real timetable. */}
+      <div className="mt-4 border-t border-rule pt-3">
+        <p className="text-[12.5px] font-semibold text-ink-2">Also this semester</p>
+        <ul className="mt-1.5 space-y-1">
+          {otherCourses.map((c) => (
+            <li key={c.name} className="flex items-baseline gap-2 text-[13px] text-ink-2">
+              <span className="text-ink">{c.name}</span>
+              <span className="text-[12px] text-ink-3">
+                {c.how}
+                {c.credits > 0 && ` · ${c.credits} credits`}
+                {c.code && <span className="font-mono"> · {c.code}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

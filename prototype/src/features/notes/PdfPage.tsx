@@ -1,29 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import type { Resource } from '../../data/types';
+import { fetchPdf, pageShape, parsed, previewUrl, warmReader } from './pdf-early';
 
 /**
  * One page of the original PDF, drawn by pdf.js onto a canvas. The file is shown as it is, never
  * reformatted. pdf.js is pulled in with a dynamic import the first time a viewer opens, so it costs
  * Home nothing. Only the current page is drawn; the next one is parsed in the background.
+ *
+ * A cold open starts three downloads at once (pdf.js, its worker, the file) and shows a small
+ * picture of the page straight away, so the reader has something to read while they finish.
  */
 
 type PdfModule = typeof import('./pdf');
 type Doc = import('./pdf').PDFDocumentProxy;
 
 type Phase =
-  | { step: 'reader' }
-  | { step: 'file'; loaded: number; total: number }
+  | { step: 'loading'; reader: boolean; loaded: number; total: number; fileDone: boolean }
   | { step: 'page' }
   | { step: 'ready' }
   | { step: 'error'; why: string };
+
+const LOADING: Phase = { step: 'loading', reader: false, loaded: 0, total: 0, fileDone: false };
 
 /** Widest a page is drawn, in CSS px. Portrait pages stop at reading width; slides may go wider. */
 const MAX_PORTRAIT = 640;
 const MAX_LANDSCAPE = 960;
 
 /** Shape to reserve before the file is parsed, so the layout does not jump when it lands. */
-function guessAspect(f: Resource) {
+function guessAspect(f: Resource, page = 1) {
+  const known = pageShape(f.id, page);
+  if (known) return known;
   if (f.kind === 'slides') return 16 / 9;
   if (f.id === 'r-daa-dp-photos') return 4 / 3;
   return 595 / 842;
@@ -35,10 +42,13 @@ export function PdfPage({ f, page }: { f: Resource; page: number }) {
   const libRef = useRef<PdfModule | null>(null);
   const shownRef = useRef<{ fileId: string; page: number } | null>(null);
   const [doc, setDoc] = useState<Doc | null>(null);
-  const [phase, setPhase] = useState<Phase>({ step: 'reader' });
+  const [phase, setPhase] = useState<Phase>(LOADING);
   const [width, setWidth] = useState(0);
-  const [aspect, setAspect] = useState(() => guessAspect(f));
+  const [aspect, setAspect] = useState(() => guessAspect(f, page));
   const [attempt, setAttempt] = useState(0);
+  // The preview is only for the first page shown; turning pages keeps the last page until the next is drawn.
+  const [preview, setPreview] = useState<'loading' | 'shown' | 'none'>('loading');
+  const [firstPage, setFirstPage] = useState(page);
 
   // Track the space the page may use; re-draw when it changes.
   useEffect(() => {
@@ -53,25 +63,31 @@ export function PdfPage({ f, page }: { f: Resource; page: number }) {
     };
   }, []);
 
-  // Load pdf.js, then the file, reporting each step.
+  // Fetch pdf.js, its worker and the file together, reporting each.
   useEffect(() => {
     let live = true;
     let stop = () => {};
     setDoc(null);
-    setPhase({ step: 'reader' });
-    setAspect(guessAspect(f));
+    setPhase(LOADING);
+    setPreview('loading');
+    setFirstPage(page);
+    setAspect(guessAspect(f, page));
     hostRef.current?.replaceChildren();
     shownRef.current = null;
-    import('./pdf')
+    const bump = (patch: Partial<Extract<Phase, { step: 'loading' }>>) => {
+      if (live) setPhase((p) => (p.step === 'loading' ? { ...p, ...patch } : p));
+    };
+    if (!parsed.has(f.id)) {
+      const o = fetchPdf(f.id, (loaded, total) => bump({ loaded, total }));
+      stop = o.stop;
+      o.bytes.then(() => bump({ fileDone: true })).catch(() => {});
+    } else bump({ fileDone: true });
+    warmReader()
       .then((m) => {
         if (!live) return null;
         libRef.current = m;
-        setPhase({ step: 'file', loaded: 0, total: 0 });
-        const o = m.openPdf(f.id, (loaded, total) => {
-          if (live) setPhase({ step: 'file', loaded, total });
-        });
-        stop = o.stop;
-        return o.doc;
+        bump({ reader: true });
+        return m.openPdf(f.id);
       })
       .then((d) => {
         if (live && d) setDoc(d);
@@ -93,6 +109,8 @@ export function PdfPage({ f, page }: { f: Resource; page: number }) {
       live = false;
       stop();
     };
+    // `page` only picks the first preview; a page turn must not refetch the file.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f, attempt]);
 
   // Draw the current page at the current width, crisp on high-density screens.
@@ -145,13 +163,27 @@ export function PdfPage({ f, page }: { f: Resource; page: number }) {
   }, [doc, page, width, f]);
 
   const cssW = width ? Math.min(width, aspect < 1 ? MAX_PORTRAIT : MAX_LANDSCAPE) : undefined;
-  const covered = phase.step !== 'ready' && (phase.step === 'error' || !shownRef.current);
+  const waiting = phase.step !== 'ready' && !shownRef.current;
+  const covered = phase.step === 'error' || (waiting && preview !== 'shown');
 
   return (
     <div className="mt-4 rounded-[18px] bg-paper p-2 sm:p-6">
       <div ref={measureRef} className="w-full">
         <div className="relative mx-auto" style={{ width: cssW, aspectRatio: String(aspect) }}>
-          <div ref={hostRef} />
+          {waiting && preview !== 'none' && page === firstPage && (
+            <img
+              key={`${f.id}-${page}`}
+              src={previewUrl(f.id, page)}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              {...{ fetchpriority: 'high' }}
+              onLoad={() => setPreview('shown')}
+              onError={() => setPreview('none')}
+              className="absolute inset-0 h-full w-full rounded-[4px] bg-white shadow-[0_12px_40px_oklch(0_0_0/0.5)]"
+            />
+          )}
+          <div ref={hostRef} className="relative" />
           {covered && (
             <div className="absolute inset-0 grid place-items-center rounded-[4px] border border-rule bg-sheet px-4">
               {phase.step === 'error' ? (
@@ -161,31 +193,44 @@ export function PdfPage({ f, page }: { f: Resource; page: number }) {
               )}
             </div>
           )}
+          {waiting && !covered && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">
+              <div className="rounded-full border border-rule bg-sheet px-3.5 py-2 shadow-[0_6px_20px_oklch(0_0_0/0.35)]">
+                <LoadProgress phase={phase} page={page} compact />
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-/** 24 cells: 4 for the reader, 16 for the file's bytes, 4 for drawing. The next cell pulses. */
-function LoadProgress({ phase, page }: { phase: Phase; page: number }) {
+/**
+ * 24 cells: 16 for the file's bytes, 4 for the reader, 4 for drawing. The next cell pulses.
+ * The file and the reader download together; the label names whichever is still coming.
+ */
+function LoadProgress({ phase, page, compact }: { phase: Phase; page: number; compact?: boolean }) {
   const CELLS = 24;
   let filled = 0;
   let label = 'Opening the PDF reader';
   let detail = '';
-  if (phase.step === 'file') {
-    const frac = phase.total > 0 ? Math.min(1, phase.loaded / phase.total) : 0;
-    filled = 4 + Math.round(frac * 16);
-    label = 'Fetching the file';
+  if (phase.step === 'loading') {
+    const frac = phase.fileDone ? 1 : phase.total > 0 ? Math.min(1, phase.loaded / phase.total) : 0;
+    filled = Math.round(frac * 16) + (phase.reader ? 4 : 0);
     const kb = (n: number) => Math.max(1, Math.round(n / 1024));
-    detail = phase.total > 0 ? `${kb(phase.loaded)} of ${kb(phase.total)} KB` : phase.loaded > 0 ? `${kb(phase.loaded)} KB` : '';
+    if (!phase.fileDone) {
+      label = 'Fetching the file';
+      detail = phase.total > 0 ? `${kb(phase.loaded)} of ${kb(phase.total)} KB` : phase.loaded > 0 ? `${kb(phase.loaded)} KB` : '';
+    }
   } else if (phase.step === 'page') {
     filled = 20;
     label = `Drawing page ${page}`;
   } else if (phase.step === 'ready') filled = CELLS;
+  if (compact) label = phase.step === 'page' ? 'Sharpening the page' : 'Preview. Sharpening the page';
   return (
-    <div className="anim-appear flex flex-col items-center gap-2.5" role="status" aria-live="polite">
-      <span className="flex h-2 w-48 gap-[2px]" aria-hidden="true">
+    <div className={clsx('anim-appear flex items-center', compact ? 'gap-2.5' : 'flex-col gap-2.5')} role="status" aria-live="polite">
+      <span className={clsx('flex gap-[2px]', compact ? 'h-1.5 w-20' : 'h-2 w-48')} aria-hidden="true">
         {Array.from({ length: CELLS }, (_, i) => (
           <span
             key={i}
@@ -193,9 +238,9 @@ function LoadProgress({ phase, page }: { phase: Phase; page: number }) {
           />
         ))}
       </span>
-      <span className="text-[13px] text-ink-2">
+      <span className={clsx('text-ink-2', compact ? 'text-[12px]' : 'text-[13px]')}>
         {label}
-        {detail && <span className="ml-1.5 font-mono text-[12px] text-ink-3">{detail}</span>}
+        {!compact && detail && <span className="ml-1.5 font-mono text-[12px] text-ink-3">{detail}</span>}
       </span>
     </div>
   );

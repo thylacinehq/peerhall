@@ -1,7 +1,9 @@
 /**
  * Demo seed. Every college, person and message here is fictional.
- * Subjects and modules follow the KTU 2024 scheme for S5 CSE; topic lists are
- * written for the demo. Times are relative to "now" so "this week" always has content.
+ * Subjects, modules and topics follow the KTU 2024 scheme for S5 CSE, read from college-hosted
+ * copies of the syllabus (Vidya Academy and SJCET Palai, fetched 2026-12-10; ktu.edu.in serves the
+ * syllabus through a script and could not be read). Topic names are shortened from the module text.
+ * Times are relative to "now" so "this week" always has content.
  */
 import type {
   Channel,
@@ -10,6 +12,7 @@ import type {
   KNode,
   KnowledgeEntry,
   Message,
+  OtherCourse,
   Person,
   Question,
   Resource,
@@ -32,60 +35,72 @@ const rawNodes: KNode[] = [
   { id: 'ktu-cse', kind: 'program', name: 'B.Tech Computer Science', code: 'CSE', parentId: 'ktu' },
   { id: 's5', kind: 'semester', name: 'Semester 5', code: 'S5', parentId: 'ktu-cse' },
 
-  { id: 'daa', kind: 'subject', name: 'Design and Analysis of Algorithms', code: 'DAA', parentId: 's5' },
-  { id: 'daa-m1', kind: 'module', name: 'Complexity, recurrences and balanced trees', code: 'M1', parentId: 'daa' },
-  { id: 'daa-m2', kind: 'module', name: 'Graphs, disjoint sets and divide and conquer', code: 'M2', parentId: 'daa' },
-  { id: 'daa-m3', kind: 'module', name: 'Greedy, dynamic programming and backtracking', code: 'M3', parentId: 'daa' },
-  { id: 'daa-m4', kind: 'module', name: 'Complexity classes and advanced design', code: 'M4', parentId: 'daa' },
+  { id: 'daa', kind: 'subject', name: 'Design and Analysis of Algorithms', code: 'DAA', parentId: 's5', course: { code: 'PCCST502', credits: 4, slot: 'B' } },
+  { id: 'daa-m1', kind: 'module', name: 'Analysis, recurrences and AVL trees', code: 'M1', parentId: 'daa' },
+  { id: 'daa-m2', kind: 'module', name: 'Disjoint sets, graphs, divide and conquer', code: 'M2', parentId: 'daa' },
+  { id: 'daa-m3', kind: 'module', name: 'Greedy, dynamic programming, backtracking', code: 'M3', parentId: 'daa' },
+  { id: 'daa-m4', kind: 'module', name: 'Branch and bound, complexity, randomized algorithms', code: 'M4', parentId: 'daa' },
 
-  { id: 'cn', kind: 'subject', name: 'Computer Networks', code: 'CN', parentId: 's5' },
-  { id: 'cn-m1', kind: 'module', name: 'Internet architecture and application layer', code: 'M1', parentId: 'cn' },
+  { id: 'cn', kind: 'subject', name: 'Computer Networks', code: 'CN', parentId: 's5', course: { code: 'PCCST501', credits: 4, slot: 'A' } },
+  { id: 'cn-m1', kind: 'module', name: 'Internet and application layer', code: 'M1', parentId: 'cn' },
   { id: 'cn-m2', kind: 'module', name: 'Transport and network layer', code: 'M2', parentId: 'cn' },
-  { id: 'cn-m3', kind: 'module', name: 'Data link layer', code: 'M3', parentId: 'cn' },
-  { id: 'cn-m4', kind: 'module', name: 'Physical layer and network management', code: 'M4', parentId: 'cn' },
+  { id: 'cn-m3', kind: 'module', name: 'Data link layer and wireless', code: 'M3', parentId: 'cn' },
+  { id: 'cn-m4', kind: 'module', name: 'Network management and physical layer', code: 'M4', parentId: 'cn' },
 
-  { id: 'ml', kind: 'subject', name: 'Machine Learning', code: 'ML', parentId: 's5' },
-  { id: 'ml-m1', kind: 'module', name: 'Introduction and regression', code: 'M1', parentId: 'ml' },
+  { id: 'ml', kind: 'subject', name: 'Machine Learning', code: 'ML', parentId: 's5', course: { code: 'PCCST503', credits: 3, slot: 'C' } },
+  { id: 'ml-m1', kind: 'module', name: 'Introduction, estimation and regression', code: 'M1', parentId: 'ml' },
   { id: 'ml-m2', kind: 'module', name: 'Classification', code: 'M2', parentId: 'ml' },
-  { id: 'ml-m3', kind: 'module', name: 'Neural networks and SVM', code: 'M3', parentId: 'ml' },
-  { id: 'ml-m4', kind: 'module', name: 'Clustering, dimensionality reduction and ensembles', code: 'M4', parentId: 'ml' },
+  { id: 'ml-m3', kind: 'module', name: 'SVM and neural networks', code: 'M3', parentId: 'ml' },
+  { id: 'ml-m4', kind: 'module', name: 'Unsupervised learning and ensembles', code: 'M4', parentId: 'ml' },
 
-  { id: 'ai', kind: 'subject', name: 'Artificial Intelligence', code: 'AI', parentId: 's5' },
-  { id: 'ai-m1', kind: 'module', name: 'Introduction and intelligent agents', code: 'M1', parentId: 'ai' },
+  // Not a core course: AI is one option for the PE-2 elective slot. This student chose it.
+  { id: 'ai', kind: 'subject', name: 'Artificial Intelligence', code: 'AI', parentId: 's5', course: { code: 'PECST522', credits: 3, slot: 'E', elective: 'PE-2' } },
+  { id: 'ai-m1', kind: 'module', name: 'Introduction to AI', code: 'M1', parentId: 'ai' },
   { id: 'ai-m2', kind: 'module', name: 'Search', code: 'M2', parentId: 'ai' },
-  { id: 'ai-m3', kind: 'module', name: 'Knowledge-based agents and logic', code: 'M3', parentId: 'ai' },
+  { id: 'ai-m3', kind: 'module', name: 'Knowledge-based agents', code: 'M3', parentId: 'ai' },
   { id: 'ai-m4', kind: 'module', name: 'Reinforcement learning', code: 'M4', parentId: 'ai' },
 
-  { id: 'mc', kind: 'subject', name: 'Microcontrollers', code: 'MC', parentId: 's5' },
+  // Project based: marks split 60 internal / 40 end-semester, unlike the 40/60 theory courses.
+  { id: 'mc', kind: 'subject', name: 'Microcontrollers', code: 'MC', parentId: 's5', course: { code: 'PBCST504', credits: 4, slot: 'D' } },
   { id: 'mc-m1', kind: 'module', name: 'ARM Cortex-M architecture', code: 'M1', parentId: 'mc' },
   { id: 'mc-m2', kind: 'module', name: 'STM32 and peripheral programming', code: 'M2', parentId: 'mc' },
   { id: 'mc-m3', kind: 'module', name: 'Communication protocols and USB', code: 'M3', parentId: 'mc' },
-  { id: 'mc-m4', kind: 'module', name: 'IoT, wireless and RTOS', code: 'M4', parentId: 'mc' },
+  { id: 'mc-m4', kind: 'module', name: 'IoT, wireless, RTOS and TrustZone', code: 'M4', parentId: 'mc' },
 ];
 
-/** Topics per module, following the KTU 2024 scheme for S5 CSE (written for the demo). */
+/**
+ * Topics per module. Names that page tags, past questions or progress already point at are kept
+ * word for word (Go-back-N, Master theorem, ...); the rest follow the syllabus text.
+ */
 const TOPICS: Record<string, string[]> = {
-  'daa-m1': ['Asymptotic notation', 'Recurrences', 'Master theorem', 'AVL trees', 'Red-black trees'],
-  'daa-m2': ['BFS and DFS', 'Strongly connected components', 'Topological sort', 'Disjoint sets', 'Strassen multiplication'],
+  'daa-m1': ['Asymptotic notation', 'Best, worst and average case', 'Recurrences', 'Recursion tree and substitution', 'Master theorem', 'AVL trees'],
+  'daa-m2': ['Disjoint sets', 'BFS and DFS', 'Strongly connected components', 'Topological sort', 'Merge sort', "Strassen's matrix multiplication"],
   'daa-m3': ['Fractional knapsack', 'Kruskal', 'Prim', 'Dijkstra', 'Floyd-Warshall', '0/1 knapsack', 'Matrix chain multiplication', 'N-Queens'],
-  'daa-m4': ['P, NP and NP-complete', 'Randomized quicksort', 'Approximation algorithms', 'Branch and bound'],
-  'cn-m1': ['Layering (OSI, TCP/IP)', 'HTTP', 'DNS', 'Email protocols'],
-  'cn-m2': ['Stop-and-wait', 'Go-back-N', 'Selective repeat', 'TCP and congestion control', 'IPv4 addressing and CIDR', 'Subnetting', 'Distance vector routing', 'Link state routing'],
-  'cn-m3': ['Error detection (CRC, checksum)', 'HDLC', 'Random access (ALOHA, CSMA)', 'Ethernet and VLAN'],
-  'cn-m4': ['Line coding', 'Spread spectrum', 'ASN.1 and SNMP'],
-  'ml-m1': ['Learning paradigms', 'Feature representation and loss', 'MLE and MAP', 'Linear regression'],
-  'ml-m2': ['Logistic regression', 'Naive Bayes', 'KNN', 'Decision trees (ID3)', 'Regularisation', 'Performance measures'],
-  'ml-m3': ['Perceptron and neural networks', 'Backpropagation', 'Support vector machines'],
-  'ml-m4': ['K-means', 'Hierarchical clustering', 'PCA', 'Ensemble learning'],
-  'ai-m1': ['Foundations and history', 'Agents and environments', 'Problem-solving agents'],
-  'ai-m2': ['BFS, DFS and iterative deepening', 'Heuristic functions', 'A* search'],
-  'ai-m3': ['Wumpus world', 'Propositional logic', 'First-order logic', 'Inference'],
-  'ai-m4': ['Agent-environment loop', 'Markov decision processes', 'Q-learning'],
-  'mc-m1': ['Cortex-M processor family', 'Registers and memory map', 'Exceptions and NVIC'],
-  'mc-m2': ['STM32U575 and HAL', 'GPIO, displays and keypad', 'ADC and DAC'],
+  'daa-m4': ['Branch and bound', 'Travelling salesman', 'P, NP and NP-complete', 'Clique and vertex cover', 'Approximation algorithms', 'Bin packing', 'Monte Carlo and Las Vegas', 'Randomized quicksort'],
+  'cn-m1': ['Layering (OSI, TCP/IP)', 'HTTP', 'FTP', 'Electronic mail', 'DNS', 'P2P and BitTorrent'],
+  'cn-m2': ['UDP', 'Stop-and-wait', 'Go-back-N', 'Selective repeat', 'TCP and congestion control', 'Socket programming', 'IPv4 addressing and CIDR', 'Subnetting', 'Distance vector routing', 'Link state routing', 'Multicast routing', 'IPv6 and QoS'],
+  'cn-m3': ['Error detection (CRC, checksum)', 'Data link control', 'Random access (ALOHA, CSMA)', 'Ethernet and VLAN', 'Connecting devices', 'Wireless LANs', 'Mobile IP'],
+  'cn-m4': ['ASN.1 and SNMP', 'Data and signals', 'Digital transmission', 'Analog transmission', 'Bandwidth utilisation', 'Transmission media'],
+  'ml-m1': ['ML paradigms', 'MLE and MAP', 'Feature representation and loss', 'Linear regression', 'Gradient descent'],
+  'ml-m2': ['Logistic regression', 'Naive Bayes', 'KNN', 'Decision trees (ID3)'],
+  'ml-m3': ['Support vector machines', 'Kernel functions', 'Perceptron and neural networks', 'Activation functions', 'Backpropagation'],
+  'ml-m4': ['Hierarchical clustering', 'K-means', 'PCA', 'Multidimensional scaling', 'Ensemble learning', 'Cross validation and bias-variance'],
+  'ai-m1': ['Foundation and history of AI', 'Agents and environments', 'Problem-solving agents'],
+  'ai-m2': ['Uninformed search', 'Heuristic functions', 'A* search', 'Constraint satisfaction', 'Minimax and alpha-beta'],
+  'ai-m3': ['Wumpus world', 'Propositional logic', 'First-order logic', 'Inference in first-order logic', 'Forward and backward chaining'],
+  'ai-m4': ['Passive reinforcement learning', 'Active reinforcement learning (Q-learning)', 'Policy search', 'Apprenticeship and inverse RL'],
+  'mc-m1': ['Embedded systems and embedded C', 'Cortex-M series', 'Registers, memory and buses'],
+  'mc-m2': ['STM32U575 and the HAL', 'GPIO, displays and keypad', 'ADC and DAC', 'Interrupts and timers'],
   'mc-m3': ['USART', 'I2C and SPI', 'CAN', 'USB HID'],
-  'mc-m4': ['IoT systems', 'Wireless communication', 'RTOS basics'],
+  'mc-m4': ['IoT, MQTT and CoAP', 'GSM, Bluetooth and LoRa', 'RTOS and FreeRTOS', 'ARM TrustZone'],
 };
+
+/** The rest of S5: courses with no modules to study here. */
+export const otherCourses: OtherCourse[] = [
+  { code: 'PCCSL507', name: 'Networks lab', credits: 2, how: 'Lab' },
+  { code: 'PCCSL508', name: 'Machine learning lab', credits: 2, how: 'Lab' },
+  { name: 'Constitution of India', credits: 0, how: 'MOOC, no grade points' },
+];
 
 export const nodes: KNode[] = rawNodes.map((n) => (TOPICS[n.id] ? { ...n, topics: TOPICS[n.id] } : n));
 

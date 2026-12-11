@@ -8,12 +8,16 @@ function hueFor(id: string) {
   return 30 + (h % 80);
 }
 
+/**
+ * Letters never go below 12px. Under 28px there is only room for one at that size, so small
+ * avatars show the first initial alone.
+ */
 export function Avatar({ id, size = 34 }: { id: ID; size?: number }) {
   const p = peopleById.get(id);
   const name = p?.name.replace(/^(Prof\.|Dr\.)\s+/, '') ?? '?';
   const initials = name
     .split(/\s+/)
-    .slice(0, 2)
+    .slice(0, size < 28 ? 1 : 2)
     .map((w) => w[0])
     .join('')
     .toUpperCase();
@@ -24,7 +28,7 @@ export function Avatar({ id, size = 34 }: { id: ID; size?: number }) {
       style={{
         width: size,
         height: size,
-        fontSize: size * 0.36,
+        fontSize: Math.max(12, Math.round(size * 0.38)),
         background: `oklch(0.885 0.045 ${h})`,
         color: `oklch(0.33 0.05 ${h})`,
       }}

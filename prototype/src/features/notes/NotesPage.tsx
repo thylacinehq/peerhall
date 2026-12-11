@@ -13,6 +13,7 @@ import { SourceTag } from '../../ui/SourceTag';
 import { Tick } from '../../ui/ModuleTicks';
 import { Segmented, Tile } from '../home/HomePage';
 import { PdfPage } from './PdfPage';
+import { warmReader } from './pdf-early';
 
 /**
  * Notes: one place for every file the class gets. Each file is read on arrival and its pages are
@@ -65,7 +66,25 @@ export function NotesPage() {
 
 // ---------- Library ----------
 
+/**
+ * The list is where files get opened, so once it has settled, fetch the PDF reader (about 520 KB)
+ * in the background and the first open draws at once. Skipped when the phone asks to save data.
+ */
+function useWarmReader() {
+  useEffect(() => {
+    const net = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (net?.saveData || /2g/.test(net?.effectiveType ?? '')) return;
+    const t = window.setTimeout(() => {
+      void warmReader().catch(() => {});
+    }, 2000);
+    return () => {
+      window.clearTimeout(t);
+    };
+  }, []);
+}
+
 function Library() {
+  useWarmReader();
   const { circle, node, topic, set } = useNotesFilter();
   const navigate = useNavigate();
   const list = useMemo(() => matching(circle, node, topic), [circle, node, topic]);
@@ -253,7 +272,7 @@ function ArrivalsTile({ className }: { className?: string }) {
               <span className="min-w-0">
                 <span className="flex items-center gap-2">
                   <SourceTag kind={f.source.kind} />
-                  <Link to={`/notes/${f.id}`} className="truncate text-[14px] font-semibold hover:text-verdigris-ink">
+                  <Link to={`/notes/${f.id}`} className="-my-[11px] truncate py-[11px] text-[14px] font-semibold hover:text-verdigris-ink">
                     {f.title}
                   </Link>
                 </span>
@@ -263,7 +282,7 @@ function ArrivalsTile({ className }: { className?: string }) {
                 </span>
                 {reading ? (
                   <span className="mt-2 flex items-center gap-2">
-                    <span className="flex h-2 w-40 gap-[2px]" aria-label={`Reading page ${read} of ${total}`}>
+                    <span className="flex h-2 w-40 gap-[2px]" role="img" aria-label={`Reading page ${read} of ${total}`}>
                       {Array.from({ length: total }, (_, p) => (
                         <span key={p} className={clsx('h-full flex-1 rounded-[1px] transition-colors duration-300', p < read ? 'bg-verdigris' : 'bg-rule')} />
                       ))}
@@ -324,7 +343,7 @@ function ThinTile({ circle, className }: { circle: Circle; className?: string })
                     onClick={() => set({ node: m, topic: null })}
                     title={`${sj.code} ${nodesById.get(m)?.code}: ${n} pages`}
                     className={clsx(
-                      'flex h-8 flex-1 items-center justify-center gap-1 rounded-[10px] border font-mono text-[11px]',
+                      'hit flex h-8 flex-1 items-center justify-center gap-1 rounded-[10px] border font-mono text-[11px]',
                       n ? 'border-[oklch(0.52_0.004_70)] bg-[oklch(0.42_0.004_70)] text-ink' : 'hatch border-rule text-ink-2',
                     )}
                   >
@@ -433,13 +452,13 @@ function Viewer({ fileId }: { fileId: string }) {
       <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_20rem]">
         <section className="flex min-w-0 flex-col rounded-tile border border-rule bg-sheet p-4 sm:p-5">
           <div className="flex items-center gap-2">
-            <button onClick={() => go(page - 1)} disabled={page <= 1} aria-label="Previous page" className="grid h-9 w-9 place-items-center rounded-full border border-rule disabled:opacity-40">
+            <button onClick={() => go(page - 1)} disabled={page <= 1} aria-label="Previous page" className="hit grid h-9 w-9 place-items-center rounded-full border border-rule disabled:opacity-40">
               <Icon name="chevron" size={16} className="rotate-180" />
             </button>
             <span className="shrink-0 whitespace-nowrap font-mono text-[13px]">
               {page} <span className="text-ink-2">/ {total}</span>
             </span>
-            <button onClick={() => go(page + 1)} disabled={page >= total} aria-label="Next page" className="grid h-9 w-9 place-items-center rounded-full border border-rule disabled:opacity-40">
+            <button onClick={() => go(page + 1)} disabled={page >= total} aria-label="Next page" className="hit grid h-9 w-9 place-items-center rounded-full border border-rule disabled:opacity-40">
               <Icon name="chevron" size={16} />
             </button>
             {here && (
@@ -451,8 +470,9 @@ function Viewer({ fileId }: { fileId: string }) {
             )}
           </div>
 
-          {/* page strip: each block is a page, tinted by the range it belongs to */}
-          <div className="mt-3 flex h-3 gap-[2px]" role="group" aria-label="Pages">
+          {/* page strip: each block is a page, tinted by the range it belongs to. The bar is 12px;
+              each button is 44px tall so a thumb can land on it. */}
+          <div className="-mb-3 flex h-11" role="group" aria-label="Pages">
             {Array.from({ length: total }, (_, i) => {
               const p = i + 1;
               const t = tags.find((x) => p >= x.from && p <= x.to);
@@ -462,11 +482,16 @@ function Viewer({ fileId }: { fileId: string }) {
                   key={p}
                   onClick={() => go(p)}
                   aria-label={`Page ${p}`}
-                  className={clsx(
-                    'h-full flex-1 rounded-[2px] transition-colors',
-                    p === page ? 'bg-ink' : t?.conf !== undefined && t.conf < 0.7 ? 'bg-copper/70' : ti % 2 ? 'bg-[oklch(0.5_0.004_70)]' : 'bg-[oklch(0.4_0.004_70)]',
-                  )}
-                />
+                  aria-current={p === page ? 'page' : undefined}
+                  className="group flex h-full min-w-0 flex-1 items-center px-[1px]"
+                >
+                  <span
+                    className={clsx(
+                      'h-3 w-full rounded-[2px] transition-colors',
+                      p === page ? 'bg-ink' : t?.conf !== undefined && t.conf < 0.7 ? 'bg-copper/70 group-hover:bg-copper' : ti % 2 ? 'bg-[oklch(0.5_0.004_70)] group-hover:bg-ink-3' : 'bg-[oklch(0.4_0.004_70)] group-hover:bg-ink-3',
+                    )}
+                  />
+                </button>
               );
             })}
           </div>
@@ -629,7 +654,7 @@ export function NotesSidebar() {
                   onClick={() => setOpen({ ...open, [s.id]: !ex })}
                   aria-expanded={!!ex}
                   aria-label={`${ex ? 'Hide' : 'Show'} ${s.code} modules`}
-                  className="absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-ink-3 hover:bg-sheet hover:text-ink"
+                  className="hit absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-ink-3 hover:bg-sheet hover:text-ink"
                 >
                   <Icon name="down" size={13} className={clsx('transition-transform duration-150', !ex && '-rotate-90')} />
                 </button>

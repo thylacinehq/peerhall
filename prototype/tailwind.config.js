@@ -1,5 +1,8 @@
 /** @type {import('tailwindcss').Config} */
-const v = (name) => `var(--${name})`;
+// Tokens are CSS variables holding full OKLCH colours, so Tailwind cannot split them into channels.
+// color-mix gives opacity modifiers (bg-copper/70) a real meaning; without a modifier <alpha-value>
+// is 1 and the colour is unchanged. Before 0.7.0 every /NN modifier on a token silently drew nothing.
+const v = (name) => `color-mix(in oklch, var(--${name}) calc(<alpha-value> * 100%), transparent)`;
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {

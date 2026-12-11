@@ -74,7 +74,7 @@ export const pastQuestions: PastQuestion[] = [
   // MC
   q('pq80', 'mc-m3', 'I2C and SPI', 2024, 'University', 7, 'wgec', 'Compare I2C and SPI. Draw the I2C start and stop conditions.'),
   q('pq81', 'mc-m3', 'CAN', 2023, 'University', 7, 'mit', 'Explain bit-wise arbitration in CAN with two nodes sending at once.'),
-  q('pq82', 'mc-m1', 'Exceptions and NVIC', 2023, 'Series', 3, 'pce', 'What does the NVIC do in a Cortex-M processor?'),
+  q('pq82', 'mc-m2', 'Interrupts and timers', 2023, 'Series', 3, 'pce', 'What does the NVIC do in a Cortex-M processor?'),
 ];
 
 /** How many times a topic has come in past papers. */

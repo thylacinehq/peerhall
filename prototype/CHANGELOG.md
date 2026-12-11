@@ -5,6 +5,28 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.7.0 (2026-12-11)
+MVP step 0: fixes found by the speed, accessibility and syllabus checks. Measured on an emulated cheap phone (4× slower CPU, slow 4G).
+- **PDFs open much faster.**
+  - From the Notes list, tapping a file now shows the sharp page in 0.8 s (was 4.1 s). The PDF reader loads quietly in the background while the list is open, except when the phone has data saver on.
+  - Opening a PDF from a link shows a picture of the page in 1.4 s (was 5.7 s for anything to appear). The sharp page follows at about 5 s, with a small "Sharpening the page" bar on top.
+  - The reader, its worker and the file now download together instead of one after another.
+- **Bigger tap targets.** Chips, small buttons and text links now respond to a 44 px finger without changing how they look. The page strip in the viewer is now a full-height row of buttons, not 12 px slivers.
+- **Search no longer pops the keyboard over results** on a phone when you come back to a search. An empty search box still opens ready to type.
+- **The syllabus is now the real KTU 2024 S5 CSE scheme**, read from college-hosted copies of the syllabus because ktu.edu.in could not be read:
+  - Every subject shows its course code (PCCST502 and so on).
+  - AI is marked as your PE-2 elective, not a core subject.
+  - Module names and topic lists follow the syllabus. DAA Module 1 has AVL trees only (red-black trees are gone). DAA Module 4 adds travelling salesman, clique and vertex cover, bin packing, and Monte Carlo and Las Vegas.
+  - Classroom lists the rest of the semester: Networks lab, Machine learning lab, Constitution of India.
+- **Smaller fixes:**
+  - Avatar letters are never under 12 px.
+  - Two screen-reader errors are fixed.
+  - Some faded colours never showed at all and now do, such as the copper tint on pages placed with low confidence.
+  - On a phone, the subject page's "shaky module" and "pick up where you left off" cards no longer run off the right edge.
+- Behind the scenes:
+  - `npm run previews` draws the page pictures (7 KB each on average). The real backend will make them at upload time.
+  - Tests now also pin the syllabus facts (36 tests).
+
 ## 0.6.0 (2026-12-10)
 Phase 2, part L4: library and search. Built after a research pass (KTU note sites, search design guidance from NN/g and Baymard, search tools, how students hunt for papers).
 - **Search** is new, on every screen: a tab on phone, an icon on laptop, or press `/` (or Ctrl+K). It looks inside every page of every PDF, not just file names, plus past exam questions, kept answers and class messages.

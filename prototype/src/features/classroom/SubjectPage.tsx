@@ -143,8 +143,15 @@ export function SubjectPage() {
         title={subj.name}
         sub={
           <>
-            <Link to="/classroom" className="hover:text-ink">PCE / S5 CSE B</Link> / {subj.code} ·{' '}
-            {teacher ? teacher.name : 'Teacher not on Peerhall yet'}
+            <Link to="/classroom" className="hit hover:text-ink">PCE / S5 CSE B</Link> / {subj.code}
+            {subj.course && (
+              <>
+                {' '}
+                <span className="font-mono text-[12px]">{subj.course.code}</span>
+                {subj.course.elective ? `, your ${subj.course.elective} elective` : ''}
+              </>
+            )}{' '}
+            · {teacher ? teacher.name : 'Teacher not on Peerhall yet'}
           </>
         }
         pill={
@@ -155,7 +162,9 @@ export function SubjectPage() {
       />
 
       {(weakest || resumeFile) && (
-      <div className={clsx('mt-4 grid gap-3.5', weakest && resumeFile && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]')}>
+      <div className={clsx(
+        // minmax(0,1fr) on phone too: an auto track grows to the long file title and pushes both cards off screen.
+        'mt-4 grid grid-cols-[minmax(0,1fr)] gap-3.5', weakest && resumeFile && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]')}>
       {weakest && (
         <div className="flex flex-wrap items-center gap-3 rounded-tile border border-rule bg-sheet py-4 pl-4 pr-5 [box-shadow:inset_3px_0_0_var(--copper)]">
           <span className="min-w-0 flex-1 text-[14px]">
@@ -223,7 +232,7 @@ export function SubjectPage() {
             <span className="pb-1 text-[13px] text-ink-2">out of {mark?.max ?? 50}</span>
           </div>
           {notes.files.length > 0 ? (
-            <Link to={`/notes?node=${subj.id}`} className="mt-4 flex items-center gap-3 rounded-full border border-rule bg-paper px-3.5 py-2 hover:border-ink-3">
+            <Link to={`/notes?node=${subj.id}`} className="hit mt-4 flex items-center gap-3 rounded-full border border-rule bg-paper px-3.5 py-2 hover:border-ink-3">
               <span className="shrink-0 text-[12px] text-ink-2">Notes</span>
               <span className="flex-1 font-mono text-[12px] text-ink">
                 {notes.files.length} file{notes.files.length === 1 ? '' : 's'} · {notes.pages} pages
@@ -302,7 +311,7 @@ export function SubjectPage() {
                             <Link
                               to={`/notes?in=ktu&node=${mod.id}&topic=${encodeURIComponent(tp)}`}
                               title={n ? `Came ${n} time${n === 1 ? '' : 's'} in past papers` : 'Open the pages on this'}
-                              className="inline-flex h-7 items-center gap-1.5 rounded-full border border-rule px-2.5 text-[12.5px] text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
+                              className="hit inline-flex h-7 items-center gap-1.5 rounded-full border border-rule px-2.5 text-[12.5px] text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
                             >
                               {tp}
                               {n > 0 && <span className="font-mono text-[11px] font-semibold text-ink">{n}×</span>}

@@ -42,9 +42,13 @@ export function SearchPage() {
   useEffect(() => {
     setText(q);
   }, [q]);
+  // Focus the box, except on a touch screen that arrived with a query: there the keyboard would
+  // cover the results the student came back to read. An empty box on a phone still focuses,
+  // because the only reason to open an empty search is to type.
   useEffect(() => {
     const el = input.current;
     if (!el) return;
+    if (el.value && window.matchMedia('(pointer: coarse)').matches) return;
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   }, []);
@@ -80,7 +84,7 @@ export function SearchPage() {
           className="h-full min-w-0 flex-1 bg-transparent text-[15.5px] outline-none placeholder:text-[var(--ph)] focus-visible:shadow-none focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {text && (
-          <button onClick={() => type('')} aria-label="Clear search" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-paper hover:text-ink">
+          <button onClick={() => type('')} aria-label="Clear search" className="hit grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-paper hover:text-ink">
             <Icon name="close" size={16} />
           </button>
         )}
@@ -94,7 +98,7 @@ export function SearchPage() {
           <Widen circle={circle} counts={res.counts} onPick={(c) => set({ in: c })} />
 
           {res.groups.length > 0 || kind ? (
-            <div className="mt-4 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Show">
+            <div className="mt-2.5 flex gap-1.5 overflow-x-auto py-1.5" role="group" aria-label="Show">
               {KINDS.filter((k) => k.id === 'all' || res.byKind[k.id as Kind] > 0 || k.id === kind).map((k) => {
                 const on = (kind ?? 'all') === k.id;
                 const n = k.id === 'all' ? Object.values(res.byKind).reduce((a, b) => a + b, 0) : res.byKind[k.id as Kind];
@@ -104,7 +108,7 @@ export function SearchPage() {
                     onClick={() => set({ kind: k.id === 'all' ? null : (k.id as Kind) })}
                     aria-pressed={on}
                     className={clsx(
-                      'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-semibold transition-colors',
+                      'hit inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-semibold transition-colors',
                       on ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hover:border-ink-3 hover:text-ink',
                     )}
                   >
@@ -139,7 +143,7 @@ export function SearchPage() {
 
 function ScopeRow({ circle, counts, onPick }: { circle: Circle; counts: Record<Circle, number>; onPick: (c: Circle) => void }) {
   return (
-    <div className="-mx-4 mt-4 flex items-center gap-x-0.5 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="radiogroup" aria-label="Where to look">
+    <div className="-mx-4 -my-1.5 mt-2.5 flex items-center gap-x-0.5 overflow-x-auto px-4 py-1.5 sm:mx-0 sm:px-0" role="radiogroup" aria-label="Where to look">
       <span className="mr-1 hidden shrink-0 text-[12.5px] text-ink-2 sm:inline">Looking in</span>
       {(['class', 'college', 'ktu'] as Circle[]).map((c, i) => {
         const on = c === circle;
@@ -151,7 +155,7 @@ function ScopeRow({ circle, counts, onPick }: { circle: Circle; counts: Record<C
               aria-checked={on}
               onClick={() => onPick(c)}
               className={clsx(
-                'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] transition-colors sm:px-3',
+                'hit inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] transition-colors sm:px-3',
                 on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hover:bg-[var(--fill)] hover:text-ink',
               )}
             >

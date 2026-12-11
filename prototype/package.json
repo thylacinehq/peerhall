@@ -1,7 +1,7 @@
 {
   "name": "peerhall-prototype",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5190",
@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
     "shots": "node scripts/shots.mjs",
-    "samples": "node scripts/make-sample-pdfs.mjs && node scripts/extract-page-text.mjs",
+    "samples": "node scripts/make-sample-pdfs.mjs && node scripts/extract-page-text.mjs && node scripts/make-previews.mjs",
+    "previews": "node scripts/make-previews.mjs",
     "pagetext": "node scripts/extract-page-text.mjs"
   },
   "dependencies": {

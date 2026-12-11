@@ -162,7 +162,7 @@ export function AskSheet({ nodeId, draft, onClose }: { nodeId: ID; draft?: strin
             <button
               onClick={() => setTopic(null)}
               aria-label="Clear topic, ask about the whole module"
-              className="-mr-1.5 grid h-7 w-7 place-items-center rounded-full text-ink-2 hover:text-ink"
+              className="hit -mr-1.5 grid h-7 w-7 place-items-center rounded-full text-ink-2 hover:text-ink"
             >
               ×
             </button>

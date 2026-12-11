@@ -23,6 +23,27 @@ export interface KNode {
   parentId: ID | null;
   /** Syllabus topics, for modules. */
   topics?: string[];
+  /** For subjects: the KTU course behind it. */
+  course?: Course;
+}
+
+export interface Course {
+  /** KTU course code, e.g. PCCST502. */
+  code: string;
+  /** "5/3" for electives with an optional research component. */
+  credits: number | string;
+  /** Scheme slot, e.g. "A" for a core course or "E" for the PE-2 elective. */
+  slot: string;
+  /** Set for an elective: the slot is the student's choice, this course is one option. */
+  elective?: string;
+}
+
+/** A course in the semester that has no modules to study on Peerhall (labs, MOOCs). */
+export interface OtherCourse {
+  code?: string;
+  name: string;
+  credits: number;
+  how: string;
 }
 
 export interface Institution {

@@ -56,7 +56,7 @@ export function LayerTabs({
           aria-selected={value === l.id}
           onClick={() => onChange(l.id)}
           className={clsx(
-            'flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold transition-colors',
+            'hit flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold transition-colors',
             value === l.id ? 'bg-ink text-paper [&>span]:text-paper' : 'text-ink-2 hover:text-ink',
           )}
         >

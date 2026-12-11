@@ -29,7 +29,7 @@ export function Notch({
       onClick={onOpen}
       aria-label={`Open the margin: ${parts.join(', ')}`}
       className={clsx(
-        'group inline-flex h-7 items-center gap-2 rounded-r-[5px] pr-2.5 font-mono text-[12px] transition-colors',
+        'hit group inline-flex h-7 items-center gap-2 rounded-r-[5px] pr-2.5 font-mono text-[12px] transition-colors',
         active ? 'bg-copper-soft text-copper-ink' : 'text-copper-ink hover:bg-copper-soft',
       )}
     >

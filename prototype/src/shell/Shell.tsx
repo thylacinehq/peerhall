@@ -193,7 +193,7 @@ function Sidebar() {
                     onClick={() => setOpen({ ...open, [s.id]: !expanded })}
                     aria-expanded={expanded}
                     aria-label={`${expanded ? 'Hide' : 'Show'} ${s.code} modules`}
-                    className="absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-ink-3 hover:bg-sheet hover:text-ink"
+                    className="hit absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-ink-3 hover:bg-sheet hover:text-ink"
                   >
                     <Icon name="down" size={13} className={clsx('transition-transform duration-150', !expanded && '-rotate-90')} />
                   </button>

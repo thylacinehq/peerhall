@@ -116,7 +116,7 @@ export function HatchBars({ bars, height = 170, axis }: { bars: Bar[]; height?: 
               {b.label[1] && (
                 <>
                   <br />
-                  <span className="font-ui text-[11px]">{b.label[1]}</span>
+                  <span className="font-ui text-[12px]">{b.label[1]}</span>
                 </>
               )}
             </span>
