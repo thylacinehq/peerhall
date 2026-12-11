@@ -12,3 +12,5 @@ Module is `M1`-`M4`, or `none` for cover pages and off-syllabus pages. Topic is 
 - `--provider anthropic` on `place.mjs` runs the real batch and needs `ANTHROPIC_API_KEY`. `eval.mjs` runs the mock provider only.
 
 Grow `keywords.json` when a topic keeps losing: add the words students actually write. Pages with no text layer come back with `needs_vision: true` and low confidence.
+
+**Real notes.** In the app, Notes > Share a file adds a PDF from your device, places every page and keeps it in the browser only. Open "Check placements", fix or confirm pages, then "Download labels (CSV)". The CSV has the same columns as above and holds only pages you checked. Put the PDF in a folder and run `eval.mjs --labels <that csv> --pdf-dir <folder>`; the CSV's file column is the PDF's original file name.
