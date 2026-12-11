@@ -1,0 +1,81 @@
+import { useState } from 'react';
+import clsx from 'clsx';
+import { useLocation } from 'react-router-dom';
+import { useLegal } from '../../data/legal';
+import { hasCurrentConsent, type AgeAnswer } from '../../data/legal-rules';
+import { NOT_AFFILIATED } from './LegalDoc';
+
+const LEGAL_PATHS = ['/terms', '/privacy', '/takedown'];
+const base = import.meta.env.BASE_URL;
+
+/**
+ * One-time first-run sheet. It has no close button and ignores Escape and the scrim: accepting is the only way past.
+ * It stays out of the way on the legal pages themselves so the text can be read first.
+ */
+export function ConsentGate() {
+  const consent = useLegal((s) => s.consent);
+  const accept = useLegal((s) => s.accept);
+  const { pathname } = useLocation();
+  const [age, setAge] = useState<AgeAnswer | null>(null);
+  const [agreed, setAgreed] = useState(false);
+
+  if (hasCurrentConsent(consent) || LEGAL_PATHS.some((p) => pathname.startsWith(p))) return null;
+  const ok = age !== null && agreed;
+  const choice = (on: boolean) =>
+    clsx('flex cursor-pointer items-start gap-2.5 rounded-card border bg-paper p-3 text-[14px]', on ? 'border-verdigris' : 'border-rule');
+
+  return (
+    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+      <div className="absolute inset-0 bg-[oklch(0_0_0/0.75)] backdrop-blur-[4px]" />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ok) accept(age);
+        }}
+        className="anim-sheet absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-[14px] bg-sheet p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:w-[480px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-tile lg:border lg:border-rule lg:p-6"
+      >
+        <h2 id="gate-title" className="text-[18px] font-semibold tracking-[-0.01em]">
+          Before you start
+        </h2>
+        <p className="mt-1 text-[13.5px] text-ink-2">Two quick things. This shows once.</p>
+
+        <fieldset className="mt-4">
+          <legend className="text-[13px] font-semibold">Your age</legend>
+          <div className="mt-2 grid gap-2">
+            <label className={choice(age === 'adult')}>
+              <input type="radio" name="age" checked={age === 'adult'} onChange={() => setAge('adult')} className="mt-0.5 accent-[var(--verdigris)]" />
+              I am 18 or older.
+            </label>
+            <label className={choice(age === 'minor-with-parent')}>
+              <input type="radio" name="age" checked={age === 'minor-with-parent'} onChange={() => setAge('minor-with-parent')} className="mt-0.5 accent-[var(--verdigris)]" />
+              <span>
+                I am under 18, and my parent or guardian agrees.
+                <span className="mt-0.5 block text-[12.5px] text-ink-2">We do not check this yet. The rule for under 18 is still being reviewed.</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-[14px]">
+          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--verdigris)]" />
+          <span>
+            I accept the{' '}
+            <a href={`${base}terms`} target="_blank" rel="noreferrer" className="hit text-verdigris-ink underline">
+              terms of use
+            </a>{' '}
+            and the{' '}
+            <a href={`${base}privacy`} target="_blank" rel="noreferrer" className="hit text-verdigris-ink underline">
+              privacy notice
+            </a>
+            .
+          </span>
+        </label>
+
+        <p className="mt-3 text-[12.5px] text-ink-3">{NOT_AFFILIATED}</p>
+        <button type="submit" disabled={!ok} className="btn btn-primary mt-4 w-full">
+          Accept and continue
+        </button>
+      </form>
+    </div>
+  );
+}

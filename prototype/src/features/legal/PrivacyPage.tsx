@@ -1,0 +1,65 @@
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { GrievanceOfficer, LegalDoc, NOT_AFFILIATED } from './LegalDoc';
+
+export function PrivacyPage() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [hash]);
+  return (
+    <LegalDoc title="Privacy notice">
+      <h2>Who we are</h2>
+      <p>Peerhall is the data fiduciary for the details below. {NOT_AFFILIATED}</p>
+      <p>This notice follows India's Digital Personal Data Protection Act, 2023 and the DPDP Rules, 2025. The main duties under the Rules start on about 13 May 2027. We are following them from the start.</p>
+
+      <h2>What we collect, and why</h2>
+      <ul>
+        <li>Account: your name, college, class and a way to sign in. To know who you are and which class you are in.</li>
+        <li>Uploads: the files you add and what you write about them. To show them to your class and to place them on your syllabus.</li>
+        <li>Class messages: questions and answers you post in your class. To keep the answers that help.</li>
+        <li>Study activity: which modules you open, practice answers and marks you enter. To tell you what to study next.</li>
+      </ul>
+      <p>We do not sell your data. We do not use it for ads. We do not collect your college login or password.</p>
+
+      <h2>Where it is stored</h2>
+      <p>We plan to store it with Supabase, in the Mumbai region (India). This prototype has no server yet. In the prototype, everything stays in your own browser.</p>
+
+      <h2>How long we keep it</h2>
+      <ul>
+        <li>Account details and study activity: until you delete your account.</li>
+        <li>Uploads: until you remove them or delete your account.</li>
+        <li>Takedown reports: 3 years, so we can show what we did.</li>
+        <li>An account that is not used for 2 years is deleted after we warn you.</li>
+      </ul>
+
+      <h2>Your rights</h2>
+      <p>Under the DPDP Act you can:</p>
+      <ul>
+        <li>Ask for a summary of what we hold about you, and see it. The Notebook page has "Download everything".</li>
+        <li>Correct what is wrong, and complete what is missing.</li>
+        <li>Ask us to erase it. The Notebook page has "Delete my account".</li>
+        <li>Complain to our grievance officer, below. If we do not fix it, you can complain to the Data Protection Board of India.</li>
+        <li>Name a nominee, a person who can use these rights for you if you die or cannot act. Until the setting exists, write to the grievance officer with the person's name and contact.</li>
+      </ul>
+      <p>You can take back your consent at any time. It is as easy to take back as to give.</p>
+
+      <h2>Under 18</h2>
+      <p>The DPDP Act needs a parent's or guardian's consent for anyone under 18. Peerhall is for people aged 18 and over. How a parent's consent would be checked is still being decided.</p>
+
+      <h2 id="deletion" className="scroll-mt-5">When you delete your account</h2>
+      <ul>
+        <li>Deleted: your name, sign-in, notebook, marks, practice history, and files you uploaded that are not shared.</li>
+        <li>Stays, with your name removed: answers your class kept, because others rely on them.</li>
+        <li>Stays for 3 years: takedown reports you filed or that named you.</li>
+        <li>Stays if the law says we must keep it.</li>
+      </ul>
+
+      <GrievanceOfficer />
+
+      <p className="!mt-7">
+        Read the <Link to="/terms">terms of use</Link> too.
+      </p>
+    </LegalDoc>
+  );
+}

@@ -7,18 +7,28 @@ import { SubjectPage } from './features/classroom/SubjectPage';
 import { MePage } from './features/me/MePage';
 import { PracticePage } from './features/practice/PracticePage';
 import { NotesPage } from './features/notes/NotesPage';
+import { TermsPage } from './features/legal/TermsPage';
+import { PrivacyPage } from './features/legal/PrivacyPage';
+import { TakedownLogPage, TakedownPage } from './features/legal/TakedownPage';
+import { ConsentGate } from './features/legal/ConsentGate';
 
 // Search carries the page-text index; it loads only when opened.
 const SearchPage = lazy(() => import('./features/search/SearchPage').then((m) => ({ default: m.SearchPage })));
 
 export default function App() {
   return (
+    <>
+    <ConsentGate />
     <Routes>
       <Route element={<Shell />}>
         <Route path="/today" element={<HomePage />} />
         <Route path="/classroom" element={<ClassroomPage />} />
         <Route path="/classroom/:subjectId" element={<SubjectPage />} />
         <Route path="/me" element={<MePage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/takedown" element={<TakedownPage />} />
+        <Route path="/takedown/log" element={<TakedownLogPage />} />
         <Route path="/notes" element={<NotesPage />} />
         <Route path="/notes/:fileId" element={<NotesPage />} />
         <Route
@@ -34,5 +44,6 @@ export default function App() {
       {/* Practice is full screen, no chrome. */}
       <Route path="/practice/:nodeId" element={<PracticePage />} />
     </Routes>
+    </>
   );
 }
