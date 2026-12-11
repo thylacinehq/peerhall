@@ -18,8 +18,10 @@ import {
 } from '../../data/store';
 import type { ID, ModuleState, Weekday } from '../../data/types';
 import { DAY_NAMES, blocksOn, dayPlan, endOf, fmtTime, nextClassDay, todayMinutes, weekMinutes } from '../../data/week';
+import { useSessions } from '../../data/api/hooks';
 import { Avatar } from '../../ui/Avatar';
 import { Icon } from '../../ui/Icon';
+import { QueryView } from '../../ui/QueryView';
 import { SourceTag } from '../../ui/SourceTag';
 import { STATE_LABEL } from '../../ui/ModuleTicks';
 
@@ -104,14 +106,15 @@ function StatRow() {
   const done = useApp((s) => s.done);
   const exam = nextExam();
   const ready = Math.round(examPortion.series2.reduce((a, m) => a + mastery(m, progress), 0) / examPortion.series2.length);
-  const sessions = useApp((s) => s.sessions);
+  const sessions = useSessions();
   const due = deadlines.filter((d) => d.id !== 'd4' && !done[d.id] && daysUntil(d.due) >= 0 && daysUntil(d.due) <= 7).length;
-  const mins = weekMinutes(sessions, new Date()).reduce((a, b) => a + b, 0);
+  // While the sessions load (or fail), the studied figure is a dash rather than a made-up zero.
+  const mins = sessions.status === 'ready' ? weekMinutes(sessions.data, new Date()).reduce((a, b) => a + b, 0) : undefined;
   const stats = [
     { label: exam?.name ?? 'Next exam', value: exam ? `${daysUntil(exam.starts)} days` : '-', sub: exam ? `from ${format(new Date(exam.starts), 'EEE d MMM')}` : '', icon: 'classroom' as const, tone: 'copper' },
     { label: 'Ready', value: `${ready}%`, sub: 'Series 2 portion', icon: 'check' as const, tone: 'verdigris' },
     { label: 'Due this week', value: String(due), sub: due === 1 ? 'thing to hand in' : 'things to hand in', icon: 'file' as const, tone: 'ink' },
-    { label: 'Studied', value: `${Math.floor(mins / 60)}h ${mins % 60}m`, sub: 'this week', icon: 'practice' as const, tone: 'ink' },
+    { label: 'Studied', value: mins === undefined ? '-' : `${Math.floor(mins / 60)}h ${mins % 60}m`, sub: sessions.status === 'error' ? 'could not load' : 'this week', icon: 'practice' as const, tone: 'ink' },
   ];
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -241,7 +244,15 @@ function ReadinessTile({ className }: { className?: string }) {
 }
 
 function GoalTile({ className }: { className?: string }) {
-  const sessions = useApp((s) => s.sessions);
+  const q = useSessions();
+  return (
+    <QueryView q={q} what="Today's goal" loading="Reading today's study">
+      {(sessions) => <GoalBody sessions={sessions} className={className} />}
+    </QueryView>
+  );
+}
+
+function GoalBody({ sessions, className }: { sessions: import('../../data/types').StudySession[]; className?: string }) {
   const goal = 15;
   const today = todayMinutes(sessions, new Date());
   const pct = Math.min(1, today / goal);

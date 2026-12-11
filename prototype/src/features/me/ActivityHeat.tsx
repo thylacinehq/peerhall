@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import clsx from 'clsx';
 import { Link } from 'react-router-dom';
-import { useApp } from '../../data/store';
+import { useSessions } from '../../data/api/hooks';
+import { QueryView } from '../../ui/QueryView';
+import type { StudySession } from '../../data/types';
 import type { Weekday } from '../../data/types';
 import { BUCKETS, DAY_NAMES, DAY_SHORT, WEEK_ORDER, heat, heatInsight, step, type HeatRange } from '../../data/week';
 import { Segmented, Tile } from '../home/HomePage';
@@ -18,7 +20,19 @@ const FILL = ['', '32%', '55%', '78%', '100%'];
 const fill = (k: number) => (k ? { background: `color-mix(in oklab, var(--verdigris) ${FILL[k]}, var(--sheet))` } : undefined);
 
 export function ActivityHeat({ className }: { className?: string }) {
-  const sessions = useApp((s) => s.sessions);
+  const q = useSessions();
+  return q.status === 'ready' ? (
+    <ActivityHeatBody sessions={q.data} className={className} />
+  ) : (
+    <Tile id="activity" className={className} title="When you study">
+      <QueryView q={q} what="Your study time" loading="Reading your study time">
+        {() => null}
+      </QueryView>
+    </Tile>
+  );
+}
+
+function ActivityHeatBody({ sessions, className }: { sessions: StudySession[]; className?: string }) {
   const [range, setRange] = useState<HeatRange>('week');
   // Hover previews a cell; a tap or keyboard focus keeps it selected after the pointer leaves.
   const [hover, setHover] = useState<{ b: number; c: number } | undefined>();

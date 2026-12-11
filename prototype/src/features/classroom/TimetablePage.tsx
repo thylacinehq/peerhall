@@ -2,12 +2,16 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { format } from 'date-fns';
-import { examPortion } from '../../data/seed-student';
-import { isLab, nodesById, peopleById, slotIds, slotInfo, subjectOf, useApp } from '../../data/store';
+import { api } from '../../data/api';
+import { useAction, useQuery } from '../../data/api/hooks';
+import { useSyllabus, type SyllabusIndex } from '../../data/api/syllabus';
+import type { SlotInfo, TimetableData } from '../../data/api/types';
+import { useApp } from '../../data/store';
 import type { ID, Weekday } from '../../data/types';
 import { DAY_NAMES, DAY_SHORT, blocksOn, endOf, fmtTime, toMin } from '../../data/week';
 import { Crumbs } from '../../ui/Crumbs';
 import { Icon } from '../../ui/Icon';
+import { QueryView } from '../../ui/QueryView';
 import { Segmented, Tile } from '../home/HomePage';
 
 /**
@@ -15,45 +19,68 @@ import { Segmented, Tile } from '../home/HomePage';
  * (the rep's stays as it was). Personal study blocks sit underneath and are never shared.
  */
 export function TimetablePage() {
-  const tt = useApp((s) => s.timetable);
-  const edited = useApp((s) => s.timetableEdited);
-  const reset = useApp((s) => s.resetTimetable);
+  const q = useQuery(() => api.timetable.get(), [], ['timetable']);
+  const syl = useSyllabus();
+  const box = 'mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7';
+  if (q.status !== 'ready' || syl.status !== 'ready') {
+    return (
+      <div className={box}>
+        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Timetable</h1>
+        <QueryView q={q.status === 'ready' ? syl : q} what="The timetable" loading="Reading your class week">
+          {() => null}
+        </QueryView>
+      </div>
+    );
+  }
+  return <TimetableBody td={q.data} syl={syl.data} box={box} />;
+}
+
+function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex; box: string }) {
+  const { tt, edited } = td;
   const [mode, setMode] = useState<'view' | 'edit'>('view');
-  const rep = peopleById.get(tt.setBy);
+  const { run, error } = useAction();
+  const repName = td.setByName;
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7">
-      <Crumbs items={[{ label: 'PCE' }, { label: tt.classLabel, to: '/classroom' }, { label: 'Timetable' }]} />
+    <div className={box}>
+      <Crumbs items={[{ label: td.collegeShort }, { label: tt.classLabel, to: '/classroom' }, { label: 'Timetable' }]} />
       <header className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Timetable</h1>
           <p className="mt-0.5 text-[13px] text-ink-2">
-            Set by {rep?.name ?? 'your class rep'}, class rep, on {format(new Date(tt.updated), 'd MMM')}. Times are your college's.
+            Set by {repName ?? 'your class rep'}, class rep, on {format(new Date(tt.updated), 'd MMM')}. Times are your college's.
           </p>
         </div>
-        <Segmented
-          value={mode}
-          onChange={setMode}
-          options={[
-            { id: 'view', label: 'Week' },
-            { id: 'edit', label: 'Change' },
-          ]}
-        />
+        {td.editableBy !== 'none' && (
+          <Segmented
+            value={mode}
+            onChange={setMode}
+            options={[
+              { id: 'view', label: 'Week' },
+              { id: 'edit', label: 'Change' },
+            ]}
+          />
+        )}
       </header>
+      {error && (
+        <p role="alert" className="mt-3 rounded-[14px] border border-rule bg-sheet px-4 py-2.5 text-[13px] text-copper-ink">
+          {error}
+        </p>
+      )}
 
       {edited && (
         <p className="anim-appear mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] border border-rule bg-sheet px-4 py-2.5 text-[13px] text-ink-2">
           <Icon name="lock" size={14} className="text-ink-3" />
-          <span className="min-w-0 flex-1">Your changes are only on your phone. {rep?.name.split(' ')[0] ?? 'The rep'}'s timetable for the class is unchanged.</span>
-          <button onClick={reset} className="hit font-semibold text-ink hover:underline">
+          <span className="min-w-0 flex-1">Your changes are only on your phone. {repName?.split(' ')[0] ?? 'The rep'}'s timetable for the class is unchanged.</span>
+          <button onClick={() => void run(() => api.timetable.reset())} className="hit font-semibold text-ink hover:underline">
             Undo my changes
           </button>
         </p>
       )}
 
       <div className="mt-4 grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-        <WeekGrid mode={mode} />
-        <MyBlocks />
+        <WeekGrid td={td} syl={syl} mode={mode} run={run} />
+        <MyBlocks syl={syl} />
       </div>
     </div>
   );
@@ -61,10 +88,14 @@ export function TimetablePage() {
 
 // ---------- The grid ----------
 
-function WeekGrid({ mode }: { mode: 'view' | 'edit' }) {
-  const tt = useApp((s) => s.timetable);
-  const setSlot = useApp((s) => s.setSlot);
-  const [brush, setBrush] = useState<ID | null>('daa');
+type Run = ReturnType<typeof useAction>['run'];
+
+function WeekGrid({ td, syl, mode, run }: { td: TimetableData; syl: SyllabusIndex; mode: 'view' | 'edit'; run: Run }) {
+  const { tt } = td;
+  const slotInfo = (id: ID | null | undefined): SlotInfo | undefined => (id ? td.slots[id] : undefined);
+  const isLab = (id: ID) => !!td.slots[id]?.lab;
+  const setSlot = (d: Weekday, p: number, slot: ID | null) => void run(() => api.timetable.setSlot(d, p, slot));
+  const [brush, setBrush] = useState<ID | null>(td.slotOrder[0] ?? null);
   const [picked, setPicked] = useState<{ day: Weekday; period: number } | undefined>();
   const now = new Date();
   const today = now.getDay() as Weekday;
@@ -91,7 +122,7 @@ function WeekGrid({ mode }: { mode: 'view' | 'edit' }) {
         <div className="mt-2">
           <p className="text-[13px] text-ink-2">Pick a subject, then tap the periods it goes in.</p>
           <div className="-mx-1 mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Subject to place">
-            {[...slotIds(), null].map((id) => {
+            {[...td.slotOrder, null].map((id) => {
               const info = slotInfo(id);
               const on = brush === id;
               return (
@@ -194,22 +225,20 @@ function WeekGrid({ mode }: { mode: 'view' | 'edit' }) {
         </p>
       </div>
 
-      {editing ? <CopyDay /> : pick && <PeriodDetail day={pick.day} period={pick.period} slot={pick.slot} onClose={() => setPicked(undefined)} />}
+      {editing ? <CopyDay td={td} run={run} /> : pick && <PeriodDetail td={td} syl={syl} day={pick.day} period={pick.period} slot={pick.slot} onClose={() => setPicked(undefined)} />}
     </Tile>
   );
 }
 
-function PeriodDetail({ day, period, slot, onClose }: { day: Weekday; period: number; slot: ID | null; onClose: () => void }) {
-  const tt = useApp((s) => s.timetable);
+function PeriodDetail({ td, syl, day, period, slot, onClose }: { td: TimetableData; syl: SyllabusIndex; day: Weekday; period: number; slot: ID | null; onClose: () => void }) {
   const progress = useApp((s) => s.progress);
-  const addBlock = useApp((s) => s.addBlock);
+  const { run, error } = useAction();
   const [added, setAdded] = useState(false);
-  const info = slotInfo(slot);
-  const p = tt.periods[period];
-  // A free period suggests the weakest module in the exam portion.
-  const weakest = examPortion.series2.find((m) => progress[m]?.state === 'shaky') ?? examPortion.series2[0];
-  const wNode = nodesById.get(weakest);
-  const wCode = `${subjectOf(weakest)?.code} ${wNode?.code}`;
+  const info = slot ? td.slots[slot] : undefined;
+  const p = td.tt.periods[period];
+  // A free period suggests the weakest module in the exam portion, when there is one.
+  const weakest: ID | undefined = syl.examPortion.find((m) => progress[m]?.state === 'shaky') ?? syl.examPortion[0];
+  const wCode = weakest ? syl.where(weakest) : '';
 
   return (
     <div className="anim-appear mt-4 rounded-[16px] border border-rule bg-paper p-4" aria-live="polite">
@@ -239,17 +268,20 @@ function PeriodDetail({ day, period, slot, onClose }: { day: Weekday; period: nu
         ) : (
           <div className="mt-2">
             <p className="text-[13px] text-ink-2">
-              {wCode} is your shakiest module in the Series 2 portion. 15 minutes here would help.
+              {weakest ? `${wCode} is your shakiest module in the Series 2 portion. 15 minutes here would help.` : '15 minutes of study here would help.'}
             </p>
             <button
-              onClick={() => {
-                addBlock({ day, start: p.start, minutes: 15, nodeId: weakest });
-                setAdded(true);
-              }}
+              onClick={() =>
+                void run(async () => {
+                  await api.studyBlocks.add({ day, start: p.start, minutes: 15, nodeId: weakest });
+                  setAdded(true);
+                })
+              }
               className="btn btn-primary mt-3"
             >
-              Plan {wCode} here
+              {weakest ? `Plan ${wCode} here` : 'Plan a study block here'}
             </button>
+            {error && <p role="alert" className="mt-2 text-[12.5px] text-copper-ink">{error}</p>}
           </div>
         )
       ) : (
@@ -259,9 +291,9 @@ function PeriodDetail({ day, period, slot, onClose }: { day: Weekday; period: nu
   );
 }
 
-function CopyDay() {
-  const tt = useApp((s) => s.timetable);
-  const copyDay = useApp((s) => s.copyDay);
+function CopyDay({ td, run }: { td: TimetableData; run: Run }) {
+  const { tt } = td;
+  const copyDay = (from: Weekday, to: Weekday[]) => void run(() => api.timetable.copyDay(from, to));
   const [from, setFrom] = useState<Weekday>(tt.days[0]);
   const [to, setTo] = useState<Weekday[]>([]);
   const [done, setDone] = useState('');
@@ -324,15 +356,26 @@ function CopyDay() {
 
 // ---------- Personal study blocks ----------
 
-function MyBlocks() {
-  const blocks = useApp((s) => s.studyBlocks);
-  const addBlock = useApp((s) => s.addBlock);
-  const removeBlock = useApp((s) => s.removeBlock);
+function MyBlocks({ syl }: { syl: SyllabusIndex }) {
+  const q = useQuery(() => api.studyBlocks.list(), [], ['blocks']);
+  return (
+    <QueryView q={q} what="Your study blocks" loading="Reading your study blocks">
+      {(blocks) => <MyBlocksBody blocks={blocks} syl={syl} />}
+    </QueryView>
+  );
+}
+
+function MyBlocksBody({ blocks, syl }: { blocks: import('../../data/types').StudyBlock[]; syl: SyllabusIndex }) {
+  const { run, error } = useAction();
+  const addBlock = (b: Omit<import('../../data/types').StudyBlock, 'id'>) => void run(() => api.studyBlocks.add(b));
+  const removeBlock = (id: ID) => void run(() => api.studyBlocks.remove(id));
+  // Modules a block can point at: the exam portion when there is one, else every module of the student's subjects.
+  const portion = syl.examPortion.length ? syl.examPortion : syl.subjects().flatMap((s) => syl.modulesOf(s.id).map((m) => m.id));
   const [adding, setAdding] = useState(false);
   const [day, setDay] = useState<Weekday>(1);
   const [start, setStart] = useState('21:00');
   const [minutes, setMinutes] = useState(30);
-  const [nodeId, setNodeId] = useState<ID>(examPortion.series2[0]);
+  const [nodeId, setNodeId] = useState<ID>(portion[0]);
   const order: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 
   return (
@@ -348,7 +391,7 @@ function MyBlocks() {
         <ul className="mt-2 divide-y divide-rule">
           {order.flatMap((d) =>
             blocksOn(blocks, d).map((b) => {
-              const n = b.nodeId ? nodesById.get(b.nodeId) : undefined;
+              const n = b.nodeId ? syl.node(b.nodeId) : undefined;
               return (
                 <li key={b.id} className="flex items-center gap-3 py-2.5">
                   <span className="w-[4.5rem] shrink-0 font-mono text-[12px] leading-tight text-ink-2">
@@ -359,7 +402,7 @@ function MyBlocks() {
                   <span className="min-w-0 flex-1 text-[13.5px] leading-snug">
                     {n ? (
                       <>
-                        <span className="font-mono text-[12px] text-ink-3">{subjectOf(n.id)?.code} {n.code} </span>
+                        <span className="font-mono text-[12px] text-ink-3">{syl.subjectOf(n.id)?.code} {n.code} </span>
                         {n.name}
                       </>
                     ) : (
@@ -399,9 +442,9 @@ function MyBlocks() {
           </select>
           <input type="time" value={start} onChange={(e) => setStart(e.target.value)} aria-label="Start time" className="h-10 rounded-full border border-rule bg-paper px-3 font-mono text-[13px] text-ink" />
           <select value={nodeId} onChange={(e) => setNodeId(e.target.value)} aria-label="Module" className="col-span-2 h-10 rounded-full border border-rule bg-paper px-3 text-[13px] text-ink">
-            {examPortion.series2.map((m) => (
+            {portion.map((m) => (
               <option key={m} value={m}>
-                {subjectOf(m)?.code} {nodesById.get(m)?.code} · {nodesById.get(m)?.name}
+                {syl.where(m)} · {syl.node(m)?.name}
               </option>
             ))}
           </select>
@@ -425,6 +468,11 @@ function MyBlocks() {
         <button onClick={() => setAdding(true)} className="btn btn-secondary mt-3 self-start">
           + Add a block
         </button>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-[12.5px] text-copper-ink">
+          {error}
+        </p>
       )}
     </Tile>
   );

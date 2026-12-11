@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import { formatDistanceToNowStrict } from 'date-fns';
-import { arrivals, files, inCircle, pageTags, type Circle, type PageTag } from '../../data/seed-notes';
-import { examPortion } from '../../data/seed-student';
-import { pastQuestions, timesAsked } from '../../data/seed-pyq';
-import { institutionsById, modulesOf, nodesById, peopleById, subjectOf, subjects, useApp } from '../../data/store';
+import { api } from '../../data/api';
+import { useQuery } from '../../data/api/hooks';
+import { useSyllabus, type SyllabusIndex } from '../../data/api/syllabus';
+import type { Arrival, NoteFile } from '../../data/api/types';
+import { useApp } from '../../data/store';
 import type { Resource } from '../../data/types';
+import { QueryView } from '../../ui/QueryView';
 import { PageHeader, Pill } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
 import { SourceTag } from '../../ui/SourceTag';
@@ -14,6 +16,7 @@ import { Tick } from '../../ui/ModuleTicks';
 import { Segmented, Tile } from '../home/HomePage';
 import { PdfPage } from './PdfPage';
 import { warmReader } from './pdf-early';
+import { matching, pagesText, useNotesBundle, whereTag, type Circle, type NotesBundle, type PageTag } from './data';
 
 /**
  * Notes: one place for every file the class gets. Each file is read on arrival and its pages are
@@ -26,9 +29,6 @@ export const CIRCLES: { id: Circle; label: string }[] = [
   { id: 'college', label: 'Your college' },
   { id: 'ktu', label: 'All KTU' },
 ];
-
-const where = (t: PageTag) => `${subjectOf(t.nodeId)?.code} ${nodesById.get(t.nodeId)?.code}`;
-const pagesText = (t: PageTag) => (t.from === t.to ? `p ${t.from}` : `p ${t.from}-${t.to}`);
 
 export function useNotesFilter() {
   const [params, setParams] = useSearchParams();
@@ -44,19 +44,6 @@ export function useNotesFilter() {
     setParams(p, { replace: true });
   };
   return { circle, node, topic, set };
-}
-
-/** Files and the page ranges that match the current tree selection. */
-export function matching(circle: Circle, node?: string, topic?: string) {
-  return files
-    .filter((f) => inCircle(f, circle))
-    .map((f) => {
-      const tags = (pageTags[f.id] ?? []).filter(
-        (t) => !node || t.nodeId === node || nodesById.get(t.nodeId)?.parentId === node,
-      ).filter((t) => !topic || t.topic === topic);
-      return { f, tags };
-    })
-    .filter((x) => (!node && !topic) || x.tags.length > 0);
 }
 
 export function NotesPage() {
@@ -83,25 +70,43 @@ function useWarmReader() {
   }, []);
 }
 
+const LIBRARY_BOX = 'mx-auto max-w-[78rem] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6';
+
 function Library() {
   useWarmReader();
   const { circle, node, topic, set } = useNotesFilter();
+  const q = useNotesBundle(circle);
+  if (q.status !== 'ready') {
+    return (
+      <div className={LIBRARY_BOX}>
+        <PageHeader title="Notes" sub="Reading what your class has shared" />
+        <QueryView q={q} what="Your notes" loading="Opening your class's files">
+          {() => null}
+        </QueryView>
+      </div>
+    );
+  }
+  return <LibraryBody b={q.data} circle={circle} node={node} topic={topic} set={set} />;
+}
+
+function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<ReturnType<typeof useNotesFilter>, 'circle' | 'node' | 'topic' | 'set'>) {
+  const { syl, notes } = b;
   const navigate = useNavigate();
   const openSheet = useApp((s) => s.openSheet);
-  const list = useMemo(() => matching(circle, node, topic), [circle, node, topic]);
-  const all = files.filter((f) => inCircle(f, circle));
-  const pages = all.reduce((n, f) => n + (f.pages ?? 1), 0);
-  const merged = arrivals.reduce((n, a) => n + a.copies - 1, 0);
-  const label = topic ?? (node ? `${subjectOf(node)?.code ?? ''} ${nodesById.get(node)?.code ?? nodesById.get(node)?.name ?? ''}`.trim() : undefined);
+  const list = useMemo(() => matching(notes.files, syl, node, topic), [notes.files, syl, node, topic]);
+  const all = notes.files;
+  const pages = all.reduce((n, nf) => n + (nf.file.pages ?? 1), 0);
+  const merged = (notes.arrivals ?? []).reduce((n, a) => n + a.copies - 1, 0);
+  const label = topic ?? (node ? `${syl.subjectOf(node)?.code ?? ''} ${syl.node(node)?.code ?? syl.node(node)?.name ?? ''}`.trim() : undefined);
 
   return (
-    <div className="mx-auto max-w-[78rem] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
+    <div className={LIBRARY_BOX}>
       <PageHeader
         title="Notes"
         sub={`${all.length} files · ${pages} pages, every one read and placed on your syllabus`}
         pill={
           <span className="flex flex-wrap items-center gap-2">
-            <Pill tone="verdigris">{merged} forwarded copies merged</Pill>
+            {notes.arrivals && <Pill tone="verdigris">{merged} forwarded copies merged</Pill>}
             <button onClick={() => openSheet({ kind: 'share' })} className="btn btn-secondary">
               <Icon name="share" size={15} /> Share a file
             </button>
@@ -127,8 +132,8 @@ function Library() {
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3 lg:items-start">
-        <ArrivalsTile className={clsx("lg:col-span-2", label && "order-2")} />
-        <ThinTile circle={circle} className={label ? "order-3" : undefined} />
+        {notes.arrivals && <ArrivalsTile b={b} arrivals={notes.arrivals} className={clsx("lg:col-span-2", label && "order-2")} />}
+        {syl.examPortion.length > 0 && <ThinTile b={b} circle={circle} className={clsx(!notes.arrivals && "lg:col-span-3", label && "order-3")} />}
 
         <Tile
           className={clsx("lg:col-span-3", label && "order-1")}
@@ -161,22 +166,30 @@ function Library() {
             </div>
           ) : (
             <ul className={clsx("mt-3 grid items-start gap-3", list.length > 2 && "md:grid-cols-2 xl:grid-cols-3")}>
-              {list.map(({ f, tags }) => (
-                <FileCard key={f.id} f={f} tags={tags.length ? tags : pageTags[f.id] ?? []} narrowed={!!(node || topic)} />
+              {list.map(({ f, tags, all: placed }) => (
+                <FileCard key={f.id} b={b} f={f} tags={tags.length ? tags : placed} narrowed={!!(node || topic)} />
               ))}
             </ul>
           )}
         </Tile>
 
-        {topic && node && <PastQuestionsTile nodeId={node} topic={topic} className="order-1 lg:col-span-3" />}
+        {topic && node && <PastQuestionsTile colleges={notes.colleges} nodeId={node} topic={topic} className="order-1 lg:col-span-3" />}
       </div>
     </div>
   );
 }
 
 /** Past exam questions on the chosen topic, newest first; a question in a paper we hold opens on its page. */
-function PastQuestionsTile({ nodeId, topic, className }: { nodeId: string; topic: string; className?: string }) {
-  const list = pastQuestions.filter((q) => q.nodeId === nodeId && q.topic === topic).sort((a, b) => b.year - a.year);
+function PastQuestionsTile({ colleges, nodeId, topic, className }: { colleges: Record<string, string>; nodeId: string; topic: string; className?: string }) {
+  const q = useQuery(() => api.pastQuestions.list({ nodeId, topic }), [nodeId, topic]);
+  return (
+    <QueryView q={q} what="Past questions">
+      {(found) => <PastQuestionsList list={[...found].sort((a, b) => b.year - a.year)} colleges={colleges} topic={topic} className={className} />}
+    </QueryView>
+  );
+}
+
+function PastQuestionsList({ list, colleges, topic, className }: { list: import('../../data/api/types').PastQuestion[]; colleges: Record<string, string>; topic: string; className?: string }) {
   return (
     <Tile
       className={className}
@@ -195,7 +208,7 @@ function PastQuestionsTile({ nodeId, topic, className }: { nodeId: string; topic
             const body = (
               <>
                 <span className="block text-[12.5px] text-ink-2">
-                  {q.year} {q.exam === 'University' ? 'university exam' : 'series exam'} · {q.marks} marks · {institutionsById.get(q.institutionId)?.short}
+                  {q.year} {q.exam === 'University' ? 'university exam' : 'series exam'} · {q.marks} marks · {colleges[q.institutionId]}
                   {q.paperId && <span className="text-verdigris-ink"> · open the paper, p {q.page}</span>}
                 </span>
                 <span className="mt-0.5 block text-[14px] leading-relaxed">{q.text}</span>
@@ -219,9 +232,9 @@ function PastQuestionsTile({ nodeId, topic, className }: { nodeId: string; topic
   );
 }
 
-function FileCard({ f, tags, narrowed }: { f: Resource; tags: PageTag[]; narrowed: boolean }) {
+function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags: PageTag[]; narrowed: boolean }) {
   const first = tags[0];
-  const other = f.institutionId !== 'pce' ? institutionsById.get(f.institutionId)?.short : undefined;
+  const other = f.institutionId !== b.notes.homeCollege ? b.notes.colleges[f.institutionId] : undefined;
   return (
     <li>
       <Link
@@ -241,7 +254,7 @@ function FileCard({ f, tags, narrowed }: { f: Resource; tags: PageTag[]; narrowe
             {tags.slice(0, narrowed ? 6 : 2).map((t) => (
               <span key={`${t.from}-${t.topic}`} className="inline-flex h-6 items-center gap-1.5 rounded-full border border-rule bg-sheet px-2.5 text-[12px]">
                 <span className="font-mono text-ink-2">{pagesText(t)}</span>
-                <span className="max-w-[10rem] truncate">{t.topic ?? where(t)}</span>
+                <span className="max-w-[10rem] truncate">{t.topic ?? whereTag(b.syl, t)}</span>
               </span>
             ))}
             {!narrowed && tags.length > 2 && <span className="self-center text-[12px] text-ink-3">+{tags.length - 2} more</span>}
@@ -253,10 +266,11 @@ function FileCard({ f, tags, narrowed }: { f: Resource; tags: PageTag[]; narrowe
 }
 
 /** The intake: what came in, how it was read, where it went. The newest one reads live. */
-function ArrivalsTile({ className }: { className?: string }) {
+function ArrivalsTile({ b, arrivals, className }: { b: NotesBundle; arrivals: Arrival[]; className?: string }) {
+  const files = b.notes.files;
   const [read, setRead] = useState(arrivals[0]?.read ?? 0);
   const live = arrivals[0];
-  const total = live ? files.find((f) => f.id === live.fileId)?.pages ?? 1 : 1;
+  const total = live ? files.find((x) => x.file.id === live.fileId)?.file.pages ?? 1 : 1;
   useEffect(() => {
     if (!live || read >= total) return;
     const t = window.setTimeout(() => setRead((r) => r + 1), 900);
@@ -269,11 +283,13 @@ function ArrivalsTile({ className }: { className?: string }) {
     <Tile className={className} title="Just came in">
       <ul className="mt-2">
         {arrivals.map((a, i) => {
-          const f = files.find((x) => x.id === a.fileId)!;
-          const tags = pageTags[f.id] ?? [];
+          const nf = files.find((x) => x.file.id === a.fileId);
+          if (!nf) return null;
+          const f = nf.file;
+          const tags = nf.tags;
           const reading = i === 0 && read < total;
           const unsure = tags.filter((t) => t.conf < 0.7);
-          const full = peopleById.get(f.uploaderId)?.name ?? '';
+          const full = b.notes.people[f.uploaderId] ?? '';
           const by = /^(Prof|Dr)\.?\s/.test(full) ? full : full.split(' ')[0];
           return (
             <li key={`${a.fileId}-${i}`} className={clsx(i > 1 && "max-sm:hidden", i === 1 && "max-sm:border-0", "grid items-center gap-3 border-b border-rule py-3.5 last:border-0 sm:grid-cols-[1fr_auto]")}>
@@ -302,7 +318,7 @@ function ArrivalsTile({ className }: { className?: string }) {
                 ) : (
                   <span className="anim-appear mt-1 block text-[13px] text-ink-2">
                     {tags.length} topic{tags.length === 1 ? '' : 's'} on{' '}
-                    <span className="font-mono text-[12px] text-ink">{[...new Set(tags.map(where))].join(', ')}</span>
+                    <span className="font-mono text-[12px] text-ink">{[...new Set(tags.map((t) => whereTag(b.syl, t)))].join(', ')}</span>
                   </span>
                 )}
               </span>
@@ -324,21 +340,20 @@ function ArrivalsTile({ className }: { className?: string }) {
 }
 
 /** Modules in the exam portion with no pages in this circle: where to ask for notes. */
-function ThinTile({ circle, className }: { circle: Circle; className?: string }) {
+function ThinTile({ b, circle, className }: { b: NotesBundle; circle: Circle; className?: string }) {
+  const { syl, notes } = b;
   const { set } = useNotesFilter();
   const progress = useApp((s) => s.progress);
   const openSheet = useApp((s) => s.openSheet);
   const counts = new Map<string, number>();
-  files
-    .filter((f) => inCircle(f, circle))
-    .forEach((f) => (pageTags[f.id] ?? []).forEach((t) => counts.set(t.nodeId, (counts.get(t.nodeId) ?? 0) + t.to - t.from + 1)));
-  const portion = examPortion.series2;
+  notes.files.forEach((nf) => nf.tags.forEach((t) => counts.set(t.nodeId, (counts.get(t.nodeId) ?? 0) + t.to - t.from + 1)));
+  const portion = syl.examPortion;
   const thin = portion.filter((m) => !counts.get(m));
   return (
     <Tile className={className} title="Series 2 portion" action={<span className="font-mono text-[12px] text-ink-2">{portion.length - thin.length}/{portion.length} covered</span>}>
       <div className="mt-3 grid gap-1.5">
-        {subjects().map((sj) => {
-          const mine = portion.filter((m) => nodesById.get(m)?.parentId === sj.id);
+        {syl.subjects().map((sj) => {
+          const mine = portion.filter((m) => syl.node(m)?.parentId === sj.id);
           if (!mine.length) return null;
           return (
             <div key={sj.id} className="flex items-center gap-2">
@@ -349,13 +364,13 @@ function ThinTile({ circle, className }: { circle: Circle; className?: string })
                   <button
                     key={m}
                     onClick={() => set({ node: m, topic: null })}
-                    title={`${sj.code} ${nodesById.get(m)?.code}: ${n} pages`}
+                    title={`${sj.code} ${syl.node(m)?.code}: ${n} pages`}
                     className={clsx(
                       'hit flex h-8 flex-1 items-center justify-center gap-1 rounded-[10px] border font-mono text-[11px]',
                       n ? 'border-[oklch(0.52_0.004_70)] bg-[oklch(0.42_0.004_70)] text-ink' : 'hatch border-rule text-ink-2',
                     )}
                   >
-                    {nodesById.get(m)?.code} <span className={n ? "font-semibold" : "text-ink-2"}>{n ? `${n}p` : '-'}</span>
+                    {syl.node(m)?.code} <span className={n ? "font-semibold" : "text-ink-2"}>{n ? `${n}p` : '-'}</span>
                   </button>
                 );
               })}
@@ -367,7 +382,7 @@ function ThinTile({ circle, className }: { circle: Circle; className?: string })
         <div className="mt-auto rounded-[16px] border border-rule bg-paper p-3.5 [margin-top:1rem]">
           <p className="text-[13px]">
             <b className="font-semibold">
-              {thin.map((m) => `${subjectOf(m)?.code} ${nodesById.get(m)?.code}`).join(', ')}
+              {thin.map((m) => syl.where(m)).join(', ')}
             </b>{' '}
             {thin.length === 1 ? 'has' : 'have'} no notes {circle === 'ktu' ? 'anywhere yet' : circle === 'college' ? 'in your college' : 'in your class'}.
           </p>
@@ -391,11 +406,33 @@ function ThinTile({ circle, className }: { circle: Circle; className?: string })
 
 // ---------- Viewer ----------
 
+const VIEWER_BOX = 'mx-auto max-w-[84rem] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6';
+
 function Viewer({ fileId }: { fileId: string }) {
   const navigate = useNavigate();
+  const syl = useSyllabus();
+  const q = useQuery(() => api.notes.get(fileId), [fileId]);
+  if (q.status !== 'ready' || syl.status !== 'ready') {
+    return (
+      <div className={VIEWER_BOX}>
+        <button onClick={() => navigate(-1)} className="btn btn-tertiary -ml-2">
+          <Icon name="chevron" size={16} className="rotate-180" /> Notes
+        </button>
+        <QueryView q={q.status === 'ready' ? syl : q} what="This file" loading="Opening the file">
+          {() => null}
+        </QueryView>
+      </div>
+    );
+  }
+  return <ViewerBody fileId={fileId} found={q.data} syl={syl.data} />;
+}
+
+function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: NoteFile; uploader?: string } | undefined; syl: SyllabusIndex }) {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const f = files.find((x) => x.id === fileId);
-  const tags = pageTags[fileId] ?? [];
+  const f = found?.data.file;
+  const tags = found?.data.tags ?? [];
+  const where = (t: PageTag) => whereTag(syl, t);
   const total = f?.pages ?? 1;
   const page = Math.min(total, Math.max(1, Number(params.get('page')) || 1));
   const go = (p: number) => {
@@ -411,10 +448,11 @@ function Viewer({ fileId }: { fileId: string }) {
 
   // Remember the page per subject, so the subject page can offer to pick up here.
   useEffect(() => {
-    const t = (pageTags[fileId] ?? []).find((x) => page >= x.from && page <= x.to);
-    const subj = subjectOf(t?.nodeId ?? f?.nodeId ?? '');
+    const t = tags.find((x) => page >= x.from && page <= x.to);
+    const subj = syl.subjectOf(t?.nodeId ?? f?.nodeId ?? '');
     if (f && subj) markRead(subj.id, f.id, page);
-  }, [f, fileId, page, markRead]);
+    // `tags` and `syl` change identity only when the data does.
+  }, [f, fileId, page, markRead, tags, syl]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -440,10 +478,10 @@ function Viewer({ fileId }: { fileId: string }) {
   }
 
   const here = tags.find((t) => page >= t.from && page <= t.to);
-  const by = peopleById.get(f.uploaderId)?.name;
+  const by = found?.uploader;
 
   return (
-    <div className="mx-auto max-w-[84rem] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
+    <div className={VIEWER_BOX}>
       <div className="flex flex-wrap items-center gap-3">
         <button onClick={() => navigate(-1)} className="btn btn-tertiary -ml-2">
           <Icon name="chevron" size={16} className="rotate-180" /> Notes
@@ -556,7 +594,7 @@ function Viewer({ fileId }: { fileId: string }) {
               </p>
               {fixing === here.from ? (
                 <div className="anim-appear mt-3 flex flex-wrap gap-1.5">
-                  {(nodesById.get(here.nodeId)?.topics ?? []).map((tp) => (
+                  {(syl.node(here.nodeId)?.topics ?? []).map((tp) => (
                     <button
                       key={tp}
                       onClick={() => {
@@ -568,7 +606,7 @@ function Viewer({ fileId }: { fileId: string }) {
                       {tp}
                     </button>
                   ))}
-                  {modulesOf(subjectOf(here.nodeId)?.id ?? '')
+                  {syl.modulesOf(syl.subjectOf(here.nodeId)?.id ?? '')
                     .filter((m) => m.id !== here.nodeId)
                     .map((m) => (
                       <button
@@ -608,27 +646,20 @@ function Viewer({ fileId }: { fileId: string }) {
 // ---------- Sidebar: the syllabus tree, down to topics, with page counts ----------
 
 export function NotesSidebar() {
-  const { circle, node, topic, set } = useNotesFilter();
-  const navigate = useNavigate();
-  const { fileId } = useParams();
-  const [open, setOpen] = useState<Record<string, boolean>>({ daa: true });
-  const counts = new Map<string, number>();
-  files
-    .filter((f) => inCircle(f, circle))
-    .forEach((f) =>
-      (pageTags[f.id] ?? []).forEach((t) => {
-        const n = t.to - t.from + 1;
-        for (const k of [t.nodeId, nodesById.get(t.nodeId)?.parentId ?? '', `${t.nodeId}|${t.topic}`]) counts.set(k, (counts.get(k) ?? 0) + n);
-      }),
-    );
-  const pick = (next: { node?: string | null; topic?: string | null }) => {
-    if (fileId) navigate(`/notes?in=${circle}${next.node ? `&node=${next.node}` : ''}${next.topic ? `&topic=${encodeURIComponent(next.topic)}` : ''}`);
-    else set(next);
-  };
-  const rowCls = (on: boolean) =>
-    clsx('mx-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pr-2 text-left transition-colors', on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hover:bg-paper hover:text-ink');
-  const Count = ({ n }: { n?: number }) => <span className="ml-auto shrink-0 font-mono text-[11px] text-ink-3">{n ? `${n}p` : '-'}</span>;
+  const { circle } = useNotesFilter();
+  const q = useNotesBundle(circle);
+  return (
+    <SidebarFrame>
+      <QueryView q={q} what="The syllabus" loading="Reading your syllabus">
+        {(b) => <SidebarTree b={b} />}
+      </QueryView>
+    </SidebarFrame>
+  );
+}
 
+/** The sidebar's header and the circle switch; the tree below it waits for the syllabus and the files. */
+function SidebarFrame({ children }: { children: React.ReactNode }) {
+  const { circle, set } = useNotesFilter();
   return (
     <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
@@ -649,12 +680,42 @@ export function NotesSidebar() {
           ))}
         </div>
       </header>
+      {children}
+    </aside>
+  );
+}
+
+function SidebarTree({ b }: { b: NotesBundle }) {
+  const { syl, notes } = b;
+  const { circle, node, topic, set } = useNotesFilter();
+  const navigate = useNavigate();
+  const { fileId } = useParams();
+  const [open, setOpen] = useState<Record<string, boolean>>({ daa: true });
+  // How often a topic came in past papers is shown only for the opened module, so ask for that one.
+  const asked = useQuery(() => (node ? api.pastQuestions.list({ nodeId: node }) : Promise.resolve([])), [node]);
+  const timesAsked = (m: string, tp: string) => (asked.status === 'ready' ? asked.data.filter((p) => p.nodeId === m && p.topic === tp).length : 0);
+  const counts = new Map<string, number>();
+  notes.files.forEach((nf) =>
+    nf.tags.forEach((t) => {
+      const n = t.to - t.from + 1;
+      for (const k of [t.nodeId, syl.node(t.nodeId)?.parentId ?? '', `${t.nodeId}|${t.topic}`]) counts.set(k, (counts.get(k) ?? 0) + n);
+    }),
+  );
+  const pick = (next: { node?: string | null; topic?: string | null }) => {
+    if (fileId) navigate(`/notes?in=${circle}${next.node ? `&node=${next.node}` : ''}${next.topic ? `&topic=${encodeURIComponent(next.topic)}` : ''}`);
+    else set(next);
+  };
+  const rowCls = (on: boolean) =>
+    clsx('mx-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pr-2 text-left transition-colors', on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hover:bg-paper hover:text-ink');
+  const Count = ({ n }: { n?: number }) => <span className="ml-auto shrink-0 font-mono text-[11px] text-ink-3">{n ? `${n}p` : '-'}</span>;
+
+  return (
       <nav className="min-h-0 flex-1 overflow-y-auto py-2" aria-label="Syllabus">
         <button onClick={() => pick({ node: null, topic: null })} className={clsx(rowCls(!node && !topic && !fileId), 'h-8 pl-2 text-[14px]')}>
           <Icon name="library" size={16} className="shrink-0 opacity-70" />
           All files
         </button>
-        {subjects().map((s) => {
+        {syl.subjects().map((s) => {
           const ex = open[s.id];
           return (
             <div key={s.id} className="mt-1">
@@ -674,7 +735,7 @@ export function NotesSidebar() {
                 </button>
               </div>
               {ex &&
-                modulesOf(s.id).map((m) => (
+                syl.modulesOf(s.id).map((m) => (
                   <div key={m.id}>
                     <button onClick={() => pick({ node: m.id, topic: null })} className={clsx(rowCls(node === m.id && !topic), 'h-7 pl-5 text-[13px]')}>
                       <span className="w-6 shrink-0 font-mono text-[11px]">{m.code}</span>
@@ -707,6 +768,5 @@ export function NotesSidebar() {
           );
         })}
       </nav>
-    </aside>
   );
 }
