@@ -246,3 +246,37 @@ export interface PracticeCard {
   /** What the fix is grounded in. Empty means nothing in the student's sources covers it. */
   citations: Citation[];
 }
+
+/** Day of the week, 0 = Sunday ... 6 = Saturday (same as Date.getDay). */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+/** A class's week, set once by the rep for everyone in the class. */
+export interface ClassTimetable {
+  classLabel: string;
+  /** The rep who set it. */
+  setBy: ID;
+  updated: string;
+  /** Days with classes. */
+  days: Weekday[];
+  /** Bell times, 24-hour "HH:MM". Each college sets its own. */
+  periods: { start: string; end: string }[];
+  /** Per day, one entry per period: a subject id, another slot id (lab, MOOC), or null for free. */
+  grid: Partial<Record<Weekday, (ID | null)[]>>;
+}
+
+/** A study block the student plans for themselves. Never shared. */
+export interface StudyBlock {
+  id: ID;
+  day: Weekday;
+  start: string;
+  minutes: number;
+  nodeId?: ID;
+}
+
+/** Time actually spent reading or practising. Private to the student. */
+export interface StudySession {
+  start: string;
+  minutes: number;
+  nodeId?: ID;
+  kind: 'read' | 'practice';
+}

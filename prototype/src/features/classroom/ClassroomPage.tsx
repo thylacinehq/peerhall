@@ -43,7 +43,14 @@ export function ClassroomPage() {
       <PageHeader
         title="S5 CSE B"
         sub="Periyar College of Engineering · Computer Science, semester 5 · KTU 2024 scheme · 62 students"
-        pill={<Pill>{notices} new notices</Pill>}
+        pill={
+          <span className="flex flex-wrap items-center gap-2">
+            <Link to="/classroom/timetable" className="btn btn-secondary">
+              Timetable
+            </Link>
+            <Pill>{notices} new notices</Pill>
+          </span>
+        }
       />
 
       <div className="mt-5 grid gap-3.5 lg:grid-cols-3">

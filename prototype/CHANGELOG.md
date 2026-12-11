@@ -5,6 +5,18 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.8.0 (2026-12-11)
+Team ask: an activity graph, and a timetable students can set themselves.
+- **Timetable** (Classroom, then Timetable). The class rep sets the week once for the whole class. Labs show as one tall block, and lunch sits between the periods.
+  - Tap a period to see what it is. A free period offers to plan your shakiest module there, in one tap.
+  - Change lets anyone fix their own copy: pick a subject, then tap the periods it goes in. "Same as another day" copies a day to the others. Your changes stay on your phone, and "Undo my changes" puts the rep's version back.
+  - Times are a typical Kerala college day (9 to 4, six 1-hour periods). KTU has no common bell times, so each rep sets their own.
+- **Your study blocks**: your own plan for evenings and weekends, under the timetable. Only you see it.
+- **Today** on Home lists today's classes, marks the one on now, and turns each free period into "revise DAA M3". Your study blocks for the day show underneath. On a day without classes it says what tomorrow starts with.
+- **When you study** (Me page): days across, morning, afternoon, evening and night down, shaded by minutes. Each cell shows its minutes, so colour is never the only clue. You can switch between this week and the last 4 weeks, and tap a cell for its sessions. One line says where your minutes land. There are no streaks and no "you missed".
+- The Studied number and Today's goal on Home now come from the same study minutes as the graph.
+- Behind the scenes: `src/data/week.ts` holds the timetable and heatmap logic, with 11 new tests. The study minutes are demo data.
+
 ## 0.7.0 (2026-12-11)
 MVP step 0: fixes found by the speed, accessibility and syllabus checks. Measured on an emulated cheap phone (4× slower CPU, slow 4G).
 - **PDFs open much faster.**

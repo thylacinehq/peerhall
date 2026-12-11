@@ -1,0 +1,83 @@
+/**
+ * The class week and the student's own study time (demo).
+ *
+ * KTU sets the academic calendar but each college sets its own bell times, so the
+ * periods below are a typical Kerala day (1-hour periods, a short morning break,
+ * lunch after the fourth period), not a KTU rule. The class rep sets the real ones.
+ */
+import type { ClassTimetable, StudyBlock, StudySession } from './types';
+
+export const timetable: ClassTimetable = {
+  classLabel: 'S5 CSE B',
+  setBy: 'u-rahul',
+  updated: daysAgo(9, 19),
+  days: [1, 2, 3, 4, 5],
+  periods: [
+    { start: '09:00', end: '10:00' },
+    { start: '10:00', end: '11:00' },
+    { start: '11:15', end: '12:15' },
+    { start: '12:15', end: '13:15' },
+    { start: '14:00', end: '15:00' },
+    { start: '15:00', end: '16:00' },
+  ],
+  // [day][period] -> subject id, lab id, or null for a free period. Mon = 1.
+  grid: {
+    1: ['daa', 'cn', 'ml', 'mc', 'lab-nw', 'lab-nw'],
+    2: ['cn', 'ai', 'daa', 'ml', null, 'mc'],
+    3: ['ml', 'daa', 'cn', 'ai', 'lab-ml', 'lab-ml'],
+    4: ['mc', 'ml', 'ai', 'daa', 'cn', null],
+    5: ['ai', 'mc', 'daa', 'cn', null, 'coi'],
+  },
+};
+
+/** Slots that are not one of the five subjects. */
+export const otherSlots: Record<string, { code: string; name: string; lab?: boolean }> = {
+  'lab-nw': { code: 'NW lab', name: 'Networks lab', lab: true },
+  'lab-ml': { code: 'ML lab', name: 'Machine learning lab', lab: true },
+  coi: { code: 'COI', name: 'Constitution of India' },
+};
+
+/** The student's own plan on top of the class week. Only they see it. */
+export const studyBlocks: StudyBlock[] = [
+  { id: 'b1', day: 2, start: '21:00', minutes: 30, nodeId: 'daa-m3' },
+  { id: 'b2', day: 4, start: '21:00', minutes: 30, nodeId: 'cn-m3' },
+  { id: 'b3', day: 6, start: '07:30', minutes: 45, nodeId: 'ml-m3' },
+];
+
+function daysAgo(d: number, hh: number, mm = 0) {
+  const t = new Date();
+  t.setDate(t.getDate() - d);
+  t.setHours(hh, mm, 0, 0);
+  return t.toISOString();
+}
+
+/**
+ * Four weeks of study sessions, generated from a fixed seed so every reload shows the
+ * same picture: mostly short evening and night sessions, a few weekend mornings, as the
+ * guide's habit notes say. Sessions in the future (later today) are dropped.
+ */
+export function makeSessions(now = new Date(), weeks = 4): StudySession[] {
+  let s = 20261211;
+  const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const nodes = ['daa-m3', 'cn-m3', 'ml-m3', 'daa-m4', 'ai-m4', 'mc-m3', 'cn-m4'];
+  const out: StudySession[] = [];
+  for (let d = weeks * 7 - 1; d >= 0; d--) {
+    const day = new Date(now);
+    day.setDate(day.getDate() - d);
+    const dow = day.getDay(); // 0 Sun
+    const weekend = dow === 0 || dow === 6;
+    // Where this student's minutes land: night most days, evening sometimes, weekend mornings.
+    const tries: [number, number][] = weekend
+      ? [[7, 0.55], [16, 0.3], [21, 0.45]]
+      : [[17, 0.25], [21, 0.7], [22, 0.35], [13, 0.1]];
+    for (const [hour, p] of tries) {
+      if (rnd() > p) continue;
+      const start = new Date(day);
+      start.setHours(hour, Math.floor(rnd() * 50), 0, 0);
+      if (start > now) continue;
+      const minutes = rnd() < 0.85 ? 10 + Math.round(rnd() * 12) : 30 + Math.round(rnd() * 20);
+      out.push({ start: start.toISOString(), minutes, nodeId: nodes[Math.floor(rnd() * nodes.length)], kind: rnd() < 0.6 ? 'practice' : 'read' });
+    }
+  }
+  return out;
+}

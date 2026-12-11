@@ -4,6 +4,7 @@ import { Shell } from './shell/Shell';
 import { HomePage } from './features/home/HomePage';
 import { ClassroomPage } from './features/classroom/ClassroomPage';
 import { SubjectPage } from './features/classroom/SubjectPage';
+import { TimetablePage } from './features/classroom/TimetablePage';
 import { MePage } from './features/me/MePage';
 import { PracticePage } from './features/practice/PracticePage';
 import { NotesPage } from './features/notes/NotesPage';
@@ -17,6 +18,7 @@ export default function App() {
       <Route element={<Shell />}>
         <Route path="/today" element={<HomePage />} />
         <Route path="/classroom" element={<ClassroomPage />} />
+        <Route path="/classroom/timetable" element={<TimetablePage />} />
         <Route path="/classroom/:subjectId" element={<SubjectPage />} />
         <Route path="/me" element={<MePage />} />
         <Route path="/notes" element={<NotesPage />} />

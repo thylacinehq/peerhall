@@ -6,15 +6,18 @@ import { deadlines, knowledge } from '../../data/seed';
 import { askedYou, circle, examPortion, presence } from '../../data/seed-student';
 import {
   daysUntil,
+  isLab,
   messagesById,
   nextExam,
   nodesById,
   peopleById,
   pencilNote,
+  slotInfo,
   subjectOf,
   useApp,
 } from '../../data/store';
-import type { ID, ModuleState } from '../../data/types';
+import type { ID, ModuleState, Weekday } from '../../data/types';
+import { DAY_NAMES, blocksOn, dayPlan, endOf, fmtTime, nextClassDay, todayMinutes, weekMinutes } from '../../data/week';
 import { Avatar } from '../../ui/Avatar';
 import { Icon } from '../../ui/Icon';
 import { SourceTag } from '../../ui/SourceTag';
@@ -23,14 +26,11 @@ import { STATE_LABEL } from '../../ui/ModuleTicks';
 /**
  * Home, laid out as a calm dashboard:
  *  header      greeting, then four numbers (exam, ready, due, studied)
- *  row 1       readiness per module (wide), today's goal (gauge)
+ *  row 1       readiness per module (wide), today's classes
  *  row 2       coming up, the guide's one suggestion, the module to focus on
- *  row 3       your circle: who is studying, doubts sent to you
+ *  row 3       your circle: who is studying, doubts sent to you; today's goal (gauge)
  * Each fact appears once.
  */
-
-// Minutes practised each day this week (demo), last entry is today.
-const WEEK_MINS = [20, 0, 35, 15, 0, 25, 10];
 
 export function HomePage() {
   const hour = new Date().getHours();
@@ -47,12 +47,13 @@ export function HomePage() {
 
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
         {/* phone order: what to do first, then how you stand, then the rest */}
-        <ReadinessTile className="order-2 lg:order-none lg:col-span-2" />
-        <GoalTile className="order-5 lg:order-none" />
-        <ComingUpTile className="order-3 lg:order-none" />
+        <ReadinessTile className="order-3 lg:order-none lg:col-span-2" />
+        <TodayTile className="order-2 lg:order-none" />
+        <ComingUpTile className="order-4 lg:order-none" />
         <GuideTile className="order-1 lg:order-none" />
-        <FocusTile className="order-4 lg:order-none" />
-        <CircleTile className="order-6 lg:order-none lg:col-span-3" />
+        <FocusTile className="order-5 lg:order-none" />
+        <CircleTile className="order-7 lg:order-none lg:col-span-2" />
+        <GoalTile className="order-6 lg:order-none" />
       </div>
     </div>
   );
@@ -103,8 +104,9 @@ function StatRow() {
   const done = useApp((s) => s.done);
   const exam = nextExam();
   const ready = Math.round(examPortion.series2.reduce((a, m) => a + mastery(m, progress), 0) / examPortion.series2.length);
+  const sessions = useApp((s) => s.sessions);
   const due = deadlines.filter((d) => d.id !== 'd4' && !done[d.id] && daysUntil(d.due) >= 0 && daysUntil(d.due) <= 7).length;
-  const mins = WEEK_MINS.reduce((a, b) => a + b, 0);
+  const mins = weekMinutes(sessions, new Date()).reduce((a, b) => a + b, 0);
   const stats = [
     { label: exam?.name ?? 'Next exam', value: exam ? `${daysUntil(exam.starts)} days` : '-', sub: exam ? `from ${format(new Date(exam.starts), 'EEE d MMM')}` : '', icon: 'classroom' as const, tone: 'copper' },
     { label: 'Ready', value: `${ready}%`, sub: 'Series 2 portion', icon: 'check' as const, tone: 'verdigris' },
@@ -239,8 +241,9 @@ function ReadinessTile({ className }: { className?: string }) {
 }
 
 function GoalTile({ className }: { className?: string }) {
+  const sessions = useApp((s) => s.sessions);
   const goal = 15;
-  const today = WEEK_MINS[WEEK_MINS.length - 1];
+  const today = todayMinutes(sessions, new Date());
   const pct = Math.min(1, today / goal);
   // Semicircle gauge: an arc from 180deg to 0deg.
   const R = 80;
@@ -267,6 +270,101 @@ function GoalTile({ className }: { className?: string }) {
         {today} of {goal} minutes practised today
       </p>
       <p className="mt-auto pt-4 text-center text-[12.5px] text-ink-3">{goal - today > 0 ? `${goal - today} more minutes and today is done.` : 'Done for today.'}</p>
+      <Link to="/me#activity" className="hit mx-auto mt-2 text-[13px] font-semibold text-ink-2 hover:text-ink">
+        When you study
+      </Link>
+    </Tile>
+  );
+}
+
+const leftLine = (c: number, f: number) =>
+  `${c} class${c === 1 ? '' : 'es'} left${f ? `, ${f} free period${f === 1 ? '' : 's'}` : ''}.`;
+
+/** Today's classes from the rep's timetable, the free periods, and the student's own blocks. */
+function TodayTile({ className }: { className?: string }) {
+  const tt = useApp((s) => s.timetable);
+  const blocks = useApp((s) => s.studyBlocks);
+  const progress = useApp((s) => s.progress);
+  const now = new Date();
+  const day = now.getDay() as Weekday;
+  const rows = dayPlan(tt, day, now, isLab);
+  const mine = blocksOn(blocks, day);
+  const weakest = examPortion.series2.find((m) => progress[m]?.state === 'shaky') ?? examPortion.series2[0];
+  const wCode = `${subjectOf(weakest)?.code} ${nodesById.get(weakest)?.code}`;
+  const next = rows.length ? undefined : nextClassDay(tt, now);
+  const nextFirst = next ? dayPlan(tt, next.day, undefined, isLab).find((r) => r.slot) : undefined;
+  const left = rows.filter((r) => r.state !== 'past');
+
+  return (
+    <Tile
+      className={className}
+      title="Today"
+      action={
+        <Link to="/classroom/timetable" className="hit text-[13px] font-semibold text-ink-2 hover:text-ink">
+          Week
+        </Link>
+      }
+    >
+      {rows.length ? (
+        <>
+          <p className="text-[13px] text-ink-2">
+            {left.length ? leftLine(left.filter((r) => r.slot).length, left.filter((r) => !r.slot).length) : 'Classes are over for today.'}
+          </p>
+          <ol className="mt-3 space-y-1">
+            {rows.map((r) => {
+              const info = slotInfo(r.slot);
+              return (
+                <li
+                  key={r.index}
+                  aria-current={r.state === 'now' ? 'time' : undefined}
+                  className={clsx(
+                    'flex items-center gap-3 rounded-[12px] px-2.5 py-1.5',
+                    r.state === 'now' && 'bg-ink text-paper',
+                    r.state === 'past' && 'text-ink-3',
+                  )}
+                >
+                  <span className={clsx('w-[4.5rem] shrink-0 whitespace-nowrap font-mono text-[12px]', r.state === 'now' ? 'text-paper' : 'text-ink-3')}>{fmtTime(r.start)}</span>
+                  {info ? (
+                    <span className="min-w-0 flex-1 truncate text-[13.5px]">
+                      <span className="font-mono text-[12px] font-semibold">{info.code}</span>
+                      <span className={clsx(r.state === 'now' ? 'text-paper' : r.state === 'past' ? 'text-ink-3' : 'text-ink-2')}> {info.lab ? `until ${fmtTime(r.end)}` : info.name}</span>
+                    </span>
+                  ) : r.state === 'past' ? (
+                    <span className="flex-1 text-[13px]">Free</span>
+                  ) : (
+                    <Link to={`/practice/${weakest}`} className={clsx('hit min-w-0 flex-1 truncate text-[13px] font-semibold hover:underline', r.state === 'now' ? 'text-paper' : 'text-verdigris-ink')}>
+                      Free · revise {wCode}
+                    </Link>
+                  )}
+                  {r.state === 'now' && <span className="font-mono text-[11px] text-paper">now</span>}
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      ) : (
+        <p className="mt-1 text-[14px] leading-snug">
+          No classes today.
+          {next && nextFirst && (
+            <span className="text-ink-2">
+              {' '}
+              {next.inDays === 1 ? 'Tomorrow' : DAY_NAMES[next.day]} starts with {slotInfo(nextFirst.slot)?.code} at {fmtTime(nextFirst.start)}.
+            </span>
+          )}
+        </p>
+      )}
+      {mine.length > 0 && (
+        <div className="mt-4 border-t border-rule pt-3">
+          <p className="text-[12px] text-ink-3">Your plan</p>
+          {mine.map((b) => (
+            <p key={b.id} className="mt-1 text-[13.5px]">
+              <span className="font-mono text-[12px] text-ink-3">{fmtTime(b.start)}</span>{' '}
+              {b.nodeId ? `${subjectOf(b.nodeId)?.code} ${nodesById.get(b.nodeId)?.code}` : 'Study'}, {b.minutes} min
+              <span className="text-ink-3"> until {fmtTime(endOf(b))}</span>
+            </p>
+          ))}
+        </div>
+      )}
     </Tile>
   );
 }

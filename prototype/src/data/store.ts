@@ -3,7 +3,8 @@ import { differenceInCalendarDays } from 'date-fns';
 import * as seed from './seed';
 import * as student from './seed-student';
 import * as notesSeed from './seed-notes';
-import type { GuideNote, ID, KNode, ModuleState, Progress } from './types';
+import * as week from './seed-week';
+import type { ClassTimetable, GuideNote, ID, KNode, ModuleState, Progress, StudyBlock, StudySession, Weekday } from './types';
 
 /**
  * Demo store. Seed data is static; the student's own state lives here so the screens react.
@@ -58,6 +59,21 @@ interface AppState {
   /** The last page read in each subject, so a subject page can offer "pick up where you left off". */
   lastRead: Record<ID, { fileId: ID; page: number; at: string }>;
   markRead: (subjectId: ID, fileId: ID, page: number) => void;
+
+  /** The class week as the rep set it, plus any changes this student made for themselves. */
+  timetable: ClassTimetable;
+  /** True once the student has changed their copy; the rep's version stays as it was. */
+  timetableEdited: boolean;
+  setSlot: (day: Weekday, period: number, slot: ID | null) => void;
+  copyDay: (from: Weekday, to: Weekday[]) => void;
+  resetTimetable: () => void;
+
+  studyBlocks: StudyBlock[];
+  addBlock: (b: Omit<StudyBlock, 'id'>) => void;
+  removeBlock: (id: ID) => void;
+
+  /** Minutes actually spent, for the heatmap and the week's total. Private to the student. */
+  sessions: StudySession[];
 }
 
 let n = 0;
@@ -121,6 +137,31 @@ export const useApp = create<AppState>((set) => ({
   },
   markRead: (subjectId, fileId, page) =>
     set((s) => ({ lastRead: { ...s.lastRead, [subjectId]: { fileId, page, at: new Date().toISOString() } } })),
+
+  timetable: week.timetable,
+  timetableEdited: false,
+  setSlot: (day, period, slot) =>
+    set((s) => {
+      const row = [...(s.timetable.grid[day] ?? s.timetable.periods.map(() => null))];
+      row[period] = slot;
+      return { timetable: { ...s.timetable, grid: { ...s.timetable.grid, [day]: row } }, timetableEdited: true };
+    }),
+  copyDay: (from, to) =>
+    set((s) => {
+      const src = s.timetable.grid[from];
+      if (!src) return s;
+      const grid = { ...s.timetable.grid };
+      to.forEach((d) => (grid[d] = [...src]));
+      const days = [...new Set([...s.timetable.days, ...to])].sort() as Weekday[];
+      return { timetable: { ...s.timetable, grid, days }, timetableEdited: true };
+    }),
+  resetTimetable: () => set({ timetable: week.timetable, timetableEdited: false }),
+
+  studyBlocks: week.studyBlocks,
+  addBlock: (b) => set((s) => ({ studyBlocks: [...s.studyBlocks, { ...b, id: `b${Date.now()}` }] })),
+  removeBlock: (id) => set((s) => ({ studyBlocks: s.studyBlocks.filter((b) => b.id !== id) })),
+
+  sessions: week.makeSessions(),
 }));
 
 // ---------- Lookups ----------
@@ -162,6 +203,17 @@ export function marginOf(nodeId: ID) {
   const files = seed.resources.filter((r) => within(nodeId, r.nodeId));
   return { dated, kept, doubts, files };
 }
+
+/** Code and name for a timetable slot: one of the subjects, a lab, or a MOOC. */
+export function slotInfo(id: ID | null): { code: string; name: string; lab: boolean; subjectId?: ID } | undefined {
+  if (!id) return undefined;
+  const other = week.otherSlots[id];
+  if (other) return { code: other.code, name: other.name, lab: !!other.lab };
+  const n = nodesById.get(id);
+  return n ? { code: n.code ?? n.name, name: n.name, lab: false, subjectId: n.id } : undefined;
+}
+export const isLab = (id: ID) => !!week.otherSlots[id]?.lab;
+export const slotIds = () => [...student.SUBJECTS, ...Object.keys(week.otherSlots)];
 
 // ---------- Time ----------
 export const DAY = 24 * 60 * 60 * 1000;

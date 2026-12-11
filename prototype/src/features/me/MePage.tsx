@@ -9,6 +9,7 @@ import { PencilNote } from '../../ui/PencilNote';
 import { Icon } from '../../ui/Icon';
 import { Segmented, Tile } from '../home/HomePage';
 import { HatchBars } from '../../ui/Bento';
+import { ActivityHeat } from './ActivityHeat';
 
 const KIND_LABEL: Record<GuideNote['kind'], string> = {
   goal: 'Your goal, in your words',
@@ -297,6 +298,8 @@ export function MePage() {
             </button>
           )}
         </Tile>
+
+        <ActivityHeat className="lg:col-span-3 lg:order-last" />
 
         <Tile id="week" title="This week">
           <p className="mt-2 text-[16px] font-medium leading-snug text-ink">{weekSentence(progress)}</p>
