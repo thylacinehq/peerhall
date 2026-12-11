@@ -46,6 +46,7 @@ const changed: Record<Topic, (a: ReturnType<typeof useApp.getState>, b: ReturnTy
   timetable: (a, b) => a.timetable !== b.timetable || a.timetableEdited !== b.timetableEdited,
   blocks: (a, b) => a.studyBlocks !== b.studyBlocks,
   sessions: (a, b) => a.sessions !== b.sessions,
+  files: () => false, // device files are announced by the local-notes wrapper
 };
 
 export const demoApi: Api = {

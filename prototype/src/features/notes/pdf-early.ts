@@ -9,6 +9,7 @@
  */
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import shapes from '../../data/page-shapes.json';
+import { dbGetBytes, isLocalId } from '../../data/local-db';
 
 export { workerUrl };
 
@@ -64,6 +65,13 @@ export function fetchPdf(fileId: string, onBytes: Bytes): { bytes: Promise<Uint8
       entry.listeners.forEach((l) => l(loaded, total));
     };
     entry.bytes = (async () => {
+      if (isLocalId(fileId)) {
+        // A file added on this device: its bytes are in IndexedDB, not on the server.
+        const local = await dbGetBytes(fileId);
+        if (!local) throw Object.assign(new Error('missing'), { name: 'MissingPDFException' });
+        tell(local.length, local.length);
+        return local;
+      }
       const res = await fetch(pdfUrl(fileId));
       if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { name: 'MissingPDFException' });
       const total = Number(res.headers.get('content-length')) || 0;

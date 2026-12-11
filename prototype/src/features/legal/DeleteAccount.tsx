@@ -1,3 +1,4 @@
+import { useLocalFiles } from '../../data/local-files';
 import { useLegal } from '../../data/legal';
 import { Sheet } from '../../ui/Sheet';
 
@@ -7,7 +8,9 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
   const go = () => {
     wipe();
     useLegal.persist.clearStorage();
-    window.location.assign(import.meta.env.BASE_URL);
+    // Files added on this device go too.
+    const restart = () => window.location.assign(import.meta.env.BASE_URL);
+    useLocalFiles.getState().clearAll().then(restart, restart);
   };
   return (
     <Sheet

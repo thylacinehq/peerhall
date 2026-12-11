@@ -20,7 +20,7 @@ import type {
  */
 
 export type Circle = 'class' | 'college' | 'ktu';
-export type Topic = 'timetable' | 'blocks' | 'sessions';
+export type Topic = 'timetable' | 'blocks' | 'sessions' | 'files';
 
 /** Called by a slow read as each part lands, so the screen can show how far along it is. */
 export type Report = (done: number, total: number, label: string) => void;

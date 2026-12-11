@@ -48,8 +48,8 @@ export async function evaluate({ rows, pdfDir, subjects, mode, provider = mockPr
       const wantMod = lab.module;
       const hasTopic = lab.topic !== '';
       if (hasTopic) tot.topicN++;
-      const bmMod = r.bm25?.module === wantMod, bmTop = bmMod && r.bm25?.topic === lab.topic;
-      const fMod = r.module === wantMod, fTop = fMod && r.topic === lab.topic;
+      const bmMod = (r.bm25?.module ?? 'none') === wantMod, bmTop = bmMod && r.bm25?.topic === lab.topic;
+      const fMod = (r.module ?? 'none') === wantMod, fTop = fMod && r.topic === lab.topic;
       if (bmMod) tot.bm25.mod++;
       if (hasTopic && bmTop) tot.bm25.top++;
       if (fMod) tot.full.mod++;

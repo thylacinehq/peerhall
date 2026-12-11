@@ -34,3 +34,8 @@ export function openPdf(fileId: string): Promise<PDFDocumentProxy> {
   }
   return doc;
 }
+
+/** Opens a PDF from bytes the caller owns (pdf.js moves them to its worker, so pass a copy). */
+export function openBytes(data: Uint8Array): Promise<PDFDocumentProxy> {
+  return getDocument({ data }).promise;
+}

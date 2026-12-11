@@ -16,6 +16,8 @@ import { Tick } from '../../ui/ModuleTicks';
 import { Segmented, Tile } from '../home/HomePage';
 import { PdfPage } from './PdfPage';
 import { warmReader } from './pdf-early';
+import { counts as reviewCounts } from '../../placement/review';
+import { isLocalId, useLocalFiles } from '../../data/local-files';
 import { matching, pagesText, useNotesBundle, whereTag, type Circle, type NotesBundle, type PageTag } from './data';
 
 /**
@@ -235,6 +237,9 @@ function PastQuestionsList({ list, colleges, topic, className }: { list: import(
 function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags: PageTag[]; narrowed: boolean }) {
   const first = tags[0];
   const other = f.institutionId !== b.notes.homeCollege ? b.notes.colleges[f.institutionId] : undefined;
+  const local = useLocalFiles((s) => (isLocalId(f.id) ? s.files.find((x) => x.id === f.id) : undefined));
+  const c = local ? reviewCounts(local.pages) : null;
+  const todo = c ? c.total - c.checked : 0;
   return (
     <li>
       <Link
@@ -246,6 +251,7 @@ function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags:
           <span className="font-mono text-[12px] text-ink-2">
             {f.pages ?? 1}p · {f.kind.replace('-', ' ')}
           </span>
+          {local && <span className="rounded-full border border-rule px-2 py-0.5 text-[11px] text-ink-2">Only on this device</span>}
           {other && <span className="ml-auto rounded-full border border-rule px-2 py-0.5 text-[11px] text-ink-2">from {other}</span>}
         </span>
         <span className="mt-2 line-clamp-2 text-[14.5px] font-semibold leading-snug">{f.title}</span>
@@ -261,6 +267,11 @@ function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags:
           </span>
         )}
       </Link>
+      {local && c && (
+        <Link to={`/notes/${f.id}/review`} className="btn btn-secondary mt-2 h-8 px-3 text-[12.5px]">
+          {todo === 0 ? 'Review placements' : `Check placements, ${todo} to go`}
+        </Link>
+      )}
     </li>
   );
 }
@@ -432,6 +443,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
   const [params, setParams] = useSearchParams();
   const f = found?.data.file;
   const tags = found?.data.tags ?? [];
+  const local = isLocalId(fileId);
   const where = (t: PageTag) => whereTag(syl, t);
   const total = f?.pages ?? 1;
   const page = Math.min(total, Math.max(1, Number(params.get('page')) || 1));
@@ -491,14 +503,20 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
           <h1 className="line-clamp-2 text-[18px] sm:truncate sm:text-[20px] font-semibold tracking-[-0.015em]">{f.title}</h1>
         </span>
         <span className="order-last basis-full text-[12.5px] text-ink-2 sm:order-none sm:ml-0 sm:basis-auto">
-          {by ? `Shared by ${by}` : ''} · {f.source.label}
+          {local ? 'Only on this device' : `${by ? `Shared by ${by}` : ''} · ${f.source.label}`}
         </span>
-        <Link
-          to={`/takedown?file=${encodeURIComponent(f.id)}&title=${encodeURIComponent(f.title)}&page=${page}`}
-          className="btn btn-tertiary h-8 px-2 text-[12.5px]"
-        >
-          Report this
-        </Link>
+        {local ? (
+          <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-secondary h-8 px-3 text-[12.5px]">
+            Check placements
+          </Link>
+        ) : (
+          <Link
+            to={`/takedown?file=${encodeURIComponent(f.id)}&title=${encodeURIComponent(f.title)}&page=${page}`}
+            className="btn btn-tertiary h-8 px-2 text-[12.5px]"
+          >
+            Report this
+          </Link>
+        )}
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_20rem]">
@@ -631,9 +649,15 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
                 >
                   Ask about this page
                 </button>
-                <button onClick={() => setFixing(fixing === here.from ? null : here.from)} className="btn btn-tertiary">
-                  Wrong topic?
-                </button>
+                {local ? (
+                  <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-tertiary">
+                    Wrong topic?
+                  </Link>
+                ) : (
+                  <button onClick={() => setFixing(fixing === here.from ? null : here.from)} className="btn btn-tertiary">
+                    Wrong topic?
+                  </button>
+                )}
               </div>
             </section>
           )}

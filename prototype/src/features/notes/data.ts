@@ -13,7 +13,7 @@ export interface NotesBundle {
 /** Files and the syllabus they sit on, as one read for the library and its sidebar. */
 export function useNotesBundle(circle: Circle): Query<NotesBundle> {
   const syl = useSyllabus();
-  const notes = useQuery((report) => api.notes.list(circle, report), [circle]);
+  const notes = useQuery((report) => api.notes.list(circle, report), [circle], ['files']);
   if (syl.status === 'error') return syl;
   if (notes.status === 'error') return notes;
   if (notes.status === 'loading') return notes;
