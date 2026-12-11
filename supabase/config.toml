@@ -1,0 +1,39 @@
+# Peerhall backend. Project is NOT linked to a hosted Supabase project yet.
+# Target region for the hosted project: ap-south-1 (Mumbai). Region is chosen at
+# project creation in the dashboard; nothing in this file sets it.
+project_id = "peerhall"
+
+[api]
+enabled = true
+port = 54321
+# Only public is exposed. The private schema (RLS helper functions) must never be listed here.
+schemas = ["public"]
+extra_search_path = ["public"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173"]
+jwt_expiry = 3600
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
