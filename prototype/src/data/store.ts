@@ -16,6 +16,7 @@ export type Sheet =
   | { kind: 'margin'; nodeId: ID; layer: Layer }
   | { kind: 'ask'; nodeId: ID; draft?: string }
   | { kind: 'kept'; id: ID }
+  | { kind: 'share' }
   | null;
 
 export type Tone = 'gentle' | 'blunt';

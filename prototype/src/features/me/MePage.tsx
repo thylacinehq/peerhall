@@ -10,6 +10,8 @@ import { Icon } from '../../ui/Icon';
 import { Segmented, Tile } from '../home/HomePage';
 import { HatchBars } from '../../ui/Bento';
 import { ActivityHeat } from './ActivityHeat';
+import { DeleteAccountSheet } from '../legal/DeleteAccount';
+import { LegalLinks, NOT_AFFILIATED } from '../legal/LegalDoc';
 
 const KIND_LABEL: Record<GuideNote['kind'], string> = {
   goal: 'Your goal, in your words',
@@ -145,6 +147,7 @@ export function MePage() {
   const [forgotten, setForgotten] = useState(0);
   const [extra, setExtra] = useState<{ subjectId: string; got: number }[]>([]);
   const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [subjectId, setSubjectId] = useState(subjects()[0].id);
   const [got, setGot] = useState('');
 
@@ -319,8 +322,24 @@ export function MePage() {
             </button>
           </div>
         </Tile>
+
+        <Tile id="account" className="lg:col-span-3" title="Your account and data">
+          <div className="mt-3 grid gap-4 lg:grid-cols-[1fr_auto] lg:items-center">
+            <p className="max-w-read text-[14px] leading-snug text-ink-2">
+              You can download everything we hold, or delete your account. Deleting removes your notebook, marks and practice. Answers your class kept stay, with your name removed.
+            </p>
+            <button onClick={() => setDeleting(true)} className="btn btn-secondary self-start">
+              Delete my account
+            </button>
+          </div>
+        </Tile>
       </div>
-      <p className="mt-8 text-center font-mono text-[11px] text-ink-3">Peerhall prototype v{__APP_VERSION__}</p>
+      {deleting && <DeleteAccountSheet onClose={() => setDeleting(false)} />}
+      <footer className="mt-8 text-center">
+        <p className="text-[12.5px] text-ink-3">{NOT_AFFILIATED}</p>
+        <LegalLinks className="justify-center" />
+        <p className="mt-4 font-mono text-[11px] text-ink-3">Peerhall prototype v{__APP_VERSION__}</p>
+      </footer>
     </div>
   );
 }

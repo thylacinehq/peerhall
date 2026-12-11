@@ -37,6 +37,13 @@ const pages = [
   { name: 'search-question', path: '/search?in=ktu&q=Explain%20TCP%20congestion%20control%20with%20slow%20start', full: true },
   { name: 'search-none', path: '/search?in=ktu&q=dijsktraa%20xyzzy' },
   { name: 'subject-ml', path: '/classroom/ml' },
+  { name: 'terms', path: '/terms', full: true },
+  { name: 'privacy', path: '/privacy', full: true },
+  { name: 'takedown', path: '/takedown?file=r-daa-greedy&title=DAA%20greedy%20notes&page=5', full: true },
+  { name: 'takedown-log', path: '/takedown/log', full: true, seed: true },
+  { name: 'share-file', path: '/notes', click: 'button:text-is("Share a file")' },
+  { name: 'delete-account', path: '/me', click: 'button:text-is("Delete my account")' },
+  { name: 'consent-gate', path: '/today?fresh=1' },
   { name: 'viewer-check', path: '/notes/r-cn-m2-notes?page=11', wait: 'canvas[role=img]', text: 'Wrong topic?' },
 ];
 // ONLY=viewer shoots just the pages whose name starts with that.
@@ -46,6 +53,26 @@ mkdirSync('shots', { recursive: true });
 const browser = await chromium.launch({ executablePath: exe });
 for (const v of views) {
   const ctx = await browser.newContext({ viewport: { width: v.width, height: v.height }, deviceScaleFactor: 1 });
+  // Other shots skip the first-run consent sheet; `?fresh=1` keeps it. The takedown log gets sample reports.
+  await ctx.addInitScript(() => {
+    if (!location.protocol.startsWith('http')) return;
+    const day = 86400000;
+    const iso = (ago) => new Date(Date.now() - ago).toISOString();
+    const base = { details: '', contact: 'student@example.com', reason: 'copyright' };
+    const state = {
+      consent: location.search.includes('fresh=1') ? null : { version: '2026-12-draft-1', acceptedAt: iso(0), age: 'adult' },
+      takedowns: location.pathname.endsWith('/takedown/log')
+        ? [
+            { ...base, id: 'TD-NEW1', target: 'DAA greedy notes, page 5', link: '/notes/r-daa-greedy?page=5', receivedAt: iso(2 * 3600000) },
+            { ...base, id: 'TD-ACK2', target: 'CN Module 3 slides', reason: 'personal', receivedAt: iso(5 * day), acknowledgedAt: iso(5 * day - 3600000) },
+            { ...base, id: 'TD-LATE3', target: 'Unknown scan of a textbook', receivedAt: iso(3 * day) },
+            { ...base, id: 'TD-DONE4', target: 'ML notes page 2', reason: 'offensive', receivedAt: iso(9 * day), acknowledgedAt: iso(9 * day - 3600000), resolvedAt: iso(4 * day) },
+          ]
+        : [],
+      shares: [],
+    };
+    localStorage.setItem('peerhall-legal', JSON.stringify({ state, version: 1 }));
+  });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

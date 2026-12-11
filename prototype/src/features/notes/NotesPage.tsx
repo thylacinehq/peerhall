@@ -87,6 +87,7 @@ function Library() {
   useWarmReader();
   const { circle, node, topic, set } = useNotesFilter();
   const navigate = useNavigate();
+  const openSheet = useApp((s) => s.openSheet);
   const list = useMemo(() => matching(circle, node, topic), [circle, node, topic]);
   const all = files.filter((f) => inCircle(f, circle));
   const pages = all.reduce((n, f) => n + (f.pages ?? 1), 0);
@@ -98,7 +99,14 @@ function Library() {
       <PageHeader
         title="Notes"
         sub={`${all.length} files · ${pages} pages, every one read and placed on your syllabus`}
-        pill={<Pill tone="verdigris">{merged} forwarded copies merged</Pill>}
+        pill={
+          <span className="flex flex-wrap items-center gap-2">
+            <Pill tone="verdigris">{merged} forwarded copies merged</Pill>
+            <button onClick={() => openSheet({ kind: 'share' })} className="btn btn-secondary">
+              <Icon name="share" size={15} /> Share a file
+            </button>
+          </span>
+        }
       />
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -447,6 +455,12 @@ function Viewer({ fileId }: { fileId: string }) {
         <span className="order-last basis-full text-[12.5px] text-ink-2 sm:order-none sm:ml-0 sm:basis-auto">
           {by ? `Shared by ${by}` : ''} · {f.source.label}
         </span>
+        <Link
+          to={`/takedown?file=${encodeURIComponent(f.id)}&title=${encodeURIComponent(f.title)}&page=${page}`}
+          className="btn btn-tertiary h-8 px-2 text-[12.5px]"
+        >
+          Report this
+        </Link>
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_20rem]">
