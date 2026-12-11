@@ -1,0 +1,70 @@
+/**
+ * Pure legal rules: consent versioning and takedown due dates. No store, no DOM, so tests can run them.
+ * Draft: to be reviewed by a lawyer.
+ */
+
+/** Bump this string whenever the terms or the privacy notice change in a way users must re-accept. */
+export const CONSENT_VERSION = '2026-12-draft-1';
+
+export const HOUR_MS = 60 * 60 * 1000;
+/** IT Rules 2021, Rule 3(2): acknowledge within 24 hours, resolve within 15 days. */
+export const ACK_HOURS = 24;
+export const RESOLVE_DAYS = 15;
+
+export type AgeAnswer = 'adult' | 'minor-with-parent';
+
+export interface Consent {
+  version: string;
+  acceptedAt: string;
+  age: AgeAnswer;
+}
+
+/** True when the stored acceptance is for the current version. Anything else means ask again. */
+export function hasCurrentConsent(c: Consent | null | undefined, current = CONSENT_VERSION): boolean {
+  return !!c && c.version === current && !!c.acceptedAt;
+}
+
+export const REASONS = [
+  { id: 'copyright', label: 'Copyright', hint: 'It is my work, or a publisher scan, and I did not allow it.' },
+  { id: 'personal', label: 'Personal information', hint: 'It shows my name, number or photo.' },
+  { id: 'offensive', label: 'Wrong or offensive', hint: 'It is false, abusive or harmful.' },
+  { id: 'other', label: 'Something else', hint: 'None of the above.' },
+] as const;
+export type ReasonId = (typeof REASONS)[number]['id'];
+
+export interface Takedown {
+  id: string;
+  /** What is being reported, in the reporter's words or the file title. */
+  target: string;
+  /** In-app link to the file or page, when the report started from one. */
+  link?: string;
+  reason: ReasonId;
+  details: string;
+  contact: string;
+  receivedAt: string;
+  acknowledgedAt?: string;
+  resolvedAt?: string;
+}
+
+export type TakedownStatus = 'received' | 'acknowledged' | 'resolved';
+
+export const statusOf = (t: Pick<Takedown, 'acknowledgedAt' | 'resolvedAt'>): TakedownStatus =>
+  t.resolvedAt ? 'resolved' : t.acknowledgedAt ? 'acknowledged' : 'received';
+
+/** When we must acknowledge by, and when we must resolve by, counted from the day it was received. */
+export function dueDates(receivedAt: string) {
+  const r = new Date(receivedAt);
+  const ack = new Date(r.getTime() + ACK_HOURS * HOUR_MS);
+  const resolve = new Date(r);
+  resolve.setDate(resolve.getDate() + RESOLVE_DAYS);
+  return { acknowledgeBy: ack.toISOString(), resolveBy: resolve.toISOString() };
+}
+
+/** Which deadline is still open, and whether it has passed. Resolved reports have none. */
+export function nextDue(t: Takedown, now: Date = new Date()) {
+  const { acknowledgeBy, resolveBy } = dueDates(t.receivedAt);
+  const status = statusOf(t);
+  if (status === 'resolved') return null;
+  const [step, by] = status === 'received' ? (['acknowledge', acknowledgeBy] as const) : (['resolve', resolveBy] as const);
+  return { step, by, overdue: now.getTime() > new Date(by).getTime() };
+}

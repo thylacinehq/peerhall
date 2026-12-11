@@ -1,0 +1,69 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { CONSENT_VERSION, type AgeAnswer, type Consent, type ReasonId, type Takedown } from './legal-rules';
+
+/**
+ * Legal state, kept in this browser (localStorage) until there is a backend.
+ * Unlike the demo store, this one survives a reload: consent and takedown reports must not vanish.
+ */
+export const LEGAL_KEY = 'peerhall-legal';
+
+export interface ShareLog {
+  id: string;
+  name: string;
+  /** Licensed CC BY 4.0 for reuse by other colleges. Default false. */
+  ccBy: boolean;
+  at: string;
+}
+
+interface LegalState {
+  consent: Consent | null;
+  accept: (age: AgeAnswer) => void;
+
+  takedowns: Takedown[];
+  fileTakedown: (t: { target: string; link?: string; reason: ReasonId; details: string; contact: string }) => string;
+  /** Prototype only: stands in for the grievance officer moving a report along. */
+  advance: (id: string) => void;
+
+  shares: ShareLog[];
+  logShare: (name: string, ccBy: boolean) => void;
+
+  /** Clears everything held for this person. Prototype: local data only. */
+  wipe: () => void;
+}
+
+let seq = 0;
+
+export const useLegal = create<LegalState>()(
+  persist(
+    (set) => ({
+      consent: null,
+      accept: (age) => set({ consent: { version: CONSENT_VERSION, acceptedAt: new Date().toISOString(), age } }),
+
+      takedowns: [],
+      fileTakedown: (t) => {
+        const id = `TD-${Date.now().toString(36).toUpperCase()}${++seq}`;
+        set((s) => ({ takedowns: [{ id, ...t, receivedAt: new Date().toISOString() }, ...s.takedowns] }));
+        return id;
+      },
+      advance: (id) =>
+        set((s) => ({
+          takedowns: s.takedowns.map((t) => {
+            if (t.id !== id || t.resolvedAt) return t;
+            const now = new Date().toISOString();
+            return t.acknowledgedAt ? { ...t, resolvedAt: now } : { ...t, acknowledgedAt: now };
+          }),
+        })),
+
+      shares: [],
+      logShare: (name, ccBy) => set((s) => ({ shares: [{ id: `sh-${Date.now()}-${++seq}`, name, ccBy, at: new Date().toISOString() }, ...s.shares] })),
+
+      wipe: () => set({ consent: null, takedowns: [], shares: [] }),
+    }),
+    {
+      name: LEGAL_KEY,
+      version: 1,
+      partialize: (s) => ({ consent: s.consent, takedowns: s.takedowns, shares: s.shares }),
+    },
+  ),
+);
