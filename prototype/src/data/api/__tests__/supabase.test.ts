@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+import { createSupabaseApi, NotSignedIn } from '../supabase';
+import { callsTo, fakeClient, ops } from './fake-client';
+
+const member = {
+  role: 'rep',
+  class: { id: 'class-1', college_id: 'col-1', program_id: 'prog-1', semester: 5, division: 'B', program: { code: 'CSE' }, college: { short: 'PCE' } },
+};
+const base = {
+  class_members: [member],
+  subjects: [
+    { id: 's-daa', code: 'DAA', course_code: 'PCCST502', name: 'Algorithms', credits: '4', semester: 5 },
+    { id: 's-old', code: 'DS', course_code: 'X', name: 'Data structures', credits: '4', semester: 3 },
+  ],
+  modules: [
+    { id: 'm-1', subject_id: 's-daa', position: 1, name: 'Basics' },
+    { id: 'm-3', subject_id: 's-daa', position: 3, name: 'Greedy' },
+    { id: 'm-old', subject_id: 's-old', position: 1, name: 'Arrays' },
+  ],
+  topics: [{ id: 't-dij', module_id: 'm-3', name: 'Dijkstra' }],
+  profiles: [{ id: 'u2', display_name: 'Arjun' }],
+  colleges: [{ id: 'col-1', short: 'PCE' }, { id: 'col-2', short: 'MIT' }],
+};
+const file = (id: string, extra = {}) => ({ id, uploader_id: 'u2', class_id: 'class-1', college_id: 'col-1', subject_id: 's-daa', title: id, kind: 'notes', share_level: 'class', page_count: 4, created_at: '2026-12-01T00:00:00Z', ...extra });
+
+describe('syllabus', () => {
+  it('asks for the class program, this semester as own subjects, and builds module codes', async () => {
+    const { client, calls } = fakeClient(base);
+    const s = await createSupabaseApi(client).syllabus();
+    expect(s.subjectIds).toEqual(['s-daa']);
+    expect(s.nodes.map((n) => n.id)).toEqual(['s-daa', 'm-1', 'm-3', 's-old', 'm-old']);
+    expect(ops(callsTo(calls, 'subjects')[0])).toContain('eq("program_id","prog-1")');
+    // Topics are fetched for this semester's modules only.
+    expect(ops(callsTo(calls, 'topics')[0])).toContain('in("module_id",["m-1","m-3"])');
+  });
+  it('reports progress as it goes and reads the class only once', async () => {
+    const { client, calls } = fakeClient(base);
+    const api = createSupabaseApi(client);
+    const seen: string[] = [];
+    await api.syllabus((d, t, l) => seen.push(`${d}/${t} ${l}`));
+    await api.syllabus();
+    expect(seen[0]).toBe('0/3 Reading your subjects');
+    expect(seen.at(-1)).toMatch(/^3\/3/);
+    expect(callsTo(calls, 'class_members')).toHaveLength(1);
+    expect(callsTo(calls, 'subjects')).toHaveLength(1);
+  });
+});
+
+describe('notes.list', () => {
+  const tables = { ...base, files: [file('f1'), file('f2', { college_id: 'col-2', class_id: null, share_level: 'ktu' })], page_placements: [
+    { file_id: 'f1', page_no: 1, topic_id: 't-dij', confidence: 0.9 }, { file_id: 'f1', page_no: 2, topic_id: 't-dij', confidence: 0.8 },
+  ] };
+  it.each([
+    ['class', 'eq("class_id","class-1")'],
+    ['college', 'eq("college_id","col-1")'],
+  ] as const)('filters the %s circle', async (circle, filter) => {
+    const { client, calls } = fakeClient(tables);
+    await createSupabaseApi(client).notes.list(circle);
+    const q = ops(callsTo(calls, 'files')[0]);
+    expect(q).toContain(filter);
+    expect(q).toContain('is("taken_down_at",null)');
+  });
+  it('asks for every visible file in the ktu circle (RLS narrows it)', async () => {
+    const { client, calls } = fakeClient(tables);
+    await createSupabaseApi(client).notes.list('ktu');
+    const q = ops(callsTo(calls, 'files')[0]);
+    expect(q.some((x) => x.startsWith('eq('))).toBe(false);
+  });
+  it('maps files, placed page ranges, colleges and uploader names', async () => {
+    const { client, calls } = fakeClient(tables);
+    const seen: string[] = [];
+    const data = await createSupabaseApi(client).notes.list('class', (d, t) => seen.push(`${d}/${t}`));
+    expect(data.files[0].tags).toEqual([{ from: 1, to: 2, nodeId: 'm-3', topic: 'Dijkstra', conf: 0.8 }]);
+    expect(data.files[0].file).toMatchObject({ id: 'f1', scope: 'private' });
+    expect(data.colleges).toEqual({ 'col-1': 'PCE', 'col-2': 'MIT' });
+    expect(data.people).toEqual({ u2: 'Arjun' });
+    expect(data.homeCollege).toBe('col-1');
+    expect(data.arrivals).toBeNull();
+    expect(seen).toEqual(['0/4', '1/4', '2/4', '3/4', '4/4']);
+    expect(ops(callsTo(calls, 'page_placements')[0])).toContain('in("file_id",["f1","f2"])');
+  });
+  it('fetches the topics of a file that sit outside this semester', async () => {
+    const { client, calls } = fakeClient({ ...tables, page_placements: [{ file_id: 'f1', page_no: 1, topic_id: 't-far', confidence: 1 }] }, {
+      respond: (c) => (c.table === 'topics' && c.ops.some(([n, k]) => n === 'in' && k === 'id') ? { data: [{ id: 't-far', module_id: 'm-old', name: 'Arrays' }], error: null } : undefined),
+    });
+    const data = await createSupabaseApi(client).notes.list('class');
+    expect(data.files[0].tags[0]).toMatchObject({ nodeId: 'm-old', topic: 'Arrays' });
+    expect(callsTo(calls, 'topics').some((c) => ops(c).includes('in("id",["t-far"])'))).toBe(true);
+  });
+  it('skips the placements read when there are no files', async () => {
+    const { client, calls } = fakeClient({ ...base, files: [] });
+    const data = await createSupabaseApi(client).notes.list('class');
+    expect(data.files).toEqual([]);
+    expect(callsTo(calls, 'page_placements')).toHaveLength(0);
+  });
+});
+
+describe('errors', () => {
+  it('throws NotSignedIn without a session', async () => {
+    const { client } = fakeClient(base, { userId: null });
+    await expect(createSupabaseApi(client).notes.list('class')).rejects.toBeInstanceOf(NotSignedIn);
+  });
+  it('turns a database error into an Error carrying its message and code', async () => {
+    const { client } = fakeClient(base, { respond: (c) => (c.table === 'files' ? { data: null, error: { message: 'permission denied', code: '42501' } } : undefined) });
+    await expect(createSupabaseApi(client).notes.list('class')).rejects.toMatchObject({ message: 'permission denied', code: '42501' });
+  });
+  it('says so when the person has not joined a class', async () => {
+    const { client } = fakeClient({ ...base, class_members: [] });
+    await expect(createSupabaseApi(client).syllabus()).rejects.toMatchObject({ name: 'NoClass' });
+  });
+  it('retries the class lookup after a failure instead of caching it', async () => {
+    let fail = true;
+    const { client } = fakeClient(base, { respond: (c) => (fail && c.table === 'class_members' ? { data: null, error: { message: 'down' } } : undefined) });
+    const api = createSupabaseApi(client);
+    await expect(api.syllabus()).rejects.toThrow('down');
+    fail = false;
+    await expect(api.syllabus()).resolves.toBeTruthy();
+  });
+});
+
+describe('timetable', () => {
+  const entries = [
+    { id: 'e1', weekday: 1, starts_at: '09:00:00', ends_at: '10:00:00', subject_id: 's-daa', room: null, set_by: 'u2', created_at: '2026-12-01T00:00:00Z' },
+    { id: 'e2', weekday: 1, starts_at: '10:00:00', ends_at: '11:00:00', subject_id: null, room: 'Networks lab', set_by: 'u2', created_at: '2026-12-01T00:00:00Z' },
+  ];
+  it('reads the class timetable with slot info, rep name and edit rights', async () => {
+    const { client, calls } = fakeClient({ ...base, timetable_entries: entries });
+    const td = await createSupabaseApi(client).timetable.get();
+    expect(ops(callsTo(calls, 'timetable_entries')[0])).toContain('eq("class_id","class-1")');
+    expect(td.tt.classLabel).toBe('S5 CSE B');
+    expect(td.slots['s-daa']).toMatchObject({ code: 'DAA', subjectId: 's-daa' });
+    expect(td.slots['room:Networks lab'].lab).toBe(true);
+    expect(td.setByName).toBe('Arjun');
+    expect(td.collegeShort).toBe('PCE');
+    expect(td.editableBy).toBe('rep');
+  });
+  it('is read-only for a student', async () => {
+    const { client } = fakeClient({ ...base, class_members: [{ ...member, role: 'student' }], timetable_entries: entries });
+    const api = createSupabaseApi(client);
+    expect((await api.timetable.get()).editableBy).toBe('none');
+    await expect(api.timetable.setSlot(1, 0, null)).rejects.toThrow('class rep');
+  });
+  it('a rep edit inserts the new rows first and deletes the old ones after', async () => {
+    const { client, calls } = fakeClient({ ...base, timetable_entries: entries });
+    await createSupabaseApi(client).timetable.setSlot(1, 1, 's-daa');
+    const tt = callsTo(calls, 'timetable_entries');
+    const kinds = tt.map((c) => c.ops[0][0]);
+    expect(kinds).toEqual(['select', 'insert', 'delete']);
+    const inserted = tt[1].ops[0][1] as { class_id: string; set_by: string; subject_id: string | null }[];
+    expect(inserted.every((r) => r.class_id === 'class-1' && r.set_by === 'u1')).toBe(true);
+    expect(ops(tt[2])).toContain('in("id",["e1","e2"])');
+  });
+});
+
+describe('study blocks and sessions', () => {
+  it('inserts a block with the subject and module note, and tells subscribers', async () => {
+    const { client, calls } = fakeClient(base);
+    const api = createSupabaseApi(client);
+    let pings = 0;
+    api.subscribe('blocks', () => pings++);
+    await api.studyBlocks.add({ day: 2, start: '21:00', minutes: 30, nodeId: 'm-3' });
+    expect(callsTo(calls, 'study_blocks')[0].ops[0]).toEqual(['insert', { user_id: 'u1', weekday: 2, starts_at: '21:00', ends_at: '21:30', subject_id: 's-daa', note: 'module:m-3' }]);
+    expect(pings).toBe(1);
+  });
+  it('removes by id', async () => {
+    const { client, calls } = fakeClient(base);
+    await createSupabaseApi(client).studyBlocks.remove('b1');
+    expect(ops(callsTo(calls, 'study_blocks')[0])).toEqual(['delete()', 'eq("id","b1")']);
+  });
+  it('reads only the last 35 days of sessions', async () => {
+    const { client, calls } = fakeClient({ ...base, study_sessions: [{ kind: 'read', minutes: 20, subject_id: 's-daa', topic_id: null, created_at: '2026-12-10T10:20:00Z' }] });
+    const list = await createSupabaseApi(client).sessions.list();
+    expect(list[0]).toMatchObject({ minutes: 20, kind: 'read', start: '2026-12-10T10:00:00.000Z' });
+    const gte = callsTo(calls, 'study_sessions')[0].ops.find(([n]) => n === 'gte')!;
+    expect(Date.now() - new Date(gte[2] as string).getTime()).toBeGreaterThan(34.9 * 86400000);
+  });
+  it('records a session', async () => {
+    const { client, calls } = fakeClient(base);
+    await createSupabaseApi(client).sessions.record({ start: '2026-12-10T10:00:00Z', minutes: 25, nodeId: 'm-3', kind: 'practice' });
+    expect(callsTo(calls, 'study_sessions')[0].ops[0]).toEqual(['insert', { user_id: 'u1', kind: 'practise', minutes: 25, subject_id: 's-daa' }]);
+  });
+});
+
+describe('past questions, kept answers, messages, legal', () => {
+  it('filters past questions by module and by topic name', async () => {
+    const { client, calls } = fakeClient({ ...base, past_questions: [] });
+    await createSupabaseApi(client).pastQuestions.list({ nodeId: 'm-3', topic: 'Dijkstra' });
+    const q = ops(callsTo(calls, 'past_questions')[0]);
+    expect(q).toContain('eq("module_id","m-3")');
+    expect(q).toContain('eq("topic_id","t-dij")');
+    expect(q).toContain('order("year",{"ascending":false})');
+  });
+  it('returns nothing for a topic name it does not know instead of an unfiltered list', async () => {
+    const { client, calls } = fakeClient({ ...base, past_questions: [{ id: 'x' }] });
+    expect(await createSupabaseApi(client).pastQuestions.list({ nodeId: 'm-3', topic: 'Nope' })).toEqual([]);
+    expect(callsTo(calls, 'past_questions')).toHaveLength(0);
+  });
+  it('filters kept answers by the node subject', async () => {
+    const { client, calls } = fakeClient({ ...base, kept_answers: [] });
+    await createSupabaseApi(client).keptAnswers.list({ nodeId: 'm-3' });
+    expect(ops(callsTo(calls, 'kept_answers')[0])).toContain('eq("subject_id","s-daa")');
+  });
+  it('lists class messages oldest first and posts as the signed-in author', async () => {
+    const rows = [
+      { id: 'b', class_id: 'class-1', author_id: 'u2', body: 'later', created_at: '2026-12-02T00:00:00Z' },
+      { id: 'a', class_id: 'class-1', author_id: 'u2', body: 'first', created_at: '2026-12-01T00:00:00Z' },
+    ];
+    const { client, calls } = fakeClient({ ...base, class_messages: rows });
+    const api = createSupabaseApi(client);
+    expect((await api.classMessages.list()).map((m) => m.id)).toEqual(['a', 'b']);
+    await api.classMessages.post('hello');
+    expect(callsTo(calls, 'class_messages')[1].ops[0]).toEqual(['insert', { class_id: 'class-1', author_id: 'u1', body: 'hello' }]);
+  });
+  it('records consent as two rows and reads it back as null when none', async () => {
+    const { client, calls } = fakeClient({ ...base, consents: [] });
+    const api = createSupabaseApi(client);
+    expect(await api.consent.current()).toBeNull();
+    await api.consent.record('v1', 'adult');
+    expect((callsTo(calls, 'consents')[1].ops[0][1] as unknown[]).length).toBe(2);
+  });
+  it('files a takedown for the signed-in requester and returns its id', async () => {
+    const { client, calls } = fakeClient({ ...base, takedown_requests: [{ id: 'td-1' }] });
+    const id = await createSupabaseApi(client).takedowns.file({ target: 'X', reason: 'other', details: 'd', contact: 'a@b.in' });
+    expect(id).toBe('td-1');
+    const ins = callsTo(calls, 'takedown_requests')[0].ops[0][1] as { requester_id: string; requester_name: string };
+    expect(ins.requester_id).toBe('u1');
+    expect(ins.requester_name).toBe('Student');
+  });
+  it('has no per-module progress yet', async () => {
+    const { client } = fakeClient(base);
+    expect(await createSupabaseApi(client).progress.list()).toEqual([]);
+  });
+});

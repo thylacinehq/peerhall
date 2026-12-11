@@ -1,0 +1,103 @@
+/**
+ * Demo adapter: today's seed data and the Zustand store behind the Api interface.
+ * Every read comes back already settled, so a screen renders it on its first frame and the demo
+ * looks exactly as it did before the seam existed.
+ */
+import * as seed from '../seed';
+import * as student from '../seed-student';
+import { arrivals, files as seedFiles, inCircle, pageTags, HOME_COLLEGE } from '../seed-notes';
+import { pastQuestions } from '../seed-pyq';
+import { institutionsById, isLab, peopleById, slotIds, slotInfo, useApp } from '../store';
+import { useLegal } from '../legal';
+import { settled, type Api, type NotesData, type Syllabus, type Topic } from './types';
+
+const syllabus: Syllabus = {
+  nodes: seed.nodes,
+  subjectIds: [...student.SUBJECTS],
+  examPortion: student.examPortion.series2 ?? [],
+};
+
+function notesData(circle: Parameters<Api['notes']['list']>[0]): NotesData {
+  const files = seedFiles.filter((f) => inCircle(f, circle)).map((file) => ({ file, tags: pageTags[file.id] ?? [] }));
+  return {
+    files,
+    colleges: Object.fromEntries([...institutionsById].map(([id, i]) => [id, i.short])),
+    people: Object.fromEntries(seed.people.map((p) => [p.id, p.name])),
+    homeCollege: HOME_COLLEGE,
+    arrivals,
+  };
+}
+
+function timetableData() {
+  const s = useApp.getState();
+  const ids = [...slotIds()];
+  return {
+    tt: s.timetable,
+    slots: Object.fromEntries(ids.map((id) => [id, { ...slotInfo(id)!, lab: isLab(id) }])),
+    slotOrder: ids,
+    edited: s.timetableEdited,
+    collegeShort: 'PCE',
+    setByName: peopleById.get(s.timetable.setBy)?.name,
+    editableBy: 'self' as const,
+  };
+}
+
+const changed: Record<Topic, (a: ReturnType<typeof useApp.getState>, b: ReturnType<typeof useApp.getState>) => boolean> = {
+  timetable: (a, b) => a.timetable !== b.timetable || a.timetableEdited !== b.timetableEdited,
+  blocks: (a, b) => a.studyBlocks !== b.studyBlocks,
+  sessions: (a, b) => a.sessions !== b.sessions,
+};
+
+export const demoApi: Api = {
+  backend: 'demo',
+  subscribe: (topic, cb) => useApp.subscribe((s, prev) => changed[topic](s, prev) && cb()),
+
+  syllabus: () => settled(syllabus),
+
+  notes: {
+    list: (circle) => settled(notesData(circle)),
+    get: (id) => {
+      const file = seedFiles.find((f) => f.id === id);
+      return settled(file ? { data: { file, tags: pageTags[id] ?? [] }, uploader: peopleById.get(file.uploaderId)?.name } : undefined);
+    },
+  },
+  pastQuestions: {
+    list: ({ nodeId, topic }) =>
+      settled(pastQuestions.filter((q) => (!nodeId || q.nodeId === nodeId) && (!topic || q.topic === topic))),
+  },
+  keptAnswers: {
+    list: (q) => settled(seed.knowledge.filter((k) => !q?.nodeId || k.nodeId === q.nodeId)),
+  },
+  classMessages: {
+    list: () => settled(seed.messages),
+    // The demo chat is read-only; posting needs a backend.
+    post: () => settled(undefined),
+  },
+
+  timetable: {
+    get: () => settled(timetableData()),
+    setSlot: (d, p, slot) => (useApp.getState().setSlot(d as never, p, slot), settled(undefined)),
+    copyDay: (from, to) => (useApp.getState().copyDay(from as never, to as never[]), settled(undefined)),
+    reset: () => (useApp.getState().resetTimetable(), settled(undefined)),
+  },
+  studyBlocks: {
+    list: () => settled(useApp.getState().studyBlocks),
+    add: (b) => (useApp.getState().addBlock(b), settled(undefined)),
+    remove: (id) => (useApp.getState().removeBlock(id), settled(undefined)),
+  },
+  sessions: {
+    list: () => settled(useApp.getState().sessions),
+    // The demo's sessions are generated; recording one is a no-op until there is a store for them.
+    record: () => settled(undefined),
+  },
+  progress: { list: () => settled(Object.values(useApp.getState().progress)) },
+
+  consent: {
+    current: () => settled(useLegal.getState().consent),
+    record: (_v, age) => (useLegal.getState().accept(age), settled(undefined)),
+  },
+  takedowns: {
+    list: () => settled(useLegal.getState().takedowns),
+    file: (t) => settled(useLegal.getState().fileTakedown(t)),
+  },
+};

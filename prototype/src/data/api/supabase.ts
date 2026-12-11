@@ -1,0 +1,377 @@
+/**
+ * Supabase adapter: the Api interface against the real schema (supabase/migrations).
+ * Takes the client as an argument so tests can pass a recording fake. RLS does the access control;
+ * the explicit filters here only choose which of the rows a person may see to ask for.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { ID, StudyBlock } from '../types';
+import {
+  consentInserts, placementsToTags, studyBlockInsert, studySessionInsert, takedownInsert, timetableToRows, toConsent,
+  toKnowledge, toMessage, toNodes, toPastQuestion, toResource, toStudyBlock, toStudySession, toTakedown, toTimetable,
+  type ClassMessageRow, type ConsentRow, type FileRow, type KeptAnswerRow, type ModuleRow, type PastQuestionRow,
+  type PlacementRow, type StudyBlockRow, type StudySessionRow, type SubjectRow, type TakedownRow, type TimetableRow, type TopicRow,
+} from './mappers';
+import type { Api, NoteFile, NotesData, Report, SlotInfo, Syllabus, Topic } from './types';
+
+export class NotSignedIn extends Error {
+  constructor() {
+    super('Sign in to see this.');
+    this.name = 'NotSignedIn';
+  }
+}
+
+interface Ctx {
+  userId: string;
+  role: 'student' | 'rep' | 'faculty' | 'none';
+  classId: string;
+  collegeId: string;
+  collegeShort: string;
+  programId: string;
+  classLabel: string;
+  semester: number;
+}
+
+interface Loaded {
+  syllabus: Syllabus;
+  subjectOfNode: Map<ID, ID>;
+  topics: Map<ID, { name: string; moduleId: ID }>;
+}
+
+const FILE_COLS = 'id,uploader_id,class_id,college_id,subject_id,title,kind,share_level,page_count,created_at';
+const PQ_COLS = 'id,subject_id,module_id,topic_id,year,exam,marks,body,source_college_id,file_id,page_no';
+const KEPT_COLS = 'id,author_id,college_id,subject_id,topic_id,title,body,share_level,licence,created_at';
+const TT_COLS = 'id,weekday,starts_at,ends_at,subject_id,room,set_by,created_at';
+const IN_CHUNK = 100;
+/** Sessions older than this are not fetched; the heatmap shows four weeks. */
+const SESSION_DAYS = 35;
+
+/** Throws the database's error with its message, so a screen can show it and offer a retry. */
+function must<T = unknown>(res: { data: unknown; error: { message: string; code?: string } | null }): T {
+  if (res.error) throw Object.assign(new Error(res.error.message), { code: res.error.code });
+  return (res.data ?? []) as T;
+}
+
+const chunks = <T>(xs: T[], n = IN_CHUNK) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
+
+export function createSupabaseApi(client: SupabaseClient): Api {
+  const listeners = new Map<Topic, Set<() => void>>();
+  const notify = (t: Topic) => listeners.get(t)?.forEach((cb) => cb());
+
+  let ctxCache: { userId: string; value: Promise<Ctx> } | undefined;
+  let loadedCache: { classId: string; value: Promise<Loaded> } | undefined;
+
+  async function ctx(): Promise<Ctx> {
+    const { data } = await client.auth.getSession();
+    const userId = data.session?.user.id;
+    if (!userId) throw new NotSignedIn();
+    if (ctxCache?.userId !== userId) {
+      const value = (async () => {
+        const rows = must<
+          {
+            role: Ctx['role'];
+            class: { id: string; college_id: string; program_id: string; semester: number; division: string; program: { code: string }; college: { short: string } };
+          }[]
+        >(
+          await client
+            .from('class_members')
+            .select('role, class:classes(id, college_id, program_id, semester, division, program:programs(code), college:colleges(short))')
+            .eq('user_id', userId)
+            .limit(1),
+        );
+        const m = rows[0];
+        if (!m) throw Object.assign(new Error('Join your class to see this.'), { name: 'NoClass' });
+        const c = m.class;
+        return {
+          userId, role: m.role, classId: c.id, collegeId: c.college_id, collegeShort: c.college.short, programId: c.program_id,
+          semester: c.semester, classLabel: `S${c.semester} ${c.program.code}${c.division ? ' ' + c.division : ''}`,
+        };
+      })();
+      value.catch(() => {
+        if (ctxCache?.value === value) ctxCache = undefined;
+      });
+      ctxCache = { userId, value };
+    }
+    return ctxCache.value;
+  }
+
+  async function loaded(report?: Report): Promise<Loaded> {
+    const c = await ctx();
+    if (loadedCache?.classId !== c.classId) {
+      const value = (async () => {
+        report?.(0, 3, 'Reading your subjects');
+        const subjects = must<SubjectRow[]>(
+          await client.from('subjects').select('id,code,course_code,name,credits,semester').eq('program_id', c.programId).order('semester').order('code'),
+        );
+        report?.(1, 3, 'Reading modules');
+        const ids = subjects.map((s) => s.id);
+        const modules = ids.length ? must<ModuleRow[]>(await client.from('modules').select('id,subject_id,position,name').in('subject_id', ids).order('position')) : [];
+        report?.(2, 3, 'Reading topics');
+        // Topic names are needed for this semester only; other topics are fetched when a file refers to them.
+        const mine = new Set(subjects.filter((s) => s.semester === c.semester).map((s) => s.id));
+        const myModules = modules.filter((m) => mine.has(m.subject_id)).map((m) => m.id);
+        const topics = myModules.length ? must<TopicRow[]>(await client.from('topics').select('id,module_id,name').in('module_id', myModules)) : [];
+        report?.(3, 3, 'Done');
+        const nodes = toNodes(subjects, modules, topics);
+        const subjectOfNode = new Map<ID, ID>();
+        for (const m of modules) subjectOfNode.set(m.id, m.subject_id);
+        for (const s of subjects) subjectOfNode.set(s.id, s.id);
+        return {
+          syllabus: { nodes, subjectIds: subjects.filter((s) => mine.has(s.id)).map((s) => s.id), examPortion: [] },
+          subjectOfNode,
+          topics: new Map(topics.map((t) => [t.id, { name: t.name, moduleId: t.module_id }])),
+        };
+      })();
+      value.catch(() => {
+        if (loadedCache?.value === value) loadedCache = undefined;
+      });
+      loadedCache = { classId: c.classId, value };
+    }
+    return loadedCache.value;
+  }
+
+  /** Topic rows a file refers to that the syllabus did not already hold. */
+  async function ensureTopics(l: Loaded, ids: string[]) {
+    const missing = [...new Set(ids)].filter((id) => !l.topics.has(id));
+    for (const part of chunks(missing)) {
+      for (const t of must<TopicRow[]>(await client.from('topics').select('id,module_id,name').in('id', part))) {
+        l.topics.set(t.id, { name: t.name, moduleId: t.module_id });
+      }
+    }
+  }
+
+  async function names(ids: string[]): Promise<Record<ID, string>> {
+    const out: Record<ID, string> = {};
+    for (const part of chunks([...new Set(ids.filter(Boolean))])) {
+      for (const p of must<{ id: string; display_name: string }[]>(await client.from('profiles').select('id,display_name').in('id', part))) {
+        if (p.display_name) out[p.id] = p.display_name;
+      }
+    }
+    return out;
+  }
+
+  async function placements(l: Loaded, fileIds: string[]): Promise<Map<string, PlacementRow[]>> {
+    const byFile = new Map<string, PlacementRow[]>();
+    for (const part of chunks(fileIds)) {
+      const rows = must<PlacementRow[]>(await client.from('page_placements').select('file_id,page_no,topic_id,confidence').in('file_id', part).limit(5000));
+      await ensureTopics(l, rows.map((r) => r.topic_id));
+      for (const r of rows) byFile.set(r.file_id, [...(byFile.get(r.file_id) ?? []), r]);
+    }
+    return byFile;
+  }
+
+  const subjectOf = (l: Loaded) => (id: ID) => l.subjectOfNode.get(id);
+
+  async function currentTimetable() {
+    const c = await ctx();
+    const l = await loaded();
+    const rows = must<TimetableRow[]>(await client.from('timetable_entries').select(TT_COLS).eq('class_id', c.classId));
+    return { c, l, rows, ...toTimetable(rows, { classLabel: c.classLabel }) };
+  }
+
+  async function replaceTimetable(next: ReturnType<typeof toTimetable>['tt'], oldIds: string[]) {
+    const c = await ctx();
+    const rows = timetableToRows(next).map((r) => ({ ...r, class_id: c.classId, set_by: c.userId }));
+    // Insert first, delete the old rows after: a failure part way leaves duplicates, never an empty week.
+    if (rows.length) must(await client.from('timetable_entries').insert(rows));
+    if (oldIds.length) must(await client.from('timetable_entries').delete().in('id', oldIds));
+    notify('timetable');
+  }
+
+  return {
+    backend: 'supabase',
+    subscribe(topic, cb) {
+      const set = listeners.get(topic) ?? new Set();
+      set.add(cb);
+      listeners.set(topic, set);
+      return () => void set.delete(cb);
+    },
+
+    async syllabus(report) {
+      return (await loaded(report)).syllabus;
+    },
+
+    notes: {
+      async list(circle, report): Promise<NotesData> {
+        const c = await ctx();
+        const l = await loaded();
+        report?.(0, 4, 'Opening your files');
+        let q = client.from('files').select(FILE_COLS).is('taken_down_at', null);
+        if (circle === 'class') q = q.eq('class_id', c.classId);
+        else if (circle === 'college') q = q.eq('college_id', c.collegeId);
+        const rows = must<FileRow[]>(await q.order('created_at', { ascending: false }));
+        report?.(1, 4, 'Reading where each page goes');
+        const byFile = await placements(l, rows.map((r) => r.id));
+        report?.(2, 4, 'Finding who shared them');
+        const [people, colleges] = await Promise.all([
+          names(rows.map((r) => r.uploader_id ?? '')),
+          client.from('colleges').select('id,short').then((r) => must<{ id: string; short: string }[]>(r)),
+        ]);
+        report?.(3, 4, 'Putting it together');
+        const files: NoteFile[] = rows.map((r) => ({ file: toResource(r), tags: placementsToTags(byFile.get(r.id) ?? [], l.topics) }));
+        report?.(4, 4, 'Done');
+        return { files, colleges: Object.fromEntries(colleges.map((x) => [x.id, x.short])), people, homeCollege: c.collegeId, arrivals: null };
+      },
+      async get(fileId) {
+        const l = await loaded();
+        const rows = must<FileRow[]>(await client.from('files').select(FILE_COLS).eq('id', fileId).limit(1));
+        if (!rows[0]) return undefined;
+        const byFile = await placements(l, [fileId]);
+        const uploader = rows[0].uploader_id ? (await names([rows[0].uploader_id]))[rows[0].uploader_id] : undefined;
+        return { data: { file: toResource(rows[0]), tags: placementsToTags(byFile.get(fileId) ?? [], l.topics) }, uploader };
+      },
+    },
+
+    pastQuestions: {
+      async list({ nodeId, topic }) {
+        const l = await loaded();
+        let topicId: string | undefined;
+        if (topic) {
+          const hit = [...l.topics].find(([, t]) => t.name === topic && (!nodeId || t.moduleId === nodeId));
+          if (!hit) return [];
+          topicId = hit[0];
+        }
+        let q = client.from('past_questions').select(PQ_COLS);
+        if (nodeId) q = l.syllabus.nodes.find((n) => n.id === nodeId)?.kind === 'subject' ? q.eq('subject_id', nodeId) : q.eq('module_id', nodeId);
+        if (topicId) q = q.eq('topic_id', topicId);
+        const rows = must<PastQuestionRow[]>(await q.order('year', { ascending: false }));
+        await ensureTopics(l, rows.map((r) => r.topic_id ?? ''));
+        return rows.map((r) => toPastQuestion(r, l.topics));
+      },
+    },
+
+    keptAnswers: {
+      async list(q) {
+        const l = await loaded();
+        let query = client.from('kept_answers').select(KEPT_COLS);
+        const subject = q?.nodeId ? l.subjectOfNode.get(q.nodeId) : undefined;
+        if (subject) query = query.eq('subject_id', subject);
+        return must<KeptAnswerRow[]>(await query.order('created_at', { ascending: false })).map(toKnowledge);
+      },
+    },
+
+    classMessages: {
+      async list() {
+        const c = await ctx();
+        const rows = must<ClassMessageRow[]>(
+          await client.from('class_messages').select('id,class_id,author_id,body,created_at').eq('class_id', c.classId).order('created_at', { ascending: false }).limit(200),
+        );
+        return rows.reverse().map(toMessage);
+      },
+      async post(body) {
+        const c = await ctx();
+        must(await client.from('class_messages').insert({ class_id: c.classId, author_id: c.userId, body }));
+      },
+    },
+
+    timetable: {
+      async get() {
+        const { c, l, rows, tt, slots } = await currentTimetable();
+        const all: Record<ID, SlotInfo> = {};
+        const order: ID[] = [];
+        for (const id of l.syllabus.subjectIds) {
+          const n = l.syllabus.nodes.find((x) => x.id === id)!;
+          all[id] = { code: n.code ?? n.name, name: n.name, lab: false, subjectId: id };
+          order.push(id);
+        }
+        for (const [id, info] of Object.entries(slots)) {
+          all[id] = info;
+          order.push(id);
+        }
+        // A subject from another semester can still sit in the grid; describe it too.
+        for (const r of rows) {
+          if (r.subject_id && !all[r.subject_id]) {
+            const n = l.syllabus.nodes.find((x) => x.id === r.subject_id);
+            if (n) all[r.subject_id] = { code: n.code ?? n.name, name: n.name, lab: false, subjectId: n.id };
+          }
+        }
+        const setByName = tt.setBy ? (await names([tt.setBy]))[tt.setBy] : undefined;
+        return { tt, slots: all, slotOrder: order, edited: false, collegeShort: c.collegeShort, setByName, editableBy: c.role === 'rep' ? 'rep' : 'none' };
+      },
+      async setSlot(day, period, slot) {
+        const cur = await currentTimetable();
+        if (cur.c.role !== 'rep') throw new Error('Only the class rep can change the timetable.');
+        const row = [...(cur.tt.grid[day as 0] ?? cur.tt.periods.map(() => null))];
+        row[period] = slot;
+        await replaceTimetable({ ...cur.tt, grid: { ...cur.tt.grid, [day]: row } }, cur.rows.map((r) => r.id));
+      },
+      async copyDay(from, to) {
+        const cur = await currentTimetable();
+        if (cur.c.role !== 'rep') throw new Error('Only the class rep can change the timetable.');
+        const src = cur.tt.grid[from as 0];
+        if (!src) return;
+        const grid = { ...cur.tt.grid };
+        for (const d of to) grid[d as 0] = [...src];
+        const days = [...new Set([...cur.tt.days, ...(to as never[])])].sort() as typeof cur.tt.days;
+        await replaceTimetable({ ...cur.tt, grid, days }, cur.rows.map((r) => r.id));
+      },
+      // Nothing personal to undo: the class timetable is one shared copy.
+      async reset() {},
+    },
+
+    studyBlocks: {
+      async list() {
+        return must<StudyBlockRow[]>(await client.from('study_blocks').select('id,weekday,starts_at,ends_at,subject_id,topic_id,note').order('weekday').order('starts_at')).map(toStudyBlock);
+      },
+      async add(b: Omit<StudyBlock, 'id'>) {
+        const c = await ctx();
+        const l = await loaded();
+        must(await client.from('study_blocks').insert(studyBlockInsert(b, c.userId, subjectOf(l))));
+        notify('blocks');
+      },
+      async remove(id) {
+        must(await client.from('study_blocks').delete().eq('id', id));
+        notify('blocks');
+      },
+    },
+
+    sessions: {
+      async list() {
+        const since = new Date(Date.now() - SESSION_DAYS * 86400000).toISOString();
+        return must<StudySessionRow[]>(
+          await client.from('study_sessions').select('kind,minutes,subject_id,topic_id,created_at').gte('created_at', since).order('created_at'),
+        ).map(toStudySession);
+      },
+      async record(s) {
+        const c = await ctx();
+        const l = await loaded();
+        must(await client.from('study_sessions').insert(studySessionInsert(s, c.userId, subjectOf(l))));
+        notify('sessions');
+      },
+    },
+
+    // The schema has no per-module progress table yet; see supabase/README.md, "Connecting the app".
+    progress: { list: async () => [] },
+
+    consent: {
+      async current() {
+        const c = await ctx().catch(() => undefined);
+        if (!c) return null;
+        return toConsent(must<ConsentRow[]>(await client.from('consents').select('kind,terms_version,granted,created_at').eq('user_id', c.userId)));
+      },
+      async record(version, age) {
+        const c = await ctx();
+        must(await client.from('consents').insert(consentInserts(version, age, c.userId)));
+      },
+    },
+
+    takedowns: {
+      async list() {
+        const c = await ctx();
+        const rows = must<TakedownRow[]>(
+          await client
+            .from('takedown_requests')
+            .select('id,reason,target_description,file_id,requester_email,created_at,acknowledged_at,resolved_at,resolution_note')
+            .eq('requester_id', c.userId)
+            .order('created_at', { ascending: false }),
+        );
+        return rows.map(toTakedown);
+      },
+      async file(t) {
+        const c = await ctx();
+        const name = (await names([c.userId]))[c.userId] ?? '';
+        const row = must<{ id: string }>(await client.from('takedown_requests').insert(takedownInsert(t, c.userId, name)).select('id').single());
+        return row.id;
+      },
+    },
+  };
+}

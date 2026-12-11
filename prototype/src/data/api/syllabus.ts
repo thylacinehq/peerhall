@@ -1,0 +1,58 @@
+import { useMemo } from 'react';
+import type { ID, KNode } from '../types';
+import { useQuery, type Query } from './hooks';
+import { api } from './index';
+import type { Syllabus } from './types';
+
+/** Lookups over a syllabus, the same shape the screens used from the store (nodesById, subjectOf, modulesOf). */
+export interface SyllabusIndex {
+  nodes: KNode[];
+  examPortion: ID[];
+  node(id: ID | undefined): KNode | undefined;
+  /** Root first. */
+  path(id: ID | undefined): KNode[];
+  subjectOf(id: ID | undefined): KNode | undefined;
+  modulesOf(subjectId: ID): KNode[];
+  /** The student's own subjects, in order. */
+  subjects(): KNode[];
+  /** "DAA M3": a module's subject code and its own. Empty when the node is not in this syllabus. */
+  where(id: ID | undefined): string;
+}
+
+export function buildIndex(s: Syllabus): SyllabusIndex {
+  const byId = new Map(s.nodes.map((n) => [n.id, n]));
+  const modules = new Map<ID, KNode[]>();
+  for (const n of s.nodes) if (n.kind === 'module' && n.parentId) modules.set(n.parentId, [...(modules.get(n.parentId) ?? []), n]);
+  const path = (id: ID | undefined) => {
+    const out: KNode[] = [];
+    let cur = id ? byId.get(id) : undefined;
+    while (cur) {
+      out.unshift(cur);
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    }
+    return out;
+  };
+  const subjectOf = (id: ID | undefined) => path(id).find((n) => n.kind === 'subject');
+  return {
+    nodes: s.nodes,
+    examPortion: s.examPortion,
+    node: (id) => (id ? byId.get(id) : undefined),
+    path,
+    subjectOf,
+    modulesOf: (id) => modules.get(id) ?? [],
+    subjects: () => s.subjectIds.map((id) => byId.get(id)).filter((n): n is KNode => !!n),
+    where: (id) => {
+      const n = id ? byId.get(id) : undefined;
+      return n ? `${subjectOf(id)?.code ?? ''} ${n.code ?? ''}`.trim() : '';
+    },
+  };
+}
+
+const cache = new WeakMap<Syllabus, SyllabusIndex>();
+const indexOf = (s: Syllabus) => cache.get(s) ?? (cache.set(s, buildIndex(s)), cache.get(s)!);
+
+/** The syllabus for the student's class, with lookups. Ready on the first render in demo mode. */
+export function useSyllabus(): Query<SyllabusIndex> {
+  const q = useQuery((report) => api.syllabus(report), []);
+  return useMemo<Query<SyllabusIndex>>(() => (q.status === 'ready' ? { status: 'ready', data: indexOf(q.data) } : q), [q]);
+}
