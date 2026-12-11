@@ -24,6 +24,7 @@ import { Icon } from '../../ui/Icon';
 import { QueryView } from '../../ui/QueryView';
 import { SourceTag } from '../../ui/SourceTag';
 import { STATE_LABEL } from '../../ui/ModuleTicks';
+import { formatWhen } from '../../ingest/dates';
 
 /**
  * Home, laid out as a calm dashboard:
@@ -385,7 +386,16 @@ function TodayTile({ className }: { className?: string }) {
 function ComingUpTile({ className }: { className?: string }) {
   const done = useApp((s) => s.done);
   const toggleDone = useApp((s) => s.toggleDone);
-  const rows = deadlines.filter((d) => d.id !== 'd4' && daysUntil(d.due) >= -1).sort((a, b) => a.due.localeCompare(b.due));
+  const cards = useApp((s) => s.noticeCards);
+  const rows = [
+    ...deadlines
+      .filter((d) => d.id !== 'd4' && daysUntil(d.due) >= -1)
+      .map((d) => ({ id: d.id, title: d.title, due: d.due, when: format(new Date(d.due), 'EEE d MMM'), src: messagesById.get(d.sourceMessageId)?.source })),
+    // Notices the student pasted and confirmed. Shown in IST, the way the card was read.
+    ...cards
+      .filter((c) => c.due && daysUntil(c.due.start) >= -1)
+      .map((c) => ({ id: `n-${c.id}`, title: c.title, due: c.due!.start, when: formatWhen(c.due!, new Date().getFullYear()), src: undefined })),
+  ].sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
 
   return (
     <Tile className={className} title="Coming up" action={<Link to="/classroom" className="hit text-[13px] font-semibold text-ink-2 hover:text-ink">All</Link>}>
@@ -393,7 +403,7 @@ function ComingUpTile({ className }: { className?: string }) {
         {rows.map((d) => {
           const left = daysUntil(d.due);
           const isDone = !!done[d.id];
-          const src = messagesById.get(d.sourceMessageId)?.source;
+          const src = d.src;
           const urgency = isDone ? 1 : Math.max(0.08, 1 - left / 7);
           return (
             <li key={d.id} className={clsx('flex items-center gap-3 rounded-[16px] border p-3', isDone ? 'border-rule bg-paper' : 'border-rule')}>
@@ -401,7 +411,7 @@ function ComingUpTile({ className }: { className?: string }) {
               <span className="min-w-0 flex-1">
                 <span className={clsx('line-clamp-2 text-[14px] font-medium leading-snug', isDone && 'text-ink-3 line-through')}>{d.title}</span>
                 <span className="mt-0.5 flex items-center gap-2 text-[12px] text-ink-3">
-                  {format(new Date(d.due), 'EEE d MMM')}
+                  {d.when}
                   {src && src.kind !== 'native' && <SourceTag kind={src.kind} />}
                 </span>
               </span>

@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest';
+import { findDates, formatWhen, resolvePhrase, type ResolvedDate } from '../dates.ts';
+
+// The project has no node types, so reach the process object this way.
+const proc = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process;
+
+// Wednesday 9 December 2026, 10:00 IST. Fridays: 11, 18, 25 Dec. Monday: 14 Dec.
+const R = '2026-12-09T10:00:00+05:30';
+
+const brief = (r: ResolvedDate) => r.start.slice(0, 16) + (r.end ? '>' + r.end.slice(0, 16) : '') + (r.allDay ? ' D' : '');
+const all = (text: string, received = R) => findDates(text, received).map(brief);
+const one = (text: string, received = R) => {
+  const r = findDates(text, received)[0];
+  if (!r) throw new Error(`no date in: ${text}`);
+  return r;
+};
+
+describe('numeric dates', () => {
+  it.each([
+    ['12/12', '2026-12-12T00:00 D'],
+    ['12/12/26', '2026-12-12T00:00 D'],
+    ['12-12-2026', '2026-12-12T00:00 D'],
+    ['12.12.2026', '2026-12-12T00:00 D'],
+    ['16/12', '2026-12-16T00:00 D'],
+    ['on 16/12/2026', '2026-12-16T00:00 D'],
+  ])('%s', (text, want) => expect(all(text)).toEqual([want]));
+
+  it('flags 05/06 as ambiguous and offers both readings', () => {
+    const r = one('submit by 05/06');
+    expect(r.ambiguous).toBe('Is 05/06 the 5th of June or 6th of May?');
+    expect(brief(r)).toBe('2027-06-05T00:00 D');
+    expect(r.alternatives!.map(brief)).toEqual(['2027-05-06T00:00 D']);
+    expect(r.alternatives![0].ambiguous).toBeNull();
+  });
+
+  it('does not flag equal parts', () => expect(one('on 10/10').ambiguous).toBeNull());
+
+  it('a day name next to the date settles it', () => {
+    expect(brief(one('Saturday 05/06'))).toBe('2027-06-05T00:00 D');
+    expect(one('Saturday 05/06').ambiguous).toBeNull();
+    expect(brief(one('Thursday, 05/06'))).toBe('2027-05-06T00:00 D');
+    // the weekday is a hint, not a second date
+    expect(findDates('Saturday 05/06', R)).toHaveLength(1);
+  });
+
+  it('a plain DD/MM date elsewhere in the notice settles the rest', () => {
+    const r = findDates('Test on 16/12, record on 05/06', R);
+    expect(r.map((x) => x.ambiguous)).toEqual([null, null]);
+    expect(brief(r[1])).toBe('2027-06-05T00:00 D');
+  });
+
+  it('rolls a year-less date forward: a December notice saying 5/1 means January', () => {
+    const r = one('Lab record submission on 5/1');
+    expect(brief(r)).toBe('2027-01-05T00:00 D');
+    expect(r.ambiguous).toContain('5th of January');
+  });
+
+  it('keeps the same year in January for 5/1', () => {
+    expect(brief(one('on 5/1', '2027-01-02T09:00:00+05:30'))).toBe('2027-01-05T00:00 D');
+  });
+
+  it('flags a date that only just passed, and offers both years', () => {
+    const r = one('5 Dec');
+    expect(brief(r)).toBe('2027-12-05T00:00 D');
+    expect(r.ambiguous).toContain('has just passed');
+    expect(r.alternatives!.map(brief)).toEqual(['2026-12-05T00:00 D']);
+  });
+
+  it('does not flag a date that passed long ago', () => expect(one('2 Mar').ambiguous).toBeNull());
+
+  it('leaves today as today', () => expect(brief(one('9 Dec'))).toBe('2026-12-09T00:00 D'));
+
+  it('finds 29 Feb in the next leap year', () => expect(brief(one('29/2'))).toBe('2028-02-29T00:00 D'));
+
+  it.each(['31/04', '45/12', '0/5', 'Module 3/4 notes', 'scored 8/10 marks', 'Q 3/5'])('ignores %s', (t) => expect(all(t)).toEqual([]));
+
+  it('ignores times and plain numbers written with dots or dashes', () => {
+    expect(all('class at 10.30 sharp')).toEqual([]);
+    expect(all('pages 12-14 only')).toEqual([]);
+  });
+});
+
+describe('month names', () => {
+  it.each([
+    ['12th Dec', '2026-12-12T00:00 D'],
+    ['Dec 12', '2026-12-12T00:00 D'],
+    ['12 December 2026', '2026-12-12T00:00 D'],
+    ['December 12th, 2026', '2026-12-12T00:00 D'],
+    ['3rd Jan', '2027-01-03T00:00 D'],
+    ['1 of March', '2027-03-01T00:00 D'],
+    ['Sept 4', '2027-09-04T00:00 D'],
+  ])('%s', (text, want) => expect(all(text)).toEqual([want]));
+
+  it('reads ranges as all-day, both days inclusive', () => {
+    expect(all('12-14 Dec')).toEqual(['2026-12-12T00:00>2026-12-14T00:00 D']);
+    expect(all('12 to 14 December 2026')).toEqual(['2026-12-12T00:00>2026-12-14T00:00 D']);
+    expect(all('Dec 12-14')).toEqual(['2026-12-12T00:00>2026-12-14T00:00 D']);
+    expect(all('28 Dec - 2 Jan')).toEqual(['2026-12-28T00:00>2027-01-02T00:00 D']);
+    expect(all('from 12/12 to 14/12')).toEqual(['2026-12-12T00:00>2026-12-14T00:00 D']);
+  });
+
+  it('does not take a count for a date', () => {
+    expect(all('Assignment 3 may be extended')).toEqual([]);
+    expect(all('got 5 marks')).toEqual([]);
+  });
+});
+
+describe('relative words', () => {
+  it.each([
+    ['today', '2026-12-09T00:00 D'],
+    ['Tomorrow', '2026-12-10T00:00 D'],
+    ['tmrw', '2026-12-10T00:00 D'],
+    ['day after tomorrow', '2026-12-11T00:00 D'],
+    ['tonight', '2026-12-09T20:00'],
+    ['in 3 days', '2026-12-12T00:00 D'],
+    ['in two weeks', '2026-12-23T00:00 D'],
+    ['nale', '2026-12-10T00:00 D'],
+    ['innu', '2026-12-09T00:00 D'],
+  ])('%s', (text, want) => expect(all(text)).toEqual([want]));
+
+  it('marks them relative, not explicit', () => expect(one('tomorrow').basis).toBe('relative'));
+});
+
+describe('weekdays', () => {
+  it('this Friday is the nearest Friday', () => expect(brief(one('this Friday'))).toBe('2026-12-11T00:00 D'));
+  it('on Monday is the next Monday', () => expect(brief(one('on Monday'))).toBe('2026-12-14T00:00 D'));
+  it('coming Friday', () => expect(brief(one('coming Friday'))).toBe('2026-12-11T00:00 D'));
+  it('before Friday keeps the day named', () => expect(brief(one('before Friday'))).toBe('2026-12-11T00:00 D'));
+  it('short names need a lead word', () => {
+    expect(brief(one('by Fri'))).toBe('2026-12-11T00:00 D');
+    expect(all('we sat and wed')).toEqual([]);
+  });
+  it('every and last are not dates', () => {
+    expect(all('every Friday')).toEqual([]);
+    expect(all('last Friday')).toEqual([]);
+  });
+  it('is always basis weekday', () => expect(one('Friday').basis).toBe('weekday'));
+
+  it('next Friday on a Wednesday is ambiguous: next week by default, this week as the other reading', () => {
+    const r = one('next Friday');
+    expect(brief(r)).toBe('2026-12-18T00:00 D');
+    expect(r.ambiguous).toBe('Does "next Friday" mean Fri 11 Dec or Fri 18 Dec?');
+    expect(r.alternatives!.map(brief)).toEqual(['2026-12-11T00:00 D']);
+  });
+  it('next Monday on a Wednesday can only be next week', () => {
+    const r = one('next Monday');
+    expect(brief(r)).toBe('2026-12-14T00:00 D');
+    expect(r.ambiguous).toBeNull();
+  });
+  it('a day named on that same day is flagged', () => {
+    const r = one('on Wednesday');
+    expect(brief(r)).toBe('2026-12-16T00:00 D');
+    expect(r.ambiguous).toContain('already Wednesday');
+    expect(r.alternatives!.map(brief)).toEqual(['2026-12-09T00:00 D']);
+    expect(brief(one('this Wednesday'))).toBe('2026-12-09T00:00 D');
+  });
+  it('next Friday said on a Friday is unambiguous', () => {
+    const r = one('next Friday', '2026-12-11T10:00:00+05:30');
+    expect(brief(r)).toBe('2026-12-18T00:00 D');
+    expect(r.ambiguous).toBeNull();
+  });
+  it('a weekday beside an explicit date is a hint, not a second date', () => {
+    const r = findDates('Monday 14/12', R);
+    expect(r).toHaveLength(1);
+    expect(r[0].basis).toBe('explicit');
+  });
+});
+
+describe('times', () => {
+  it.each([
+    ['16/12 FN', '2026-12-16T09:30>2026-12-16T12:30'],
+    ['16/12 AN', '2026-12-16T13:30>2026-12-16T16:30'],
+    ['16/12 (forenoon)', '2026-12-16T09:30>2026-12-16T12:30'],
+    ['16/12 at 10 am', '2026-12-16T10:00'],
+    ['16/12 10:30', '2026-12-16T10:30'],
+    ['16/12, 2pm', '2026-12-16T14:00'],
+    ['16/12 5:30', '2026-12-16T17:30'],
+    ['16/12 12 noon', '2026-12-16T12:00'],
+    ['tomorrow 10 am', '2026-12-10T10:00'],
+    ['Friday 2pm', '2026-12-11T14:00'],
+    ['10 am on 14/12', '2026-12-14T10:00'],
+    ['10 am to 12 pm on 14/12', '2026-12-14T10:00>2026-12-14T12:00'],
+    ['14/12 10-12 am', '2026-12-14T10:00>2026-12-14T12:00'],
+    ['14/12 11-1 pm', '2026-12-14T11:00>2026-12-14T13:00'],
+    ['14/12 9:30-12:30', '2026-12-14T09:30>2026-12-14T12:30'],
+    ['tomorrow before 5 pm', '2026-12-10T17:00'],
+  ])('%s', (text, want) => expect(all(text)).toEqual([want]));
+
+  it('a deadline time with no date is today, or tomorrow once that time has gone', () => {
+    expect(all('before 5 pm')).toEqual(['2026-12-09T17:00']);
+    expect(all('by 9 am')).toEqual(['2026-12-10T09:00']);
+    expect(all('by EOD')).toEqual(['2026-12-09T17:00']);
+    expect(all('by EOD', '2026-12-09T18:00:00+05:30')).toEqual(['2026-12-09T17:00']);
+  });
+  it('a loose time with no date and no deadline word is not a due date', () => {
+    expect(all('class at 10:30')).toEqual([]);
+    expect(all('Good afternoon everyone')).toEqual([]);
+  });
+  it('keeps the whole phrase', () => expect(one('Series test on 16/12 FN, portions mod 3').phrase).toBe('16/12 FN'));
+});
+
+describe('IST regardless of the machine', () => {
+  const cases: [string, string, string][] = [
+    // received (UTC instant), phrase, expected start
+    ['2026-12-09T19:00:00Z', 'today', '2026-12-10T00:00'], // 00:30 IST on the 10th
+    ['2026-12-09T19:00:00Z', 'tomorrow', '2026-12-11T00:00'],
+    ['2026-12-09T22:30:00Z', 'this Friday', '2026-12-11T00:00'], // 04:00 IST Thursday
+    ['2026-12-09T04:30:00Z', 'tomorrow 10 am', '2026-12-10T10:00'],
+    ['2026-12-31T19:00:00Z', '5/1', '2027-01-05T00:00'], // already 1 Jan IST
+  ];
+  for (const tz of ['UTC', 'America/New_York', 'Asia/Kolkata', 'Pacific/Auckland']) {
+    it(`gives IST answers with TZ=${tz}`, () => {
+      const was = proc.env.TZ;
+      proc.env.TZ = tz;
+      try {
+        for (const [recv, phrase, want] of cases) expect(findDates(phrase, recv)[0].start.slice(0, 16), `${phrase} @ ${recv}`).toBe(want);
+      } finally {
+        if (was === undefined) delete proc.env.TZ;
+        else proc.env.TZ = was;
+      }
+    });
+  }
+  it('accepts a Date or a number as the received time', () => {
+    const t = new Date('2026-12-09T04:30:00Z');
+    expect(brief(findDates('tomorrow', t)[0])).toBe(brief(findDates('tomorrow', t.getTime())[0]));
+  });
+});
+
+describe('formatWhen and resolvePhrase', () => {
+  it('formats in IST wall clock', () => {
+    expect(formatWhen(one('16/12 FN'))).toBe('Wed 16 Dec, 9:30 am to 12:30 pm');
+    expect(formatWhen(one('16/12'))).toBe('Wed 16 Dec');
+    expect(formatWhen(one('12-14 Dec'))).toBe('Sat 12 Dec to Mon 14 Dec');
+    expect(formatWhen(one('5/1'), 2026)).toBe('Tue 5 Jan 2027');
+    expect(formatWhen(one('tomorrow 2:05 pm'))).toBe('Thu 10 Dec, 2:05 pm');
+  });
+  it('resolves one phrase', () => {
+    expect(resolvePhrase('16/12 FN', R)?.start).toBe('2026-12-16T09:30:00+05:30');
+    expect(resolvePhrase('nothing here', R)).toBeUndefined();
+  });
+});
