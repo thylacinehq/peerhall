@@ -17,6 +17,25 @@ export interface PlacedPage {
   checked: boolean;
 }
 
+/** Pipeline output for one page, the part this file needs. */
+interface Placement { page: number; needs_vision: boolean; module: string | null; topic: string | null; confidence: Level }
+
+/**
+ * Pages as stored after placing. A page with no text layer is left unplaced: the smoother may lend
+ * it its neighbours' topic, but nothing was read on it, so that would be a guess.
+ */
+export function fromPlacement(texts: string[], placed: Placement[]): PlacedPage[] {
+  return placed.map((r, i) => ({
+    page: r.page,
+    text: texts[i] ?? '',
+    needsVision: r.needs_vision,
+    module: r.needs_vision ? null : r.module,
+    topic: r.needs_vision ? null : r.topic,
+    confidence: r.confidence,
+    checked: false,
+  }));
+}
+
 export type Fix = { module: string; topic: string | null } | 'off';
 
 export interface Run {

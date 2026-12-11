@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFix, confirmRange, counts, labelsCsv, reviewOrder, runEnd, runs, type PlacedPage } from '../review';
+import { applyFix, fromPlacement, confirmRange, counts, labelsCsv, reviewOrder, runEnd, runs, type PlacedPage } from '../review';
 
 const pg = (page: number, module: string | null, topic: string | null, over: Partial<PlacedPage> = {}): PlacedPage => ({
   page, text: '', needsVision: false, module, topic, confidence: 'medium', checked: false, ...over,
@@ -36,6 +36,18 @@ describe('applyFix', () => {
   it('fixes a photo page that had no text', () => {
     const out = applyFix(sample(), 6, 6, { module: 'M3', topic: 'Prim' });
     expect(out[5]).toMatchObject({ module: 'M3', topic: 'Prim', checked: true });
+  });
+});
+
+describe('fromPlacement', () => {
+  it('leaves a page with no text unplaced even if the smoother gave it a topic', () => {
+    const out = fromPlacement(['a', '', 'c'], [
+      { page: 1, needs_vision: false, module: 'M3', topic: 'Prim', confidence: 'high' },
+      { page: 2, needs_vision: true, module: 'M3', topic: 'Prim', confidence: 'low' },
+      { page: 3, needs_vision: false, module: 'M3', topic: 'Prim', confidence: 'high' },
+    ]);
+    expect(out[1]).toMatchObject({ needsVision: true, module: null, topic: null, checked: false });
+    expect(out[0]).toMatchObject({ text: 'a', module: 'M3', topic: 'Prim' });
   });
 });
 
