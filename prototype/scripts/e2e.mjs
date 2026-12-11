@@ -1,0 +1,182 @@
+// End-to-end check in a headless browser: every main flow, as a new student would use it.
+// Needs the dev server (default http://localhost:5190). Usage: node scripts/e2e.mjs [outDir]
+// Prints one line per step and exits 1 if any step fails; failed steps leave a screenshot.
+import { chromium } from 'playwright-core';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const BASE = process.env.BASE_URL ?? 'http://localhost:5190';
+const OUT = process.argv[2] ?? 'e2e-out';
+mkdirSync(OUT, { recursive: true });
+const exe = process.env.CHROME ?? join(process.env.LOCALAPPDATA ?? '', 'ms-playwright', 'chromium-1248', 'chrome-win64', 'chrome.exe');
+const PDF = new URL('../public/samples/r-cn-m3.pdf', import.meta.url);
+
+const browser = await chromium.launch({ executablePath: exe });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
+const p = await ctx.newPage();
+const errors = [];
+p.on('pageerror', (e) => errors.push(e.message));
+p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+let failed = 0;
+const go = (path) => p.goto(BASE + path, { waitUntil: 'networkidle' });
+async function step(name, fn) {
+  try {
+    const note = await fn();
+    console.log(`ok    ${name}${note ? `  (${note})` : ''}`);
+  } catch (e) {
+    failed++;
+    console.log(`FAIL  ${name}: ${String(e.message).split('\n')[0]}`);
+    await p.screenshot({ path: join(OUT, `fail-${name.replace(/\W+/g, '-')}.png`), fullPage: true }).catch(() => {});
+  }
+}
+const expect = (cond, msg) => {
+  if (!cond) throw new Error(msg);
+};
+
+// ---------- First visit ----------
+await step('consent screen shows and cannot be skipped', async () => {
+  await go('/today');
+  expect(await p.getByRole('dialog').count(), 'no consent dialog');
+  await p.keyboard.press('Escape');
+  expect(await p.getByRole('dialog').count(), 'Escape closed it');
+});
+await step('accept consent', async () => {
+  await p.getByLabel('I am 18 or older.').check();
+  await p.getByLabel(/I accept the terms/).check();
+  await p.getByRole('button', { name: 'Accept and continue' }).click();
+  await p.waitForTimeout(300);
+  expect(!(await p.getByRole('dialog').count()), 'still open');
+  await p.reload({ waitUntil: 'networkidle' });
+  expect(!(await p.getByRole('dialog').count()), 'came back after reload');
+});
+
+// ---------- Home, timetable, heatmap ----------
+await step('home shows Today and the week total', async () => {
+  await go('/today');
+  expect(await p.getByRole('heading', { name: 'Today', exact: true }).count(), 'no Today tile');
+  return `Studied ${await p.getByText(/^\d+h \d+m$/).first().innerText()}`;
+});
+await step('timetable: plan a free period', async () => {
+  await go('/classroom/timetable');
+  const before = await p.locator('button[aria-label^="Remove"]').count();
+  await p.getByRole('button', { name: /Tuesday 2 pm to 3 pm: free period/ }).click();
+  await p.getByRole('button', { name: /^Plan .* here$/ }).click();
+  expect((await p.locator('button[aria-label^="Remove"]').count()) === before + 1, 'block not added');
+});
+await step('timetable: change my copy, then undo', async () => {
+  await p.getByRole('button', { name: 'Change' }).click();
+  await p.getByRole('radio', { name: 'CN' }).click();
+  await p.getByRole('button', { name: /Tuesday 2 pm to 3 pm/ }).click();
+  expect(await p.getByText('Your changes are only on your phone').count(), 'no banner');
+  await p.getByRole('button', { name: 'Undo my changes' }).click();
+  expect(/free period/.test((await p.getByRole('button', { name: /Tuesday 2 pm to 3 pm/ }).getAttribute('aria-label')) ?? ''), 'undo failed');
+});
+await step('heatmap: month view and a tapped cell', async () => {
+  await go('/me');
+  expect((await p.locator('#activity td[aria-label]').count()) === 28, 'not 7x4 cells');
+  await p.getByRole('button', { name: 'Last 4 weeks' }).click();
+  await p.locator('#activity td[aria-label^="Tuesday Night"]').click();
+  return await p.locator('#activity [aria-live]').innerText();
+});
+
+// ---------- Add a real PDF ----------
+await step('add a PDF: place every page', async () => {
+  await go('/notes');
+  await p.getByRole('button', { name: /Add a file|Share a file/ }).first().click();
+  await p.locator('input[type=file]').setInputFiles(PDF.pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+  await p.getByRole('radiogroup', { name: 'Subject' }).getByRole('radio', { name: /CN/ }).first().click();
+  await p.locator('form#share-form input[type=checkbox]').first().check();
+  await p.locator('button[form=share-form][type=submit]').click();
+  await p.getByText(/Placed \d+ page/).waitFor({ timeout: 30000 });
+  return (await p.getByText(/Placed \d+ page/).innerText()).replace(/\s+/g, ' ');
+});
+await step('open it in the viewer', async () => {
+  await p.getByRole('button', { name: 'Open the file' }).click();
+  await p.locator('canvas').first().waitFor({ timeout: 20000 });
+  expect(await p.getByText('Only on this device').count(), 'no device badge');
+});
+let reviewUrl = '';
+await step('library lists it as only on this device', async () => {
+  await go('/notes');
+  expect(await p.getByText('Only on this device').count(), 'no badge in library');
+  const link = p.getByRole('link', { name: /Check placements/ }).first();
+  reviewUrl = (await link.getAttribute('href')) ?? '';
+  return await link.innerText();
+});
+
+// ---------- Review and labels ----------
+const checked = async () => (await p.locator('[aria-label$="pages checked"]').getAttribute('aria-label')) ?? '';
+await step('review: confirm one page and fix a range', async () => {
+  await p.getByRole('link', { name: /Check placements/ }).first().click();
+  await p.waitForURL(/\/review/);
+  const start = await checked();
+  await p.getByRole('button', { name: 'Looks right' }).first().click();
+  await p.getByRole('button', { name: 'Fix', exact: true }).first().click();
+  const sheet = p.getByRole('dialog');
+  await sheet.getByRole('radiogroup', { name: 'Module' }).getByRole('radio').first().click();
+  await sheet.getByRole('button', { name: 'Module only' }).click();
+  await p.waitForTimeout(300);
+  const end = await checked();
+  expect(end !== start, `count did not move (${start})`);
+  return `${start} -> ${end}`;
+});
+await step('download labels CSV', async () => {
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Download labels/ }).click()]);
+  const path = join(OUT, 'labels.csv');
+  await dl.saveAs(path);
+  const lines = readFileSync(path, 'utf8').trim().split(/\r?\n/);
+  expect(/file.*page_from.*page_to.*module.*topic/.test(lines[0]), `bad header: ${lines[0]}`);
+  expect(lines.length > 1, 'no rows');
+  return `${lines.length - 1} rows`;
+});
+await step('review survives a reload', async () => {
+  const before = await checked();
+  await p.reload({ waitUntil: 'networkidle' });
+  expect((await checked()) === before, 'lost review state');
+});
+await step('search finds words inside the uploaded file', async () => {
+  await go('/search?q=octets');
+  await p.waitForTimeout(800);
+  const t = await p.locator('body').innerText();
+  expect(/octet/i.test(t), 'no hit');
+});
+
+// ---------- Legal flows ----------
+await step('report a page from the viewer', async () => {
+  await go('/notes/r-daa-greedy?page=6');
+  await p.getByRole('link', { name: /Report/ }).or(p.getByRole('button', { name: /Report/ })).first().click();
+  await p.waitForURL(/takedown/);
+  const reasons = p.getByRole('radio');
+  if (await reasons.count()) await reasons.first().check();
+  const fields = p.locator('form textarea, form input[type=text], form input[type=email], form input:not([type])');
+  for (let i = 0, n = await fields.count(); i < n; i++) {
+    const f = fields.nth(i);
+    if (!(await f.inputValue())) await f.fill(i === n - 1 ? 'reporter@example.com' : 'Copied from a paid textbook.');
+  }
+  const boxes = p.locator('form input[type=checkbox]');
+  for (let i = 0, n = await boxes.count(); i < n; i++) await boxes.nth(i).check();
+  await p.locator('form button[type=submit], form button:not([type=button])').last().click();
+  await go('/takedown/log');
+  expect(/Received/.test(await p.locator('body').innerText()), 'not in the log');
+});
+await step('delete account clears everything', async () => {
+  await go('/me');
+  await p.getByRole('button', { name: /Delete my account/i }).click();
+  await p.getByRole('dialog').getByRole('button', { name: /Delete/i }).last().click();
+  await p.waitForTimeout(1500);
+  expect(await p.getByRole('dialog').count(), 'consent did not come back');
+  await p.getByLabel('I am 18 or older.').check();
+  await p.getByLabel(/I accept the terms/).check();
+  await p.getByRole('button', { name: 'Accept and continue' }).click();
+  await go('/notes');
+  expect(!(await p.getByText('Only on this device').count()), 'uploaded file survived');
+});
+
+await step('no console or page errors', async () => {
+  expect(errors.length === 0, errors.slice(0, 3).join(' | '));
+});
+
+await browser.close();
+console.log(failed ? `\n${failed} step(s) failed. Screenshots in ${OUT}` : '\nAll steps passed.');
+process.exit(failed ? 1 : 0);

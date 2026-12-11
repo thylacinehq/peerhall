@@ -1,7 +1,7 @@
 {
   "name": "peerhall-prototype",
   "private": true,
-  "version": "0.9.1",
+  "version": "0.10.0",
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
     "shots": "node scripts/shots.mjs",
+    "e2e": "node scripts/e2e.mjs",
     "samples": "node scripts/make-sample-pdfs.mjs && node scripts/extract-page-text.mjs && node scripts/make-previews.mjs",
     "previews": "node scripts/make-previews.mjs",
     "pagetext": "node scripts/extract-page-text.mjs"

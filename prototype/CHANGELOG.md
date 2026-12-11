@@ -5,6 +5,15 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.10.0 (2026-12-11)
+Your own PDFs now work end to end, and the app is ready to connect to the cloud database.
+- **Add a file** (Notes). Pick a PDF and Peerhall reads every page and puts it on a module and topic. Pages it is unsure about are marked.
+- **Review** (open an upload, then Review). Go through the pages, fix any that landed in the wrong place, and download your labels as a CSV. Fixed pages count as checked.
+- Search now finds words inside your own uploads.
+- Uploads stay on your device for now. They will sync once the cloud database is set up.
+- **Data layer and sign-in screen**, ready for Supabase. The live site still runs on demo data until the project exists.
+- `npm run e2e` clicks through the whole app in a hidden browser (upload, review, search, takedown, delete account) and fails if any step breaks. `scripts/demo.mjs` runs the same walk in a visible window with a drawn cursor and records a video.
+
 ## 0.9.1 (2026-12-11)
 - The README no longer has install or clone commands.
 

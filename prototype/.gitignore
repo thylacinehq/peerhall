@@ -3,3 +3,4 @@ dist
 *.local
 .env
 shots
+e2e-out/
