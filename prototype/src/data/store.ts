@@ -4,6 +4,7 @@ import * as seed from './seed';
 import * as student from './seed-student';
 import * as notesSeed from './seed-notes';
 import * as week from './seed-week';
+import { dedupeCards, type NoticeCard } from '../ingest/notice';
 import type { ClassTimetable, GuideNote, ID, KNode, ModuleState, Progress, StudyBlock, StudySession, Weekday } from './types';
 
 /**
@@ -91,6 +92,11 @@ interface AppState {
 
   /** Minutes actually spent, for the heatmap and the week's total. Private to the student. */
   sessions: StudySession[];
+
+  /** Notices the student pasted and confirmed. Seen-via counts merge when the same notice is added again. */
+  noticeCards: NoticeCard[];
+  addNoticeCard: (card: NoticeCard) => void;
+  removeNoticeCard: (id: ID) => void;
 }
 
 let n = 0;
@@ -193,6 +199,10 @@ export const useApp = create<AppState>((set) => ({
   removeBlock: (id) => set((s) => ({ studyBlocks: s.studyBlocks.filter((b) => b.id !== id) })),
 
   sessions: week.makeSessions(),
+
+  noticeCards: [],
+  addNoticeCard: (card) => set((s) => ({ noticeCards: dedupeCards([card, ...s.noticeCards]) })),
+  removeNoticeCard: (id) => set((s) => ({ noticeCards: s.noticeCards.filter((c) => c.id !== id) })),
 }));
 
 // ---------- Lookups ----------

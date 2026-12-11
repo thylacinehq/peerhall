@@ -14,6 +14,9 @@ import { SourceTag } from '../../ui/SourceTag';
 import { Icon } from '../../ui/Icon';
 import { ago } from '../../ui/time';
 import { ImportChatSheet } from './ImportChat';
+import { PasteNotice } from './PasteNotice';
+import { formatWhen } from '../../ingest/dates';
+import { KIND_LABEL } from '../../ingest/notice';
 
 /** Who teaches what (demo). Subjects without a teacher on Peerhall yet show none. */
 export const TEACHER: Record<string, string> = { cn: 'u-meera', daa: 'u-joseph', ml: 'u-anjali', ai: 'u-harish', mc: 'u-binu' };
@@ -40,7 +43,8 @@ export function ClassroomPage() {
   const portion = examPortion.series2;
   const solid = portion.filter((m) => progress[m]?.state === 'solid').length;
   const chatCount = useApp((s) => s.chatNotices.length);
-  const notices = classNotices().length + chatCount;
+  const cardCount = useApp((s) => s.noticeCards.length);
+  const notices = classNotices().length + chatCount + cardCount;
   const [importing, setImporting] = useState(false);
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7">
@@ -135,6 +139,7 @@ export function ClassroomPage() {
           </Link>
         </Tile>
 
+        <PasteNotice />
         <Subjects />
         <Stream />
       </div>
@@ -239,15 +244,38 @@ function Stream() {
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const [more, setMore] = useState(false);
   const shown = more ? all : all.slice(0, 5);
+  const cards = useApp((s) => s.noticeCards);
+  const removeCard = useApp((s) => s.removeNoticeCard);
   return (
     <section aria-labelledby="stream-h" className="rounded-tile border border-rule bg-sheet p-5">
       <div className="flex items-baseline gap-3 pb-3">
         <h2 id="stream-h" className="text-[17px] font-semibold tracking-[-0.01em] text-ink">
           From your class
         </h2>
-        <span className="text-[12.5px] text-ink-3">{all.length} notices</span>
+        <span className="text-[12.5px] text-ink-3">{all.length + cards.length} notices</span>
       </div>
       <ul>
+        {cards.map((c) => (
+          <li key={c.id} className="anim-appear border-b border-rule py-3.5">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-3">
+              <span className="inline-flex h-5 items-center rounded-full bg-sunk px-2 text-[11.5px] font-semibold text-ink">{KIND_LABEL[c.kind]}</span>
+              <span className="font-ui text-[12.5px] font-semibold text-ink">Added by you</span>
+              {c.subjectId && (
+                <Link to={`/classroom/${c.subjectId}`} className="text-verdigris-ink hover:underline">
+                  {nodesById.get(c.subjectId)?.code}
+                </Link>
+              )}
+              {c.seenVia > 1 && <span>seen via {c.seenVia} people</span>}
+            </p>
+            <p className="mt-1.5 text-[14px] font-medium leading-snug text-ink">{c.title}</p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[12.5px] text-ink-2">
+              <span>{c.due ? formatWhen(c.due, new Date().getFullYear()) : 'No date'}</span>
+              <button onClick={() => removeCard(c.id)} className="hit text-[12px] text-ink-3 hover:text-ink">
+                Remove
+              </button>
+            </p>
+          </li>
+        ))}
         {shown.map(({ m, c }) => {
           if (c) return <ChatItem key={c.id} c={c} />;
           if (!m) return null;
