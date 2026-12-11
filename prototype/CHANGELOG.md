@@ -5,6 +5,9 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.9.1 (2026-12-11)
+- The README no longer has install or clone commands.
+
 ## 0.9.0 (2026-12-11)
 Three pieces of MVP groundwork, built in parallel and merged:
 - **Legal (drafts, to be reviewed by a lawyer):**

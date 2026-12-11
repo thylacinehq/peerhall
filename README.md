@@ -27,18 +27,6 @@ Out of scope: attendance, and anything that logs in to a college portal with a s
 | `docs/` | The research report the project started from, and design references |
 | `backend/`, `frontend/` | The old Pulse chat platform, imported as a possible chat layer. Not used by the prototype. |
 
-## Run it
-
-```sh
-cd prototype
-npm install
-npm run dev          # http://localhost:5190
-npm test             # vitest
-npm run typecheck
-```
-
-Database tests: `cd supabase/tests && npm install && npm test`.
-
 ## Working together
 
 - `main` is what is live. Every release is tagged (`v0.8.0`) and gets a release page with its changelog notes.
