@@ -5,8 +5,9 @@ import clsx from 'clsx';
 import { files, type Circle } from '../../data/seed-notes';
 import { pastQuestions, timesAsked } from '../../data/seed-pyq';
 import { channels, knowledge, messages } from '../../data/seed';
+import { asResource, useLocalFiles } from '../../data/local-files';
 import { institutionsById, nodesById, peopleById, subjectOf, useApp } from '../../data/store';
-import { search, snippet, RANK, type Group, type Kind, type Piece } from '../../data/search';
+import { search, snippet, syncLocalFiles, RANK, type Group, type Kind, type Piece } from '../../data/search';
 import type { ID } from '../../data/types';
 import { Icon } from '../../ui/Icon';
 import { SourceTag } from '../../ui/SourceTag';
@@ -59,7 +60,19 @@ export function SearchPage() {
     return () => window.clearTimeout(t);
   }, [q, remember]);
 
-  const res = useMemo(() => search(q, circle, kind), [q, circle, kind]);
+  // Files added on this device join the index once they are read from storage.
+  const locals = useLocalFiles((s) => s.files);
+  const loadLocals = useLocalFiles((s) => s.load);
+  const [synced, setSynced] = useState(0);
+  useEffect(() => {
+    void loadLocals();
+  }, [loadLocals]);
+  useEffect(() => {
+    syncLocalFiles(locals);
+    setSynced((n) => n + 1);
+  }, [locals]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const res = useMemo(() => search(q, circle, kind), [q, circle, kind, synced]);
   const type = (v: string) => {
     setText(v);
     set({ q: v, kind: null });
@@ -266,13 +279,15 @@ function Card({ to, onClick, children }: { to?: string; onClick?: () => void; ch
 }
 
 function Result({ g }: { g: Group }) {
+  const locals = useLocalFiles((s) => s.files);
   const openSheet = useApp((s) => s.openSheet);
   const navigate = useNavigate();
   const h = g.hits[0];
   const d = h.doc;
 
   if (g.kind === 'page') {
-    const f = files.find((x) => x.id === d.ref)!;
+    const local = locals.find((x) => x.id === d.ref);
+    const f = local ? asResource(local) : files.find((x) => x.id === d.ref)!;
     const by = peopleById.get(f.uploaderId)?.name;
     const seen = new Set<string>();
     const distinct = g.hits.filter((x) => {
