@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import type { Resource } from '../../data/types';
+import { isLocalId } from '../../data/local-db';
 import { fetchPdf, pageShape, parsed, previewUrl, warmReader } from './pdf-early';
 
 /**
@@ -170,7 +171,7 @@ export function PdfPage({ f, page }: { f: Resource; page: number }) {
     <div className="mt-4 rounded-[18px] bg-paper p-2 sm:p-6">
       <div ref={measureRef} className="w-full">
         <div className="relative mx-auto" style={{ width: cssW, aspectRatio: String(aspect) }}>
-          {waiting && preview !== 'none' && page === firstPage && (
+          {waiting && preview !== 'none' && page === firstPage && !isLocalId(f.id) && (
             <img
               key={`${f.id}-${page}`}
               src={previewUrl(f.id, page)}

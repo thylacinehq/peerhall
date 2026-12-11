@@ -4,6 +4,7 @@ import { files, pageTags, HOME_COLLEGE, type Circle } from './seed-notes';
 import { pastQuestions } from './seed-pyq';
 import { channels, knowledge, messages, nodes, people } from './seed';
 import type { ID } from './types';
+import type { LocalFile } from './local-db';
 
 /**
  * L4 search. One record per PDF page (so a hit opens on that page), plus past exam questions,
@@ -146,6 +147,52 @@ const index = new MiniSearch<Doc>({
   },
 });
 index.addAll(docs);
+
+// ---------- Files added on this device ----------
+
+const localDocs = new Map<string, Doc[]>();
+
+function docsForLocal(f: LocalFile): Doc[] {
+  const mods = new Map(nodes.filter((n) => n.kind === 'module' && n.parentId === f.subjectId).map((n) => [n.code, n.id]));
+  const title = f.name.replace(/\.pdf$/i, '');
+  return f.pages
+    .filter((p) => p.text)
+    .map((p) => {
+      const nodeId = (p.module && mods.get(p.module)) || f.subjectId;
+      return {
+        id: `page:${f.id}:${p.page}`, kind: 'page' as const, ref: f.id, page: p.page, title,
+        topic: p.topic ?? '', where: whereOf(nodeId), text: p.text, nodeId, circle: 'class' as Circle,
+      };
+    });
+}
+
+/** Makes the pages of files added on this device searchable. Safe to call again after a fix. */
+export function syncLocalFiles(list: LocalFile[]) {
+  const keep = new Set(list.map((f) => f.id));
+  for (const [id, old] of localDocs) {
+    if (keep.has(id)) continue;
+    for (const d of old) {
+      if (index.has(d.id)) index.discard(d.id);
+      byId.delete(d.id);
+    }
+    localDocs.delete(id);
+  }
+  for (const f of list) {
+    const next = docsForLocal(f);
+    const now = new Set(next.map((d) => d.id));
+    for (const d of localDocs.get(f.id) ?? []) {
+      if (now.has(d.id)) continue;
+      if (index.has(d.id)) index.discard(d.id);
+      byId.delete(d.id);
+    }
+    for (const d of next) {
+      if (index.has(d.id)) index.replace(d);
+      else index.add(d);
+      byId.set(d.id, d);
+    }
+    localDocs.set(f.id, next);
+  }
+}
 
 // ---------- Queries ----------
 

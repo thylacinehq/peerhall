@@ -14,6 +14,8 @@ import { Tick } from '../../ui/ModuleTicks';
 import { Segmented, Tile } from '../home/HomePage';
 import { PdfPage } from './PdfPage';
 import { warmReader } from './pdf-early';
+import { counts } from '../../placement/review';
+import { asResource, asTags, isLocalId, useLocalFiles } from '../../data/local-files';
 
 /**
  * Notes: one place for every file the class gets. Each file is read on arrival and its pages are
@@ -29,6 +31,24 @@ export const CIRCLES: { id: Circle; label: string }[] = [
 
 const where = (t: PageTag) => `${subjectOf(t.nodeId)?.code} ${nodesById.get(t.nodeId)?.code}`;
 const pagesText = (t: PageTag) => (t.from === t.to ? `p ${t.from}` : `p ${t.from}-${t.to}`);
+
+/** The demo files plus the ones added on this device, with their page tags. */
+export function useNotesData() {
+  const locals = useLocalFiles((s) => s.files);
+  const ready = useLocalFiles((s) => s.ready);
+  const load = useLocalFiles((s) => s.load);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return useMemo(
+    () => ({
+      ready,
+      files: [...locals.map(asResource), ...files],
+      tags: { ...pageTags, ...Object.fromEntries(locals.map((l) => [l.id, asTags(l)])) } as Record<string, PageTag[]>,
+    }),
+    [locals, ready],
+  );
+}
 
 export function useNotesFilter() {
   const [params, setParams] = useSearchParams();
@@ -47,11 +67,11 @@ export function useNotesFilter() {
 }
 
 /** Files and the page ranges that match the current tree selection. */
-export function matching(circle: Circle, node?: string, topic?: string) {
-  return files
+export function matching(circle: Circle, node?: string, topic?: string, data: { files: Resource[]; tags: Record<string, PageTag[]> } = { files, tags: pageTags }) {
+  return data.files
     .filter((f) => inCircle(f, circle))
     .map((f) => {
-      const tags = (pageTags[f.id] ?? []).filter(
+      const tags = (data.tags[f.id] ?? []).filter(
         (t) => !node || t.nodeId === node || nodesById.get(t.nodeId)?.parentId === node,
       ).filter((t) => !topic || t.topic === topic);
       return { f, tags };
@@ -88,8 +108,9 @@ function Library() {
   const { circle, node, topic, set } = useNotesFilter();
   const navigate = useNavigate();
   const openSheet = useApp((s) => s.openSheet);
-  const list = useMemo(() => matching(circle, node, topic), [circle, node, topic]);
-  const all = files.filter((f) => inCircle(f, circle));
+  const data = useNotesData();
+  const list = useMemo(() => matching(circle, node, topic, data), [circle, node, topic, data]);
+  const all = data.files.filter((f) => inCircle(f, circle));
   const pages = all.reduce((n, f) => n + (f.pages ?? 1), 0);
   const merged = arrivals.reduce((n, a) => n + a.copies - 1, 0);
   const label = topic ?? (node ? `${subjectOf(node)?.code ?? ''} ${nodesById.get(node)?.code ?? nodesById.get(node)?.name ?? ''}`.trim() : undefined);
@@ -162,7 +183,7 @@ function Library() {
           ) : (
             <ul className={clsx("mt-3 grid items-start gap-3", list.length > 2 && "md:grid-cols-2 xl:grid-cols-3")}>
               {list.map(({ f, tags }) => (
-                <FileCard key={f.id} f={f} tags={tags.length ? tags : pageTags[f.id] ?? []} narrowed={!!(node || topic)} />
+                <FileCard key={f.id} f={f} tags={tags.length ? tags : data.tags[f.id] ?? []} narrowed={!!(node || topic)} />
               ))}
             </ul>
           )}
@@ -222,6 +243,9 @@ function PastQuestionsTile({ nodeId, topic, className }: { nodeId: string; topic
 function FileCard({ f, tags, narrowed }: { f: Resource; tags: PageTag[]; narrowed: boolean }) {
   const first = tags[0];
   const other = f.institutionId !== 'pce' ? institutionsById.get(f.institutionId)?.short : undefined;
+  const local = useLocalFiles((s) => (isLocalId(f.id) ? s.files.find((x) => x.id === f.id) : undefined));
+  const c = local ? counts(local.pages) : null;
+  const todo = c ? c.total - c.checked : 0;
   return (
     <li>
       <Link
@@ -233,6 +257,7 @@ function FileCard({ f, tags, narrowed }: { f: Resource; tags: PageTag[]; narrowe
           <span className="font-mono text-[12px] text-ink-2">
             {f.pages ?? 1}p · {f.kind.replace('-', ' ')}
           </span>
+          {local && <span className="rounded-full border border-rule px-2 py-0.5 text-[11px] text-ink-2">Only on this device</span>}
           {other && <span className="ml-auto rounded-full border border-rule px-2 py-0.5 text-[11px] text-ink-2">from {other}</span>}
         </span>
         <span className="mt-2 line-clamp-2 text-[14.5px] font-semibold leading-snug">{f.title}</span>
@@ -248,6 +273,11 @@ function FileCard({ f, tags, narrowed }: { f: Resource; tags: PageTag[]; narrowe
           </span>
         )}
       </Link>
+      {local && c && (
+        <Link to={`/notes/${f.id}/review`} className="btn btn-secondary mt-2 h-8 px-3 text-[12.5px]">
+          {todo === 0 ? 'Review placements' : `Check placements, ${todo} to go`}
+        </Link>
+      )}
     </li>
   );
 }
@@ -328,10 +358,11 @@ function ThinTile({ circle, className }: { circle: Circle; className?: string })
   const { set } = useNotesFilter();
   const progress = useApp((s) => s.progress);
   const openSheet = useApp((s) => s.openSheet);
+  const data = useNotesData();
   const counts = new Map<string, number>();
-  files
+  data.files
     .filter((f) => inCircle(f, circle))
-    .forEach((f) => (pageTags[f.id] ?? []).forEach((t) => counts.set(t.nodeId, (counts.get(t.nodeId) ?? 0) + t.to - t.from + 1)));
+    .forEach((f) => (data.tags[f.id] ?? []).forEach((t) => counts.set(t.nodeId, (counts.get(t.nodeId) ?? 0) + t.to - t.from + 1)));
   const portion = examPortion.series2;
   const thin = portion.filter((m) => !counts.get(m));
   return (
@@ -394,8 +425,10 @@ function ThinTile({ circle, className }: { circle: Circle; className?: string })
 function Viewer({ fileId }: { fileId: string }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const f = files.find((x) => x.id === fileId);
-  const tags = pageTags[fileId] ?? [];
+  const data = useNotesData();
+  const f = data.files.find((x) => x.id === fileId);
+  const tags = data.tags[fileId] ?? [];
+  const local = isLocalId(fileId);
   const total = f?.pages ?? 1;
   const page = Math.min(total, Math.max(1, Number(params.get('page')) || 1));
   const go = (p: number) => {
@@ -411,10 +444,10 @@ function Viewer({ fileId }: { fileId: string }) {
 
   // Remember the page per subject, so the subject page can offer to pick up here.
   useEffect(() => {
-    const t = (pageTags[fileId] ?? []).find((x) => page >= x.from && page <= x.to);
+    const t = (data.tags[fileId] ?? []).find((x) => page >= x.from && page <= x.to);
     const subj = subjectOf(t?.nodeId ?? f?.nodeId ?? '');
     if (f && subj) markRead(subj.id, f.id, page);
-  }, [f, fileId, page, markRead]);
+  }, [f, fileId, page, markRead, data.tags]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -428,6 +461,7 @@ function Viewer({ fileId }: { fileId: string }) {
     };
   });
 
+  if (!f && local && !data.ready) return <div className="p-8 text-ink-2" role="status">Opening your file</div>;
   if (!f) {
     return (
       <div className="p-8">
@@ -453,14 +487,20 @@ function Viewer({ fileId }: { fileId: string }) {
           <h1 className="line-clamp-2 text-[18px] sm:truncate sm:text-[20px] font-semibold tracking-[-0.015em]">{f.title}</h1>
         </span>
         <span className="order-last basis-full text-[12.5px] text-ink-2 sm:order-none sm:ml-0 sm:basis-auto">
-          {by ? `Shared by ${by}` : ''} · {f.source.label}
+          {local ? 'Only on this device' : `${by ? `Shared by ${by}` : ''} · ${f.source.label}`}
         </span>
-        <Link
-          to={`/takedown?file=${encodeURIComponent(f.id)}&title=${encodeURIComponent(f.title)}&page=${page}`}
-          className="btn btn-tertiary h-8 px-2 text-[12.5px]"
-        >
-          Report this
-        </Link>
+        {local ? (
+          <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-secondary h-8 px-3 text-[12.5px]">
+            Check placements
+          </Link>
+        ) : (
+          <Link
+            to={`/takedown?file=${encodeURIComponent(f.id)}&title=${encodeURIComponent(f.title)}&page=${page}`}
+            className="btn btn-tertiary h-8 px-2 text-[12.5px]"
+          >
+            Report this
+          </Link>
+        )}
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_20rem]">
@@ -593,9 +633,15 @@ function Viewer({ fileId }: { fileId: string }) {
                 >
                   Ask about this page
                 </button>
-                <button onClick={() => setFixing(fixing === here.from ? null : here.from)} className="btn btn-tertiary">
-                  Wrong topic?
-                </button>
+                {local ? (
+                  <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-tertiary">
+                    Wrong topic?
+                  </Link>
+                ) : (
+                  <button onClick={() => setFixing(fixing === here.from ? null : here.from)} className="btn btn-tertiary">
+                    Wrong topic?
+                  </button>
+                )}
               </div>
             </section>
           )}
@@ -612,13 +658,14 @@ export function NotesSidebar() {
   const navigate = useNavigate();
   const { fileId } = useParams();
   const [open, setOpen] = useState<Record<string, boolean>>({ daa: true });
-  const counts = new Map<string, number>();
-  files
+  const data = useNotesData();
+  const pageCounts = new Map<string, number>();
+  data.files
     .filter((f) => inCircle(f, circle))
     .forEach((f) =>
-      (pageTags[f.id] ?? []).forEach((t) => {
+      (data.tags[f.id] ?? []).forEach((t) => {
         const n = t.to - t.from + 1;
-        for (const k of [t.nodeId, nodesById.get(t.nodeId)?.parentId ?? '', `${t.nodeId}|${t.topic}`]) counts.set(k, (counts.get(k) ?? 0) + n);
+        for (const k of [t.nodeId, nodesById.get(t.nodeId)?.parentId ?? '', `${t.nodeId}|${t.topic}`]) pageCounts.set(k, (pageCounts.get(k) ?? 0) + n);
       }),
     );
   const pick = (next: { node?: string | null; topic?: string | null }) => {
@@ -662,7 +709,7 @@ export function NotesSidebar() {
                 <button onClick={() => pick({ node: s.id, topic: null })} className={clsx(rowCls(node === s.id && !topic), 'h-8 pl-2 text-[14px]')}>
                   <span className="w-9 shrink-0 font-mono text-[12px] font-medium">{s.code}</span>
                   <span className="truncate">{s.name}</span>
-                  <span className="mr-6 ml-auto shrink-0 font-mono text-[11px] text-ink-3">{counts.get(s.id) ? `${counts.get(s.id)}p` : '-'}</span>
+                  <span className="mr-6 ml-auto shrink-0 font-mono text-[11px] text-ink-3">{pageCounts.get(s.id) ? `${pageCounts.get(s.id)}p` : '-'}</span>
                 </button>
                 <button
                   onClick={() => setOpen({ ...open, [s.id]: !ex })}
@@ -679,11 +726,11 @@ export function NotesSidebar() {
                     <button onClick={() => pick({ node: m.id, topic: null })} className={clsx(rowCls(node === m.id && !topic), 'h-7 pl-5 text-[13px]')}>
                       <span className="w-6 shrink-0 font-mono text-[11px]">{m.code}</span>
                       <span className="truncate">{m.name}</span>
-                      <Count n={counts.get(m.id)} />
+                      <Count n={pageCounts.get(m.id)} />
                     </button>
                     {node === m.id &&
                       (m.topics ?? []).map((tp) => {
-                        const n = counts.get(`${m.id}|${tp}`);
+                        const n = pageCounts.get(`${m.id}|${tp}`);
                         return (
                           <button
                             key={tp}

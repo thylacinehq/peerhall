@@ -8,6 +8,7 @@ import { TimetablePage } from './features/classroom/TimetablePage';
 import { MePage } from './features/me/MePage';
 import { PracticePage } from './features/practice/PracticePage';
 import { NotesPage } from './features/notes/NotesPage';
+import { ReviewPage } from './features/notes/ReviewPage';
 import { TermsPage } from './features/legal/TermsPage';
 import { PrivacyPage } from './features/legal/PrivacyPage';
 import { TakedownLogPage, TakedownPage } from './features/legal/TakedownPage';
@@ -33,6 +34,7 @@ export default function App() {
         <Route path="/takedown/log" element={<TakedownLogPage />} />
         <Route path="/notes" element={<NotesPage />} />
         <Route path="/notes/:fileId" element={<NotesPage />} />
+        <Route path="/notes/:fileId/review" element={<ReviewPage />} />
         <Route
           path="/search"
           element={

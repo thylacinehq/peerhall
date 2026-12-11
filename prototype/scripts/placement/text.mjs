@@ -3,18 +3,9 @@
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { readFileSync } from 'node:fs';
 
-/** A page with fewer characters than this has no usable text layer (photo or scan). */
-export const MIN_TEXT_CHARS = 20;
+import { cleanText, needsVision } from '../../src/placement/text.ts';
 
-export function cleanText(raw) {
-  return raw
-    .replace(/\s+/g, ' ')
-    // The demo footer sits on every generated page; it would match every query.
-    .replace(/Peerhall demo sample\.[^.]*\./g, '')
-    .trim();
-}
-
-export const needsVision = (text) => text.length < MIN_TEXT_CHARS;
+export { MIN_TEXT_CHARS, cleanText, needsVision } from '../../src/placement/text.ts';
 
 export async function extractPages(pdfPath) {
   const doc = await getDocument({ data: new Uint8Array(readFileSync(pdfPath)), verbosity: 0 }).promise;
