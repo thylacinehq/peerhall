@@ -1,0 +1,35 @@
+file,page_from,page_to,module,topic,subject
+r-daa-greedy.pdf,1,3,M3,Fractional knapsack,daa
+r-daa-greedy.pdf,4,9,M3,Dijkstra,daa
+r-daa-greedy.pdf,10,12,M3,Prim,daa
+r-daa-greedy.pdf,13,14,M3,Kruskal,daa
+r-daa-dp-photos.pdf,1,4,M3,0/1 knapsack,daa
+r-daa-dp-photos.pdf,5,7,M3,Matrix chain multiplication,daa
+r-daa-dp-photos.pdf,8,9,M3,Floyd-Warshall,daa
+r-daa-m1-ppt.pdf,1,9,M1,Asymptotic notation,daa
+r-daa-m1-ppt.pdf,10,16,M1,Recurrences,daa
+r-daa-m1-ppt.pdf,17,19,M1,Master theorem,daa
+r-daa-m1-ppt.pdf,20,22,M1,AVL trees,daa
+r-daa-qp24.pdf,1,2,M3,Dijkstra,daa
+r-daa-qp24.pdf,3,4,M3,0/1 knapsack,daa
+r-daa-qp24.pdf,5,5,M4,"P, NP and NP-complete",daa
+r-cn-m3.pdf,1,14,M2,IPv4 addressing and CIDR,cn
+r-cn-m3.pdf,15,26,M2,Subnetting,cn
+r-cn-m3.pdf,27,38,M2,Distance vector routing,cn
+r-cn-m3.pdf,39,48,M2,Link state routing,cn
+r-cn-m2-notes.pdf,1,4,M3,"Error detection (CRC, checksum)",cn
+r-cn-m2-notes.pdf,5,7,M2,Stop-and-wait,cn
+r-cn-m2-notes.pdf,8,10,M2,Go-back-N,cn
+r-cn-m2-notes.pdf,11,12,M2,Selective repeat,cn
+r-cn-qp23.pdf,1,1,M2,Subnetting,cn
+r-cn-qp23.pdf,2,2,M2,Distance vector routing,cn
+r-cn-qp23.pdf,3,3,M2,TCP and congestion control,cn
+r-cn-lab.pdf,1,20,M1,"Layering (OSI, TCP/IP)",cn
+r-cn-lab.pdf,21,36,M2,TCP and congestion control,cn
+r-ml-svm.pdf,1,6,M3,Support vector machines,ml
+r-ai-m3.pdf,1,5,M3,Wumpus world,ai
+r-ai-m3.pdf,6,12,M3,Propositional logic,ai
+r-ai-m3.pdf,13,18,M3,First-order logic,ai
+r-mc-m3.pdf,1,8,M3,USART,mc
+r-mc-m3.pdf,9,20,M3,I2C and SPI,mc
+r-mc-m3.pdf,21,30,M3,CAN,mc
