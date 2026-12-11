@@ -5,6 +5,21 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.9.0 (2026-12-11)
+Three pieces of MVP groundwork, built in parallel and merged:
+- **Legal (drafts, to be reviewed by a lawyer):**
+  - Terms of use and a privacy notice, with a grievance section. The officer's name and email are still placeholders.
+  - A takedown form, opened with "Report this" on any PDF, and a takedown log with acknowledge-by (24 hours) and resolve-by (15 days) dates.
+  - A one-time consent screen on first visit: your age, and agreeing to the terms.
+  - "Delete my account" on the Me page, which says what is deleted and what stays.
+  - A "Share a file" sheet on Notes with the upload warning and an optional CC BY 4.0 licence (off by default).
+  - The Me page and terms say Peerhall is not affiliated with KTU.
+- **Placement pipeline** (`prototype/scripts/placement/`): puts each PDF page on a module and topic, using a keyword search, then smoothing across neighbouring pages, then an AI step that is ready but not yet run.
+  - The label format and the evaluation script are ready for the 30 real PDFs.
+  - On the demo PDFs it gets 97 to 99% of modules right, but those numbers depend on a keyword list written for them.
+- **Database** (`supabase/`): 27 tables with access rules for Supabase, plus account deletion and a queue for reading PDFs, with 58 tests on a local Postgres. Not connected to the app yet.
+- The repo is now under a proprietary licence (`LICENSE`), and the README describes the app as it is today.
+
 ## 0.8.0 (2026-12-11)
 Team ask: an activity graph, and a timetable students can set themselves.
 - **Timetable** (Classroom, then Timetable). The class rep sets the week once for the whole class. Labs show as one tall block, and lunch sits between the periods.

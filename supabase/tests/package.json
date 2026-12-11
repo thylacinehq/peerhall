@@ -1,5 +1,6 @@
 {
   "name": "peerhall-supabase-tests",
+  "license": "UNLICENSED",
   "private": true,
   "type": "module",
   "scripts": {

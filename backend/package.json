@@ -1,6 +1,7 @@
 {
   "name": "pulse-backend",
   "version": "1.0.0",
+  "license": "UNLICENSED",
   "description": "Pulse Communication Platform - Backend API",
   "main": "dist/index.js",
   "scripts": {
