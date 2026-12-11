@@ -20,6 +20,7 @@ import { SourceTag } from '../../ui/SourceTag';
 import { Icon } from '../../ui/Icon';
 import { LayerTabs, MarginBody, keptAt, type Scope } from '../margin/Margin';
 import { AskSheet } from '../ask/AskSheet';
+import { ShareFileSheet } from '../legal/ShareFileSheet';
 
 /** Renders whichever sheet the store says is open. */
 export function SheetHost() {
@@ -28,6 +29,7 @@ export function SheetHost() {
   const close = useCallback(() => openSheet(null), [openSheet]);
   if (!sheet) return null;
   if (sheet.kind === 'margin') return <MarginSheet nodeId={sheet.nodeId} initial={sheet.layer} onClose={close} />;
+  if (sheet.kind === 'share') return <ShareFileSheet onClose={close} />;
   if (sheet.kind === 'kept') return <KeptSheet id={sheet.id} onClose={close} />;
   return <AskSheet nodeId={sheet.nodeId} draft={sheet.draft} onClose={close} />;
 }
@@ -135,13 +137,13 @@ function KeptSheet({ id, onClose }: { id: string; onClose: () => void }) {
       }
       title={k.title}
       footer={
-        <button
-          onClick={share}
-          className="btn btn-secondary w-full"
-        >
-          <Icon name={copied ? 'check' : 'share'} size={17} />
-          {copied ? 'Copied. Paste it into WhatsApp' : 'Share as a card'}
-        </button>
+        <div className="space-y-2.5">
+          <p className="text-[12.5px] text-ink-2">Share only what you may share. No textbook scans or paid material.</p>
+          <button onClick={share} className="btn btn-secondary w-full">
+            <Icon name={copied ? 'check' : 'share'} size={17} />
+            {copied ? 'Copied. Paste it into WhatsApp' : 'Share as a card'}
+          </button>
+        </div>
       }
     >
       <div className="px-5 py-4">
