@@ -21,6 +21,19 @@ export type Sheet =
 
 export type Tone = 'gentle' | 'blunt';
 
+/** A notice the student ticked from a WhatsApp chat export. Lives on this device only. */
+export interface ChatNotice {
+  id: ID;
+  /** ISO time the message was sent, in IST. */
+  at: string;
+  /** Original author, already masked if it was a phone number. */
+  author: string;
+  text: string;
+  attachments: string[];
+  /** The group the export came from, e.g. "S5 CSE B". */
+  group?: string;
+}
+
 interface LocalDoubt {
   id: ID;
   nodeId: ID;
@@ -46,6 +59,9 @@ interface AppState {
 
   tone: Tone;
   setTone: (t: Tone) => void;
+
+  chatNotices: ChatNotice[];
+  addChatNotices: (items: Omit<ChatNotice, 'id'>[]) => number;
 
   sheet: Sheet;
   openSheet: (s: Sheet) => void;
@@ -115,6 +131,20 @@ export const useApp = create<AppState>((set) => ({
 
   tone: 'gentle',
   setTone: (tone) => set({ tone }),
+
+  chatNotices: [],
+  addChatNotices: (items) => {
+    let added = 0;
+    set((s) => {
+      const have = new Set(s.chatNotices.map((c) => `${c.at}|${c.author}|${c.text}`));
+      const fresh = items
+        .filter((i) => !have.has(`${i.at}|${i.author}|${i.text}`))
+        .map((i) => ({ ...i, id: `chat-${i.at}-${++n}` }));
+      added = fresh.length;
+      return { chatNotices: [...fresh, ...s.chatNotices] };
+    });
+    return added;
+  },
 
   sheet: null,
   openSheet: (sheet) => set({ sheet }),

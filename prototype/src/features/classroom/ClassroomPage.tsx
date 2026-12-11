@@ -8,10 +8,12 @@ import { format } from 'date-fns';
 import { HatchBars, PageHeader, Pill } from '../../ui/Bento';
 import { Tile } from '../home/HomePage';
 import type { Message } from '../../data/types';
+import type { ChatNotice } from '../../data/store';
 import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';
 import { SourceTag } from '../../ui/SourceTag';
 import { Icon } from '../../ui/Icon';
 import { ago } from '../../ui/time';
+import { ImportChatSheet } from './ImportChat';
 
 /** Who teaches what (demo). Subjects without a teacher on Peerhall yet show none. */
 export const TEACHER: Record<string, string> = { cn: 'u-meera', daa: 'u-joseph', ml: 'u-anjali', ai: 'u-harish', mc: 'u-binu' };
@@ -37,7 +39,9 @@ export function ClassroomPage() {
   const lowest = [...rows].filter((x) => x.m).sort((a, b) => a.m!.got - b.m!.got)[0]?.s.id;
   const portion = examPortion.series2;
   const solid = portion.filter((m) => progress[m]?.state === 'solid').length;
-  const notices = classNotices().length;
+  const chatCount = useApp((s) => s.chatNotices.length);
+  const notices = classNotices().length + chatCount;
+  const [importing, setImporting] = useState(false);
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7">
       <PageHeader
@@ -45,6 +49,9 @@ export function ClassroomPage() {
         sub="Periyar College of Engineering · Computer Science, semester 5 · KTU 2024 scheme · 62 students"
         pill={
           <span className="flex flex-wrap items-center gap-2">
+            <button onClick={() => setImporting(true)} className="btn btn-secondary">
+              Import class chat
+            </button>
             <Link to="/classroom/timetable" className="btn btn-secondary">
               Timetable
             </Link>
@@ -131,6 +138,7 @@ export function ClassroomPage() {
         <Subjects />
         <Stream />
       </div>
+      {importing && <ImportChatSheet onClose={() => setImporting(false)} />}
     </div>
   );
 }
@@ -222,7 +230,13 @@ function Subjects() {
 }
 
 function Stream() {
-  const all = classNotices();
+  const chat = useApp((s) => s.chatNotices);
+  const msgs = classNotices();
+  // Chat-export items sit in the same list, newest first.
+  const all = [
+    ...msgs.map((m) => ({ at: m.at, m, c: undefined as ChatNotice | undefined })),
+    ...chat.map((c) => ({ at: c.at, m: undefined as Message | undefined, c })),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const [more, setMore] = useState(false);
   const shown = more ? all : all.slice(0, 5);
   return (
@@ -234,7 +248,9 @@ function Stream() {
         <span className="text-[12.5px] text-ink-3">{all.length} notices</span>
       </div>
       <ul>
-        {shown.map((m) => {
+        {shown.map(({ m, c }) => {
+          if (c) return <ChatItem key={c.id} c={c} />;
+          if (!m) return null;
           const who = peopleById.get(m.authorId);
           const ch = channels.find((c) => c.id === m.channelId);
           const subj = ch?.nodeId ? nodesById.get(ch.nodeId) : undefined;
@@ -267,5 +283,22 @@ function Stream() {
         </button>
       )}
     </section>
+  );
+}
+
+function ChatItem({ c }: { c: ChatNotice }) {
+  return (
+    <li className="border-b border-rule py-3.5 last:border-0">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-3">
+        <SourceTag kind="whatsapp" />
+        <span className="font-ui text-[12.5px] font-semibold text-ink">{c.author}</span>
+        <span>{ago(c.at)}</span>
+      </p>
+      {c.text && <p className="mt-1.5 line-clamp-4 whitespace-pre-line [overflow-wrap:anywhere] text-[14px] leading-relaxed text-ink">{c.text}</p>}
+      {c.attachments.length > 0 && <p className="mt-1 break-all font-mono text-[11.5px] text-ink-2">{c.attachments.join(', ')}</p>}
+      <p className="mt-1 text-[12px] text-ink-3">
+        From chat export{c.group ? `, ${c.group}` : ''} · sent {format(new Date(c.at), 'd MMM, h:mm a')}
+      </p>
+    </li>
   );
 }
