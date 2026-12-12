@@ -152,8 +152,10 @@ await step('report a page from the viewer', async () => {
   await go('/notes/r-daa-greedy?page=6');
   await p.getByRole('link', { name: /Report/ }).or(p.getByRole('button', { name: /Report/ })).first().click();
   await p.waitForURL(/takedown/);
+  // react-router 7 renders inside a transition, so the form can appear a moment after the URL changes.
   const reasons = p.getByRole('radio');
-  if (await reasons.count()) await reasons.first().check();
+  await reasons.first().waitFor();
+  await reasons.first().check();
   const fields = p.locator('form textarea, form input[type=text], form input[type=email], form input:not([type])');
   for (let i = 0, n = await fields.count(); i < n; i++) {
     const f = fields.nth(i);
