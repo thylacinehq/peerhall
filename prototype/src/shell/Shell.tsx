@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import { modulesOf, nodesById, peopleById, subjectOf, subjects, useApp } from '../data/store';
@@ -9,12 +9,14 @@ import { Icon, type IconName } from '../ui/Icon';
 import { Tick } from '../ui/ModuleTicks';
 import { SOURCE, SourceTag } from '../ui/SourceTag';
 import { SheetHost } from '../features/sheets/SheetHost';
-import { NotesSidebar } from '../features/notes/NotesPage';
 import { SearchSidebar } from '../features/search/SearchSidebar';
 import { classNotices } from '../features/classroom/ClassroomPage';
 import { circle, presence } from '../data/seed-student';
 import { Dot } from '../features/home/HomePage';
 import { ago } from '../ui/time';
+
+// The notes sidebar lives with the notes page, which loads as its own chunk.
+const NotesSidebar = lazy(() => import('../features/notes/NotesPage').then((m) => ({ default: m.NotesSidebar })));
 
 /**
  * Laptop: the familiar three-column chat-app frame.
@@ -339,12 +341,24 @@ export function Shell() {
   const sheet = useApp((s) => s.sheet);
   const navigate = useNavigate();
 
-  // Fetch search in the background once the app is up, so "/" opens it with nothing to wait for.
+  // Fetch search and notes in the background once the app has settled, so "/" opens it with nothing
+  // to wait for. Not on Data Saver or a 2G link, and not while the first screen is still downloading.
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      void import('../features/search/SearchPage');
-    }, 1200);
-    return () => window.clearTimeout(t);
+    const conn = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (conn?.saveData || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g') return;
+    let t = 0;
+    const go = () => {
+      t = window.setTimeout(() => {
+        void import('../features/search/SearchPage');
+        void import('../features/notes/NotesPage');
+      }, 4000);
+    };
+    if (document.readyState === 'complete') go();
+    else window.addEventListener('load', go, { once: true });
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('load', go);
+    };
   }, []);
 
   // "/" or Ctrl+K searches from anywhere, unless the student is typing somewhere.
@@ -369,12 +383,14 @@ export function Shell() {
     <div className="flex h-full bg-paper">
       <div className="hidden h-full lg:flex">
         <Rail />
-        {pathname.startsWith('/today') ? <HomeSidebar /> : pathname.startsWith('/me') ? <MeSidebar /> : pathname.startsWith('/notes') ? <NotesSidebar /> : pathname.startsWith('/search') ? <SearchSidebar /> : <Sidebar />}
+        {pathname.startsWith('/today') ? <HomeSidebar /> : pathname.startsWith('/me') ? <MeSidebar /> : pathname.startsWith('/notes') ? <Suspense fallback={<div className="w-[272px] shrink-0 border-r border-rule bg-sunk" />}><NotesSidebar /></Suspense> : pathname.startsWith('/search') ? <SearchSidebar /> : <Sidebar />}
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="min-h-0 flex-1 overflow-y-auto" id="main">
-          <Outlet />
+          <Suspense fallback={<p className="p-8 text-[13px] text-ink-2">Opening…</p>}>
+            <Outlet />
+          </Suspense>
         </main>
 
         {/* Phone tabs */}
