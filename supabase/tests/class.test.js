@@ -26,6 +26,8 @@ async function fresh(db, { consent = true, college = null } = {}) {
 async function member(db, code = 'LITA0001') {
   const id = await fresh(db);
   await as(db, id, (d) => d.query(`select public.join_class($1)`, [code]));
+  // an established member: votes of anyone who joined under 72 hours ago do not count (see sybil.test.js)
+  await db.query(`update public.class_members set joined_at = now() - interval '10 days' where user_id = $1`, [id]);
   return id;
 }
 const mk = (db) => (user, sql, params = [], opts) => as(db, user, (d) => d.query(sql, params), opts);
@@ -355,7 +357,8 @@ describe('consent evidence survives account deletion', () => {
   it('deleting the account removes consents and keeps a hashed minimal record', async () => {
     const db = await makeDb(); const q = mk(db);
     const u = await member(db);
-    await q(u, `select public.delete_my_account()`);
+    await db.query(`select public.erase_account_data($1)`, [u]);
+    await db.query(`delete from auth.users where id = $1`, [u]);
     expect((await db.query(`select 1 from public.consents where user_id = $1`, [u])).rows).toEqual([]);
     const ev = (await db.query(`select subject_hash, kind, terms_version, granted from public.consent_evidence order by kind`)).rows;
     expect(ev.map((r) => r.kind)).toEqual(['age_18', 'terms']);

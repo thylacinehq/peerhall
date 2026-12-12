@@ -26,22 +26,31 @@ describe('wipe: clearOwnedKeys', () => {
 });
 
 describe('auth.deleteAccount', () => {
-  const make = (rpcError: { message: string } | null) => {
+  const make = (error: { message: string; context?: unknown } | null) => {
     const signOut = vi.fn().mockResolvedValue({ error: null });
-    const rpc = vi.fn().mockResolvedValue({ data: null, error: rpcError });
-    const client = { rpc, auth: { signOut } } as unknown as SupabaseClient;
+    const invoke = vi.fn().mockResolvedValue({ data: null, error });
+    const client = { functions: { invoke }, auth: { signOut } } as unknown as SupabaseClient;
     vi.stubGlobal('window', { location: { origin: 'https://x.test' } });
-    return { api: createAuthApi(client), rpc, signOut };
+    return { api: createAuthApi(client), invoke, signOut };
   };
-  it('erases on the server, then drops the local session', async () => {
-    const { api, rpc, signOut } = make(null);
+  it('calls the delete-account function (shared files kept by default), then drops the local session', async () => {
+    const { api, invoke, signOut } = make(null);
     await api.deleteAccount();
-    expect(rpc).toHaveBeenCalledWith('delete_my_account');
+    expect(invoke).toHaveBeenCalledWith('delete-account', { body: { deleteShared: false } });
     expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+  it('passes the "delete my shared files too" choice through', async () => {
+    const { api, invoke } = make(null);
+    await api.deleteAccount({ deleteShared: true });
+    expect(invoke).toHaveBeenCalledWith('delete-account', { body: { deleteShared: true } });
   });
   it('keeps the session when the server refuses', async () => {
     const { api, signOut } = make({ message: 'boom' });
     await expect(api.deleteAccount()).rejects.toThrow();
     expect(signOut).not.toHaveBeenCalled();
+  });
+  it('shows the own reason of the function when it gives one', async () => {
+    const { api } = make({ message: 'non-2xx', context: { json: async () => ({ error: 'some stored files could not be removed yet' }) } });
+    await expect(api.deleteAccount()).rejects.toThrow(/stored files/);
   });
 });
