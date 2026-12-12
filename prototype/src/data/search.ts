@@ -57,14 +57,19 @@ const CHILLU: [RegExp, string][] = [
   [/ല്‍/g, 'ൽ'],
   [/ള്‍/g, 'ൾ'],
 ];
-const normalise = (s: string) => CHILLU.reduce((t, [re, ch]) => t.replace(re, ch), s.normalize('NFC'));
+// "Dijkstra's" and "Dijkstra’s" are Dijkstra: without this the 's becomes a stray token that no page has.
+const POSSESSIVE = /(?<=\p{L})['\u2019\u2018]s(?![\p{L}\p{M}\p{N}])/giu;
+const normalise = (s: string) => CHILLU.reduce((t, [re, ch]) => t.replace(re, ch), s.normalize('NFC')).replace(POSSESSIVE, '');
 
 /** Splits on anything that is not a letter, a combining mark or a digit. Keeping \p{M} stops
  * Malayalam (and every Indic script) from being cut apart at its vowel signs. */
 export const tokenize = (s: string) => normalise(s).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+// A plural is its singular: "vectors" finds "vector" without a fuzzy pass. Words ending ss, us or is
+// ("class", "bus", "analysis") are not plurals.
+const singular = (w: string) => (w.length > 3 && w.endsWith('s') && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w);
 const processTerm = (t: string) => {
   const w = t.toLowerCase();
-  return STOP.has(w) ? null : w;
+  return STOP.has(w) ? null : singular(w);
 };
 export const queryWords = (q: string) => tokenize(q).map(processTerm).filter((x): x is string => !!x);
 
@@ -135,6 +140,14 @@ function buildDocs(): Doc[] {
 export const docs = buildDocs();
 const byId = new Map(docs.map((d) => [d.id, d]));
 
+/** Words that appear in titles, topics and subject names: the vocabulary a run-together query can be split into. */
+const vocab = new Set<string>();
+const learn = (d: Doc) => {
+  for (const f of [d.title, d.topic, d.where]) for (const w of queryWords(f)) vocab.add(w);
+};
+docs.forEach(learn);
+
+const FUZZY = (t: string) => (t.length > 4 ? 0.2 : false);
 const index = new MiniSearch<Doc>({
   fields: ['title', 'topic', 'where', 'text'],
   storeFields: ['id'],
@@ -143,7 +156,7 @@ const index = new MiniSearch<Doc>({
   searchOptions: {
     boost: { topic: 3, title: 2, where: 1.5 },
     prefix: (t) => t.length > 2,
-    fuzzy: (t) => (t.length > 4 ? 0.2 : false),
+    fuzzy: FUZZY,
   },
 });
 index.addAll(docs);
@@ -166,32 +179,67 @@ function docsForLocal(f: LocalFile): Doc[] {
     });
 }
 
-/** Makes the pages of files added on this device searchable. Safe to call again after a fix. */
-export function syncLocalFiles(list: LocalFile[]) {
+/** The LocalFile object each file's docs were built from; an unchanged object needs no work. */
+const syncedFrom = new Map<string, LocalFile>();
+
+function forget(d: Doc) {
+  if (index.has(d.id)) index.discard(d.id);
+  byId.delete(d.id);
+}
+
+/** Drops from the index every local file that is no longer in `list`. Returns true if it removed any. */
+export function dropMissingLocalFiles(list: LocalFile[]): boolean {
   const keep = new Set(list.map((f) => f.id));
+  let changed = false;
   for (const [id, old] of localDocs) {
     if (keep.has(id)) continue;
-    for (const d of old) {
-      if (index.has(d.id)) index.discard(d.id);
-      byId.delete(d.id);
-    }
+    old.forEach(forget);
     localDocs.delete(id);
+    syncedFrom.delete(id);
+    changed = true;
   }
-  for (const f of list) {
-    const next = docsForLocal(f);
-    const now = new Set(next.map((d) => d.id));
-    for (const d of localDocs.get(f.id) ?? []) {
-      if (now.has(d.id)) continue;
-      if (index.has(d.id)) index.discard(d.id);
-      byId.delete(d.id);
-    }
-    for (const d of next) {
-      if (index.has(d.id)) index.replace(d);
-      else index.add(d);
-      byId.set(d.id, d);
-    }
-    localDocs.set(f.id, next);
+  return changed;
+}
+
+/**
+ * Adds or refreshes one local file's pages, pausing after every `batch` pages so a caller can give
+ * the main thread back (indexing 250 pages takes about 140 ms in a browser). Resolves to false,
+ * having done nothing, when the file is already current.
+ */
+export function* syncLocalFileSteps(f: LocalFile, batch = 40): Generator<void, boolean> {
+  if (syncedFrom.get(f.id) === f) return false;
+  const next = docsForLocal(f);
+  const now = new Set(next.map((d) => d.id));
+  for (const d of localDocs.get(f.id) ?? []) if (!now.has(d.id)) forget(d);
+  // Recorded before the pages go in, so a file removed half way through still has every page found and dropped.
+  localDocs.set(f.id, next);
+  for (let i = 0; i < next.length; i++) {
+    const d = next[i];
+    if (index.has(d.id)) index.replace(d);
+    else index.add(d);
+    byId.set(d.id, d);
+    if ((i + 1) % batch === 0 && i + 1 < next.length) yield;
   }
+  syncedFrom.set(f.id, f);
+  return true;
+}
+
+/** All of `syncLocalFileSteps` in one go. */
+export function syncLocalFile(f: LocalFile): boolean {
+  const steps = syncLocalFileSteps(f);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * Makes the pages of files added on this device searchable. Safe to call again after a fix: a file
+ * whose record has not changed is skipped, so adding one file does not re-index all the others.
+ */
+export function syncLocalFiles(list: LocalFile[]) {
+  dropMissingLocalFiles(list);
+  for (const f of list) syncLocalFile(f);
 }
 
 // ---------- Queries ----------
@@ -254,13 +302,41 @@ type Query = string | { combineWith: 'AND' | 'OR'; queries: Query[] };
 /** The query as MiniSearch query objects, with each short form widened to "itself OR its long form". */
 function expand(q: string, combineWith: 'AND' | 'OR'): Query {
   const words = queryWords(q);
-  if (!words.some((w) => SHORT_FORMS[w])) return q;
+  const alt = (w: string): string[] | undefined => (SHORT_FORMS[w] ? queryWords(SHORT_FORMS[w]) : splitCompound(w));
+  if (!words.some((w) => alt(w))) return q;
   return {
     combineWith,
-    queries: words.map((w) =>
-      SHORT_FORMS[w] ? { combineWith: 'OR' as const, queries: [w, { combineWith: 'AND' as const, queries: queryWords(SHORT_FORMS[w]) }] } : w,
-    ),
+    queries: words.map((w) => {
+      const a = alt(w);
+      return a ? { combineWith: 'OR' as const, queries: [w, { combineWith: 'AND' as const, queries: a }] } : w;
+    }),
   };
+}
+
+/** "linkstate" for "link state": two words the notes already use, typed without the space. */
+function splitCompound(w: string): string[] | undefined {
+  if (w.length < 6 || vocab.has(w)) return undefined;
+  for (let i = 3; i <= w.length - 3; i++) {
+    const a = w.slice(0, i);
+    const b = w.slice(i);
+    if (vocab.has(a) && vocab.has(b)) return [a, b];
+  }
+  return undefined;
+}
+
+/** Fewer hits than this and the query is searched again allowing typos. */
+const FEW = 3;
+
+/**
+ * Exact words and prefixes first: fuzzy matching walks the whole term tree and is most of the cost of
+ * a query. Typos are only paid for when the exact pass finds almost nothing, which is when a student
+ * has misspelt something.
+ */
+function find(q: string, combineWith: 'AND' | 'OR'): SearchResult[] {
+  // The cast: MiniSearch accepts nested query objects, its exported type for them is narrower.
+  const query = expand(q, combineWith) as Parameters<typeof index.search>[0];
+  const exact = index.search(query, { combineWith, fuzzy: false });
+  return exact.length >= FEW ? exact : index.search(query, { combineWith, fuzzy: FUZZY });
 }
 
 function run(q: string): Hit[] {
@@ -268,9 +344,8 @@ function run(q: string): Hit[] {
   const many = queryWords(q).length > 3;
   const mode = question || many ? 'OR' : 'AND';
   // Short queries must match every word; long ones (pasted questions) rank by how many match.
-  // The cast: MiniSearch accepts nested query objects, its exported type for them is narrower.
-  let res: SearchResult[] = index.search(expand(q, mode) as Parameters<typeof index.search>[0], { combineWith: mode });
-  if (!res.length && !question) res = index.search(expand(q, 'OR') as Parameters<typeof index.search>[0], { combineWith: 'OR' });
+  let res = find(q, mode);
+  if (!res.length && !question) res = find(q, 'OR');
   if (question || many) {
     // OR on a long question matches half the library on "the" level words; keep the strong part.
     const top = res[0]?.score ?? 0;
