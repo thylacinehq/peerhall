@@ -5,6 +5,9 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.12.5 (2026-12-13)
+- Welcome page now describes the whole product, not just one class: "Everything students know, one search away." Notes, notices and past papers from your class, your college and everyone studying the same syllabus, each page placed on the topic it covers.
+
 ## 0.12.4 (2026-12-13)
 - New welcome page text: "Everything your class knows, one search away." Every PDF, notice and exam date your classmates share lands on the right topic of your syllabus; the night before the exam, open a topic and it is all there, page by page.
 
