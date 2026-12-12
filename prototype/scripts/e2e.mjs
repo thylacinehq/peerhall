@@ -63,7 +63,7 @@ async function signUp(name = 'Test Student') {
 
 await step('a first visit shows the welcome page, not the app', async () => {
   await go('/today');
-  expect(await p.getByRole('heading', { level: 1 }).innerText().then((t) => /notes/i.test(t)), 'no one-line pitch');
+  expect(await p.getByRole('heading', { level: 1 }).innerText().then((t) => /class/i.test(t)), 'no one-line pitch');
   expect(await p.getByRole('search').count(), 'no search box');
   expect(await p.getByLabel('Have an invite code?').count(), 'no invite field');
   expect(await p.getByText('We never ask for your college portal password.').first().count(), 'no portal line');
