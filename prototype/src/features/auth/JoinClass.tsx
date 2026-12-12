@@ -3,7 +3,7 @@ import type { AuthApi } from '../../data/api/auth';
 import { explain } from '../../data/api/errors';
 import { Centered } from './Centered';
 
-/** The join step: a class rep gives out a code, and join_class() puts the student in that class. */
+/** The join step: anyone already in the class shares its code, and join_class() puts the student in it. */
 export function JoinClass({ auth, email, onJoined }: { auth: AuthApi; email?: string; onJoined: () => void }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -24,7 +24,7 @@ export function JoinClass({ auth, email, onJoined }: { auth: AuthApi; email?: st
   return (
     <Centered>
       <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Join your class</h1>
-      <p className="mt-1 text-[13px] text-ink-2">Your class rep has an 8-character code. It puts you in the class timetable and the class files.</p>
+      <p className="mt-1 text-[13px] text-ink-2">Anyone already in your class can share its 8-character code. It puts you in the class timetable and the class files.</p>
       <form
         className="mt-6 rounded-tile border border-rule bg-sheet p-5 text-left"
         onSubmit={(e) => {

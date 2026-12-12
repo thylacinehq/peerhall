@@ -5,6 +5,12 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.11.2 (2026-12-12)
+Anyone in the class can post, not only the rep.
+- The class stream now shows any classmate's post that reads like a notice, whoever wrote it. Before, only posts from faculty and the rep showed. Questions and chat stay in their subject.
+- The timetable says who last set it and that anyone in the class can update it, instead of "set by the class rep".
+- Joining a class: anyone already in the class can share the code, not only the rep.
+
 ## 0.11.1 (2026-12-12)
 Two fixes found by mapping every screen:
 - If a screen crashes, you now see "This screen hit a problem" with Try again and Go to Today, and the rest of the app keeps working. Before, the whole page went blank.

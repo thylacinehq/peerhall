@@ -15,8 +15,8 @@ import { QueryView } from '../../ui/QueryView';
 import { Segmented, Tile } from '../home/HomePage';
 
 /**
- * The class week. The rep sets it once for the whole class; anyone can change their own copy
- * (the rep's stays as it was). Personal study blocks sit underneath and are never shared.
+ * The class week. Anyone in the class can set it for everyone; anyone can also change their own copy
+ * (the class's stays as it was). Personal study blocks sit underneath and are never shared.
  */
 export function TimetablePage() {
   const q = useQuery(() => api.timetable.get(), [], ['timetable']);
@@ -39,7 +39,7 @@ function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex
   const { tt, edited } = td;
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   const { run, error } = useAction();
-  const repName = td.setByName;
+  const setBy = td.setByName;
 
   return (
     <div className={box}>
@@ -48,7 +48,7 @@ function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex
         <div className="min-w-0">
           <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Timetable</h1>
           <p className="mt-0.5 text-[13px] text-ink-2">
-            Set by {repName ?? 'your class rep'}, class rep, on {format(new Date(tt.updated), 'd MMM')}. Times are your college's.
+            Last set by {setBy ?? 'a classmate'} on {format(new Date(tt.updated), 'd MMM')}. Anyone in the class can update it. Times are your college's.
           </p>
         </div>
         {td.editableBy !== 'none' && (
@@ -71,7 +71,7 @@ function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex
       {edited && (
         <p className="anim-appear mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] border border-rule bg-sheet px-4 py-2.5 text-[13px] text-ink-2">
           <Icon name="lock" size={14} className="text-ink-3" />
-          <span className="min-w-0 flex-1">Your changes are only on your phone. {repName?.split(' ')[0] ?? 'The rep'}'s timetable for the class is unchanged.</span>
+          <span className="min-w-0 flex-1">Your changes are only on your phone. The class timetable is unchanged.</span>
           <button onClick={() => void run(() => api.timetable.reset())} className="hit font-semibold text-ink hover:underline">
             Undo my changes
           </button>
@@ -116,13 +116,13 @@ function WeekGrid({ td, syl, mode, run }: { td: TimetableData; syl: SyllabusInde
 
   const pick = picked ? { ...picked, slot: tt.grid[picked.day]?.[picked.period] ?? null } : undefined;
 
-  // A new class has no periods or days until the rep sets them. Say so instead of drawing an empty grid.
+  // A new class has no periods or days until someone in it sets them. Say so instead of drawing an empty grid.
   if (!tt.periods.length || !days.length) {
     return (
       <Tile title="This week">
         <p className="text-[14px] font-semibold text-ink">No timetable yet</p>
         <p className="mt-1 max-w-[46ch] text-[13px] leading-relaxed text-ink-2">
-          Your class rep sets the week once for everyone. When they do, it shows here, and you can change your own copy.
+          Anyone in your class can set the week for everyone. When someone does, it shows here, and you can change your own copy.
         </p>
       </Tile>
     );

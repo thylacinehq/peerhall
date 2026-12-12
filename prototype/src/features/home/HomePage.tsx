@@ -292,7 +292,7 @@ function GoalBody({ sessions, className }: { sessions: import('../../data/types'
 const leftLine = (c: number, f: number) =>
   `${c} class${c === 1 ? '' : 'es'} left${f ? `, ${f} free period${f === 1 ? '' : 's'}` : ''}.`;
 
-/** Today's classes from the rep's timetable, the free periods, and the student's own blocks. */
+/** Today's classes from the class timetable, the free periods, and the student's own blocks. */
 function TodayTile({ className }: { className?: string }) {
   const tt = useApp((s) => s.timetable);
   const blocks = useApp((s) => s.studyBlocks);

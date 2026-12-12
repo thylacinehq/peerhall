@@ -50,7 +50,7 @@ function keywordHits(text: string): string[] {
 }
 
 export function scoreMessages(messages: ChatMessage[]): Scored[] {
-  // Authors who post notice-ish messages often are probably the rep or a teacher.
+  // Authors who post notice-ish messages often are likely to be posting notices (anyone can; it is not a role).
   const noticeCount = new Map<string, number>();
   for (const m of messages) {
     if (keywordHits(m.text).length || m.attachments.some((a) => DOC_EXT.test(a))) noticeCount.set(m.author, (noticeCount.get(m.author) ?? 0) + 1);
