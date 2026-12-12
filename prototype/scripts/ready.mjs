@@ -1,0 +1,82 @@
+// MVP readiness gate: the checks a machine can make. Run before every push with `npm run ready`.
+// The checks a person has to make are in docs/READINESS.md. A push needs both.
+//
+// 1. types     tsc passes
+// 2. tests     vitest passes
+// 3. build     the Pages build succeeds
+// 4. budget    first-load JS and CSS stay under the gzip budget below
+// 5. e2e       the 16-step click-through passes against the built site, phone width, no errors
+//
+// Exit code 1 if any check fails.
+import { spawn, spawnSync } from 'node:child_process';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+
+// Lower these when the app gets lighter; never raise them without saying why in the CHANGELOG.
+const BUDGET = { firstLoadJsKB: 250, cssKB: 15 };
+const PORT = 5197;
+
+const root = resolve(import.meta.dirname, '..');
+const out = join(tmpdir(), 'peerhall-ready-build');
+const results = [];
+const run = (cmd, env = {}) =>
+  spawnSync(cmd, { cwd: root, shell: true, encoding: 'utf8', env: { ...process.env, ...env } });
+const record = (name, ok, note = '') => {
+  results.push({ name, ok, note });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${note ? `  (${note})` : ''}`);
+};
+const tail = (r) => `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-6).join('\n');
+
+let r = run('npx tsc --noEmit -p .');
+record('types', r.status === 0, r.status === 0 ? '' : tail(r));
+
+r = run('npx vitest run');
+const tests = /Tests\s+.*?(\d+) passed/.exec(r.stdout.replace(/\x1b\[[0-9;]*m/g, ''))?.[1];
+record('tests', r.status === 0, r.status === 0 ? `${tests} passed` : tail(r));
+
+r = run(`npx vite build --outDir "${out}" --emptyOutDir`, { PAGES: '1' });
+const built = r.status === 0;
+record('build', built, built ? '' : tail(r));
+
+if (built) {
+  // First load = the entry script, everything it preloads, and the CSS linked from index.html.
+  const html = readFileSync(join(out, 'index.html'), 'utf8');
+  const refs = [...html.matchAll(/(?:src|href)="\/peerhall\/(assets\/[^"]+\.(js|css))"/g)].map((m) => m[1]);
+  const gz = (f) => gzipSync(readFileSync(join(out, f))).length / 1024;
+  const js = refs.filter((f) => f.endsWith('.js')).reduce((a, f) => a + gz(f), 0);
+  const css = refs.filter((f) => f.endsWith('.css')).reduce((a, f) => a + gz(f), 0);
+  const total = readdirSync(join(out, 'assets')).reduce((a, f) => a + statSync(join(out, 'assets', f)).size, 0) / 1024;
+  record(
+    'budget',
+    js <= BUDGET.firstLoadJsKB && css <= BUDGET.cssKB,
+    `first-load JS ${js.toFixed(0)}/${BUDGET.firstLoadJsKB} KB gz, CSS ${css.toFixed(1)}/${BUDGET.cssKB} KB gz, all assets ${(total / 1024).toFixed(1)} MB raw`,
+  );
+
+  const server = spawn(`npx vite preview --outDir "${out}" --port ${PORT} --strictPort`, {
+    cwd: root, shell: true, env: { ...process.env, PAGES: '1' },
+  });
+  const base = `http://localhost:${PORT}/peerhall`;
+  let up = false;
+  for (let i = 0; i < 60 && !up; i++) {
+    up = await fetch(`${base}/`).then((x) => x.ok, () => false);
+    if (!up) await new Promise((res) => setTimeout(res, 500));
+  }
+  if (!up) record('e2e', false, 'preview server did not start');
+  else {
+    r = run(`node scripts/e2e.mjs "${join(tmpdir(), 'peerhall-ready-e2e')}"`, { BASE_URL: base });
+    const failed = (r.stdout.match(/^FAIL .*/gm) ?? []).join('; ');
+    record('e2e', r.status === 0, r.status === 0 ? '16 steps' : failed || tail(r));
+  }
+  // Stop only the preview server this script started, with its child processes.
+  if (process.platform === 'win32') spawnSync(`taskkill /pid ${server.pid} /T /F`, { shell: true });
+  else server.kill();
+} else {
+  record('budget', false, 'no build');
+  record('e2e', false, 'no build');
+}
+
+const bad = results.filter((x) => !x.ok).length;
+console.log(bad ? `\nNOT READY: ${bad} check(s) failed. Fix them before pushing.` : '\nREADY (machine checks). Now the human checks in docs/READINESS.md.');
+process.exit(bad ? 1 : 0);
