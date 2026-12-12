@@ -7,6 +7,7 @@ import { subjects } from '../../data/store';
 import { counts } from '../../placement/review';
 import { MAX_BYTES, UploadError, addPdf, checkFile, type Progress } from '../notes/upload';
 import { Sheet } from '../../ui/Sheet';
+import { StateView } from '../../ui/StateView';
 
 /** The upload warning, in one place so every share flow says the same thing. */
 export function UploadWarning({ className = '' }: { className?: string }) {
@@ -50,6 +51,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
   const [own, setOwn] = useState(false);
   const [cc, setCc] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [full, setFull] = useState(false);
   const [work, setWork] = useState<Progress | null>(null);
   const [done, setDone] = useState<LocalFile | null>(null);
   const busy = useRef(false);
@@ -57,6 +59,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
 
   const pick = (f: File | undefined) => {
     setFile(f ?? null);
+    setFull(false);
     setProblem(f ? checkFile(f) : null);
   };
 
@@ -64,11 +67,13 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
     if (!ok || !file || busy.current) return;
     busy.current = true;
     setWork({ step: 'read' });
+    setFull(false);
     try {
       const saved = await addPdf(file, { subjectId, ccBy: cc }, setWork);
       logShare(file.name, cc);
       setDone(saved);
     } catch (err) {
+      if (err instanceof UploadError && err.kind === 'storage-full') setFull(true);
       setProblem(err instanceof UploadError ? err.message : 'Something went wrong while reading this file. Try another PDF.');
     } finally {
       busy.current = false;
@@ -146,7 +151,17 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
               {file ? `${file.name}, ${mb(file.size)}` : `Up to ${MAX_BYTES / 1048576} MB.`}
             </span>
           </label>
-          {problem && (
+          {full && (
+            <div className="rounded-card border border-rule bg-sunk/40">
+              <StateView
+                kind="storage-full"
+                compact
+                body="Your account is fine and nothing was lost. This file is still on your phone or computer. Free up room in your browser, then try again."
+                primary={{ label: 'Try again', onClick: () => { setFull(false); setProblem(null); } }}
+              />
+            </div>
+          )}
+          {problem && !full && (
             <p role="alert" className="rounded-card border border-dashed border-copper px-3.5 py-2.5 text-[13.5px] text-copper-ink">
               {problem}
             </p>

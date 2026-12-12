@@ -22,6 +22,7 @@ import { useSessions } from '../../data/api/hooks';
 import { Avatar } from '../../ui/Avatar';
 import { Icon } from '../../ui/Icon';
 import { QueryView } from '../../ui/QueryView';
+import { StateView } from '../../ui/StateView';
 import { SourceTag } from '../../ui/SourceTag';
 import { STATE_LABEL } from '../../ui/ModuleTicks';
 import { formatWhen } from '../../ingest/dates';
@@ -399,6 +400,9 @@ function ComingUpTile({ className }: { className?: string }) {
 
   return (
     <Tile className={className} title="Coming up" action={<Link to="/classroom" className="hit text-[13px] font-semibold text-ink-2 hover:text-ink">All</Link>}>
+      {rows.length === 0 && (
+        <StateView kind="empty" compact title="Nothing coming up" body="Deadlines and notices from your class show up here." primary={{ label: 'Paste a notice', to: '/classroom' }} />
+      )}
       <ul className="mt-2 space-y-2">
         {rows.map((d) => {
           const left = daysUntil(d.due);
@@ -586,6 +590,9 @@ function CircleTile({ className }: { className?: string }) {
   return (
     <Tile className={className} title="Your circle">
       <div className="mt-2 grid gap-6 md:grid-cols-[1fr_2fr]">
+        {!topNode && (
+          <StateView kind="empty" compact title="Nobody is studying right now" body="When someone in your circle starts, you will see them here." primary={{ label: 'Practise a module', to: '/classroom' }} />
+        )}
         {topNode && crowd && (
           <div>
             <div className="flex items-center gap-3">
@@ -621,6 +628,9 @@ function AskedYou() {
   return (
     <div className="min-w-0">
       <h3 className="text-[13px] font-semibold text-ink-2">Asked you · {askedYou.filter((a) => !sent[a.id]).length}</h3>
+      {askedYou.length === 0 && (
+        <StateView kind="empty" compact title="No questions for you" body="When someone in your class asks about a module you know, it shows up here." primary={{ label: 'Open your subjects', to: '/classroom' }} />
+      )}
       <ul className="mt-2 grid gap-3 sm:grid-cols-2">
         {askedYou.map((a) => (
           <li key={a.id} className="rounded-[16px] border border-rule p-3.5">

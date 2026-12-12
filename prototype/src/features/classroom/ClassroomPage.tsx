@@ -14,6 +14,7 @@ import { SourceTag } from '../../ui/SourceTag';
 import { Icon } from '../../ui/Icon';
 import { ago } from '../../ui/time';
 import { ImportChatSheet } from './ImportChat';
+import { StateView } from '../../ui/StateView';
 import { PasteNotice } from './PasteNotice';
 import { formatWhen } from '../../ingest/dates';
 import { KIND_LABEL } from '../../ingest/notice';
@@ -152,7 +153,7 @@ export function ClassroomPage() {
 
         <PasteNotice />
         <Subjects />
-        <Stream />
+        <Stream onImport={() => setImporting(true)} />
       </div>
       {importing && <ImportChatSheet onClose={() => setImporting(false)} />}
     </div>
@@ -245,7 +246,7 @@ function Subjects() {
   );
 }
 
-function Stream() {
+function Stream({ onImport }: { onImport: () => void }) {
   const chat = useApp((s) => s.chatNotices);
   const msgs = classNotices();
   // Chat-export items sit in the same list, newest first.
@@ -265,6 +266,9 @@ function Stream() {
         </h2>
         <span className="text-[12.5px] text-ink-3">{all.length + cards.length} notices</span>
       </div>
+      {all.length + cards.length === 0 && (
+        <StateView kind="empty" compact title="Nothing posted yet" body="Share a notice from your class chat, or paste one above." primary={{ label: 'Import class chat', onClick: onImport }} />
+      )}
       <ul>
         {cards.map((c) => (
           <li key={c.id} className="anim-appear border-b border-rule py-3.5">

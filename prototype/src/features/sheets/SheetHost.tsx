@@ -18,6 +18,7 @@ import { Sheet } from '../../ui/Sheet';
 import { Stamp } from '../../ui/Stamp';
 import { SourceTag } from '../../ui/SourceTag';
 import { Icon } from '../../ui/Icon';
+import { StateView } from '../../ui/StateView';
 import { LayerTabs, MarginBody, keptAt, type Scope } from '../margin/Margin';
 import { AskSheet } from '../ask/AskSheet';
 import { ShareFileSheet } from '../legal/ShareFileSheet';
@@ -28,10 +29,24 @@ export function SheetHost() {
   const openSheet = useApp((s) => s.openSheet);
   const close = useCallback(() => openSheet(null), [openSheet]);
   if (!sheet) return null;
-  if (sheet.kind === 'margin') return <MarginSheet nodeId={sheet.nodeId} initial={sheet.layer} onClose={close} />;
+  if (sheet.kind === 'margin') return nodesById.has(sheet.nodeId) ? <MarginSheet nodeId={sheet.nodeId} initial={sheet.layer} onClose={close} /> : <GoneSheet what="module" onClose={close} />;
   if (sheet.kind === 'share') return <ShareFileSheet onClose={close} />;
-  if (sheet.kind === 'kept') return <KeptSheet id={sheet.id} onClose={close} />;
+  if (sheet.kind === 'kept') return knowledgeById.has(sheet.id) ? <KeptSheet id={sheet.id} onClose={close} /> : <GoneSheet what="answer" onClose={close} />;
   return <AskSheet nodeId={sheet.nodeId} draft={sheet.draft} onClose={close} />;
+}
+
+/** A sheet opened on an id that no longer exists (a stale link or a removed item). Says so and closes. */
+function GoneSheet({ what, onClose }: { what: 'module' | 'answer'; onClose: () => void }) {
+  return (
+    <Sheet onClose={onClose} title="Not available">
+      <StateView
+        kind="not-found"
+        what="removed"
+        body={`This ${what} is not here any more. It may have been removed, or the link is out of date.`}
+        primary={{ label: 'Close', onClick: onClose }}
+      />
+    </Sheet>
+  );
 }
 
 /** A module's margin on phone: Dated | Kept | Doubts, under a scope switch. */

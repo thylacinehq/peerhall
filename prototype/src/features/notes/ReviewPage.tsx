@@ -7,6 +7,7 @@ import { modulesOf, nodesById } from '../../data/store';
 import { applyFix, confirmRange, counts, labelsCsv, reviewOrder, runEnd, type Fix, type PlacedPage } from '../../placement/review';
 import { PageHeader } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
+import { StateView } from '../../ui/StateView';
 import { Sheet } from '../../ui/Sheet';
 import { Segmented, Tile } from '../home/HomePage';
 import { Thumb } from './Thumb';
@@ -41,12 +42,16 @@ export function ReviewPage() {
 
   if (!f) {
     return (
-      <div className="p-8">
-        <p className="text-ink-2" role="status">{isLocalId(fileId) && !ready ? 'Opening your file' : 'That file is not on this device.'}</p>
-        <Link to="/notes" className="btn btn-secondary mt-3">
-          Back to notes
-        </Link>
-      </div>
+      isLocalId(fileId) && !ready ? (
+        <StateView kind="loading" variant="page" label="Opening your file" />
+      ) : (
+        <StateView
+          kind="not-found"
+          what={isLocalId(fileId) ? 'removed' : 'link'}
+          body="Only files you added on this device can be checked here. This one is not on this device."
+          primary={{ label: 'Back to notes', to: '/notes' }}
+        />
+      )
     );
   }
   return <Review f={f} />;

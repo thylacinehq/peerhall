@@ -10,6 +10,7 @@ import { institutionsById, nodesById, peopleById, subjectOf, useApp } from '../.
 import { search, snippet, syncLocalFiles, RANK, type Group, type Kind, type Piece } from '../../data/search';
 import type { ID } from '../../data/types';
 import { Icon } from '../../ui/Icon';
+import { StateView } from '../../ui/StateView';
 import { SourceTag } from '../../ui/SourceTag';
 
 /**
@@ -421,21 +422,14 @@ function Nothing({
   // When a wider circle has results, the Widen banner above already says so.
   if (total > 0 && circle !== 'ktu') return null;
   return (
-    <section className="mt-4 rounded-tile border border-rule bg-sheet p-6">
-      <p className="text-[15px] font-semibold">Nothing matches “{query}” anywhere in KTU yet.</p>
-      <p className="mt-1 text-[13.5px] text-ink-2">
-        {suggestion ? 'It may be spelled differently.' : 'Try fewer words, or the topic name from the syllabus.'}
-      </p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {suggestion && (
-          <button onClick={() => onPick(suggestion)} className="btn btn-secondary">
-            Search “{suggestion}”
-          </button>
-        )}
-        <button onClick={() => openSheet({ kind: 'ask', nodeId: nodeId ?? 's5', draft: query })} className="btn btn-tertiary">
-          Ask your class instead
-        </button>
-      </div>
+    <section className="mt-4 rounded-tile border border-rule bg-sheet">
+      <StateView
+        kind="empty"
+        title={`Nothing matches “${query}” yet`}
+        body={suggestion ? 'It may be spelled differently.' : 'Try fewer words, or the topic name from the syllabus.'}
+        primary={suggestion ? { label: `Search “${suggestion}”`, onClick: () => onPick(suggestion) } : { label: 'Ask your class instead', onClick: () => openSheet({ kind: 'ask', nodeId: nodeId ?? 's5', draft: query }) }}
+        secondary={suggestion ? { label: 'Ask your class instead', onClick: () => openSheet({ kind: 'ask', nodeId: nodeId ?? 's5', draft: query }) } : undefined}
+      />
     </section>
   );
 }

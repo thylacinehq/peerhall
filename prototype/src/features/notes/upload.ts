@@ -4,6 +4,7 @@
  * src/placement, the same code the Node scripts use.
  */
 import { nodes } from '../../data/seed';
+import { isStorageFull, requestPersist } from '../../data/storage-errors';
 import { LOCAL_PREFIX, dbGetBytes, type LocalFile } from '../../data/local-db';
 import { useLocalFiles } from '../../data/local-files';
 import keywords from '../../../scripts/placement/keywords.json';
@@ -24,7 +25,15 @@ export type Progress =
   | { step: 'place' }
   | { step: 'save' };
 
-export class UploadError extends Error {}
+export class UploadError extends Error {
+  /** 'storage-full' when the device ran out of room, so the sheet can say so and not blame the file. */
+  constructor(
+    message: string,
+    readonly kind: 'problem' | 'storage-full' = 'problem',
+  ) {
+    super(message);
+  }
+}
 
 /** Returns a reason the file cannot be added, or null. */
 export function checkFile(file: { name: string; size: number; type: string }): string | null {
@@ -95,9 +104,12 @@ export async function addPdf(
   };
   try {
     await useLocalFiles.getState().add(meta, buf);
-  } catch {
-    throw new UploadError('This browser would not save the file. It may be out of space or in private mode.');
+  } catch (err) {
+    if (isStorageFull(err)) throw new UploadError('There is no space left on this device for this file.', 'storage-full');
+    throw new UploadError('This browser would not save the file. It may be in private mode.');
   }
+  // After the first save, ask the browser to keep our files when it clears space. Never blocks the upload.
+  void requestPersist();
   return meta;
 }
 
