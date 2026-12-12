@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACK_HOURS, CONSENT_VERSION, RESOLVE_DAYS, dueDates, hasCurrentConsent, nextDue, statusOf, type Takedown } from '../legal-rules';
+import { ACK_HOURS, deadlineRule, sanitizeLegal, CONSENT_VERSION, RESOLVE_DAYS, dueDates, hasCurrentConsent, nextDue, statusOf, type Takedown } from '../legal-rules';
 
 const base: Takedown = {
   id: 'TD-1',
@@ -56,5 +56,36 @@ describe('consent versioning', () => {
 
   it('needs a date as well as a version', () => {
     expect(hasCurrentConsent({ ...c, acceptedAt: '' })).toBe(false);
+  });
+});
+
+describe('sanitizeLegal (what comes back from localStorage)', () => {
+  const consent = { version: CONSENT_VERSION, acceptedAt: new Date(2026, 11, 1).toISOString(), age: 'adult' };
+  it('returns empty state for junk of any shape', () => {
+    for (const junk of [null, undefined, 5, 'x', [], {}, { takedowns: null, shares: 'x', consent: 'yes' }]) {
+      expect(sanitizeLegal(junk)).toEqual({ consent: null, takedowns: [], shares: [] });
+    }
+  });
+  it('drops takedown records that would crash the log and fills in missing fields', () => {
+    const r = sanitizeLegal({
+      consent,
+      takedowns: [null, { id: 'a' }, { id: 'b', receivedAt: 'not a date' }, { id: 'c', receivedAt: base.receivedAt, reason: 'weird', resolvedAt: 'nope' }],
+      shares: [{ id: 's1', at: 'bad' }, { id: 's2', at: base.receivedAt, name: 'n', ccBy: 'yes' }],
+    });
+    expect(r.consent).toEqual(consent);
+    expect(r.takedowns).toEqual([
+      { id: 'c', target: '', link: undefined, reason: 'other', details: '', contact: '', receivedAt: base.receivedAt, acknowledgedAt: undefined, resolvedAt: undefined },
+    ]);
+    expect(r.shares).toEqual([{ id: 's2', name: 'n', ccBy: false, at: base.receivedAt }]);
+  });
+  it('keeps a good record exactly', () => {
+    const good = { ...base, acknowledgedAt: base.receivedAt, link: '/notes/x' };
+    expect(sanitizeLegal({ consent, takedowns: [good], shares: [] }).takedowns).toEqual([{ ...good, resolvedAt: undefined }]);
+  });
+});
+
+describe('takedown copy', () => {
+  it('quotes the rule from the constants (it once still said 15 days)', () => {
+    expect(deadlineRule()).toBe('24 hour and 7 day rule');
   });
 });

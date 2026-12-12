@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { format } from 'date-fns';
 import { useLegal } from '../../data/legal';
-import { REASONS, dueDates, nextDue, statusOf, type ReasonId, type Takedown, type TakedownStatus } from '../../data/legal-rules';
+import { REASONS, deadlineRule, dueDates, nextDue, statusOf, type ReasonId, type Takedown, type TakedownStatus } from '../../data/legal-rules';
 import { PageHeader } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
 import { Tile } from '../home/HomePage';
@@ -205,7 +205,7 @@ export function TakedownLogPage() {
     <div className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
       <PageHeader
         title="Takedown log"
-        sub="Reports made on this device. Due dates follow the 24 hour and 15 day rule."
+        sub={`Reports made on this device. Due dates follow the ${deadlineRule()}.`}
         pill={
           <Link to="/takedown" className="btn btn-primary">
             <Icon name="send" size={15} /> New report
