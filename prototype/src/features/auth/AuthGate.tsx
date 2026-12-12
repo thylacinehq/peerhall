@@ -1,11 +1,17 @@
-import type { ReactNode } from 'react';
-import { useLocation } from 'react-router';
+import { Suspense, lazy, useEffect, type ReactNode } from 'react';
+import { matchPath, useLocation, useNavigate } from 'react-router';
 import { auth as authApi } from '../../data/api';
 import { useAuth, type AuthApi } from '../../data/api/auth';
 import { LoadingBar } from '../../ui/QueryView';
-import { JoinClass } from './JoinClass';
-import { SignIn } from './SignIn';
 import { Centered } from './Centered';
+import { rememberReturn, takeReturn } from './onboarding';
+
+// First-run screens are their own chunks: a signed-in student never downloads them.
+const InvitePreview = lazy(() => import('./InvitePreview').then((m) => ({ default: m.InvitePreview })));
+const Landing = lazy(() => import('./Landing').then((m) => ({ default: m.Landing })));
+const JoinFlow = lazy(() => import('./JoinFlow').then((m) => ({ default: m.JoinFlow })));
+const SessionExpired = lazy(() => import('./SessionEnded').then((m) => ({ default: m.SessionExpired })));
+const AccountDeleted = lazy(() => import('./SessionEnded').then((m) => ({ default: m.AccountDeleted })));
 
 /** Pages anyone may read without an account: the terms and the privacy notice. */
 const OPEN = ['/terms', '/privacy'];
@@ -20,8 +26,23 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
 function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
   const state = useAuth(auth);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+
+  // A dropped session: remember the page so signing back in lands there.
+  useEffect(() => {
+    if (state.status === 'expired' && !matchPath('/j/:code', pathname)) rememberReturn(pathname + search);
+  }, [state.status, pathname, search]);
+  useEffect(() => {
+    if (state.status !== 'ready') return;
+    const back = takeReturn();
+    if (back && back !== pathname + search) navigate(back, { replace: true });
+  }, [state.status, pathname, search, navigate]);
+
   if (OPEN.includes(pathname)) return <>{children}</>;
+  return <Suspense fallback={null}>{screen()}</Suspense>;
+
+  function screen(): ReactNode {
   switch (state.status) {
     case 'ready':
       return <>{children}</>;
@@ -42,8 +63,13 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
         </Centered>
       );
     case 'needsClass':
-      return <JoinClass auth={auth} email={state.email} onJoined={state.refresh} />;
+      return <JoinFlow auth={auth} userId={state.userId} email={state.email} needsName={state.needsName} suggestedName={state.suggestedName} onDone={state.refresh} />;
+    case 'expired':
+      return <SessionExpired auth={auth} />;
+    case 'deleted':
+      return <AccountDeleted />;
     default:
-      return <SignIn auth={auth} />;
+      return matchPath('/j/:code', pathname) ? <InvitePreview auth={auth} home="/" /> : <Landing auth={auth} />;
+  }
   }
 }

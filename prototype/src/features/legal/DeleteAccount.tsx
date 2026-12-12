@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { auth } from '../../data/api';
 import { wipeThisDevice } from '../../data/wipe';
+import { markAccountGone } from '../auth/onboarding';
 import { Sheet } from '../../ui/Sheet';
 
 /** Confirm step for deleting the account. In the prototype it clears what this browser holds, then restarts. */
@@ -18,7 +19,11 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
       setBusy(false);
       return;
     }
-    const restart = () => window.location.assign(import.meta.env.BASE_URL);
+    const restart = () => {
+      // Signed-in accounts see the goodbye page next; the flag is set after the wipe because the wipe clears our own keys.
+      if (auth) markAccountGone();
+      window.location.assign(import.meta.env.BASE_URL);
+    };
     wipeThisDevice().then(restart, restart);
   };
   return (

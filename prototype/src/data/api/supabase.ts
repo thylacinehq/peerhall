@@ -11,6 +11,8 @@ import {
   type ClassMessageRow, type ConsentRow, type FileRow, type KeptAnswerRow, type ModuleRow, type PastQuestionRow,
   type PlacementRow, type StudyBlockRow, type StudySessionRow, type SubjectRow, type TakedownRow, type TimetableRow, type TopicRow,
 } from './mappers';
+import { normalizeCode } from '../../features/auth/onboarding';
+import { peekMissing, toClassPreview } from './peek';
 import type { Api, NoteFile, NotesData, Report, SlotInfo, Syllabus, Topic } from './types';
 
 export class NotSignedIn extends Error {
@@ -184,6 +186,16 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       set.add(cb);
       listeners.set(topic, set);
       return () => void set.delete(cb);
+    },
+
+    async peekClass(code) {
+      const { data, error } = await client.rpc('peek_class', { p_code: normalizeCode(code) });
+      if (error) {
+        if (error.code === 'P0002') return null;
+        if (peekMissing(error)) throw new Error('Class preview is not available yet. You can still join with the code once you sign in.');
+        throw Object.assign(new Error(error.message), { code: error.code });
+      }
+      return toClassPreview(data);
     },
 
     async syllabus(report) {

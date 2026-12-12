@@ -56,6 +56,41 @@ await step('accept consent', async () => {
   expect(!(await p.getByRole('dialog').count()), 'came back after reload');
 });
 
+// ---------- First-run pages (demo mode) ----------
+await step('welcome page: what it is, search, invite code, no sideways scroll', async () => {
+  await go('/welcome');
+  expect(await p.getByRole('heading', { level: 1 }).innerText().then((t) => /notes/i.test(t)), 'no one-line pitch');
+  expect(await p.getByRole('search').count(), 'no search box');
+  expect(await p.getByLabel('Have an invite code?').count(), 'no invite field');
+  expect(await p.getByText('We never ask for your college portal password.').count(), 'no portal line');
+  const wide = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(!wide, 'sideways scroll');
+});
+await step('welcome page: a code leads to the class preview', async () => {
+  await p.getByLabel('Have an invite code?').fill('DEMO1234');
+  await p.getByRole('button', { name: 'Look up' }).click();
+  await p.waitForURL(/\/j\/DEMO1234/);
+  await p.getByTestId('class-card').waitFor();
+  expect(/Periyar College of Engineering/.test(await p.getByTestId('class-card').innerText()), 'wrong class');
+});
+await step('invite preview: class card, member count, no ask-your-rep wording', async () => {
+  await go('/j/DEMO1234');
+  const card = await p.getByTestId('class-card').innerText();
+  expect(/Semester 5/.test(card) && /Division B/.test(card) && /58/.test(card), `card: ${card.replace(/\s+/g, ' ')}`);
+  expect(!/rep\b/i.test(await p.locator('body').innerText()), 'mentions the rep');
+  expect(await p.getByRole('button', { name: 'Open the demo class' }).count(), 'no way in');
+});
+await step('invite preview: a bad code says so', async () => {
+  await go('/j/NOPE9999');
+  await p.getByRole('heading', { name: 'This link is not valid' }).waitFor();
+});
+await step('invite preview: opens the demo class', async () => {
+  await go('/j/DEMO1234');
+  await p.getByRole('button', { name: 'Open the demo class' }).click();
+  await p.waitForURL(/\/today/);
+  await p.getByRole('heading', { name: 'Today', exact: true }).waitFor({ timeout: 5000 });
+});
+
 // ---------- Home, timetable, heatmap ----------
 await step('home shows Today and the week total', async () => {
   await go('/today');

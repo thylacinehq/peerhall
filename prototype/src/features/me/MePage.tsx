@@ -10,6 +10,7 @@ import { Icon } from '../../ui/Icon';
 import { Segmented, Tile } from '../home/HomePage';
 import { HatchBars } from '../../ui/Bento';
 import { ActivityHeat } from './ActivityHeat';
+import { auth } from '../../data/api';
 import { DeleteAccountSheet } from '../legal/DeleteAccount';
 import { LegalLinks, NOT_AFFILIATED } from '../legal/LegalDoc';
 
@@ -328,9 +329,16 @@ export function MePage() {
             <p className="max-w-read text-[14px] leading-snug text-ink-2">
               You can download everything we hold, or delete your account. Deleting removes your notebook, marks and practice. Answers your class kept stay, with your name removed.
             </p>
-            <button onClick={() => setDeleting(true)} className="btn btn-secondary self-start">
-              Delete my account
-            </button>
+            <div className="flex flex-wrap gap-2 self-start">
+              {auth && (
+                <button onClick={() => void auth?.signOut()} className="btn btn-secondary">
+                  Sign out
+                </button>
+              )}
+              <button onClick={() => setDeleting(true)} className="btn btn-secondary">
+                Delete my account
+              </button>
+            </div>
           </div>
         </Tile>
       </div>

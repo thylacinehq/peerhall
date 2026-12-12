@@ -5,7 +5,7 @@
 // 2. tests     vitest passes
 // 3. build     the Pages build succeeds
 // 4. budget    first-load JS and CSS stay under the gzip budget below
-// 5. e2e       the 16-step click-through passes against the built site, phone width, no errors
+// 5. e2e       the click-through passes against the built site, phone width, no errors
 //
 // Exit code 1 if any check fails.
 import { spawn, spawnSync } from 'node:child_process';
@@ -67,7 +67,7 @@ if (built) {
   else {
     r = run(`node scripts/e2e.mjs "${join(tmpdir(), 'peerhall-ready-e2e')}"`, { BASE_URL: base });
     const failed = (r.stdout.match(/^FAIL .*/gm) ?? []).join('; ');
-    record('e2e', r.status === 0, r.status === 0 ? '17 steps' : failed || tail(r));
+    record('e2e', r.status === 0, r.status === 0 ? 'all steps' : failed || tail(r));
   }
   // Stop only the preview server this script started, with its child processes.
   if (process.platform === 'win32') spawnSync(`taskkill /pid ${server.pid} /T /F`, { shell: true });
