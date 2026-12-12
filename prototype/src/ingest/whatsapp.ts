@@ -60,8 +60,12 @@ function tryHeader(line: string): RawEntry | null {
   return { a: Number(m[1]), b: Number(m[2]), y, h, mi, s: m[6] ? Number(m[6]) : 0, rest: m[8], lines: [] };
 }
 
+// iOS puts the group name where an author would be, so these are caught even after a "Name: " prefix.
 const SYSTEM_BODY =
-  /^(messages and calls are end-to-end encrypted|messages to this (group|chat) are now secured|you were added|you joined|you created group|you're now an admin|your security code with|.* security code changed|this chat is with a business account|.* turned on disappearing messages)/i;
+  /^(messages and calls are end-to-end encrypted|messages to this (group|chat) are now secured|your security code with|.* security code changed|this chat is with a business account|.* turned on disappearing messages)/i;
+// Second-person lines are only system lines when nobody is named as the sender. After "Rahul: " they are a
+// classmate writing "you joined late?" and must be kept.
+const SYSTEM_SELF = /^(you were added|you joined|you created group|you're now an admin)/i;
 const SYSTEM_EVENT =
   /\b(added|removed|left|joined using|joined from|changed (the )?(this )?(group )?(subject|description|icon|settings|their phone number)|created group|pinned a message|is now an admin|were added|changed the group|deleted the group icon|changed to)\b/i;
 const SYSTEM_AUTHOR = /(changed (the )?(this )?group|changed the subject|created group|deleted this group)/i;
@@ -114,7 +118,7 @@ export function parseWhatsApp(raw: string): ParsedChat {
   for (const e of entries) {
     const first = e.rest.trim();
     const sp = splitAuthor(first);
-    if (!sp || (!first.includes(': ') && SYSTEM_EVENT.test(first)) || SYSTEM_BODY.test(first) || SYSTEM_BODY.test(sp.text)) {
+    if (!sp || (!first.includes(': ') && SYSTEM_EVENT.test(first)) || SYSTEM_BODY.test(first) || SYSTEM_SELF.test(first) || SYSTEM_BODY.test(sp.text)) {
       systemDropped++;
       continue;
     }

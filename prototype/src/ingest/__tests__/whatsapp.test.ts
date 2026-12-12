@@ -48,6 +48,19 @@ describe('parseWhatsApp', () => {
     expect(r.messages[0].text).toBe('Welcome everyone');
   });
 
+  it('keeps a real message that merely starts like a system line', () => {
+    const r = parseWhatsApp(
+      [
+        '12/11/26, 9:41 pm - Rahul: You joined the lab group? Reply here',
+        '12/11/26, 9:42 pm - Rahul: you were added to the CN viva list, check the sheet',
+        '12/11/26, 9:43 pm - Group: Messages and calls are end-to-end encrypted.',
+        '12/11/26, 9:44 pm - You joined using this group\'s invite link',
+      ].join('\n'),
+    );
+    expect(r.messages.map((m) => m.text)).toEqual(['You joined the lab group? Reply here', 'you were added to the CN viva list, check the sheet']);
+    expect(r.systemDropped).toBe(2);
+  });
+
   it('turns media placeholders into attachments', () => {
     const r = parseWhatsApp(F.MEDIA_LINES);
     expect(r.messages).toHaveLength(4);
