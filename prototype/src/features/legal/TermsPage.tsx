@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { GrievanceOfficer, LegalDoc, NOT_AFFILIATED } from './LegalDoc';
 
 export function TermsPage() {

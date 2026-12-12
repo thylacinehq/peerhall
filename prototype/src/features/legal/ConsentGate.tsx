@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import clsx from 'clsx';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { useLegal } from '../../data/legal';
 import { hasCurrentConsent, type AgeAnswer } from '../../data/legal-rules';
 import { NOT_AFFILIATED } from './LegalDoc';

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { examPortion, marks } from '../../data/seed-student';
 import { markFor, nodesById, pencilNote, subjects, useApp } from '../../data/store';
 import type { Tone } from '../../data/store';

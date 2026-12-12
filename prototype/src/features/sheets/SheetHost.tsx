@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { format } from 'date-fns';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import {
   institutionsById,
   knowledgeById,

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import clsx from 'clsx';
 import { format } from 'date-fns';
 import { deadlines, knowledge } from '../../data/seed';

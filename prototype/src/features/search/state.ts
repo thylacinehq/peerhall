@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import type { Circle } from '../../data/seed-notes';
 import type { Kind } from '../../data/search';
 

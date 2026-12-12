@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 /** Where you are in the tree: PCE / S5 CSE B / DAA / M3. Every page below Today shows it. */
 export function Crumbs({ items }: { items: { label: string; to?: string; title?: string }[] }) {

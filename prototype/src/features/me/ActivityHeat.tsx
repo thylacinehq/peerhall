@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import clsx from 'clsx';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useSessions } from '../../data/api/hooks';
 import { QueryView } from '../../ui/QueryView';
 import type { StudySession } from '../../data/types';

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams } from 'react-router';
 import clsx from 'clsx';
 import { examPortion, practiceCards } from '../../data/seed-student';
 import { daysUntil, notesOf, marginOf, markFor, modulesOf, nextExam, nodesById, peopleById, subjectOf, useApp, type Layer } from '../../data/store';

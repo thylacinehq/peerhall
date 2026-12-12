@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import clsx from 'clsx';
 import { channels, messages, otherCourses } from '../../data/seed';
 import { examPortion } from '../../data/seed-student';

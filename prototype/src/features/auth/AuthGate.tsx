@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { auth as authApi } from '../../data/api';
 import { useAuth, type AuthApi } from '../../data/api/auth';
 import { LoadingBar } from '../../ui/QueryView';
