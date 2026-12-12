@@ -178,6 +178,10 @@ await step('delete account clears everything', async () => {
   expect(!(await p.getByText('Only on this device').count()), 'uploaded file survived');
 });
 
+await step('the app fonts load', async () => {
+  const ok = await p.evaluate(async () => { await document.fonts.ready; return document.fonts.check('16px Manrope'); });
+  expect(ok, 'Manrope did not load');
+});
 await step('no console or page errors', async () => {
   expect(errors.length === 0, errors.slice(0, 3).join(' | '));
 });

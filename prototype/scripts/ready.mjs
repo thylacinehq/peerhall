@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
 // Lower these when the app gets lighter; never raise them without saying why in the CHANGELOG.
-const BUDGET = { firstLoadJsKB: 250, cssKB: 15 };
+const BUDGET = { firstLoadJsKB: 160, cssKB: 15 };
 const PORT = 5197;
 
 const root = resolve(import.meta.dirname, '..');
@@ -67,7 +67,7 @@ if (built) {
   else {
     r = run(`node scripts/e2e.mjs "${join(tmpdir(), 'peerhall-ready-e2e')}"`, { BASE_URL: base });
     const failed = (r.stdout.match(/^FAIL .*/gm) ?? []).join('; ');
-    record('e2e', r.status === 0, r.status === 0 ? '16 steps' : failed || tail(r));
+    record('e2e', r.status === 0, r.status === 0 ? '17 steps' : failed || tail(r));
   }
   // Stop only the preview server this script started, with its child processes.
   if (process.platform === 'win32') spawnSync(`taskkill /pid ${server.pid} /T /F`, { shell: true });
