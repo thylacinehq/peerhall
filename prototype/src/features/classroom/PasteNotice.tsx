@@ -1,23 +1,16 @@
 import { useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { modulesOf, subjects, useApp } from '../../data/store';
+import { useApp } from '../../data/store';
+import { classCtx, dateOptions, needsSubject } from './noticeCtx';
 import { formatWhen, type ResolvedDate } from '../../ingest/dates';
 import {
   KIND_LABEL,
   noticeToCard,
-  readingsOf,
-  subjectsFromNodes,
   withDue,
   withSubject,
   type NoticeCard,
   type NoticeCtx,
 } from '../../ingest/notice';
-
-let ctxCache: NoticeCtx | undefined;
-/** The class's subjects and modules, from the syllabus nodes. Built once. */
-function classCtx(): NoticeCtx {
-  return (ctxCache ??= { subjects: subjectsFromNodes(subjects(), modulesOf) });
-}
 
 const EXAMPLES = [
   'Series test 2 for DAA on 16/12 FN, portions mod 3 and 4',
@@ -155,18 +148,9 @@ function Preview({
   const subject = ctx.subjects.find((s) => s.id === card.subjectId);
   const moduleNums = card.moduleIds?.map((id) => subject?.modules.find((m) => m.id === id)?.number).filter(Boolean);
   const unsure = card.confidence === 'not-sure';
-  const needSubject = card.doubts.some((d) => d.code === 'no-subject' || d.code === 'multi-subject');
-  const dateDoubt = card.doubts.find((d) => d.code !== 'no-date' && d.code !== 'no-subject' && d.code !== 'multi-subject');
-
+  const needSubject = needsSubject(card);
   // What the student can choose between for the date.
-  let options: ResolvedDate[] = [];
-  if (dateDoubt) {
-    if (dateDoubt.code === 'ambiguous') options = readingsOf(card);
-    else if (dateDoubt.code === 'multi-date') {
-      const seen = new Set<string>();
-      options = card.dateCandidates.filter((c) => (seen.has(c.start) ? false : (seen.add(c.start), true)));
-    } else if (card.due) options = [card.due];
-  }
+  const options = dateOptions(card);
   const single = options.length === 1;
 
   return (

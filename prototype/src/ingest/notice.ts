@@ -99,6 +99,8 @@ export interface NoticeCard {
   manyDates: boolean;
   /** The student looked at the date and confirmed it. */
   dueConfirmed?: boolean;
+  /** Where it came from when it was not pasted: a message in a chat export. */
+  from?: { kind: 'whatsapp'; author: string; group?: string; sentAt: string };
 }
 
 // ---------- text helpers ----------

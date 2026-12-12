@@ -8,6 +8,9 @@ import { useApp } from '../../data/store';
 import { parseWhatsApp, maskAuthor, summarise, type ParsedChat } from '../../ingest/whatsapp';
 import { findNotices, type Scored } from '../../ingest/notice-filter';
 import { readChatFile } from '../../ingest/zip';
+import { formatWhen, type ResolvedDate } from '../../ingest/dates';
+import { KIND_LABEL, noticeToCard, withDue, withSubject, type NoticeCard } from '../../ingest/notice';
+import { classCtx, dateOptions, needsSubject } from './noticeCtx';
 
 const day = (iso: string) => format(parseISO(iso), 'd MMM yyyy');
 const when = (iso: string) => format(parseISO(iso), 'd MMM, h:mm a');
@@ -17,18 +20,26 @@ interface Loaded {
   group?: string;
   chat: ParsedChat;
   found: Scored[];
+  /** The card each found notice would make, by message index. */
+  cards: Map<number, NoticeCard>;
 }
+
+/** A card can go to Coming up when it has a date and nothing about it is in doubt. */
+const ready = (c: NoticeCard | undefined) => !!c && !!c.due && c.doubts.length === 0;
 
 /** Drop a WhatsApp export, tick the notices, add them to the class stream. Parsed in the browser. */
 export function ImportChatSheet({ onClose }: { onClose: () => void }) {
   const add = useApp((s) => s.addChatNotices);
+  const addCard = useApp((s) => s.addNoticeCard);
+  const ctx = classCtx();
+  const [picks, setPicks] = useState<Map<number, { due?: ResolvedDate; subject?: string }>>(new Map());
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [ticked, setTicked] = useState<Set<number>>(new Set());
-  const [done, setDone] = useState<number | null>(null);
+  const [done, setDone] = useState<{ stream: number; dated: number } | null>(null);
 
   async function take(file: File | undefined) {
     if (!file) return;
@@ -43,7 +54,9 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
         return;
       }
       const found = findNotices(chat.messages);
-      setLoaded({ fileName: file.name, group: src.groupName, chat, found });
+      const cards = new Map(found.map((f) => [f.index, noticeToCard(f.message.text, f.message.at, ctx)]));
+      setLoaded({ fileName: file.name, group: src.groupName, chat, found, cards });
+      setPicks(new Map());
       setTicked(new Set(found.filter((f) => f.verdict === 'likely').map((f) => f.index)));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'That file could not be read.');
@@ -62,10 +75,35 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
       return n;
     });
 
+  /** The card for a found notice, with whatever the student picked applied. */
+  function cardFor(i: number): NoticeCard | undefined {
+    let c = loaded?.cards.get(i);
+    const p = picks.get(i);
+    if (!c || !p) return c;
+    if (p.subject) c = withSubject(c, p.subject, ctx);
+    if (p.due) c = withDue(c, p.due, ctx);
+    return c;
+  }
+  const pick = (i: number, v: { due?: ResolvedDate; subject?: string }) =>
+    setPicks((m) => new Map(m).set(i, { ...m.get(i), ...v }));
+
   function confirm() {
     if (!loaded) return;
-    const items = loaded.found
-      .filter((f) => ticked.has(f.index))
+    const chosen = loaded.found.filter((f) => ticked.has(f.index));
+    // A notice with a settled date becomes a dated card (it shows in Coming up); the rest go to the stream as they are.
+    let dated = 0;
+    for (const f of chosen) {
+      const c = cardFor(f.index);
+      if (!ready(c)) continue;
+      addCard({
+        ...c!,
+        dueConfirmed: true,
+        from: { kind: 'whatsapp', author: maskAuthor(f.message.author), group: loaded.group, sentAt: f.message.at },
+      });
+      dated++;
+    }
+    const items = chosen
+      .filter((f) => !ready(cardFor(f.index)))
       .map((f) => ({
         at: f.message.at,
         author: maskAuthor(f.message.author),
@@ -73,7 +111,7 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
         attachments: f.message.attachments,
         group: loaded.group,
       }));
-    setDone(add(items));
+    setDone({ stream: add(items), dated });
   }
 
   const likely = loaded?.found.filter((f) => f.verdict === 'likely') ?? [];
@@ -105,10 +143,13 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
       <div className="px-5 py-4">
         {done !== null ? (
           <div role="status" className="py-6 text-center">
-            <p className="text-[16px] font-semibold text-ink">{done} notice{done === 1 ? '' : 's'} added</p>
-            <p className="mt-1 text-[13px] text-ink-2">
-              They are in From your class, marked as from a chat export.
-              {loaded && done < ticked.size && ` ${ticked.size - done} were already there.`}
+            <p className="text-[16px] font-semibold text-ink">
+              {done.stream + done.dated} notice{done.stream + done.dated === 1 ? '' : 's'} added
+            </p>
+            <p className="mx-auto mt-1 max-w-[34rem] text-[13px] text-ink-2">
+              {done.dated > 0 && `${done.dated} with a date ${done.dated === 1 ? 'is' : 'are'} in Coming up on Today. `}
+              They are all in From your class, marked as from a chat export.
+              {loaded && done.stream + done.dated < ticked.size && ` ${ticked.size - done.stream - done.dated} were already there.`}
             </p>
           </div>
         ) : !loaded ? (
@@ -181,6 +222,7 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
                           <span className="mt-1 block text-[11.5px] text-ink-3">{f.reasons.slice(0, 3).join(' · ')}</span>
                         </span>
                       </label>
+                      {ticked.has(f.index) && <CardLine card={cardFor(f.index)!} onPick={(v) => pick(f.index, v)} />}
                     </li>
                   );
                 })}
@@ -194,5 +236,64 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
         </p>
       </div>
     </Sheet>
+  );
+}
+
+/** What a ticked notice turns into: a dated card, a question about its date or subject, or just a stream item. */
+function CardLine({ card, onPick }: { card: NoticeCard; onPick: (v: { due?: ResolvedDate; subject?: string }) => void }) {
+  const ctx = classCtx();
+  const year = new Date().getFullYear();
+  const subject = ctx.subjects.find((s) => s.id === card.subjectId);
+  if (!card.due && !card.doubts.some((d) => d.code !== 'no-date')) return null;
+  const options = dateOptions(card);
+  const needSubject = needsSubject(card);
+  const isReady = ready(card);
+  return (
+    <div className="mb-3 ml-7 rounded-[12px] border border-rule bg-paper px-3 py-2.5 text-[12.5px]">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="inline-flex h-5 items-center rounded-full bg-sunk px-2 text-[11.5px] font-semibold text-ink">{KIND_LABEL[card.kind]}</span>
+        {subject && <span className="font-mono text-[11.5px] text-ink-2">{subject.code}</span>}
+        {card.due ? (
+          <span className="text-ink-2">
+            {isReady ? 'Goes to Coming up: ' : 'Due '}
+            <span className="font-semibold text-ink">{formatWhen(card.due, year)}</span>
+          </span>
+        ) : (
+          <span className="text-ink-3">No date</span>
+        )}
+      </p>
+      {!isReady && (
+        <div className="mt-2 rounded-[10px] bg-copper-soft px-3 py-2 text-copper-ink" role="group" aria-label="Not sure">
+          <p className="leading-snug">{card.doubts.filter((d) => d.code !== 'no-date').map((d) => d.text).join(' ')}</p>
+          {options.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {options.map((o) => (
+                <button key={o.start} type="button" onClick={() => onPick({ due: o })} className="btn btn-secondary h-auto min-h-8 whitespace-normal py-1 text-left text-[12.5px]">
+                  {options.length === 1 ? `Yes, ${formatWhen(o, year)}` : formatWhen(o, year)}
+                </button>
+              ))}
+            </div>
+          )}
+          {needSubject && (
+            <label className="mt-2 flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+              <span className="font-semibold">Which subject?</span>
+              <select
+                value=""
+                onChange={(e) => e.target.value && onPick({ subject: e.target.value })}
+                className="h-8 w-full min-w-0 rounded-full border border-rule bg-sheet px-3 text-[12.5px] text-ink focus:border-verdigris focus:outline-none sm:w-auto"
+              >
+                <option value="">Pick one</option>
+                {ctx.subjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.code} {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <p className="mt-1.5 text-[11.5px] opacity-80">Until you answer, it goes to the stream without a date.</p>
+        </div>
+      )}
+    </div>
   );
 }

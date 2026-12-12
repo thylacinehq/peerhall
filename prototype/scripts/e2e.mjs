@@ -16,7 +16,12 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ac
 const p = await ctx.newPage();
 const errors = [];
 p.on('pageerror', (e) => errors.push(e.message));
-p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+// GitHub Pages answers a deep link with status 404 but still serves the app
+// (404.html is a copy of index.html). Count every other failed request.
+p.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text()));
+p.on('response', (r) => {
+  if (r.status() >= 400 && !(r.status() === 404 && r.request().isNavigationRequest())) errors.push(`${r.status()} ${r.url()}`);
+});
 
 let failed = 0;
 const go = (path) => p.goto(BASE + path, { waitUntil: 'networkidle' });

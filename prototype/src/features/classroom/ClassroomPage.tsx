@@ -259,7 +259,8 @@ function Stream() {
           <li key={c.id} className="anim-appear border-b border-rule py-3.5">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-3">
               <span className="inline-flex h-5 items-center rounded-full bg-sunk px-2 text-[11.5px] font-semibold text-ink">{KIND_LABEL[c.kind]}</span>
-              <span className="font-ui text-[12.5px] font-semibold text-ink">Added by you</span>
+              {c.from && <SourceTag kind="whatsapp" />}
+              <span className="font-ui text-[12.5px] font-semibold text-ink">{c.from ? c.from.author : 'Added by you'}</span>
               {c.subjectId && (
                 <Link to={`/classroom/${c.subjectId}`} className="text-verdigris-ink hover:underline">
                   {nodesById.get(c.subjectId)?.code}
@@ -270,6 +271,7 @@ function Stream() {
             <p className="mt-1.5 text-[14px] font-medium leading-snug text-ink">{c.title}</p>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[12.5px] text-ink-2">
               <span>{c.due ? formatWhen(c.due, new Date().getFullYear()) : 'No date'}</span>
+              {c.from && <span className="text-ink-3">from chat export{c.from.group ? `, ${c.from.group}` : ''}</span>}
               <button onClick={() => removeCard(c.id)} className="hit text-[12px] text-ink-3 hover:text-ink">
                 Remove
               </button>
