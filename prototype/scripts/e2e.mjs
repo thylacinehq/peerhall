@@ -20,7 +20,9 @@ p.on('pageerror', (e) => errors.push(e.message));
 // (404.html is a copy of index.html). Count every other failed request.
 p.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text()));
 p.on('response', (r) => {
-  if (r.status() >= 400 && !(r.status() === 404 && r.request().isNavigationRequest())) errors.push(`${r.status()} ${r.url()}`);
+  // The not-found step asks for no-such-file on purpose; that miss is expected.
+  const expected = r.status() === 404 && (r.request().isNavigationRequest() || r.url().includes('no-such-'));
+  if (r.status() >= 400 && !expected) errors.push(`${r.status()} ${r.url()}`);
 });
 
 let failed = 0;
