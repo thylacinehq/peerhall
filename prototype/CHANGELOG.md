@@ -5,6 +5,11 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.11.1 (2026-12-12)
+Two fixes found by mapping every screen:
+- If a screen crashes, you now see "This screen hit a problem" with Try again and Go to Today, and the rest of the app keeps working. Before, the whole page went blank.
+- A class whose rep hasn't set the timetable yet now shows "No timetable yet" instead of crashing.
+
 ## 0.11.0 (2026-12-12)
 Class notices now come in, and the app got safer and lighter.
 - **Import class chat** (Classroom). Export your class WhatsApp group (without media) and drop the file in. Peerhall reads it in your browser, picks out the likely notices, and you tick the ones to add. Phone numbers show as their last four digits. Nothing is uploaded.

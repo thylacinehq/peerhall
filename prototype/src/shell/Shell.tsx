@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 import clsx from 'clsx';
 import { modulesOf, nodesById, peopleById, subjectOf, subjects, useApp } from '../data/store';
 import { ME } from '../data/seed';
@@ -388,9 +389,11 @@ export function Shell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="min-h-0 flex-1 overflow-y-auto" id="main">
-          <Suspense fallback={<p className="p-8 text-[13px] text-ink-2">Opening…</p>}>
-            <Outlet />
-          </Suspense>
+          <ErrorBoundary resetKey={pathname}>
+            <Suspense fallback={<p className="p-8 text-[13px] text-ink-2">Opening…</p>}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </main>
 
         {/* Phone tabs */}

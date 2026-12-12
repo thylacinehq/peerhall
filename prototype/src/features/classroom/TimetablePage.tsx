@@ -116,6 +116,18 @@ function WeekGrid({ td, syl, mode, run }: { td: TimetableData; syl: SyllabusInde
 
   const pick = picked ? { ...picked, slot: tt.grid[picked.day]?.[picked.period] ?? null } : undefined;
 
+  // A new class has no periods or days until the rep sets them. Say so instead of drawing an empty grid.
+  if (!tt.periods.length || !days.length) {
+    return (
+      <Tile title="This week">
+        <p className="text-[14px] font-semibold text-ink">No timetable yet</p>
+        <p className="mt-1 max-w-[46ch] text-[13px] leading-relaxed text-ink-2">
+          Your class rep sets the week once for everyone. When they do, it shows here, and you can change your own copy.
+        </p>
+      </Tile>
+    );
+  }
+
   return (
     <Tile title={editing ? 'Change your copy' : 'This week'} className="max-sm:px-3" action={!editing && <span className="text-[12px] text-ink-3">Tap a period</span>}>
       {editing && (
