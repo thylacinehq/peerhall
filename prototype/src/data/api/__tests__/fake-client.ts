@@ -14,7 +14,7 @@ type Result = { data: unknown; error: { message: string; code?: string } | null 
  */
 export function fakeClient(
   tables: Record<string, unknown[]>,
-  opts: { userId?: string | null; respond?: (c: Call) => Result | undefined; rpc?: (fn: string, args: unknown) => Result } = {},
+  opts: { userId?: string | null; respond?: (c: Call) => Result | undefined; rpc?: (fn: string, args: unknown) => Result; verifyError?: object; userError?: object } = {},
 ) {
   const calls: Call[] = [];
   const rpcCalls: { fn: string; args: unknown }[] = [];
@@ -57,6 +57,8 @@ export function fakeClient(
       getSession: async () => ({ data: { session: userId ? { user: { id: userId } } : null } }),
       signInWithOtp: async (a: unknown) => ((client.auth as { otp?: unknown }).otp = a, { error: null }),
       signInWithOAuth: async (a: unknown) => ((client.auth as { oauth?: unknown }).oauth = a, { error: null }),
+      verifyOtp: async (a: unknown) => ((client.auth as { verify?: unknown }).verify = a, { error: opts.verifyError ?? null }),
+      getUser: async () => ({ error: opts.userError ?? null }),
       signOut: async () => ({ error: null }),
     },
   };

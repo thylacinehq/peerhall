@@ -9,6 +9,7 @@ import { PrivacyPage } from './features/legal/PrivacyPage';
 import { TakedownLogPage, TakedownPage } from './features/legal/TakedownPage';
 import { ConsentGate } from './features/legal/ConsentGate';
 import { AuthGate } from './features/auth/AuthGate';
+import { auth as authApi } from './data/api';
 
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })));
@@ -22,6 +23,10 @@ const NotesPage = page(() => import('./features/notes/NotesPage'), 'NotesPage');
 const ReviewPage = page(() => import('./features/notes/ReviewPage'), 'ReviewPage');
 
 // Search carries the page-text index; it loads only when opened.
+// First-run screens. In demo they are reachable at /welcome and /j/DEMO1234; in supabase mode the gate shows them to people who are signed out.
+const Landing = lazy(() => import('./features/auth/Landing').then((m) => ({ default: m.Landing })));
+const InvitePreview = lazy(() => import('./features/auth/InvitePreview').then((m) => ({ default: m.InvitePreview })));
+
 const SearchPage = lazy(() => import('./features/search/SearchPage').then((m) => ({ default: m.SearchPage })));
 
 const StatesGallery = lazy(() => import('./features/dev/StatesGallery').then((m) => ({ default: m.StatesGallery })));
@@ -56,6 +61,9 @@ export default function App() {
         />
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Route>
+      {/* Welcome and invite pages are full screen, no chrome. Signed in, there is nothing for them to do. */}
+      <Route path="/welcome" element={authApi ? <Navigate to="/today" replace /> : <Landing auth={null} />} />
+      <Route path="/j/:code" element={authApi ? <Navigate to="/today" replace /> : <InvitePreview auth={null} home="/welcome" />} />
       {/* Practice is full screen, no chrome. */}
       <Route path="/practice/:nodeId" element={<PracticePage />} />
       {/* Review page for every state; not in any menu. */}

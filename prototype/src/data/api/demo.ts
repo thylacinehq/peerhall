@@ -9,7 +9,7 @@ import { arrivals, files as seedFiles, inCircle, pageTags, HOME_COLLEGE } from '
 import { pastQuestions } from '../seed-pyq';
 import { institutionsById, isLab, peopleById, slotIds, slotInfo, useApp } from '../store';
 import { useLegal } from '../legal';
-import { settled, type Api, type NotesData, type Syllabus, type Topic } from './types';
+import { settled, type Api, type ClassPreview, type NotesData, type Syllabus, type Topic } from './types';
 
 const syllabus: Syllabus = {
   nodes: seed.nodes,
@@ -42,6 +42,16 @@ function timetableData() {
   };
 }
 
+/** The one join code the demo knows. It previews the seed class. */
+export const DEMO_CODE = 'DEMO1234';
+const DEMO_CLASS: ClassPreview = {
+  institution: 'Periyar College of Engineering',
+  programme: 'Computer Science and Engineering',
+  termLabel: 'Semester 5',
+  groupName: 'Division B',
+  memberCount: 58,
+};
+
 const changed: Record<Topic, (a: ReturnType<typeof useApp.getState>, b: ReturnType<typeof useApp.getState>) => boolean> = {
   timetable: (a, b) => a.timetable !== b.timetable || a.timetableEdited !== b.timetableEdited,
   blocks: (a, b) => a.studyBlocks !== b.studyBlocks,
@@ -54,6 +64,8 @@ export const demoApi: Api = {
   subscribe: (topic, cb) => useApp.subscribe((s, prev) => changed[topic](s, prev) && cb()),
 
   syllabus: () => settled(syllabus),
+
+  peekClass: async (code) => (code.trim().toUpperCase() === DEMO_CODE ? DEMO_CLASS : null),
 
   notes: {
     list: (circle) => settled(notesData(circle)),

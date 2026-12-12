@@ -102,12 +102,26 @@ export interface TimetableData {
   editableBy: 'self' | 'rep' | 'none';
 }
 
+/** What a join code points at, shown before anyone signs in. Nothing here identifies a person. */
+export interface ClassPreview {
+  institution: string;
+  programme: string;
+  /** Read from the class's own data, for example "Semester 5". */
+  termLabel: string;
+  /** The group inside the term, for example "Division B". May be empty. */
+  groupName: string;
+  memberCount: number;
+}
+
 export interface Api {
   backend: 'demo' | 'supabase';
   /** Subscribe to local changes in one topic; returns the unsubscribe. */
   subscribe(topic: Topic, cb: () => void): () => void;
 
   syllabus(report?: Report): Promise<Syllabus>;
+
+  /** Looks a join code up without joining. Null when no class has that code. Works signed out. */
+  peekClass(code: string): Promise<ClassPreview | null>;
 
   notes: {
     list(circle: Circle, report?: Report): Promise<NotesData>;

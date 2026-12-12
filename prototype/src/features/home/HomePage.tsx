@@ -19,6 +19,7 @@ import {
 import type { ID, ModuleState, Weekday } from '../../data/types';
 import { DAY_NAMES, blocksOn, dayPlan, endOf, fmtTime, nextClassDay, todayMinutes, weekMinutes } from '../../data/week';
 import { useSessions } from '../../data/api/hooks';
+import { FirstRunCard } from '../auth/FirstRunCard';
 import { Avatar } from '../../ui/Avatar';
 import { Icon } from '../../ui/Icon';
 import { QueryView } from '../../ui/QueryView';
@@ -48,6 +49,8 @@ export function HomePage() {
         </div>
         <StatRow />
       </header>
+
+      <FirstRunCard />
 
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
         {/* phone order: what to do first, then how you stand, then the rest */}

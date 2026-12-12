@@ -6,13 +6,15 @@ import { hasCurrentConsent, type AgeAnswer } from '../../data/legal-rules';
 import { NOT_AFFILIATED } from './LegalDoc';
 
 const LEGAL_PATHS = ['/terms', '/privacy', '/takedown'];
+/** The welcome and invite pages are readable before the gate: it asks when someone taps to sign in or join. */
+const PREVIEW_PATHS = ['/welcome', '/j/'];
 const base = import.meta.env.BASE_URL;
 
 /**
  * One-time first-run sheet. It has no close button and ignores Escape and the scrim: accepting is the only way past.
  * It stays out of the way on the legal pages themselves so the text can be read first.
  */
-export function ConsentGate() {
+export function ConsentGate({ force = false }: { force?: boolean }) {
   const consent = useLegal((s) => s.consent);
   const accept = useLegal((s) => s.accept);
   const { pathname } = useLocation();
@@ -20,6 +22,7 @@ export function ConsentGate() {
   const [agreed, setAgreed] = useState(false);
 
   if (hasCurrentConsent(consent) || LEGAL_PATHS.some((p) => pathname.startsWith(p))) return null;
+  if (!force && PREVIEW_PATHS.some((p) => pathname.startsWith(p))) return null;
   const ok = age === 'adult' && agreed;
   const choice = (on: boolean) =>
     clsx('flex cursor-pointer items-start gap-2.5 rounded-card border bg-paper p-3 text-[14px]', on ? 'border-verdigris' : 'border-rule');

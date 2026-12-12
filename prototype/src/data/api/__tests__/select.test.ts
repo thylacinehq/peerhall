@@ -66,10 +66,26 @@ describe('demo adapter', () => {
 });
 
 describe('auth api', () => {
-  it('sends a magic link with a redirect and trims the address', async () => {
+  it('sends a six-digit code, not a link, and trims the address', async () => {
     const { client, raw } = fakeClient({});
-    await createAuthApi(client).signInWithEmail('  a@b.in ', 'https://app.test/');
-    expect((raw.auth as { otp?: unknown }).otp).toEqual({ email: 'a@b.in', options: { emailRedirectTo: 'https://app.test/' } });
+    await createAuthApi(client).sendEmailCode('  a@b.in ');
+    expect((raw.auth as { otp?: unknown }).otp).toEqual({ email: 'a@b.in' });
+  });
+  it('verifies the code as an email OTP', async () => {
+    const { client, raw } = fakeClient({});
+    await createAuthApi(client).verifyEmailCode(' a@b.in ', ' 123456 ');
+    expect((raw.auth as { verify?: unknown }).verify).toEqual({ email: 'a@b.in', token: '123456', type: 'email' });
+  });
+  it('rejects a wrong code with the server error', async () => {
+    const { client } = fakeClient({}, { verifyError: { message: 'Token has expired or is invalid', status: 403 } });
+    await expect(createAuthApi(client).verifyEmailCode('a@b.in', '000000')).rejects.toMatchObject({ status: 403 });
+  });
+  it('reads whether the server still knows this person', async () => {
+    expect(await createAuthApi(fakeClient({}).client).userStatus()).toBe('ok');
+    const gone = fakeClient({}, { userError: { message: 'User from sub claim in JWT does not exist', status: 403 } });
+    expect(await createAuthApi(gone.client).userStatus()).toBe('gone');
+    const offline = fakeClient({}, { userError: { message: 'Failed to fetch' } });
+    expect(await createAuthApi(offline.client).userStatus()).toBe('unknown');
   });
   it('starts Google sign-in with a redirect', async () => {
     const { client, raw } = fakeClient({});
@@ -91,6 +107,13 @@ describe('auth api', () => {
   });
   it('falls back to the server message for an unknown error', () => {
     expect(joinMessage({ message: 'boom' })).toBe('boom');
+  });
+  it('reads and saves the display name on the profile', async () => {
+    const { client, calls } = fakeClient({ profiles: [{ display_name: ' Asha ' }] });
+    const a = createAuthApi(client);
+    expect(await a.profileName('u1')).toBe('Asha');
+    await a.setName('u1', ' Asha K ');
+    expect(JSON.stringify(calls.at(-1)?.ops)).toContain('"display_name":"Asha K"');
   });
   it('knows whether a person already has a class', async () => {
     expect(await createAuthApi(fakeClient({ class_members: [{ class_id: 'c' }] }).client).hasClass('u1')).toBe(true);
