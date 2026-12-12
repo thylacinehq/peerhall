@@ -1,4 +1,5 @@
 import type { ChatMessage } from './whatsapp';
+import { FILTER_LABELS, filterRe } from './lexicon';
 
 /**
  * Rule-based guess at which chat messages are class notices. No AI. Conservative: a borderline
@@ -18,23 +19,8 @@ export interface Scored {
 export const LIKELY_AT = 3;
 export const BORDERLINE_AT = 1.5;
 
-const KEYWORDS: [RegExp, string][] = [
-  [/\b(exams?|examination|end ?sem|hall ?tickets?)\b/i, 'exam'],
-  [/\b(series ?(test|exam|1|2|i|ii)?|cat ?\d|internals?|model exam|class test|unit test)\b/i, 'internal or series test'],
-  [/\b(assignments?|assgn|tutorials?|worksheet)\b/i, 'assignment'],
-  [/\b(submit|submission|submitted|hand ?in)\b/i, 'submission'],
-  [/\b(deadline|last date|due (date|on|by|tomorrow)|before \d)/i, 'deadline'],
-  [/\b(labs?|laboratory|experiment)\b/i, 'lab'],
-  [/\b(records?|observation book|lab record|manuals?)\b/i, 'record'],
-  [/\b(viva|seminar|presentation|mini ?project|project review)\b/i, 'viva or review'],
-  [/\b(holidays?|no class|class cancell?ed|cancell?ed|postponed|rescheduled|prepone[d]?|off day)\b/i, 'holiday or change'],
-  [/\b(time ?table|schedule|period|substitution|extra class|adjustment)\b/i, 'timetable'],
-  [/\b(fees?|fine|payment|pay before|due amount|scholarship)\b/i, 'fee'],
-  [/\b(registration|register|enrol?l?ment|reg\.? open)\b/i, 'registration'],
-  [/\b(notice|circular|announcement|important|urgent|attention|compulsory|mandatory|must (attend|bring|submit))\b/i, 'notice wording'],
-  [/\b(results?|revaluation|re-?valuation|marks|attendance|syllabus|portion|module \d|question paper|qp)\b/i, 'results or syllabus'],
-  [/\b(venue|reporting time|bring|dress code|id card|reach by)\b/i, 'logistics'],
-];
+// One lexicon for the filter and for kind rules (lexicon.ts); Unicode-aware so Malayalam script matches.
+const KEYWORDS: [RegExp, string][] = FILTER_LABELS.map(([label, names]) => [filterRe(...names), label]);
 
 const DOC_EXT = /\.(pdf|docx?|pptx?|xlsx?)$/i;
 const STICKERISH = /sticker|gif|audio|voice|ptt/i;

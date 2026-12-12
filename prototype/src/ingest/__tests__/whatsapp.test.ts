@@ -109,3 +109,31 @@ describe('parseWhatsApp', () => {
     expect(parseWhatsApp('hello\nworld').messages).toHaveLength(0);
   });
 });
+
+describe('parseWhatsApp: other locales', () => {
+  const one = (line: string) => parseWhatsApp(line).messages.map((m) => [m.at, m.author, m.text]);
+  it('reads year-first headers on both platforms', () => {
+    expect(one('[2026-12-16, 9:41:05 PM] Asha: hi')).toEqual([['2026-12-16T21:41:05+05:30', 'Asha', 'hi']]);
+    expect(one('2026-12-16, 21:41 - Asha: hi')).toEqual([['2026-12-16T21:41:00+05:30', 'Asha', 'hi']]);
+    expect(one('2026/12/16, 9:05 am - Asha: hi')).toEqual([['2026-12-16T09:05:00+05:30', 'Asha', 'hi']]);
+  });
+  it('year-first does not disturb the day/month guess of other lines', () => {
+    const r = parseWhatsApp('2026-02-03, 9:00 am - A: x\n13/02/26, 9:00 am - A: y');
+    expect(r.dateOrder).toBe('dmy');
+    expect(r.messages.map((m) => m.at)).toEqual(['2026-02-03T09:00:00+05:30', '2026-02-13T09:00:00+05:30']);
+  });
+  it('reads Malayalam digits in the header and keeps the body as written', () => {
+    expect(one('[൧൬/൧൨/൨൬, 9:41:05 PM] ആശ: പരീക്ഷ ൧൬ ന്')).toEqual([['2026-12-16T21:41:05+05:30', 'ആശ', 'പരീക്ഷ ൧൬ ന്']]);
+  });
+  it('reads Arabic and Chinese am/pm markers', () => {
+    expect(one('16/12/2026, 9:41 م - Asha: hi')).toEqual([['2026-12-16T21:41:00+05:30', 'Asha', 'hi']]);
+    expect(one('16/12/2026, 9:41 ص - Asha: hi')).toEqual([['2026-12-16T09:41:00+05:30', 'Asha', 'hi']]);
+    expect(one('2026/12/16 下午9:41 - Asha: hi')).toEqual([['2026-12-16T21:41:00+05:30', 'Asha', 'hi']]);
+  });
+  it('strips direction isolates but never ZWNJ or ZWJ', () => {
+    const chillu = 'ടൈംടേബിള്‍ ‌വന്നു';
+    const r = parseWhatsApp(`⁦[16/12/26, 9:41:05 PM]⁩ Asha: ${chillu}`);
+    expect(r.messages).toHaveLength(1);
+    expect(r.messages[0].text).toBe(chillu);
+  });
+});

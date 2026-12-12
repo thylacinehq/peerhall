@@ -26,19 +26,45 @@ export interface ParsedChat {
   deletedDropped: number;
 }
 
-// Invisible marks WhatsApp sprinkles in: LRM/RLM, embedded direction marks, BOM, narrow/no-break spaces.
-const INVISIBLE = /[‎‏‪-‮﻿]/g;
-const SPACES = /[   ]/g;
+// Invisible marks WhatsApp sprinkles in: LRM/RLM, Arabic letter mark, embedded direction marks and isolates
+// (U+2066-2069), zero-width space, word joiner, BOM. U+200C/U+200D (ZWNJ/ZWJ) are deliberately NOT here:
+// Malayalam needs them inside words. Narrow/no-break spaces are turned into plain spaces.
+const INVISIBLE = /[​‎‏؜‪-‮⁠⁦-⁩﻿]/g;
+const SPACES = /[   ]/g;
 
-const DATE = String.raw`(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})`;
-const TIME = String.raw`(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*(?:([ap])\.?\s?m\.?)?`;
-const ANDROID = new RegExp(String.raw`^${DATE},?\s+${TIME}\s+-\s+(.*)$`, 'i');
-const IOS = new RegExp(String.raw`^\[${DATE},?\s+${TIME}\]\s*(.*)$`, 'i');
+/** Zero code points of the Unicode decimal-digit blocks WhatsApp can print dates in (all BMP, one unit each). */
+const DIGIT_ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xe50, 0xed0, 0xf20, 0x1040, 0xff10];
+/** Native digits to ASCII, one character for one character, so offsets stay the same. */
+function asciiDigits(s: string): string {
+  return s.replace(/[٠-٩۰-۹०-९০-৯੦-੯૦-૯୦-୯௦-௯౦-౯೦-೯൦-൯๐-๙໐-໙༠-༩၀-၉０-９]/g, (ch) => {
+    const c = ch.charCodeAt(0);
+    const zero = DIGIT_ZEROS.filter((z) => z <= c).pop() as number;
+    return String(c - zero);
+  });
+}
+
+const DATE_DMY = String.raw`(?<a>\d{1,2})[/.\-](?<b>\d{1,2})[/.\-](?<y>\d{2,4})`;
+/** Year first, as some locales print it: 2026-12-16 or 2026/12/16. Read as year, month, day. */
+const DATE_YMD = String.raw`(?<y>\d{4})[/.\-](?<a>\d{1,2})[/.\-](?<b>\d{1,2})`;
+/** am/pm as English, Arabic (ص and م) or Chinese (上午, 下午), before or after the time. */
+const MERIDIEM = String.raw`(?:[ap]\.?\s?m\.?|ص|م|上午|下午)`;
+const TIME = String.raw`(?:(?<pre>上午|下午)\s?)?(?<h>\d{1,2})[:.](?<mi>\d{2})(?:[:.](?<s>\d{2}))?\s*(?<post>${MERIDIEM})?`;
+const mk = (date: string, bracket: boolean) =>
+  new RegExp(bracket ? String.raw`^\[${date},?\s+${TIME}\]\s*(?<rest>.*)$` : String.raw`^${date},?\s+${TIME}\s+-\s+(?<rest>.*)$`, 'iu');
+const HEADERS: { re: RegExp; ymd: boolean }[] = [
+  { re: mk(DATE_YMD, true), ymd: true },
+  { re: mk(DATE_YMD, false), ymd: true },
+  { re: mk(DATE_DMY, true), ymd: false },
+  { re: mk(DATE_DMY, false), ymd: false },
+];
 
 interface RawEntry {
+  /** First and second number as written; for a year-first header, month then day. */
   a: number;
   b: number;
   y: number;
+  /** Year-first headers say which is the month, so they do not take part in day/month guessing. */
+  ymd: boolean;
   h: number;
   mi: number;
   s: number;
@@ -46,18 +72,30 @@ interface RawEntry {
   lines: string[];
 }
 
-function tryHeader(line: string): RawEntry | null {
-  const m = IOS.exec(line) ?? ANDROID.exec(line);
-  if (!m) return null;
-  let y = Number(m[3]);
-  if (m[3].length <= 2) y += 2000;
-  let h = Number(m[4]);
-  const ap = m[7]?.toLowerCase();
-  if (ap === 'p' && h < 12) h += 12;
-  if (ap === 'a' && h === 12) h = 0;
-  const mi = Number(m[5]);
-  if (h > 23 || mi > 59) return null;
-  return { a: Number(m[1]), b: Number(m[2]), y, h, mi, s: m[6] ? Number(m[6]) : 0, rest: m[8], lines: [] };
+/** 1 for an a.m. marker, 2 for p.m., 0 for none. */
+function meridiem(tok: string | undefined): 0 | 1 | 2 {
+  if (!tok) return 0;
+  return /^(a|ص|上午)/i.test(tok) ? 1 : 2;
+}
+
+function tryHeader(raw: string): RawEntry | null {
+  // Match on a copy with native digits as ASCII; keep the message body from the original line.
+  const line = asciiDigits(raw);
+  for (const { re, ymd } of HEADERS) {
+    const m = re.exec(line);
+    if (!m?.groups) continue;
+    const g = m.groups;
+    let y = Number(g.y);
+    if (g.y.length <= 2) y += 2000;
+    let h = Number(g.h);
+    const ap = meridiem(g.post ?? g.pre);
+    if (ap === 2 && h < 12) h += 12;
+    if (ap === 1 && h === 12) h = 0;
+    const mi = Number(g.mi);
+    if (h > 23 || mi > 59) return null;
+    return { a: Number(g.a), b: Number(g.b), y, ymd, h, mi, s: g.s ? Number(g.s) : 0, rest: raw.slice(raw.length - g.rest.length), lines: [] };
+  }
+  return null;
 }
 
 // iOS puts the group name where an author would be, so these are caught even after a "Name: " prefix.
@@ -106,6 +144,7 @@ export function parseWhatsApp(raw: string): ParsedChat {
   let aOver = 0;
   let bOver = 0;
   for (const e of entries) {
+    if (e.ymd) continue;
     if (e.a > 12) aOver++;
     if (e.b > 12) bOver++;
   }
@@ -122,8 +161,8 @@ export function parseWhatsApp(raw: string): ParsedChat {
       systemDropped++;
       continue;
     }
-    const day = dateOrder === 'mdy' ? e.b : e.a;
-    const month = dateOrder === 'mdy' ? e.a : e.b;
+    const day = e.ymd ? e.b : dateOrder === 'mdy' ? e.b : e.a;
+    const month = e.ymd ? e.a : dateOrder === 'mdy' ? e.a : e.b;
     if (month < 1 || month > 12 || day < 1 || day > 31) {
       systemDropped++;
       continue;
