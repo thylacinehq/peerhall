@@ -5,7 +5,7 @@ Postgres schema, RLS, storage policies and a pgmq queue, written and tested loca
 ## Layout
 
 - `config.toml` local CLI config (project not linked).
-- `migrations/` ten files, applied in name order. `..._pgmq.sql` is last and isolated.
+- `migrations/` eleven files, applied in name order. `..._pgmq.sql` is last and isolated.
 - `seed.sql` fictional data only (2 colleges plus one in another university, 3 classes, 6 users, a DM, a private group).
 - `tests/` its own npm package (PGlite and vitest). Nothing else in the repo depends on it.
 
@@ -17,7 +17,7 @@ npm install
 npm test
 ```
 
-Last run: 58 passed, 1 skipped (the pgmq test), about 3.5 s. Migrations 1 to 9 and the seed are applied for real; Supabase's own pieces (`auth.users`, `auth.uid()`, `auth.jwt()`, roles `anon`/`authenticated`/`service_role`, a minimal `storage.objects`) are stubbed in `tests/setup.js`.
+Last run: 70 passed, 1 skipped (the pgmq test), about 4 s. Migrations 1 to 9 and 11 and the seed are applied for real; Supabase's own pieces (`auth.users`, `auth.uid()`, `auth.jwt()`, roles `anon`/`authenticated`/`service_role`, a minimal `storage.objects`) are stubbed in `tests/setup.js`.
 
 ## Not tested yet
 

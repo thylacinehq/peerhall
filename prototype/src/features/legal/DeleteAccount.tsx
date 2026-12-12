@@ -1,16 +1,25 @@
-import { useLocalFiles } from '../../data/local-files';
-import { useLegal } from '../../data/legal';
+import { useState } from 'react';
+import { auth } from '../../data/api';
+import { wipeThisDevice } from '../../data/wipe';
 import { Sheet } from '../../ui/Sheet';
 
 /** Confirm step for deleting the account. In the prototype it clears what this browser holds, then restarts. */
 export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
-  const wipe = useLegal((s) => s.wipe);
-  const go = () => {
-    wipe();
-    useLegal.persist.clearStorage();
-    // Files added on this device go too.
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const go = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      // Server first: if it refuses, keep the local copy so nothing is half-deleted.
+      if (auth) await auth.deleteAccount();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The account could not be deleted. Try again.');
+      setBusy(false);
+      return;
+    }
     const restart = () => window.location.assign(import.meta.env.BASE_URL);
-    useLocalFiles.getState().clearAll().then(restart, restart);
+    wipeThisDevice().then(restart, restart);
   };
   return (
     <Sheet
@@ -21,7 +30,7 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
           <button onClick={onClose} className="btn btn-secondary flex-1">
             Keep my account
           </button>
-          <button onClick={go} className="btn btn-primary flex-1">
+          <button onClick={() => void go()} disabled={busy} className="btn btn-primary flex-1">
             Delete everything
           </button>
         </div>
@@ -29,6 +38,7 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
     >
       <div className="space-y-4 px-5 py-4 text-[14px] leading-snug">
         <p>This cannot be undone. You will be signed out.</p>
+        {error && <p role="alert" className="text-[13px] font-semibold text-ink">{error}</p>}
         <div>
           <h3 className="text-[13px] font-semibold">Deleted</h3>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-ink-2">

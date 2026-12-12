@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupNameFrom, isZip, listZip, pickChatEntry, readChatBytes } from '../zip';
+import { MAX_ENTRIES, MAX_ENTRY_BYTES, groupNameFrom, isUnsafeName, isZip, listZip, pickChatEntry, readChatBytes, readChatFile } from '../zip';
 import { parseWhatsApp } from '../whatsapp';
 import * as F from './fixtures';
 
@@ -11,7 +11,7 @@ async function deflate(data: Uint8Array) {
 }
 
 /** Build a zip by hand: local headers + central directory. CRC is left 0; the reader does not check it. */
-async function makeZip(files: { name: string; data: Uint8Array; deflated: boolean }[]) {
+async function makeZip(files: { name: string; data: Uint8Array; deflated: boolean; lieSize?: number }[]) {
   const parts: Uint8Array[] = [];
   const central: Uint8Array[] = [];
   let offset = 0;
@@ -23,7 +23,7 @@ async function makeZip(files: { name: string; data: Uint8Array; deflated: boolea
     lv.setUint32(0, 0x04034b50, true);
     lv.setUint16(8, f.deflated ? 8 : 0, true);
     lv.setUint32(18, body.length, true);
-    lv.setUint32(22, f.data.length, true);
+    lv.setUint32(22, f.lieSize ?? f.data.length, true);
     lv.setUint16(26, name.length, true);
     local.set(name, 30);
     const cd = new Uint8Array(46 + name.length);
@@ -31,7 +31,7 @@ async function makeZip(files: { name: string; data: Uint8Array; deflated: boolea
     cv.setUint32(0, 0x02014b50, true);
     cv.setUint16(10, f.deflated ? 8 : 0, true);
     cv.setUint32(20, body.length, true);
-    cv.setUint32(24, f.data.length, true);
+    cv.setUint32(24, f.lieSize ?? f.data.length, true);
     cv.setUint16(28, name.length, true);
     cv.setUint32(42, offset, true);
     cd.set(name, 46);
@@ -95,5 +95,64 @@ describe('zip reader', () => {
   it('guesses group names', () => {
     expect(groupNameFrom('WhatsApp Chat - S5 CSE B.zip')).toBe('S5 CSE B');
     expect(groupNameFrom('notes.txt')).toBeUndefined();
+  });
+});
+
+describe('zip reader: hostile input', () => {
+  it('stops a zip bomb whose header tells the truth (ratio check)', async () => {
+    const zip = await makeZip([{ name: '_chat.txt', data: new Uint8Array(MAX_ENTRY_BYTES / 2), deflated: true }]);
+    await expect(readChatBytes(zip, 'x.zip')).rejects.toThrow(/not a normal chat export/);
+  });
+
+  it('stops a zip bomb whose header lies about the size (streaming cap)', async () => {
+    const zip = await makeZip([{ name: '_chat.txt', data: new Uint8Array(MAX_ENTRY_BYTES + 1024 * 1024), deflated: true, lieSize: 1000000 }]);
+    await expect(readChatBytes(zip, 'x.zip')).rejects.toThrow(/too large|not a normal/);
+  });
+
+  it('refuses a header that declares a huge entry', async () => {
+    const zip = await makeZip([{ name: '_chat.txt', data: enc('hi'), deflated: false, lieSize: MAX_ENTRY_BYTES + 1 }]);
+    await expect(readChatBytes(zip, 'x.zip')).rejects.toThrow(/too large/);
+  });
+
+  it('caps the entry count', async () => {
+    const zip = await makeZip([{ name: '_chat.txt', data: enc(F.IOS), deflated: false }]);
+    new DataView(zip.buffer).setUint16(zip.length - 22 + 10, MAX_ENTRIES + 1, true);
+    expect(() => listZip(zip)).toThrow(/too many files/);
+  });
+
+  it('refuses path traversal and absolute names', async () => {
+    for (const name of ['../evil.txt', 'a/../../evil.txt', '/etc/passwd', 'C:/x.txt', 'a\\b.txt']) {
+      const zip = await makeZip([{ name, data: enc('x'), deflated: false }]);
+      expect(() => listZip(zip), name).toThrow(/unsafe file name/);
+    }
+    expect(isUnsafeName('_chat.txt')).toBe(false);
+    expect(isUnsafeName('media/IMG..1.jpg')).toBe(false);
+  });
+
+  it('refuses malformed headers without a RangeError', async () => {
+    const good = await makeZip([{ name: '_chat.txt', data: enc(F.IOS), deflated: false }]);
+    // central directory offset past the end
+    const a = good.slice();
+    new DataView(a.buffer).setUint32(a.length - 22 + 16, 0x7fffffff, true);
+    expect(() => listZip(a)).toThrow(/damaged/);
+    // name length running off the end
+    const b = good.slice();
+    const cdAt = new DataView(b.buffer).getUint32(b.length - 22 + 16, true);
+    new DataView(b.buffer).setUint16(cdAt + 28, 60000, true);
+    expect(() => listZip(b)).toThrow(/damaged/);
+    // entry whose data runs off the end
+    const c = good.slice();
+    new DataView(c.buffer).setUint32(new DataView(c.buffer).getUint32(c.length - 22 + 16, true) + 20, 0x00ffffff, true);
+    return expect(readChatBytes(c, 'x.zip')).rejects.toThrow(/damaged/);
+  });
+
+  it('refuses zip64 markers and oversize files before reading them', async () => {
+    const zip = await makeZip([{ name: '_chat.txt', data: enc(F.IOS), deflated: false }]);
+    new DataView(zip.buffer).setUint16(zip.length - 22 + 10, 0xffff, true);
+    expect(() => listZip(zip)).toThrow(/not support/);
+    const big = { name: 'x.zip', size: 400 * 1024 * 1024, type: 'application/zip' } as File;
+    await expect(readChatFile(big)).rejects.toThrow(/too large/);
+    const bigTxt = { name: 'x.txt', size: 40 * 1024 * 1024, type: 'text/plain' } as File;
+    await expect(readChatFile(bigTxt)).rejects.toThrow(/too large/);
   });
 });

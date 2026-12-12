@@ -13,6 +13,13 @@ else GlobalWorkerOptions.workerSrc = workerUrl;
 export type { PDFDocumentProxy };
 export { RenderingCancelledException };
 
+/**
+ * Every PDF here is a stranger's. pdf.js 6 has no eval path for fonts (isEvalSupported is gone) and
+ * only runs PDF JavaScript if a viewer turns scripting on, which this app never does. Images are
+ * capped so a tiny file that declares a gigapixel image cannot exhaust memory; XFA forms stay off.
+ */
+const SAFE = { maxImageSize: 16 * 1024 * 1024, enableXfa: false } as const;
+
 const open = new Map<string, Promise<PDFDocumentProxy>>();
 
 /** Parses a file once per session; later opens reuse the document. */
@@ -20,7 +27,7 @@ export function openPdf(fileId: string): Promise<PDFDocumentProxy> {
   let doc = open.get(fileId);
   if (!doc) {
     doc = take(fileId)
-      .then((data) => getDocument({ data }).promise)
+      .then((data) => getDocument({ data, ...SAFE }).promise)
       .then((d) => {
         parsed.add(fileId);
         return d;
@@ -37,5 +44,5 @@ export function openPdf(fileId: string): Promise<PDFDocumentProxy> {
 
 /** Opens a PDF from bytes the caller owns (pdf.js moves them to its worker, so pass a copy). */
 export function openBytes(data: Uint8Array): Promise<PDFDocumentProxy> {
-  return getDocument({ data }).promise;
+  return getDocument({ data, ...SAFE }).promise;
 }

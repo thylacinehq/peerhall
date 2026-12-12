@@ -24,6 +24,15 @@ export function createAuthApi(client: SupabaseClient) {
       const { error } = await client.auth.signOut();
       if (error) throw error;
     },
+    /**
+     * Erases the account on the server (delete_my_account), then drops this browser's session.
+     * Throws before touching the session if the server refused, so nothing is half-deleted.
+     */
+    async deleteAccount() {
+      const { error } = await client.rpc('delete_my_account');
+      if (error) throw new Error(explain(new Error(error.message)));
+      await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    },
     /** True when the signed-in person already belongs to a class. */
     async hasClass(userId: string): Promise<boolean> {
       const { data, error } = await client.from('class_members').select('class_id').eq('user_id', userId).limit(1);

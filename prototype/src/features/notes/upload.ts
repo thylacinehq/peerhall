@@ -13,6 +13,8 @@ import { cleanText, needsVision } from '../../placement/text';
 import { fromPlacement } from '../../placement/review';
 
 export const MAX_BYTES = 50 * 1024 * 1024;
+/** A 50 MB file can still hold tens of thousands of tiny pages; reading each one would hang the tab. */
+export const MAX_PAGES = 1500;
 /** Longest page text kept for search and for placing again. */
 const KEEP_CHARS = 8000;
 
@@ -54,6 +56,11 @@ export async function addPdf(
   } catch (err) {
     const name = (err as { name?: string })?.name;
     throw new UploadError(name === 'PasswordException' ? 'This PDF is locked with a password. Remove the password and try again.' : 'This PDF is damaged and could not be read.');
+  }
+
+  if (doc.numPages > MAX_PAGES) {
+    void doc.loadingTask.destroy();
+    throw new UploadError(`That PDF has ${doc.numPages} pages. The limit is ${MAX_PAGES}.`);
   }
 
   const tText = now();
