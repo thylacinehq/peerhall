@@ -5,6 +5,16 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.12.0 (2026-12-13)
+The first-run screens, every loading and error state, and a backend ready for any college.
+
+- **Welcome and sign-in.** A landing page (`/welcome`), an invite preview at `/j/CODE` that shows the class before you sign in, Google sign-in or a 6-digit email code (no passwords), a name step, and "Is this your class?" before joining. No code yet? One tap asks your classmates on WhatsApp. Sign out is in Me.
+- **Clear states everywhere.** Pages show a skeleton after 0.3 s instead of a blank, real progress ("31 of 48 pages"), plain empty states with one action, an offline bar, and "we cannot find this" with a way back instead of silent redirects. PDFs that will not open say why (damaged, locked, too big, connection dropped). A full device says so and loses nothing. All states can be seen at `/dev/states`.
+- **Anyone in the class posts.** On the server, a notice posted by several classmates merges into one item and counts each as a confirmation. A date is only "checked" when someone confirms it. A wrong post is hidden when three classmates flag it and it has fewer confirmations than flags. Anyone in the class can update the timetable, with a history of who changed what. Invite codes expire after 30 days and any member can renew them.
+- **One model for every college.** Universities, curricula with versions, courses, modules and topics, electives and minors, and topics linked across universities. KTU's 2024 scheme is loaded; nothing else is yet.
+- **Safer.** Joining needs the 18+ and terms answers on the server, suspended accounts stop reading class content at once, and invite guessing is rate limited.
+- The readiness check now picks a free port for each run, so parallel runs no longer test each other's builds.
+
 ## 0.11.3 (2026-12-12)
 Legal fixes from the global law research:
 - Reports and complaints are now resolved within 7 days, not 15. India's IT Rules changed this on 20 February 2026. The takedown page, the takedown log and the terms say so.
