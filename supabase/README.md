@@ -5,7 +5,7 @@ Postgres schema, RLS, storage policies and a pgmq queue, written and tested loca
 ## Layout
 
 - `config.toml` local CLI config (project not linked).
-- `migrations/` eleven files, applied in name order. `..._pgmq.sql` is last and isolated.
+- `migrations/` fourteen files, applied in name order (the last three, numbered 20261212100001 to 3, hold invites, notices and the open timetable). `..._pgmq.sql` is last and isolated.
 - `seed.sql` fictional data only (2 colleges plus one in another university, 3 classes, 6 users, a DM, a private group).
 - `tests/` its own npm package (PGlite and vitest). Nothing else in the repo depends on it.
 
@@ -13,11 +13,11 @@ Postgres schema, RLS, storage policies and a pgmq queue, written and tested loca
 
 ```
 cd supabase/tests
-npm install
+npm ci
 npm test
 ```
 
-Last run: 70 passed, 1 skipped (the pgmq test), about 4 s. Migrations 1 to 9 and 11 and the seed are applied for real; Supabase's own pieces (`auth.users`, `auth.uid()`, `auth.jwt()`, roles `anon`/`authenticated`/`service_role`, a minimal `storage.objects`) are stubbed in `tests/setup.js`.
+Last run: 97 passed, 1 skipped (the pgmq test), about 10 s. Every migration except pgmq, and the seed, are applied for real; Supabase's own pieces (`auth.users`, `auth.uid()`, `auth.jwt()`, roles `anon`/`authenticated`/`service_role`, a minimal `storage.objects`) are stubbed in `tests/setup.js`.
 
 ## Not tested yet
 
@@ -36,6 +36,32 @@ Last run: 70 passed, 1 skipped (the pgmq test), about 4 s. Migrations 1 to 9 and
 6. Run `supabase db advisors` (CLI 2.81.3 or newer) and fix what it flags.
 7. Make yourself an admin by setting `app_metadata.role = "admin"` on your user (service role or dashboard, never from the client).
 8. Give the extraction worker a service-role key (server side only) and a database connection that can use `pgmq`.
+
+## Classes, invites and posting (migrations 20261212100001 to 3)
+
+Rule behind all of it: anyone in a class can post notices, dates, timetable changes and files, and can share the invite. The `rep` role gives no approval power over class content (it still can remove a member and delete class chat messages, from migration 2). Trust is the number of distinct people who saw or confirmed a thing. 18+ only. No portal credentials.
+
+### Invites
+- `peek_class(code)`: callable signed out. Returns institution, programme, term label ("S5"), group name, member count, and nothing else (no class id). A miss returns no rows and counts against the caller's address (first `x-forwarded-for`; one shared bucket if missing): 20 misses in 10 minutes, then error 54000.
+- Codes expire 30 days after creation or rotation. Any member can read the code and call `rotate_invite_code(class)` (10 a day); the old code dies at once. Codes match case-insensitively.
+- `join_class(code)` now requires current consents: the latest `age_18` is granted and the latest `terms` is granted for `private.current_terms_version()` (bump that function when the terms change). A wrong or expired code returns NULL, not an error, because a raising function rolls back its own attempt counter; 10 misses an hour per user, then 54000. Suspended accounts get PH002, missing consent PH001.
+- `create_class(college, programme, semester, division)`: any consenting signed-in user, 5 a day. The programme must belong to the college's university; a user's college is set on first use and must match after. A duplicate (college, programme, semester, division) fails 23505 and shows no code. The creator is stored in `classes.created_by` and joins as an ordinary `student`.
+- `report_class(class, kind, body)` (wrong_info, squatting, claim, abuse): any signed-in user, even a non-member; reporters read their own, admins read and close all. No automatic effect.
+
+### Posting and merging (`class_items`, `item_sightings`, `item_flags`)
+All writes go through RPCs; tables have no write grants. Members read items of their class.
+- `post_or_merge(class, kind, title, text, due, all_day, due_checked, subject, source_kind)` returns the merged item. It joins an existing item when the normalised text hash matches any of its sightings, or when kind is not `other`, there is a date, and kind + subject + due day (Asia/Kolkata) are equal. This mirrors `dedupeCards` in `prototype/src/ingest/notice.ts`, except the hash is made on the server (sha256), skipped when the normalised text is under 12 characters, and never made from non-Latin text.
+- `seen_via` = distinct people with a sighting. The same person posting again adds nothing. 30 posts an hour per user.
+- Date state: `none`, `inferred` (parsed, nobody has said it is right), `checked` (a person set or approved this exact date). A second poster does not check a date; `confirm_item` does. Notifications and countdowns must use only `checked`.
+- Corrections (`correct_item`): each person has one current vote per field. Date: all sightings with a date vote. Title and subject: only the creating post and corrections vote. Most distinct voters wins; a tie goes to the newest vote. So a lone correction beats a lone original, and two people agreeing beat one corrector. Full history stays in `item_sightings`.
+- Removing a wrong post (open founder question, current default): any member who did not post or confirm it can `flag_item`. The item is hidden from the class when distinct flags >= N and flags > seen_via, with N = `private.removal_flag_threshold()` (3). It comes back by itself when confirmations catch up. A poster can `retract_item`: if nobody else saw it, it is gone for good; otherwise only their own sightings are withdrawn. Hidden and retracted rows are kept for admins.
+
+### Timetable
+Any member can insert, change or delete `timetable_entries`. A trigger stamps `set_by` from the JWT. Every change lands in `timetable_history` (old row, new row, who, when; members read it). 300 changes an hour per person. Last write wins on the live row; there is no undo RPC yet. The app's "replace the whole grid" writes many rows, so one edit can use a large part of that budget.
+
+### Lifecycle
+- `profiles.status` is `active` or `suspended`, changed only by an admin through `admin_set_user_status`. `private.is_member`, `is_rep`, `my_college`, `my_university` and `can_see` return nothing for a suspended user, so a live JWT stops reading class content and cannot post or join. Not gated: the user's own profile (so they can see why), their own study data and DMs. Auth-level `banned_until` still has to be set separately.
+- Consent evidence: migration 9 deletes consents with the account. A `before delete` trigger on `auth.users` first copies the `terms` and `age_18` rows into `consent_evidence` under a one-way hash of the user id (service role only). Whether that is lawful, and for how long, is a question for counsel.
 
 ## Decisions baked in (change in the migrations if you disagree)
 
