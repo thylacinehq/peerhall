@@ -71,7 +71,7 @@ function routeTo(nodeId: ID, subjectId: ID | undefined): Route[] {
     }
   }
   for (const c of cands) if (picked.length < 3 && !picked.includes(c)) picked.push(c);
-  if (picked.length < 3 && !picked.some((p) => p.id === 'u-rahul')) picked.push({ id: 'u-rahul', reason: 'your class rep' });
+  if (picked.length < 3 && !picked.some((p) => p.id === 'u-rahul')) picked.push({ id: 'u-rahul', reason: 'in your class' });
   return picked.slice(0, 3);
 }
 

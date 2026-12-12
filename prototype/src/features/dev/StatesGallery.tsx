@@ -23,7 +23,7 @@ const ITEMS: Item[] = [
   { id: 'D7', name: 'Syncing', node: sv({ kind: 'progress', done: 3, total: 8, unit: 'items', label: 'Syncing' }) },
   { id: 'C1', name: 'No files', node: sv({ kind: 'empty', title: 'No notes here yet', body: 'Add the first PDF for your class.', primary: { label: 'Add a file', onClick: noop }, secondary: { label: 'Import a chat', onClick: noop } }) },
   { id: 'C2', name: 'No notices', node: sv({ kind: 'empty', title: 'Nothing posted yet', body: 'Share a notice from your class chat, or paste one.', primary: { label: 'Import class chat', onClick: noop } }) },
-  { id: 'C3', name: 'No class', node: sv({ kind: 'empty', title: 'Join your class', body: 'Use the code from your class rep to see its notes. The public library still opens.', primary: { label: 'Enter a code', onClick: noop } }) },
+  { id: 'C3', name: 'No class', node: sv({ kind: 'empty', title: 'Join your class', body: 'Anyone in your class can share its code. Join to see its notes. The public library still opens.', primary: { label: 'Enter a code', onClick: noop } }) },
   { id: 'C4', name: 'Search, zero results', node: sv({ kind: 'empty', title: 'Nothing matches “graph colouring” yet', body: 'Try fewer words, or the topic name from the syllabus.', primary: { label: 'Ask your class instead', onClick: noop } }) },
   { id: 'C5', name: 'Module with no material', node: sv({ kind: 'empty', title: 'No notes for Module 3 yet', body: 'Add a PDF and its pages get placed here.', primary: { label: 'Add notes', onClick: noop } }) },
   { id: 'C6', name: 'Not found: bad link', node: sv({ kind: 'not-found', what: 'link' }) },

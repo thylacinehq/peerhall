@@ -50,7 +50,7 @@ export function createAuthApi(client: SupabaseClient) {
 export type AuthApi = ReturnType<typeof createAuthApi>;
 
 export function joinMessage(e: { code?: string; message?: string }): string {
-  if (e.code === 'P0002') return 'That code does not match a class. Check it with your class rep.';
+  if (e.code === 'P0002') return 'That code does not match a class. Check it with anyone in your class.';
   if (e.code === '42501') return 'That class is at a different college from the one on your account.';
   if (e.code === '28000') return 'Your sign-in has expired. Sign in again.';
   return explain(e.message ? new Error(e.message) : undefined);

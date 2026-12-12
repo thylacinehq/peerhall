@@ -13,13 +13,20 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+import { createServer } from 'node:net';
 
 // Lower these when the app gets lighter; never raise them without saying why in the CHANGELOG.
 const BUDGET = { firstLoadJsKB: 160, cssKB: 15 };
-const PORT = 5197;
+// A free port and private folders per run: parallel runs from several worktrees used to share
+// port 5197 and one build folder, so one run tested another run's build.
+const PORT = await new Promise((res, rej) => {
+  const s = createServer();
+  s.once('error', rej);
+  s.listen(0, () => { const p = s.address().port; s.close(() => res(p)); });
+});
 
 const root = resolve(import.meta.dirname, '..');
-const out = join(tmpdir(), 'peerhall-ready-build');
+const out = join(tmpdir(), `peerhall-ready-build-${process.pid}`);
 const results = [];
 const run = (cmd, env = {}) =>
   spawnSync(cmd, { cwd: root, shell: true, encoding: 'utf8', env: { ...process.env, ...env } });
@@ -65,9 +72,9 @@ if (built) {
   }
   if (!up) record('e2e', false, 'preview server did not start');
   else {
-    r = run(`node scripts/e2e.mjs "${join(tmpdir(), 'peerhall-ready-e2e')}"`, { BASE_URL: base });
+    r = run(`node scripts/e2e.mjs "${join(tmpdir(), `peerhall-ready-e2e-${process.pid}`)}"`, { BASE_URL: base });
     const failed = (r.stdout.match(/^FAIL .*/gm) ?? []).join('; ');
-    record('e2e', r.status === 0, r.status === 0 ? '17 steps' : failed || tail(r));
+    record('e2e', r.status === 0, r.status === 0 ? `${(r.stdout.match(/^ok /gm) ?? []).length} steps` : failed || tail(r));
   }
   // Stop only the preview server this script started, with its child processes.
   if (process.platform === 'win32') spawnSync(`taskkill /pid ${server.pid} /T /F`, { shell: true });

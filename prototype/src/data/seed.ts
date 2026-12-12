@@ -139,7 +139,7 @@ export const workspaces: Workspace[] = [
 
 export const channels: Channel[] = [
   { id: 'c-ann', workspaceId: 'ws-pce', name: 'announcements', kind: 'announcements', visibility: 'public', topic: 'Official notices from the college, exam cell and department.' },
-  { id: 'c-s5b', workspaceId: 'ws-pce', name: 's5-cse-b', kind: 'class', visibility: 'public', topic: 'Class channel. Forwarded from the class WhatsApp group by the rep.', nodeId: 's5' },
+  { id: 'c-s5b', workspaceId: 'ws-pce', name: 's5-cse-b', kind: 'class', visibility: 'public', topic: 'Class channel. Notices from the class WhatsApp group, posted by anyone in the class.', nodeId: 's5' },
   { id: 'c-cn', workspaceId: 'ws-pce', name: 'computer-networks', kind: 'subject', visibility: 'public', topic: 'CN with Prof. Meera Krishnan.', nodeId: 'cn' },
   { id: 'c-daa', workspaceId: 'ws-pce', name: 'algorithms', kind: 'subject', visibility: 'public', topic: 'Design and Analysis of Algorithms with Dr. Joseph Thomas.', nodeId: 'daa' },
   { id: 'c-ml', workspaceId: 'ws-pce', name: 'machine-learning', kind: 'subject', visibility: 'public', topic: 'Machine Learning with Dr. Anjali Varma.', nodeId: 'ml' },
