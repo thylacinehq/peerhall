@@ -8,16 +8,18 @@ const member = {
 };
 const base = {
   class_members: [member],
-  subjects: [
-    { id: 's-daa', code: 'DAA', course_code: 'PCCST502', name: 'Algorithms', credits: '4', semester: 5 },
-    { id: 's-old', code: 'DS', course_code: 'X', name: 'Data structures', credits: '4', semester: 3 },
+  curricula: [{ id: 'cur-1' }],
+  curriculum_courses: [
+    { stage: 5, course: { id: 's-daa', code: 'PCCST502', short_code: 'DAA', title: 'Algorithms', credits: 4 } },
+    { stage: 3, course: { id: 's-old', code: 'X', short_code: 'DS', title: 'Data structures', credits: 4 } },
   ],
-  modules: [
-    { id: 'm-1', subject_id: 's-daa', position: 1, name: 'Basics' },
-    { id: 'm-3', subject_id: 's-daa', position: 3, name: 'Greedy' },
-    { id: 'm-old', subject_id: 's-old', position: 1, name: 'Arrays' },
+  // syllabus_nodes answers both reads: top-level modules, then topics under them.
+  syllabus_nodes: [
+    { id: 'm-1', course_id: 's-daa', parent_id: null, ordinal: 1, title: 'Basics' },
+    { id: 'm-3', course_id: 's-daa', parent_id: null, ordinal: 3, title: 'Greedy' },
+    { id: 'm-old', course_id: 's-old', parent_id: null, ordinal: 1, title: 'Arrays' },
+    { id: 't-dij', course_id: 's-daa', parent_id: 'm-3', ordinal: 1, title: 'Dijkstra' },
   ],
-  topics: [{ id: 't-dij', module_id: 'm-3', name: 'Dijkstra' }],
   profiles: [{ id: 'u2', display_name: 'Arjun' }],
   colleges: [{ id: 'col-1', short: 'PCE' }, { id: 'col-2', short: 'MIT' }],
 };
@@ -28,10 +30,12 @@ describe('syllabus', () => {
     const { client, calls } = fakeClient(base);
     const s = await createSupabaseApi(client).syllabus();
     expect(s.subjectIds).toEqual(['s-daa']);
-    expect(s.nodes.map((n) => n.id)).toEqual(['s-daa', 'm-1', 'm-3', 's-old', 'm-old']);
-    expect(ops(callsTo(calls, 'subjects')[0])).toContain('eq("program_id","prog-1")');
+    expect(s.nodes.map((n) => n.id)).toEqual(['s-old', 'm-old', 's-daa', 'm-1', 'm-3']);
+    expect(ops(callsTo(calls, 'curricula')[0])).toContain('eq("program_id","prog-1")');
+    expect(ops(callsTo(calls, 'curricula')[0])).toContain('eq("status","published")');
+    expect(ops(callsTo(calls, 'curriculum_courses')[0])).toContain('eq("curriculum_id","cur-1")');
     // Topics are fetched for this semester's modules only.
-    expect(ops(callsTo(calls, 'topics')[0])).toContain('in("module_id",["m-1","m-3"])');
+    expect(ops(callsTo(calls, 'syllabus_nodes')[1])).toContain('in("parent_id",["m-1","m-3"])');
   });
   it('reports progress as it goes and reads the class only once', async () => {
     const { client, calls } = fakeClient(base);
@@ -42,7 +46,7 @@ describe('syllabus', () => {
     expect(seen[0]).toBe('0/3 Reading your subjects');
     expect(seen.at(-1)).toMatch(/^3\/3/);
     expect(callsTo(calls, 'class_members')).toHaveLength(1);
-    expect(callsTo(calls, 'subjects')).toHaveLength(1);
+    expect(callsTo(calls, 'curriculum_courses')).toHaveLength(1);
   });
 });
 
@@ -81,11 +85,11 @@ describe('notes.list', () => {
   });
   it('fetches the topics of a file that sit outside this semester', async () => {
     const { client, calls } = fakeClient({ ...tables, page_placements: [{ file_id: 'f1', page_no: 1, topic_id: 't-far', confidence: 1 }] }, {
-      respond: (c) => (c.table === 'topics' && c.ops.some(([n, k]) => n === 'in' && k === 'id') ? { data: [{ id: 't-far', module_id: 'm-old', name: 'Arrays' }], error: null } : undefined),
+      respond: (c) => (c.table === 'syllabus_nodes' && c.ops.some(([n, k]) => n === 'in' && k === 'id') ? { data: [{ id: 't-far', course_id: 's-old', parent_id: 'm-old', ordinal: 1, title: 'Arrays' }], error: null } : undefined),
     });
     const data = await createSupabaseApi(client).notes.list('class');
     expect(data.files[0].tags[0]).toMatchObject({ nodeId: 'm-old', topic: 'Arrays' });
-    expect(callsTo(calls, 'topics').some((c) => ops(c).includes('in("id",["t-far"])'))).toBe(true);
+    expect(callsTo(calls, 'syllabus_nodes').some((c) => ops(c).includes('in("id",["t-far"])'))).toBe(true);
   });
   it('skips the placements read when there are no files', async () => {
     const { client, calls } = fakeClient({ ...base, files: [] });

@@ -130,3 +130,13 @@ insert into public.takedown_requests (id, requester_id, requester_name, requeste
   ('b0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-0000000000a4', 'Dev Example', 'dev@example.test', 'f0000000-0000-4000-8000-000000000002', 'Fictional test request: my slides were uploaded.');
 insert into public.grievances (id, user_id, contact_email, category, body) values
   ('b0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-0000000000a1', 'ana@example.test', 'content', 'Fictional test grievance.');
+
+-- Academic model: mirror the legacy rows above (same ids), then the founder's college.
+select private.sync_legacy_to_academic();
+
+-- MITS (Muthoot Institute of Technology and Science, Varikoli, Puthencruz, Ernakulam) is the first real rollout college.
+-- Trust is 'unconfirmed' until the founder confirms the name. No class exists for it: branch, semester and division are unknown.
+insert into public.orgs (id, kind, name, short, country, city, parent_id, aliases, source, trust) values
+  ('20000000-0000-4000-8000-0000000000b1', 'college', 'Muthoot Institute of Technology and Science', 'MITS', 'IN', 'Puthencruz',
+   '10000000-0000-4000-8000-000000000001',
+   array['MITS', 'MITS Puthencruz', 'Muthoot Institute of Technology and Science'], 'founder-note-2026-12', 'unconfirmed');

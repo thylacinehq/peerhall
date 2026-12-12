@@ -24,6 +24,12 @@ import type { PageTag, PastQuestion, SlotInfo } from './types';
 export interface SubjectRow { id: string; code: string; course_code: string | null; name: string; credits: string | null; semester: number }
 export interface ModuleRow { id: string; subject_id: string; position: number; name: string }
 export interface TopicRow { id: string; module_id: string; name: string }
+/** Rows of the academic model (curriculum_courses joined to courses, and syllabus_nodes). */
+export interface CurriculumCourseRow {
+  stage: number | null;
+  course: { id: string; code: string | null; short_code: string | null; title: string; credits: number | string | null };
+}
+export interface NodeRow { id: string; course_id: string; parent_id: string | null; ordinal: number; title: string }
 export interface FileRow {
   id: string; uploader_id: string | null; class_id: string | null; college_id: string; subject_id: string | null;
   title: string; kind: string; share_level: string; page_count: number | null; created_at: string;
@@ -74,6 +80,24 @@ const KIND_OF: Record<string, ResourceKind> = {
 };
 
 // ---------- Syllabus ----------
+
+/** Placed courses to the subject rows the app already understands (stage = semester; unstaged courses sort last as 0). */
+export function toSubjectRows(rows: CurriculumCourseRow[]): SubjectRow[] {
+  return rows
+    .map((r) => ({
+      id: r.course.id,
+      code: r.course.short_code ?? r.course.code ?? '',
+      course_code: r.course.code,
+      name: r.course.title,
+      credits: r.course.credits == null ? null : String(Number(r.course.credits)),
+      semester: r.stage ?? 0,
+    }))
+    .sort((a, b) => a.semester - b.semester || a.code.localeCompare(b.code));
+}
+/** Top-level nodes of a course are modules (ordinal = position); their children are topics. */
+export const toModuleRows = (rows: NodeRow[]): ModuleRow[] => rows.map((n) => ({ id: n.id, subject_id: n.course_id, position: n.ordinal, name: n.title }));
+export const toTopicRows = (rows: NodeRow[]): TopicRow[] => rows.map((n) => ({ id: n.id, module_id: n.parent_id ?? '', name: n.title }));
+
 
 /** Subjects and modules (with their topic names) to the app's node list. Module codes are "M1", "M2"... */
 export function toNodes(subjects: SubjectRow[], modules: ModuleRow[], topics: TopicRow[]): KNode[] {

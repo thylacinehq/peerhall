@@ -5,7 +5,7 @@ Postgres schema, RLS, storage policies and a pgmq queue, written and tested loca
 ## Layout
 
 - `config.toml` local CLI config (project not linked).
-- `migrations/` eleven files, applied in name order. `..._pgmq.sql` is last and isolated.
+- `migrations/` thirteen files, applied in name order. `..._pgmq.sql` (10) is isolated; `20261212...` add the academic model.
 - `seed.sql` fictional data only (2 colleges plus one in another university, 3 classes, 6 users, a DM, a private group).
 - `tests/` its own npm package (PGlite and vitest). Nothing else in the repo depends on it.
 
@@ -17,7 +17,47 @@ npm install
 npm test
 ```
 
-Last run: 70 passed, 1 skipped (the pgmq test), about 4 s. Migrations 1 to 9 and 11 and the seed are applied for real; Supabase's own pieces (`auth.users`, `auth.uid()`, `auth.jwt()`, roles `anon`/`authenticated`/`service_role`, a minimal `storage.objects`) are stubbed in `tests/setup.js`.
+Last run: 111 passed, 1 skipped (the pgmq test), about 4 s. Migrations 1 to 9, 11 and the two `20261212` ones, and the seed are applied for real; Supabase's own pieces (`auth.users`, `auth.uid()`, `auth.jwt()`, roles `anon`/`authenticated`/`service_role`, a minimal `storage.objects`) are stubbed in `tests/setup.js`.
+
+## The academic model (migrations 20261212000001 and 02)
+
+An authority sets a curriculum, institutions deliver it, learners enrol in it. Every rung is optional.
+
+```
+orgs (university | college | school | board | exam_body | provider ...; parent_id, aliases[], external_ids)
+  |  authority_org_id
+curricula (versioned: version_label, based_on_id -> previous/parent, label_pack, credit_scheme,
+  |         source_url + source_hash, status draft|published, program_id -> legacy programs)
+  +-- requirement_groups (all | pick_n | min_credits)
+  +-- curriculum_courses (stage?, group?, required)  --> courses (owner_org_id?, code, credits + credit_scheme,
+                                                          predecessor_id)
+                                                          |
+                                                    syllabus_nodes (recursive; stable key; kind label;
+                                                          |         parent_id; concept_id?)
+                                                    concepts <--> concept_edges (typed; external_ids: wikidata, openalex)
+
+auth.users --< enrolments (role primary|minor|prep|self; org?, curriculum?, course?; at least one set)
+auth.users --< proposals (missing institution|curriculum|course|topic; max 10 per 24 h; staff resolves)
+```
+
+- Labels come from `curricula.label_pack` (max 8 keys: stage, unit, topic ...). No country or word lives in a column.
+- Provenance on every reference table: `source`, `trust` (official | crowd | unconfirmed | inferred), `confirmed_by`. Trust is by count: `crowd` is only legal with 2 or more distinct confirmers (a check constraint). Who increments `confirmed_by` belongs to the confirmations work on feat/db-class; this branch only stores the count.
+- RLS: reference tables are readable by anon and signed-in users, with no write grants at all (service_role only, even admins). Draft curricula are visible to admins only. `enrolments` are mine only (30 per user). `proposals`: insert and read my own; `status` cannot be set by the user; only admins resolve.
+- Legacy tables stay and still work. `private.sync_legacy_to_academic()` mirrors them into the new tables with the same ids (migration 02 runs it; `seed.sql` runs it again). So `page_placements.topic_id`, past questions and `classes` still point at valid rows, and the app reads the syllabus through `curricula -> curriculum_courses -> courses -> syllabus_nodes`. New curricula do not need legacy rows.
+- Seed: KTU `B.Tech 2024` (CSE S5 only) plus the fictional ESU, and MITS (Muthoot Institute of Technology and Science, Puthencruz) as a KTU college org with trust `unconfirmed`. MITS has no class: branch, semester and division are unknown.
+
+### Add a new university's curriculum
+
+Run as service_role (SQL editor or a script). Nothing here touches legacy tables.
+
+1. `insert into orgs (kind, name, short, country, aliases, external_ids, source, trust)` for the university, then colleges with `parent_id`. Use `trust = 'unconfirmed'` until checked.
+2. `insert into curricula (name, version_label, authority_org_id, label_pack, credit_scheme, source_url, source_hash, status)`, status `draft`. The label pack names the words: `{"stage":"Trimester","unit":"Unit","topic":"Topic"}`.
+3. For each course: `insert into courses (owner_org_id, code, title, credits, credit_scheme)`, place it with `insert into curriculum_courses (curriculum_id, course_id, stage)`, and put electives in `requirement_groups` (`pick_n`, n = 1) via `group_id`.
+4. Add the tree to `syllabus_nodes`: top level has `parent_id` null, children point at their parent (same course only, enforced). Give every node a stable `key` (`m3`, `m3/dijkstra`); keep it when the syllabus is revised.
+5. Optionally set `concept_id` (insert into `concepts` with `external_ids`, e.g. `{"wikidata":"Q..."}`) so the topic links to other universities.
+6. Revising: `select new_curriculum_version(<curriculum>, '2027 scheme')` (same courses, draft, `based_on_id` set) and `select new_course_version(<course>)` for a course whose content changed (same node keys, new ids, `predecessor_id` set). Edit the copy, then set `status = 'published'`.
+7. To have the app read it for a class, set `curricula.program_id` to the class's program (the app takes the newest published curriculum for it).
+8. If someone proposed it first, mark the `proposals` row `accepted` and set `resolved_id`.
 
 ## Not tested yet
 

@@ -7,9 +7,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ID, StudyBlock } from '../types';
 import {
   consentInserts, placementsToTags, studyBlockInsert, studySessionInsert, takedownInsert, timetableToRows, toConsent,
-  toKnowledge, toMessage, toNodes, toPastQuestion, toResource, toStudyBlock, toStudySession, toTakedown, toTimetable,
-  type ClassMessageRow, type ConsentRow, type FileRow, type KeptAnswerRow, type ModuleRow, type PastQuestionRow,
-  type PlacementRow, type StudyBlockRow, type StudySessionRow, type SubjectRow, type TakedownRow, type TimetableRow, type TopicRow,
+  toKnowledge, toMessage, toModuleRows, toNodes, toSubjectRows, toTopicRows, toPastQuestion, toResource, toStudyBlock, toStudySession, toTakedown, toTimetable,
+  type ClassMessageRow, type ConsentRow, type CurriculumCourseRow, type NodeRow, type FileRow, type KeptAnswerRow, type PastQuestionRow,
+  type PlacementRow, type StudyBlockRow, type StudySessionRow, type TakedownRow, type TimetableRow,
 } from './mappers';
 import type { Api, NoteFile, NotesData, Report, SlotInfo, Syllabus, Topic } from './types';
 
@@ -99,17 +99,28 @@ export function createSupabaseApi(client: SupabaseClient): Api {
     if (loadedCache?.classId !== c.classId) {
       const value = (async () => {
         report?.(0, 3, 'Reading your subjects');
-        const subjects = must<SubjectRow[]>(
-          await client.from('subjects').select('id,code,course_code,name,credits,semester').eq('program_id', c.programId).order('semester').order('code'),
+        // The class's program points at its newest published curriculum (see supabase/README.md).
+        const cur = must<{ id: string }[]>(
+          await client.from('curricula').select('id').eq('program_id', c.programId).eq('status', 'published').order('effective_from', { ascending: false, nullsFirst: false }).limit(1),
         );
+        const placed = cur[0]
+          ? must<CurriculumCourseRow[]>(
+              await client.from('curriculum_courses').select('stage, course:courses(id,code,short_code,title,credits)').eq('curriculum_id', cur[0].id),
+            )
+          : [];
+        const subjects = toSubjectRows(placed);
         report?.(1, 3, 'Reading modules');
         const ids = subjects.map((s) => s.id);
-        const modules = ids.length ? must<ModuleRow[]>(await client.from('modules').select('id,subject_id,position,name').in('subject_id', ids).order('position')) : [];
+        const modules = ids.length
+          ? toModuleRows(must<NodeRow[]>(await client.from('syllabus_nodes').select('id,course_id,parent_id,ordinal,title').in('course_id', ids).is('parent_id', null).is('archived_at', null).order('ordinal')))
+          : [];
         report?.(2, 3, 'Reading topics');
         // Topic names are needed for this semester only; other topics are fetched when a file refers to them.
         const mine = new Set(subjects.filter((s) => s.semester === c.semester).map((s) => s.id));
         const myModules = modules.filter((m) => mine.has(m.subject_id)).map((m) => m.id);
-        const topics = myModules.length ? must<TopicRow[]>(await client.from('topics').select('id,module_id,name').in('module_id', myModules)) : [];
+        const topics = myModules.length
+          ? toTopicRows(must<NodeRow[]>(await client.from('syllabus_nodes').select('id,course_id,parent_id,ordinal,title').in('parent_id', myModules).is('archived_at', null)))
+          : [];
         report?.(3, 3, 'Done');
         const nodes = toNodes(subjects, modules, topics);
         const subjectOfNode = new Map<ID, ID>();
@@ -133,7 +144,7 @@ export function createSupabaseApi(client: SupabaseClient): Api {
   async function ensureTopics(l: Loaded, ids: string[]) {
     const missing = [...new Set(ids)].filter((id) => !l.topics.has(id));
     for (const part of chunks(missing)) {
-      for (const t of must<TopicRow[]>(await client.from('topics').select('id,module_id,name').in('id', part))) {
+      for (const t of toTopicRows(must<NodeRow[]>(await client.from('syllabus_nodes').select('id,course_id,parent_id,ordinal,title').in('id', part)))) {
         l.topics.set(t.id, { name: t.name, moduleId: t.module_id });
       }
     }

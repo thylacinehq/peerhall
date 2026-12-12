@@ -22,7 +22,14 @@ export function fakeClient(
   const resolve = (c: Call): Result => {
     const custom = opts.respond?.(c);
     if (custom) return custom;
-    const rows = tables[c.table] ?? [];
+    let rows = tables[c.table] ?? [];
+    // The syllabus is one table read at two depths, so this table (only) honours is(col,null) and in(col,[...]).
+    if (c.table === 'syllabus_nodes') {
+      for (const [n, col, v] of c.ops) {
+        if (n === 'is' && v === null) rows = rows.filter((r) => (r as Record<string, unknown>)[col as string] == null);
+        if (n === 'in') rows = rows.filter((r) => (v as unknown[]).includes((r as Record<string, unknown>)[col as string]));
+      }
+    }
     if (c.ops.some(([n]) => n === 'single')) return { data: rows[0] ?? { id: 'new-id' }, error: null };
     if (c.ops.some(([n]) => n === 'insert' || n === 'delete' || n === 'update') && !c.ops.some(([n]) => n === 'select')) return { data: null, error: null };
     return { data: rows, error: null };
