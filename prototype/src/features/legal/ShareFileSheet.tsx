@@ -114,7 +114,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
     >
       {done && c ? (
         <div role="status" className="space-y-3 px-5 py-5">
-          <p className="text-[15px] font-semibold leading-snug">{done.name}</p>
+          <p className="break-all text-[15px] font-semibold leading-snug">{done.name}</p>
           <p className="text-[15px] leading-relaxed">
             Placed {done.pages.length} page{done.pages.length === 1 ? '' : 's'}. {c.high} look sure, {unsure} {unsure === 1 ? 'is' : 'are'} not sure
             {c.noText ? `, ${c.noText} need${c.noText === 1 ? 's' : ''} a photo reader` : ''}.
@@ -142,7 +142,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
               onChange={(e) => pick(e.target.files?.[0])}
               className="mt-1.5 block w-full text-[13.5px] text-ink-2 file:mr-3 file:h-9 file:cursor-pointer file:rounded-full file:border-0 file:bg-sunk file:px-4 file:text-[13px] file:font-semibold file:text-ink"
             />
-            <span className="mt-1 block text-[12.5px] text-ink-3">
+            <span className="mt-1 block break-all text-[12.5px] text-ink-3">
               {file ? `${file.name}, ${mb(file.size)}` : `Up to ${MAX_BYTES / 1048576} MB.`}
             </span>
           </label>
