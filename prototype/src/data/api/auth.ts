@@ -74,16 +74,46 @@ export function createAuthApi(client: SupabaseClient) {
     async joinClass(code: string): Promise<string> {
       const { data, error } = await client.rpc('join_class', { p_code: normalizeCode(code) });
       if (error) throw new Error(joinMessage(error));
+      // A wrong or expired code comes back as null (the server counts it as a miss), not as an error.
+      if (!data) throw new Error(joinMessage({ code: 'P0002' }));
+      return data as string;
+    },
+    /** peek_class(p_code): what the code opens, before anyone signs in. Null when the code is wrong or expired. */
+    async peekClass(code: string): Promise<ClassPreview | null> {
+      const { data, error } = await client.rpc('peek_class', { p_code: code.trim() });
+      if (error) throw new Error(joinMessage(error));
+      const r = (data as PeekRow[] | null)?.[0];
+      return r ? { institution: r.institution, programme: r.programme, termLabel: r.term_label, group: r.group_name, members: Number(r.member_count) } : null;
+    },
+    /** create_class: any signed-in adult starts a class. Returns the class id. */
+    async createClass(a: { collegeId: string; programId: string; semester: number; division?: string }): Promise<string> {
+      const { data, error } = await client.rpc('create_class', {
+        p_college: a.collegeId, p_program: a.programId, p_semester: a.semester, p_division: a.division ?? '',
+      });
+      if (error) throw new Error(joinMessage(error));
+      return data as string;
+    },
+    /** rotate_invite_code: any member. Returns the new code; the old one stops working. */
+    async rotateInviteCode(classId: string): Promise<string> {
+      const { data, error } = await client.rpc('rotate_invite_code', { p_class: classId });
+      if (error) throw new Error(joinMessage(error));
       return data as string;
     },
   };
 }
+interface PeekRow { institution: string; programme: string; term_label: string; group_name: string; member_count: number | string }
+export interface ClassPreview { institution: string; programme: string; termLabel: string; group: string; members: number }
+
 export type AuthApi = ReturnType<typeof createAuthApi>;
 
 export function joinMessage(e: { code?: string; message?: string }): string {
   if (e.code === 'P0002') return 'That code does not match a class. Check it with someone in your class.';
   if (e.code === '42501') return 'That class is at a different college from the one on your account.';
   if (e.code === '28000') return 'Your sign-in has expired. Sign in again.';
+  if (e.code === 'PH001') return 'Confirm you are 18 or older and accept the terms first.';
+  if (e.code === 'PH002') return 'This account is suspended. You can send us a grievance from the sign-in screen.';
+  if (e.code === '54000') return 'Too many tries. Wait a little and try again.';
+  if (e.code === '23505') return 'This class already exists. Ask a classmate for the link.';
   return explain(e.message ? new Error(e.message) : undefined);
 }
 

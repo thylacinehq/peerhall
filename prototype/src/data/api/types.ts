@@ -98,8 +98,8 @@ export interface TimetableData {
   edited: boolean;
   collegeShort: string;
   setByName?: string;
-  /** Who may change it: the student's own copy (demo), the class rep (supabase), or nobody. */
-  editableBy: 'self' | 'rep' | 'none';
+  /** Who may change it: the student's own copy (demo), any member of the class (supabase), or nobody. */
+  editableBy: 'self' | 'member' | 'none';
 }
 
 /** What a join code points at, shown before anyone signs in. Nothing here identifies a person. */
@@ -136,7 +136,7 @@ export interface Api {
 
   timetable: {
     get(): Promise<TimetableData>;
-    /** Demo: the student's own copy. Supabase: rewrites the class timetable (reps only). */
+    /** Demo: the student's own copy. Supabase: rewrites the class timetable (any member; the server keeps a history). */
     setSlot(day: number, period: number, slot: ID | null): Promise<void>;
     copyDay(from: number, to: number[]): Promise<void>;
     reset(): Promise<void>;

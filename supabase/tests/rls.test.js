@@ -40,7 +40,7 @@ describe('structure', () => {
   it('applies every migration except pgmq, which is skipped', () => {
     const names = migrationFiles().map((m) => m.name);
     expect(names.filter(SKIPPED).length).toBe(1);
-    expect(names.length).toBeGreaterThanOrEqual(11);
+    expect(names.length).toBe(16);
   });
 });
 
@@ -229,14 +229,14 @@ describe('study sessions and personal blocks are private', () => {
 });
 
 describe('class timetable', () => {
-  it('the rep can edit, a student cannot, other classes cannot read', async () => {
+  it('any member can edit, other classes and colleges cannot read or write', async () => {
     const ins = `insert into public.timetable_entries (class_id, weekday, starts_at, ends_at, set_by) values ($1, 2, '10:00', '11:00', $2)`;
     expect((await q(U.ben, ins, [C(1), U.ben])).affectedRows).toBe(1);
-    await expect(q(U.ana, ins, [C(1), U.ana])).rejects.toThrow(RLS);
-    expect((await q(U.ana, `update public.timetable_entries set room = 'X'`)).affectedRows).toBe(0);
-    expect((await q(U.ana, `delete from public.timetable_entries`)).affectedRows).toBe(0);
-    expect((await q(U.ben, `update public.timetable_entries set room = 'R202' where weekday = 2`)).affectedRows).toBe(1);
-    expect((await q(U.ana, 'select 1 from public.timetable_entries')).rows.length).toBe(2);
+    expect((await q(U.ana, ins, [C(1), U.ana])).affectedRows).toBe(1);
+    expect((await q(U.cai, `update public.timetable_entries set room = 'X'`)).affectedRows).toBe(0);
+    expect((await q(U.cai, `delete from public.timetable_entries`)).affectedRows).toBe(0);
+    expect((await q(U.ben, `update public.timetable_entries set room = 'R202' where weekday = 2`)).affectedRows).toBe(2);
+    expect((await q(U.ana, 'select 1 from public.timetable_entries')).rows.length).toBe(3);
     expect((await q(U.cai, 'select 1 from public.timetable_entries')).rows).toEqual([]);
     await expect(q(U.dev, ins, [C(1), U.dev])).rejects.toThrow(RLS);
   });
@@ -291,18 +291,20 @@ describe('profiles, classes, joining', () => {
     expect((await q(U.ana, `update public.profiles set display_name = 'x' where id = $1`, [U.ben])).affectedRows).toBe(0);
     expect((await q(U.ana, `update public.profiles set display_name = 'Ana E.' where id = $1`, [U.ana])).affectedRows).toBe(1);
   });
-  it('join codes are readable by the rep only', async () => {
+  it('join codes are readable by members of that class only', async () => {
     expect((await q(U.ben, 'select code from public.class_join_codes')).rows).toEqual([{ code: 'LITA0001' }]);
-    expect((await q(U.ana, 'select code from public.class_join_codes')).rows).toEqual([]);
+    expect((await q(U.ana, 'select code from public.class_join_codes')).rows).toEqual([{ code: 'LITA0001' }]);
+    expect((await q(U.dev, 'select code from public.class_join_codes')).rows).toEqual([{ code: 'NCEA0003' }]);
   });
   it('join_class sets the college, refuses another college and a bad code, and is closed to anon', async () => {
     const fresh = 'a0000000-0000-4000-8000-0000000000b1';
     await db.query(`insert into auth.users (id, email) values ($1, 'new@example.test')`, [fresh]);
+    await db.query(`insert into public.consents (user_id, kind, terms_version) values ($1, 'terms', '2026-12-draft-1'), ($1, 'age_18', null)`, [fresh]);
     expect((await q(fresh, `select public.join_class('LITB0002') as c`)).rows[0].c).toBe(C(2));
     expect((await q(fresh, 'select college_id from public.profiles where id = $1', [fresh])).rows[0].college_id)
       .toBe('20000000-0000-4000-8000-000000000001');
     await expect(q(fresh, `select public.join_class('NCEA0003')`)).rejects.toThrow(/different college/);
-    await expect(q(fresh, `select public.join_class('nope')`)).rejects.toThrow(/invalid join code/);
+    expect((await q(fresh, `select public.join_class('nope') as c`)).rows[0].c).toBeNull();
     await expect(q(null, `select public.join_class('LITA0001')`)).rejects.toThrow(DENIED);
     await expect(q(U.ana, `insert into public.class_members (class_id, user_id, role) values ($1, $2, 'rep')`, [C(2), U.ana]))
       .rejects.toThrow(DENIED);

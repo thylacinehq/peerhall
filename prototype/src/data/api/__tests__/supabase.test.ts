@@ -136,13 +136,13 @@ describe('timetable', () => {
     expect(td.slots['room:Networks lab'].lab).toBe(true);
     expect(td.setByName).toBe('Arjun');
     expect(td.collegeShort).toBe('PCE');
-    expect(td.editableBy).toBe('rep');
+    expect(td.editableBy).toBe('member');
   });
-  it('is read-only for a student', async () => {
+  it('a plain student can edit the class timetable too (no rep gate)', async () => {
     const { client } = fakeClient({ ...base, class_members: [{ ...member, role: 'student' }], timetable_entries: entries });
     const api = createSupabaseApi(client);
-    expect((await api.timetable.get()).editableBy).toBe('none');
-    await expect(api.timetable.setSlot(1, 0, null)).rejects.toThrow('class rep');
+    expect((await api.timetable.get()).editableBy).toBe('member');
+    await expect(api.timetable.setSlot(1, 0, null)).resolves.toBeUndefined();
   });
   it('a rep edit inserts the new rows first and deletes the old ones after', async () => {
     const { client, calls } = fakeClient({ ...base, timetable_entries: entries });

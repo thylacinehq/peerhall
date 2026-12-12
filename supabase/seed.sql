@@ -123,7 +123,7 @@ insert into public.study_sessions (user_id, kind, minutes, subject_id, topic_id,
   ('a0000000-0000-4000-8000-0000000000a3', 'read', 55, '40000000-0000-4000-8000-000000000001', null, '2026-12-01');
 
 insert into public.consents (user_id, kind, terms_version) values
-  ('a0000000-0000-4000-8000-0000000000a1', 'terms', '2026-12-draft'),
+  ('a0000000-0000-4000-8000-0000000000a1', 'terms', '2026-12-draft-1'),
   ('a0000000-0000-4000-8000-0000000000a1', 'age_18', null);
 
 insert into public.takedown_requests (id, requester_id, requester_name, requester_email, file_id, reason) values

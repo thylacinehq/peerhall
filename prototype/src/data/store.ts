@@ -78,7 +78,7 @@ interface AppState {
   lastRead: Record<ID, { fileId: ID; page: number; at: string }>;
   markRead: (subjectId: ID, fileId: ID, page: number) => void;
 
-  /** The class week as the rep set it, plus any changes this student made for themselves. */
+  /** The class week as the class last set it (any member can change it), plus any changes this student made for themselves. */
   timetable: ClassTimetable;
   /** True once the student has changed their copy; the rep's version stays as it was. */
   timetableEdited: boolean;

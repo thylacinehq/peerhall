@@ -250,7 +250,7 @@ export interface PracticeCard {
 /** Day of the week, 0 = Sunday ... 6 = Saturday (same as Date.getDay). */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
-/** A class's week, set once by the rep for everyone in the class. */
+/** A class's week, shared by everyone in the class; any member can change it. */
 export interface ClassTimetable {
   classLabel: string;
   /** The rep who set it. */

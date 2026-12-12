@@ -308,18 +308,18 @@ export function createSupabaseApi(client: SupabaseClient): Api {
           }
         }
         const setByName = tt.setBy ? (await names([tt.setBy]))[tt.setBy] : undefined;
-        return { tt, slots: all, slotOrder: order, edited: false, collegeShort: c.collegeShort, setByName, editableBy: c.role === 'rep' ? 'rep' : 'none' };
+        return { tt, slots: all, slotOrder: order, edited: false, collegeShort: c.collegeShort, setByName, editableBy: c.role === 'none' ? 'none' : 'member' };
       },
       async setSlot(day, period, slot) {
         const cur = await currentTimetable();
-        if (cur.c.role !== 'rep') throw new Error('Only the class rep can change the timetable.');
+        if (cur.c.role === 'none') throw new Error('Join a class to change its timetable.');
         const row = [...(cur.tt.grid[day as 0] ?? cur.tt.periods.map(() => null))];
         row[period] = slot;
         await replaceTimetable({ ...cur.tt, grid: { ...cur.tt.grid, [day]: row } }, cur.rows.map((r) => r.id));
       },
       async copyDay(from, to) {
         const cur = await currentTimetable();
-        if (cur.c.role !== 'rep') throw new Error('Only the class rep can change the timetable.');
+        if (cur.c.role === 'none') throw new Error('Join a class to change its timetable.');
         const src = cur.tt.grid[from as 0];
         if (!src) return;
         const grid = { ...cur.tt.grid };
