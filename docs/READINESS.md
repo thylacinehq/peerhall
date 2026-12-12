@@ -20,7 +20,7 @@ No new layer starts building while the layer before it fails a gate that blocks 
 
 G1, G2, G6 and G9 block the alpha. G8 blocks the second class.
 
-## Status (2026-12-12, 0.11.0 in progress)
+## Status (2026-12-12, 0.11.0)
 
 | Layer | G1 Real data | G2 Keeps | G3 Tested | G4 Fails well | G5 Phone | G6 Safe | G7 Legal | G8 Measured | G9 Used | Ready? |
 |---|---|---|---|---|---|---|---|---|---|---|

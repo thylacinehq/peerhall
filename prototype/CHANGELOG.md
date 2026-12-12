@@ -5,6 +5,20 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.11.0 (2026-12-12)
+Class notices now come in, and the app got safer and lighter.
+- **Import class chat** (Classroom). Export your class WhatsApp group (without media) and drop the file in. Peerhall reads it in your browser, picks out the likely notices, and you tick the ones to add. Phone numbers show as their last four digits. Nothing is uploaded.
+- **Notices become dated cards.** A notice with a clear date goes straight to Coming up on Today, with the original sender. When a date could mean two things ("5/6") or is only a weekday ("on Monday"), it asks you to pick or confirm first. It never adds a guessed date on its own. Repeats merge ("seen via 3 people").
+- **Paste a notice** (Classroom). Paste any notice and see the card it makes before adding it. It reads DD/MM dates, FN/AN sessions, "tomorrow", "before Friday", and a few Malayalam words like "nale".
+- **Security fixes** before any real data goes in:
+  - A student could no longer change their own college to see another college's files.
+  - Uploads must sit in the uploader's own folder, so nobody can point a file record at someone else's upload.
+  - "Delete my account" now deletes on the server too, once the cloud database is on.
+  - Limits on chat zip files, CSV downloads protected against spreadsheet formulas, a daily cap on reports, report records can't be edited after they're filed, a 1500-page limit on PDFs, and a content security policy.
+- **Lighter first load:** 232 KB down to 143 KB. Pages show about half a second sooner on a slow phone.
+- The page-routing library is upgraded to version 7, which fixes advisories that reached the browser.
+- **MVP readiness gate.** `docs/READINESS.md` lists nine gates every layer must pass, with an honest status. `npm run ready` runs the machine checks: types, tests, build, size budget and the 17-step click-through. No layer is MVP-ready yet. The gaps are real data, keeping work across devices, and a real class using it.
+
 ## 0.10.0 (2026-12-11)
 Your own PDFs now work end to end, and the app is ready to connect to the cloud database.
 - **Add a file** (Notes). Pick a PDF and Peerhall reads every page and puts it on a module and topic. Pages it is unsure about are marked.
