@@ -25,7 +25,7 @@ G1, G2, G6 and G9 block the alpha. G8 blocks the second class.
 | Layer | G1 Real data | G2 Keeps | G3 Tested | G4 Fails well | G5 Phone | G6 Safe | G7 Legal | G8 Measured | G9 Used | Ready? |
 |---|---|---|---|---|---|---|---|---|---|---|
 | L0 Design | n/a | n/a | yes | n/a | yes | n/a | n/a | n/a | no | no |
-| L1 Data model | no: demo seed only | device only | yes (58 DB tests) | n/a | n/a | yes (audit 2026-12-12) | drafts | no | no | no |
+| L1 Data model | no: demo seed only | device only | yes (70 DB tests) | n/a | n/a | yes (audit 2026-12-12) | drafts | no | no | no |
 | L2 App shell | no | device only | yes | partly | yes | yes (audit 2026-12-12) | drafts | no | no | no |
 | L3 Notices in | no: invented chats and notices | no: lost on reload | yes | partly | yes | yes (audit 2026-12-12) | drafts | no | no | no |
 | L4 Library and search | no: generated PDFs, 30 real PDFs needed | device only (IndexedDB) | yes | partly: no scanned-page reading | yes | yes (audit 2026-12-12) | drafts | no | no | no |
