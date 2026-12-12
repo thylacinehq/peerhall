@@ -1,19 +1,25 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, type ComponentType } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Shell } from './shell/Shell';
 import { HomePage } from './features/home/HomePage';
 import { ClassroomPage } from './features/classroom/ClassroomPage';
-import { SubjectPage } from './features/classroom/SubjectPage';
-import { TimetablePage } from './features/classroom/TimetablePage';
-import { MePage } from './features/me/MePage';
-import { PracticePage } from './features/practice/PracticePage';
-import { NotesPage } from './features/notes/NotesPage';
-import { ReviewPage } from './features/notes/ReviewPage';
+// The legal pages are a few KB and the report flow is a short hop from the viewer, so they stay in the first load.
 import { TermsPage } from './features/legal/TermsPage';
 import { PrivacyPage } from './features/legal/PrivacyPage';
 import { TakedownLogPage, TakedownPage } from './features/legal/TakedownPage';
 import { ConsentGate } from './features/legal/ConsentGate';
 import { AuthGate } from './features/auth/AuthGate';
+
+const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
+
+// Each screen but Today loads as its own chunk, so a first visit downloads only what it opens.
+const SubjectPage = page(() => import('./features/classroom/SubjectPage'), 'SubjectPage');
+const TimetablePage = page(() => import('./features/classroom/TimetablePage'), 'TimetablePage');
+const MePage = page(() => import('./features/me/MePage'), 'MePage');
+const PracticePage = page(() => import('./features/practice/PracticePage'), 'PracticePage');
+const NotesPage = page(() => import('./features/notes/NotesPage'), 'NotesPage');
+const ReviewPage = page(() => import('./features/notes/ReviewPage'), 'ReviewPage');
 
 // Search carries the page-text index; it loads only when opened.
 const SearchPage = lazy(() => import('./features/search/SearchPage').then((m) => ({ default: m.SearchPage })));
@@ -23,6 +29,7 @@ export default function App() {
     <>
     <AuthGate>
     <ConsentGate />
+    <Suspense fallback={null}>
     <Routes>
       <Route element={<Shell />}>
         <Route path="/today" element={<HomePage />} />
@@ -50,6 +57,7 @@ export default function App() {
       {/* Practice is full screen, no chrome. */}
       <Route path="/practice/:nodeId" element={<PracticePage />} />
     </Routes>
+    </Suspense>
     </AuthGate>
     </>
   );

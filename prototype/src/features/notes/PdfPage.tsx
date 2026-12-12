@@ -148,6 +148,8 @@ export function PdfPage({ f, page }: { f: Resource; page: number }) {
         host.replaceChildren(c);
         shownRef.current = { fileId: f.id, page };
         setPhase({ step: 'ready' });
+        // Drop the page's parsed drawing commands now it is on the canvas; turning back re-parses it.
+        pg.cleanup();
         // Parse the next page now so turning to it only has to draw.
         if (page < doc.numPages) doc.getPage(page + 1).catch(() => {});
       } catch (err) {
