@@ -56,12 +56,14 @@ export function createAuthApi(client: SupabaseClient) {
       if (error) throw new Error(explain(new Error(error.message)));
     },
     /**
-     * Erases the account on the server (delete_my_account), then drops this browser's session.
+     * Deletes the account through the delete-account Edge Function (it erases the data, empties Storage, then removes
+     * the sign-in; a SQL-only delete cannot while the person owns stored files), then drops this browser's session.
+     * `deleteShared` is the deletion screen's choice: false (default) keeps files shared with a class, detached.
      * Throws before touching the session if the server refused, so nothing is half-deleted.
      */
-    async deleteAccount() {
-      const { error } = await client.rpc('delete_my_account');
-      if (error) throw new Error(explain(new Error(error.message)));
+    async deleteAccount(opts: { deleteShared?: boolean } = {}) {
+      const { error } = await client.functions.invoke('delete-account', { body: { deleteShared: opts.deleteShared === true } });
+      if (error) throw new Error(explain(new Error(await deleteFailure(error))));
       await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
     },
     /** True when the signed-in person already belongs to a class. */
@@ -100,6 +102,15 @@ export function createAuthApi(client: SupabaseClient) {
       return data as string;
     },
   };
+}
+/** The function answers { error } in its body; the client library only says "non-2xx". */
+async function deleteFailure(e: { message: string; context?: unknown }): Promise<string> {
+  const res = e.context as { json?: () => Promise<{ error?: string }> } | undefined;
+  try {
+    const body = await res?.json?.();
+    if (body?.error) return body.error;
+  } catch { /* fall through */ }
+  return e.message;
 }
 interface PeekRow { institution: string; programme: string; term_label: string; group_name: string; member_count: number | string }
 export interface ClassPreview { institution: string; programme: string; termLabel: string; group: string; members: number }

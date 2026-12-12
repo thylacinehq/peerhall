@@ -37,3 +37,27 @@ enable_anonymous_sign_ins = false
 [auth.email]
 enable_signup = true
 enable_confirmations = true
+# Email codes live 10 minutes (the Supabase default is 1 hour; a 6-digit code should not).
+otp_length = 6
+otp_expiry = 600
+
+# BEFORE THE ALPHA, two dashboard settings the local CLI cannot carry (see README, "Before the alpha"):
+# custom SMTP (the built-in sender allows 2 emails per hour for the whole project) and Cloudflare Turnstile.
+# Left commented on purpose: enabling captcha locally makes every local sign-in demand a token, and secrets
+# never go in this file. To try them locally, uncomment and export the variables named here.
+# [auth.email.smtp]
+# host = "smtp.example.com"
+# port = 587
+# user = "env(SMTP_USER)"
+# pass = "env(SMTP_PASS)"
+# admin_email = "no-reply@example.com"
+# sender_name = "Peerhall"
+#
+# [auth.captcha]
+# enabled = true
+# provider = "turnstile"
+# secret = "env(AUTH_CAPTCHA_SECRET)"
+
+# Edge Function: the platform verifies the caller's JWT before the code runs.
+[functions.delete-account]
+verify_jwt = true

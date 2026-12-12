@@ -5,7 +5,8 @@ Postgres schema, RLS, storage policies and a pgmq queue, written and tested loca
 ## Layout
 
 - `config.toml` local CLI config (project not linked).
-- `migrations/` sixteen files, applied in name order. `..._pgmq.sql` is isolated. `20261212000001-02` add the academic model; `20261212100001-03` hold invites, class items (posting, merging, confirmations) and the open timetable.
+- `functions/delete-account/` Edge Function (Deno) for account deletion; `drain.ts` is its testable Storage half.
+- `migrations/` twenty-one files, applied in name order. `..._pgmq.sql` is isolated. `20261212000001-02` add the academic model; `20261212100001-03` hold invites, class items (posting, merging, confirmations) and the open timetable. `20261213000001-05` are the second security pass (deletion queue, vote tenure, rate limits, groups, function privileges); see "Security pass 2" below.
 - `seed.sql` fictional data only (2 colleges plus one in another university, 3 classes, 6 users, a DM, a private group).
 - `tests/` its own npm package (PGlite and vitest). Nothing else in the repo depends on it.
 
@@ -158,3 +159,34 @@ Kept answers, class messages (read and post), progress (the schema has no per-mo
 Unit tests (`npx vitest run` in `prototype/`) cover the row-to-type mappers and, with a recording fake client, the queries each adapter function builds, the circle filters, the progress reports, the error paths, and the join and sign-in calls. A browser check against a dead local address confirmed the sign-in screen, the "Failed to fetch" message and the signed-in error state.
 
 Never run: any real PostgREST response, RLS as the app's users would hit it, magic-link and Google redirects, `join_class` against a real database, the `.limit(5000)` on placements at real scale (PostgREST's `max-rows` setting may cap it lower), embedded selects like `class:classes(... program:programs(code))` against the real foreign keys, and the React query hook on a genuinely slow network.
+
+## Security pass 2 (migrations 20261213000001 to 5)
+
+### Account deletion (really deletes)
+- Every deleted `files` row queues its objects in `pending_storage_deletions` through a trigger: the PDF in `notes` and the folder `{file_id}/` in `previews`. Whoever deleted the row (the owner, a cascade, the erase) makes no difference.
+- `delete_my_account()` is gone. The only way in is the Edge Function `delete-account` (JWT checked, service role): `erase_account_data(uid, delete_shared)` wipes the data in SQL, the function empties Storage through the Storage API (the queue, plus strays under `notes/{uid}/`), and only then calls `auth.admin.deleteUser`. If Storage cannot be emptied the account stays open and the person can try again; every step can be repeated.
+- **Shared files stay by default** (founder decision). A file with `class_id` set or a share level wider than `class` keeps its row and its bytes; `uploader_id` becomes NULL (show "a former member") and Storage ownership is released so the user can be deleted. `deleteShared: true` deletes them too. Private files go always. A file named in a takedown request that was not rejected goes always (the table has no "personal information" category, so any such request counts).
+- **The terms and privacy notice must say this** (kept shared files, detached from the person; the CC BY consent row of such a file goes with the account). Counsel to review.
+- Deploy: `supabase functions deploy delete-account`. It reads only `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, which the platform injects; set nothing by hand and commit no secret.
+- Only on the real project: that `auth.admin.deleteUser` succeeds for a user whose kept objects have `owner` and `owner_id` cleared (the migration updates both columns, unverified against real Storage); that `list` and `remove` behave as `drain.ts` assumes; that the CORS preflight works from the app origin. Tested here: the SQL (both paths, the queue) and `drain.ts` against a fake bucket.
+
+### Votes need tenure (72 hours)
+`private.vote_tenure()` is the one constant. Confirm, correct and merge sightings and flags from someone who joined the class less than 72 hours ago are recorded but count for nothing (`seen_via`, checked date, title/date/subject tally, hiding). The creating post always counts. `item_confirmers(item)` gives members the display names with `counts` and `new_member`, so the card can say "Anu, Rahul and 3 others" and "joined today". An item is re-judged when it is next recomputed (any post, confirm, correct or flag), so a vote that has just aged in shows after the next action.
+
+### Rate limits
+`peek_class` also has a global ceiling: 300 misses per 10 minutes for everyone, because the per-address key is the first `x-forwarded-for` entry, which a client may forge. **On the real project, send a forged `X-Forwarded-For` to `peek_class` and see whether `private.client_key()` changes**; if it does, key on the last hop the platform appends. `private.cleanup_rate_events()` drops rate events older than a day and finished queue rows older than 30 days; migration 3 schedules it hourly with pg_cron when the extension is installable, otherwise call `public.run_maintenance()` (service role) from any scheduler.
+
+### Groups
+A group creator can add themselves and people who share a class with them (`private.shares_class`). Anyone else gets an invite (`add_to_group`, 30 a day) and joins with `accept_group_invite`. DMs are unchanged.
+
+### Function privileges
+New functions get no EXECUTE for PUBLIC, anon or authenticated; grant explicitly in the migration that creates them. That includes helpers in `private` that RLS policies call (`grant execute ... to authenticated`): forgetting fails loudly, never opens a hole. Anon may run only `peek_class`, `search_all`, `pages_for_topic_key`; `tests/security2.test.js` fails if that list changes.
+
+## Before the alpha: email and sign-in abuse (dashboard steps)
+
+The local CLI cannot set these, and neither is in `config.toml` as a live value (no secrets in the repo). `otp_expiry` is set to 600 s in `config.toml`; on the hosted project set it too.
+
+1. **Custom SMTP** (the built-in sender allows 2 emails per hour for the whole project, so the third student cannot sign in). Create a Resend, Postmark or SES account and verify the sending domain (SPF, DKIM). Dashboard: Authentication, then Emails (Settings), SMTP Settings, turn on Enable custom SMTP, enter sender email and name, host, port, username, password, Save. Then Authentication, Rate Limits: raise "emails sent per hour" above the 2 default. Send yourself a code from the app to check it. The email template must print `{{ .Token }}`.
+2. **Auth OTP expiry**: Authentication, Providers, Email: "Email OTP Expiration" = 600 (seconds).
+3. **Cloudflare Turnstile**: in Cloudflare, Turnstile, Add widget for the app hostname, copy the site key and the secret. Supabase dashboard: Authentication, Attack Protection, Enable Captcha protection, provider Turnstile, paste the secret, Save. The site key is public and goes in the app (`VITE_TURNSTILE_SITE_KEY`, not yet wired: `sendEmailCode` must pass `options.captchaToken` to `signInWithOtp` first, or sign-in breaks the moment captcha is on). Never put the secret in the repo or in a `VITE_` variable.
+4. Keep Google sign-in off or behind the same captcha decision; set Site URL and redirect URLs to the final origin.

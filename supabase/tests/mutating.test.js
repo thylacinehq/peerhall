@@ -27,7 +27,7 @@ describe('takedown resolution', () => {
   });
 });
 
-describe('account deletion', () => {
+describe('account deletion, deleting shared files too', () => {
   let db;
   beforeAll(async () => {
     db = await makeDb();
@@ -35,9 +35,13 @@ describe('account deletion', () => {
   });
   const q = (uid, sql, params = [], opts) => as(db, uid, (d) => d.query(sql, params), opts);
   const one = async (sql, params = []) => (await db.query(sql, params)).rows;
+  const erase = async (uid, shared) => {
+    await db.query('select public.erase_account_data($1, $2)', [uid, shared]);
+    await db.query('delete from auth.users where id = $1', [uid]);
+  };
 
   it('deleting a user removes the account and their private data', async () => {
-    await q(U.ana, 'select public.delete_my_account()');
+    await erase(U.ana, true);
     expect(await one('select 1 from auth.users where id = $1', [U.ana])).toEqual([]);
     expect(await one('select 1 from public.profiles where id = $1', [U.ana])).toEqual([]);
     expect(await one('select 1 from public.study_sessions where user_id = $1', [U.ana])).toEqual([]);
@@ -71,11 +75,68 @@ describe('account deletion', () => {
     expect(g).toEqual([{ user_id: null, contact_email: null, body: 'Fictional test grievance.' }]);
   });
   it('a ktu-level kept answer survives its author and is still visible to other colleges', async () => {
-    await q(U.cai, 'select public.delete_my_account()');
+    await erase(U.cai, true);
     const r = await q(U.dev, `select author_id, title from public.kept_answers`);
     expect(r.rows).toEqual([{ author_id: null, title: 'Why Dijkstra needs non-negative weights' }]);
   });
-  it('requires a signed-in caller', async () => {
-    await expect(q(null, 'select public.delete_my_account()')).rejects.toThrow(DENIED);
+  it('is not callable by a client at all', async () => {
+    await expect(q(null, 'select public.erase_account_data($1)', [U.dev])).rejects.toThrow(DENIED);
+    await expect(q(U.dev, 'select public.erase_account_data($1)', [U.dev])).rejects.toThrow(DENIED);
+    await expect(q(U.dev, 'select public.delete_my_account()')).rejects.toThrow(/does not exist/);
+  });
+});
+
+describe('account deletion, default: shared files stay, detached', () => {
+  let db;
+  const PRIV = 'f0000000-0000-4000-8000-0000000000a1';
+  const TD = 'f0000000-0000-4000-8000-0000000000a2';
+  const CLASS1 = 'c0000000-0000-4000-8000-000000000001';
+  beforeAll(async () => {
+    db = await makeDb();
+    // ana: F(1) is shared with class 1 and has bytes; PRIV is a private upload (no class, class-level default).
+    await db.exec(`
+      update public.files set storage_path = '${U.ana}/f1.pdf' where id = '${F(1)}';
+      insert into public.files (id, uploader_id, class_id, title, share_level, storage_path)
+        values ('${PRIV}', '${U.ana}', null, 'my private scan', 'class', '${U.ana}/priv.pdf');
+      insert into public.files (id, uploader_id, class_id, title, share_level, storage_path)
+        values ('${TD}', '${U.ana}', '${CLASS1}', 'taken down notes', 'class', '${U.ana}/td.pdf');
+      insert into public.takedown_requests (requester_id, requester_name, file_id, reason)
+        values ('${U.dev}', 'dev', '${TD}', 'personal information of mine');
+      insert into storage.buckets (id, name) values ('notes', 'notes') on conflict do nothing;
+      insert into storage.objects (bucket_id, name, owner) values
+        ('notes', '${U.ana}/f1.pdf', '${U.ana}'), ('notes', '${U.ana}/priv.pdf', '${U.ana}'), ('notes', '${U.ana}/td.pdf', '${U.ana}');`);
+    await db.query('select public.erase_account_data($1)', [U.ana]);
+    await db.query('delete from auth.users where id = $1', [U.ana]);
+  });
+  const one = async (sql, params = []) => (await db.query(sql, params)).rows;
+
+  it('keeps the shared file, with no uploader, and its pages', async () => {
+    expect(await one('select uploader_id, title from public.files where id = $1', [F(1)])).toEqual([{ uploader_id: null, title: 'LIT A greedy notes' }]);
+    expect((await one('select 1 from public.file_pages where file_id = $1', [F(1)])).length).toBe(2);
+  });
+  it('leaves the kept bytes alone, only letting go of the owner so the user can be deleted', async () => {
+    expect(await one(`select name, owner from storage.objects where name = '${U.ana}/f1.pdf'`)).toEqual([{ name: `${U.ana}/f1.pdf`, owner: null }]);
+    expect(await one('select 1 from public.pending_storage_deletions where path = $1', [`${U.ana}/f1.pdf`])).toEqual([]);
+  });
+  it('deletes the private file and queues its object and previews', async () => {
+    expect(await one('select 1 from public.files where id = $1', [PRIV])).toEqual([]);
+    const q = await one('select bucket, path from public.pending_storage_deletions order by bucket, path');
+    expect(q).toContainEqual({ bucket: 'notes', path: `${U.ana}/priv.pdf` });
+    expect(q).toContainEqual({ bucket: 'previews', path: `${PRIV}/` });
+  });
+  it('always deletes a file under a takedown request', async () => {
+    expect(await one('select 1 from public.files where id = $1', [TD])).toEqual([]);
+    expect(await one('select path from public.pending_storage_deletions where path = $1', [`${U.ana}/td.pdf`])).toEqual([{ path: `${U.ana}/td.pdf` }]);
+  });
+  it('the kept file is still readable by the class and nobody can edit it', async () => {
+    const asUser = (uid, sql, params = []) => as(db, uid, (d) => d.query(sql, params));
+    expect((await asUser(U.ben, 'select id from public.files where id = $1', [F(1)])).rows.length).toBe(1);
+    expect((await asUser(U.ben, `update public.files set title = 'x' where id = $1`, [F(1)])).affectedRows).toBe(0);
+    expect((await asUser(U.ben, 'delete from public.files where id = $1', [F(1)])).affectedRows).toBe(0);
+  });
+  it('a plain delete of a files row queues its storage objects (any deleter)', async () => {
+    await as(db, U.cai, (d) => d.query('delete from public.files where id = $1', [F(2)]));
+    expect(await one(`select bucket, path from public.pending_storage_deletions where path = '${F(2)}/'`))
+      .toEqual([{ bucket: 'previews', path: `${F(2)}/` }]);
   });
 });

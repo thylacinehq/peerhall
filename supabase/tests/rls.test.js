@@ -40,7 +40,7 @@ describe('structure', () => {
   it('applies every migration except pgmq, which is skipped', () => {
     const names = migrationFiles().map((m) => m.name);
     expect(names.filter(SKIPPED).length).toBe(1);
-    expect(names.length).toBeGreaterThanOrEqual(17);
+    expect(names.length).toBeGreaterThanOrEqual(23);
   });
 });
 
@@ -347,7 +347,8 @@ describe('storage policies', () => {
 
 describe('API role privileges', () => {
   it('anon cannot call account or admin functions', async () => {
-    await expect(q(null, 'select public.delete_my_account()')).rejects.toThrow(DENIED);
+    await expect(q(null, 'select public.erase_account_data($1)', [U.ana])).rejects.toThrow(DENIED);
+    await expect(q(U.ana, 'select public.erase_account_data($1)', [U.ana])).rejects.toThrow(DENIED);
     await expect(q(null, `select public.admin_resolve_takedown('b0000000-0000-4000-8000-000000000001', true)`)).rejects.toThrow(DENIED);
   });
   it('reference data is read-only for everyone', async () => {

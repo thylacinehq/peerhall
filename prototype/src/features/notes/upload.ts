@@ -12,6 +12,7 @@ import { noProvider, placePages } from '../../placement/pipeline';
 import { syllabusFromNodes } from '../../placement/syllabus';
 import { cleanText, needsVision } from '../../placement/text';
 import { fromPlacement } from '../../placement/review';
+import { checkPdfBytes, checkPdfDocument } from '../../ingest/pdf-active';
 
 export const MAX_BYTES = 50 * 1024 * 1024;
 /** A 50 MB file can still hold tens of thousands of tiny pages; reading each one would hang the tab. */
@@ -57,6 +58,8 @@ export async function addPdf(
   const buf = await file.arrayBuffer();
   const head = new Uint8Array(buf, 0, Math.min(1024, buf.byteLength));
   if (!new TextDecoder('latin1').decode(head).includes('%PDF-')) throw new UploadError('That file is not a PDF.');
+  const active = await checkPdfBytes(new Uint8Array(buf));
+  if (active) throw new UploadError(active);
 
   const lib = await import('./pdf');
   let doc;
@@ -65,6 +68,12 @@ export async function addPdf(
   } catch (err) {
     const name = (err as { name?: string })?.name;
     throw new UploadError(name === 'PasswordException' ? 'This PDF is locked with a password. Remove the password and try again.' : 'This PDF is damaged and could not be read.');
+  }
+
+  const activeDoc = await checkPdfDocument(doc);
+  if (activeDoc) {
+    void doc.loadingTask.destroy();
+    throw new UploadError(activeDoc);
   }
 
   if (doc.numPages > MAX_PAGES) {
