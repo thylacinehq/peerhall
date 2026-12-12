@@ -61,7 +61,10 @@ describe('account deletion', () => {
   it('deletes uploaded files and queues their storage objects for removal', async () => {
     expect(await one('select 1 from public.files where id = $1', [F(1)])).toEqual([]);
     expect(await one('select 1 from public.file_pages where file_id = $1', [F(1)])).toEqual([]);
-    expect(await one('select bucket, path from public.pending_storage_deletions')).toEqual([{ bucket: 'notes', path: `${U.ana}/f1.pdf` }]);
+    expect(await one('select bucket, path from public.pending_storage_deletions order by bucket')).toEqual([
+      { bucket: 'notes', path: `${U.ana}/f1.pdf` },
+      { bucket: 'previews', path: `${F(1)}/` },
+    ]);
   });
   it('keeps the grievance record without the person', async () => {
     const g = await one('select user_id, contact_email, body from public.grievances');

@@ -77,6 +77,20 @@ describe('reviewOrder and counts', () => {
   });
 });
 
+describe('labelsCsv formula injection', () => {
+  it('neutralises cells that start with = + - @', () => {
+    const s = [{ page: 1, module: '=cmd|x', topic: '@SUM(1)', confidence: 'high', needsVision: false, checked: true, source: 'text' }] as unknown as PlacedPage[];
+    for (const lead of ['=', '+', '-', '@']) {
+      const row = labelsCsv(`${lead}HYPERLINK("http://evil")x.pdf`, '+daa', s).split('\n')[1]!;
+      expect(row.startsWith(`"'${lead}HYPERLINK`) || row.startsWith(`'${lead}HYPERLINK`)).toBe(true);
+    }
+    const row = labelsCsv('a.pdf', '+daa', s).split('\n')[1]!;
+    expect(row).toContain("'=cmd|x");
+    expect(row).toContain("'@SUM(1)");
+    expect(row).toContain("'+daa");
+  });
+});
+
 describe('labelsCsv', () => {
   it('exports only checked pages, as ranges, in the labels format', () => {
     let s = applyFix(sample(), 3, 5, { module: 'M3', topic: 'Dijkstra' });

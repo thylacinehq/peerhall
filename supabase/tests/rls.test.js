@@ -40,7 +40,7 @@ describe('structure', () => {
   it('applies every migration except pgmq, which is skipped', () => {
     const names = migrationFiles().map((m) => m.name);
     expect(names.filter(SKIPPED).length).toBe(1);
-    expect(names.length).toBe(10);
+    expect(names.length).toBe(11);
   });
 });
 

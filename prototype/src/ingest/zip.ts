@@ -11,6 +11,26 @@ export interface ZipEntry {
   offset: number;
 }
 
+/** Limits for a zip that comes from a stranger's phone. A real WhatsApp export is one text file plus media. */
+export const MAX_ZIP_BYTES = 300 * 1024 * 1024;
+export const MAX_TEXT_BYTES = 25 * 1024 * 1024;
+export const MAX_ENTRIES = 5000;
+/** Largest chat text we will inflate. Real chats are a few MB; this stops a zip bomb. */
+export const MAX_ENTRY_BYTES = 50 * 1024 * 1024;
+/** Text deflates about 5 to 20 times; a bomb is a thousand times or more. */
+export const MAX_RATIO = 200;
+
+/** Names a zip can carry that must never be trusted: parent segments, absolute paths, drive letters, NUL, backslashes. */
+export function isUnsafeName(name: string): boolean {
+  return (
+    name.includes('\0') ||
+    name.includes('\\') ||
+    name.startsWith('/') ||
+    /^[a-z]:/i.test(name) ||
+    name.split('/').some((seg) => seg === '..')
+  );
+}
+
 export const isZip = (b: Uint8Array) => b.length > 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 3 || b[2] === 5);
 
 export function listZip(bytes: Uint8Array): ZipEntry[] {
@@ -25,10 +45,12 @@ export function listZip(bytes: Uint8Array): ZipEntry[] {
   if (eocd < 0) throw new Error('This does not look like a zip file.');
   const count = v.getUint16(eocd + 10, true);
   let p = v.getUint32(eocd + 16, true);
+  if (count === 0xffff || p === 0xffffffff) throw new Error('This zip is too large or uses a format this reader does not support.');
+  if (count > MAX_ENTRIES) throw new Error('This zip has too many files. Export the chat again without media.');
   const out: ZipEntry[] = [];
   const dec = new TextDecoder('utf-8');
   for (let i = 0; i < count; i++) {
-    if (v.getUint32(p, true) !== 0x02014b50) throw new Error('The zip is damaged.');
+    if (p < 0 || p + 46 > bytes.length || v.getUint32(p, true) !== 0x02014b50) throw new Error('The zip is damaged.');
     const method = v.getUint16(p + 10, true);
     const compSize = v.getUint32(p + 20, true);
     const size = v.getUint32(p + 24, true);
@@ -36,22 +58,46 @@ export function listZip(bytes: Uint8Array): ZipEntry[] {
     const extraLen = v.getUint16(p + 30, true);
     const commentLen = v.getUint16(p + 32, true);
     const offset = v.getUint32(p + 42, true);
+    if (p + 46 + nameLen > bytes.length) throw new Error('The zip is damaged.');
     const name = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen));
+    if (isUnsafeName(name)) throw new Error('This zip has an unsafe file name and was not opened.');
     out.push({ name, method, compSize, size, offset });
     p += 46 + nameLen + extraLen + commentLen;
   }
   return out;
 }
 
-export async function readEntry(bytes: Uint8Array, e: ZipEntry): Promise<Uint8Array> {
+export async function readEntry(bytes: Uint8Array, e: ZipEntry, maxBytes = MAX_ENTRY_BYTES): Promise<Uint8Array> {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (v.getUint32(e.offset, true) !== 0x04034b50) throw new Error('The zip is damaged.');
+  if (e.offset + 30 > bytes.length || v.getUint32(e.offset, true) !== 0x04034b50) throw new Error('The zip is damaged.');
+  if (e.size > maxBytes) throw new Error('A file inside this zip is too large to read.');
+  if (e.method === 8 && e.size > MAX_RATIO * Math.max(e.compSize, 1)) throw new Error('This zip is not a normal chat export.');
   const start = e.offset + 30 + v.getUint16(e.offset + 26, true) + v.getUint16(e.offset + 28, true);
+  if (start > bytes.length || start + e.compSize > bytes.length) throw new Error('The zip is damaged.');
   const data = bytes.subarray(start, start + e.compSize);
   if (e.method === 0) return data;
   if (e.method !== 8) throw new Error('This zip uses a compression this reader does not support.');
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  // The sizes in a header can lie, so count what actually comes out and stop at the cap.
+  const reader = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error('A file inside this zip is too large to read.');
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.length;
+  }
+  return out;
 }
 
 /** Pick the chat file: `_chat.txt`, else the only .txt, else the shallowest .txt. */
@@ -93,5 +139,9 @@ export async function readChatBytes(bytes: Uint8Array, fileName: string): Promis
 }
 
 export async function readChatFile(file: File): Promise<ChatSource> {
+  const zipLike = /\.zip$/i.test(file.name) || file.type === 'application/zip';
+  if (file.size > (zipLike ? MAX_ZIP_BYTES : MAX_TEXT_BYTES)) {
+    throw new Error(zipLike ? 'That file is too large. Export the chat again without media.' : 'That text file is too large to be a chat export.');
+  }
   return readChatBytes(new Uint8Array(await file.arrayBuffer()), file.name);
 }

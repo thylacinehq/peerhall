@@ -114,12 +114,18 @@ export function counts(pages: PlacedPage[]) {
 const csvField = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
 /**
+ * A text cell that starts with = + - @ (or a tab or CR) is run as a formula by Excel and Sheets, and a
+ * file name is chosen by whoever made the file. A leading apostrophe makes the cell plain text.
+ */
+export const csvText = (s: string) => csvField(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s);
+
+/**
  * The labels format scripts/placement/labels.mjs reads: file,page_from,page_to,module,topic,subject.
  * Only pages a person checked count as labels; the rest are the machine's guess, not ground truth.
  */
 export function labelsCsv(fileName: string, subjectId: string, pages: PlacedPage[]): string {
   const rows = runs(pages, (p) => p.checked).map((r) =>
-    [fileName, r.from, r.to, r.module ?? 'none', r.topic ?? '', subjectId].map((v) => csvField(String(v))).join(','),
+    [csvText(fileName), csvField(String(r.from)), csvField(String(r.to)), csvText(r.module ?? 'none'), csvText(r.topic ?? ''), csvText(subjectId)].join(','),
   );
   return ['file,page_from,page_to,module,topic,subject', ...rows].join('\n') + '\n';
 }
