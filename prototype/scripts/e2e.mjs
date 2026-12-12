@@ -42,29 +42,32 @@ const expect = (cond, msg) => {
 };
 
 // ---------- First visit ----------
-await step('consent screen shows and cannot be skipped', async () => {
-  await go('/today');
-  expect(await p.getByRole('dialog').count(), 'no consent dialog');
-  await p.keyboard.press('Escape');
-  expect(await p.getByRole('dialog').count(), 'Escape closed it');
-});
-await step('accept consent', async () => {
-  await p.getByLabel('I am 18 or older.').check();
-  await p.getByLabel(/I accept the terms/).check();
-  await p.getByRole('button', { name: 'Accept and continue' }).click();
-  await p.waitForTimeout(300);
-  expect(!(await p.getByRole('dialog').count()), 'still open');
-  await p.reload({ waitUntil: 'networkidle' });
-  expect(!(await p.getByRole('dialog').count()), 'came back after reload');
-});
+// ---------- First run: the real flow (demo sign-in is pretend, the screens are real) ----------
+/** Use email, accept age and terms, any 6 digits, a name, then "yes, this is my class". Starts on a signed-out screen. */
+async function signUp(name = 'Test Student') {
+  await p.getByRole('button', { name: 'Use email' }).first().click();
+  const dialog = p.getByRole('dialog');
+  if (await dialog.count()) {
+    await p.getByLabel('I am 18 or older.').check();
+    await p.getByLabel(/I accept the terms/).check();
+    await p.getByRole('button', { name: 'Accept and continue' }).click();
+  }
+  await p.locator('#ec-email').fill('student@example.com');
+  await p.getByRole('button', { name: 'Email me a code' }).click();
+  await p.getByLabel('6-digit code').fill('123456');
+  await p.locator('#nm').fill(name);
+  await p.getByRole('button', { name: 'Continue' }).click();
+  await p.getByRole('button', { name: 'Yes, this is my class' }).click();
+  await p.getByRole('heading', { name: 'Today', exact: true }).waitFor({ timeout: 8000 });
+}
 
-// ---------- First-run pages (demo mode) ----------
-await step('welcome page: what it is, search, invite code, no sideways scroll', async () => {
-  await go('/welcome');
+await step('a first visit shows the welcome page, not the app', async () => {
+  await go('/today');
   expect(await p.getByRole('heading', { level: 1 }).innerText().then((t) => /notes/i.test(t)), 'no one-line pitch');
   expect(await p.getByRole('search').count(), 'no search box');
   expect(await p.getByLabel('Have an invite code?').count(), 'no invite field');
-  expect(await p.getByText('We never ask for your college portal password.').count(), 'no portal line');
+  expect(await p.getByText('We never ask for your college portal password.').first().count(), 'no portal line');
+  expect(!(await p.getByRole('heading', { name: 'Today', exact: true }).count()), 'app opened without sign-in');
   const wide = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(!wide, 'sideways scroll');
 });
@@ -73,24 +76,37 @@ await step('welcome page: a code leads to the class preview', async () => {
   await p.getByRole('button', { name: 'Look up' }).click();
   await p.waitForURL(/\/j\/DEMO1234/);
   await p.getByTestId('class-card').waitFor();
-  expect(/Periyar College of Engineering/.test(await p.getByTestId('class-card').innerText()), 'wrong class');
-});
-await step('invite preview: class card, member count, no ask-your-rep wording', async () => {
-  await go('/j/DEMO1234');
   const card = await p.getByTestId('class-card').innerText();
-  expect(/Semester 5/.test(card) && /Division B/.test(card) && /58/.test(card), `card: ${card.replace(/\s+/g, ' ')}`);
-  expect(!/rep\b/i.test(await p.locator('body').innerText()), 'mentions the rep');
-  expect(await p.getByRole('button', { name: 'Open the demo class' }).count(), 'no way in');
+  expect(/Periyar College of Engineering/.test(card) && /Semester 5/.test(card) && /58/.test(card), `card: ${card.replace(/\s+/g, ' ')}`);
+  expect(!/\brep\b/i.test(await p.locator('body').innerText()), 'mentions the rep');
 });
 await step('invite preview: a bad code says so', async () => {
   await go('/j/NOPE9999');
   await p.getByRole('heading', { name: 'This link is not valid' }).waitFor();
 });
-await step('invite preview: opens the demo class', async () => {
+await step('age and terms show before sign-in and cannot be skipped', async () => {
   await go('/j/DEMO1234');
-  await p.getByRole('button', { name: 'Open the demo class' }).click();
-  await p.waitForURL(/\/today/);
-  await p.getByRole('heading', { name: 'Today', exact: true }).waitFor({ timeout: 5000 });
+  await p.getByRole('button', { name: 'Join this class' }).click();
+  await p.getByRole('button', { name: 'Use email' }).first().click();
+  expect(await p.getByRole('dialog').count(), 'no consent dialog');
+  await p.keyboard.press('Escape');
+  expect(await p.getByRole('dialog').count(), 'Escape closed it');
+});
+await step('sign up: email code, name, confirm the class, land on Today', async () => {
+  await p.getByLabel('I am 18 or older.').check();
+  await p.getByLabel(/I accept the terms/).check();
+  await p.getByRole('button', { name: 'Accept and continue' }).click();
+  await p.locator('#ec-email').fill('student@example.com');
+  await p.getByRole('button', { name: 'Email me a code' }).click();
+  await p.getByLabel('6-digit code').fill('123456');
+  await p.locator('#nm').fill('Test Student');
+  await p.getByRole('button', { name: 'Continue' }).click();
+  await p.getByRole('heading', { name: 'Is this your class?' }).waitFor();
+  await p.getByRole('button', { name: 'Yes, this is my class' }).click();
+  await p.getByRole('heading', { name: 'Today', exact: true }).waitFor({ timeout: 8000 });
+  expect(/Test/.test(await p.getByRole('heading', { level: 1 }).innerText()), 'greeting does not use the name');
+  await p.reload({ waitUntil: 'networkidle' });
+  expect(await p.getByRole('heading', { name: 'Today', exact: true }).count(), 'signed out after reload');
 });
 
 // ---------- Home, timetable, heatmap ----------
@@ -208,11 +224,10 @@ await step('delete account clears everything', async () => {
   await go('/me');
   await p.getByRole('button', { name: /Delete my account/i }).click();
   await p.getByRole('dialog').getByRole('button', { name: /Delete/i }).last().click();
-  await p.waitForTimeout(1500);
-  expect(await p.getByRole('dialog').count(), 'consent did not come back');
-  await p.getByLabel('I am 18 or older.').check();
-  await p.getByLabel(/I accept the terms/).check();
-  await p.getByRole('button', { name: 'Accept and continue' }).click();
+  await p.getByRole('heading', { name: 'Your account is deleted' }).waitFor({ timeout: 8000 });
+  await p.getByRole('button', { name: 'Back to the start' }).click();
+  await p.waitForLoadState('networkidle');
+  await signUp();
   await go('/notes');
   expect(!(await p.getByText('Only on this device').count()), 'uploaded file survived');
 });

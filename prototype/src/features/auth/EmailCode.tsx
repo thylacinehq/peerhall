@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AuthApi } from '../../data/api/auth';
+import { isDemoAuth } from '../../data/api/demo-auth';
 import { explain } from '../../data/api/errors';
 import { digitsOnly, otpFailure, otpMessage, remaining, RESEND_SECONDS } from './onboarding';
 import { field } from './Centered';
@@ -105,7 +106,13 @@ export function EmailCode({ auth, onBack }: { auth: AuthApi; onBack: () => void 
     >
       <p className="text-[14px] font-semibold">Check your inbox</p>
       <p className="mt-1 text-[13px] text-ink-2">
-        We sent a 6-digit code to <b className="break-all font-semibold text-ink">{email.trim()}</b>. It works for an hour. If it is not there, look in spam.
+        {isDemoAuth(auth) ? (
+          <>This is the demo, so no email is sent. Type any 6 digits.</>
+        ) : (
+          <>
+            We sent a 6-digit code to <b className="break-all font-semibold text-ink">{email.trim()}</b>. It works for an hour. If it is not there, look in spam.
+          </>
+        )}
       </p>
       <label htmlFor="ec-code" className="label-caps mt-4 block text-ink-3">
         Code

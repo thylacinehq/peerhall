@@ -13,12 +13,12 @@ const JoinFlow = lazy(() => import('./JoinFlow').then((m) => ({ default: m.JoinF
 const SessionExpired = lazy(() => import('./SessionEnded').then((m) => ({ default: m.SessionExpired })));
 const AccountDeleted = lazy(() => import('./SessionEnded').then((m) => ({ default: m.AccountDeleted })));
 
-/** Pages anyone may read without an account: the terms and the privacy notice. */
-const OPEN = ['/terms', '/privacy'];
+/** Pages anyone may open without an account: the legal pages, the takedown form (a rights holder has no account) and the states gallery. */
+const OPEN = ['/terms', '/privacy', '/takedown', '/takedown/log', '/dev/states'];
 
 /**
- * In supabase mode the app opens only for a signed-in person who belongs to a class. In demo mode
- * there is no `authApi`, and this renders its children untouched.
+ * The app opens only for a signed-in person who belongs to a class. In demo the sign-in is pretend
+ * (demo-auth.ts) but the screens are the real ones.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   return authApi ? <Gate auth={authApi}>{children}</Gate> : <>{children}</>;

@@ -5,6 +5,14 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.12.1 (2026-12-13)
+The public demo now starts the way a real student will: the welcome page, age and terms, sign-in, your name, "Is this your class?", then the app.
+
+- Sign-in in the demo is pretend and stays in your browser. Choose "Use email" and type any 6 digits, or "Continue with Google". The class code is DEMO1234.
+- Home greets you by the name you gave instead of a made-up student.
+- Sign out (in Me) takes you back to the welcome page, so the flow can be walked again.
+- The takedown form opens without an account, because the person reporting a copyright problem may not be a student.
+
 ## 0.12.0 (2026-12-13)
 The first-run screens, every loading and error state, and a backend ready for any college.
 

@@ -1,3 +1,4 @@
+import { useMyName } from '../auth/useMyName';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import clsx from 'clsx';
@@ -40,11 +41,12 @@ import { formatWhen } from '../../ingest/dates';
 export function HomePage() {
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const name = useMyName();
   return (
     <div className="mx-auto w-full max-w-[1220px] px-4 pb-14 pt-6 lg:px-8 lg:pt-8">
       <header className="grid items-end gap-5 xl:grid-cols-[1fr_auto]">
         <div>
-          <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.025em] lg:text-[36px]">{hello}, Aditi</h1>
+          <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.025em] lg:text-[36px]">{hello}{name ? `, ${name.split(' ')[0]}` : ''}</h1>
           <p className="mt-1 text-[14px] text-ink-2">{format(new Date(), 'EEEE d MMMM')} · S5 CSE B, Periyar College</p>
         </div>
         <StatRow />

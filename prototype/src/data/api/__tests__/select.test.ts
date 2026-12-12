@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAuthApi, joinMessage } from '../auth';
+import { isDemoAuth } from '../demo-auth';
 import { supabaseEnv } from '../client';
 import { demoApi } from '../demo';
 import { settled } from '../types';
@@ -17,7 +18,7 @@ describe('backend selection', () => {
     const { api, isSupabase, auth } = await import('../index');
     expect(api.backend).toBe('demo');
     expect(isSupabase).toBe(false);
-    expect(auth).toBeNull();
+    expect(isDemoAuth(auth)).toBe(true);
   });
 });
 

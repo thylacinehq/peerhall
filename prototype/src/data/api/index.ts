@@ -2,6 +2,7 @@ import { demoApi } from './demo';
 import { makeClient, supabaseEnv } from './client';
 import { createSupabaseApi } from './supabase';
 import { createAuthApi } from './auth';
+import { createDemoAuth } from './demo-auth';
 import { withLocalFiles } from './local-notes';
 import type { Api } from './types';
 
@@ -17,8 +18,8 @@ const cfg = supabaseEnv({
 const client = cfg ? makeClient(cfg) : null;
 
 export const api: Api = withLocalFiles(client ? createSupabaseApi(client) : demoApi);
-/** Present only in supabase mode. Screens that need sign-in check this, not `api.backend`. */
-export const auth = client ? createAuthApi(client) : null;
+/** Sign-in. In demo it is a pretend one kept in this browser, so the public demo walks the real first-run flow. */
+export const auth = client ? createAuthApi(client) : createDemoAuth();
 export const isSupabase = client !== null;
 
 export type { Api } from './types';
