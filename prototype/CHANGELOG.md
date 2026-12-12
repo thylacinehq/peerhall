@@ -5,6 +5,16 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.12.3 (2026-12-13)
+Security work from the research pass.
+
+- **PDFs with hidden scripts are refused.** A file carrying JavaScript, launch actions, embedded files or XFA forms is not added; the app says to print it to a new PDF and add that one.
+- **Deleting an account really deletes** (server, not switched on yet). Your profile, sign-in, private files and their stored copies go. Files you shared with your class stay for them, shown as from a former member, unless you choose to delete those too. Files under a takedown request always go.
+- **New accounts cannot game confirmations.** Confirmations, corrections and flags from someone who joined the class less than 72 hours ago are recorded but do not count yet. Classmates can see who confirmed a notice.
+- **Groups.** You can add people who share a class with you; anyone else gets an invite to accept.
+- **Tighter limits** on guessing invite codes, old rate records cleaned up hourly, and database functions locked down so the public can call only the three that need it.
+- Sign-in codes now expire after 10 minutes.
+
 ## 0.12.2 (2026-12-13)
 Faster search and a round of bug fixes.
 
