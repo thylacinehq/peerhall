@@ -32,6 +32,16 @@ export interface PlanRow {
   span: number;
 }
 
+/**
+ * The line under the timetable title. A class nobody has set up yet comes back from the database with
+ * no periods and an epoch placeholder for `updated`, which used to print "Last set by a classmate on 1 Jan".
+ */
+export function timetableStamp(tt: Pick<ClassTimetable, 'periods' | 'days' | 'updated'>, setBy: string | undefined, fmt: (iso: string) => string): string {
+  const real = tt.periods.length > 0 && tt.days.length > 0 && Number.isFinite(Date.parse(tt.updated)) && Date.parse(tt.updated) > 0;
+  if (!real) return 'Nobody has set the week yet. Anyone in the class can.';
+  return `Last set by ${setBy ?? 'a classmate'} on ${fmt(tt.updated)}. Anyone in the class can update it. Times are your college's.`;
+}
+
 /** A day's periods, with consecutive identical labs merged into one row. */
 export function dayPlan(tt: ClassTimetable, day: Weekday, now?: Date, isLab: (id: ID) => boolean = () => false): PlanRow[] {
   const cells = tt.grid[day];

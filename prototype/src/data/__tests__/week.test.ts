@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { timetable, makeSessions } from '../seed-week';
-import { dayPlan, heat, heatInsight, nextClassDay, placeSession, step, weekMinutes, todayMinutes } from '../week';
+import { timetableStamp, dayPlan, heat, heatInsight, nextClassDay, placeSession, step, weekMinutes, todayMinutes } from '../week';
 import type { StudySession } from '../types';
 
 const isLab = (id: string) => id.startsWith('lab-');
@@ -70,5 +70,16 @@ describe('heatmap', () => {
     expect(a).toEqual(makeSessions(fri));
     expect(a.every((x) => new Date(x.start) <= fri)).toBe(true);
     expect(a.length).toBeGreaterThan(20);
+  });
+});
+
+describe('timetableStamp', () => {
+  const fmt = (iso: string) => iso.slice(0, 10);
+  it('does not claim a date for a class nobody has set up', () => {
+    const empty = { periods: [], days: [], updated: new Date(0).toISOString() };
+    expect(timetableStamp(empty, undefined, fmt)).toBe('Nobody has set the week yet. Anyone in the class can.');
+  });
+  it('names who set a real week and when', () => {
+    expect(timetableStamp({ ...timetable, updated: '2026-12-10T09:00:00Z' }, 'Rahul', fmt)).toContain('Last set by Rahul on 2026-12-10');
   });
 });

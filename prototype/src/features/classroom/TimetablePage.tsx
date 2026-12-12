@@ -8,7 +8,7 @@ import { useSyllabus, type SyllabusIndex } from '../../data/api/syllabus';
 import type { SlotInfo, TimetableData } from '../../data/api/types';
 import { useApp } from '../../data/store';
 import type { ID, Weekday } from '../../data/types';
-import { DAY_NAMES, DAY_SHORT, blocksOn, endOf, fmtTime, toMin } from '../../data/week';
+import { DAY_NAMES, DAY_SHORT, blocksOn, endOf, fmtTime, timetableStamp, toMin } from '../../data/week';
 import { Crumbs } from '../../ui/Crumbs';
 import { Icon } from '../../ui/Icon';
 import { QueryView } from '../../ui/QueryView';
@@ -48,7 +48,7 @@ function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex
         <div className="min-w-0">
           <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Timetable</h1>
           <p className="mt-0.5 text-[13px] text-ink-2">
-            Last set by {setBy ?? 'a classmate'} on {format(new Date(tt.updated), 'd MMM')}. Anyone in the class can update it. Times are your college's.
+            {timetableStamp(tt, setBy, (iso) => format(new Date(iso), 'd MMM'))}
           </p>
         </div>
         {td.editableBy !== 'none' && (

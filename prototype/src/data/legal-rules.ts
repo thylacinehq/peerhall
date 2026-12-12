@@ -75,3 +75,37 @@ export function nextDue(t: Takedown, now: Date = new Date()) {
   const [step, by] = status === 'received' ? (['acknowledge', acknowledgeBy] as const) : (['resolve', resolveBy] as const);
   return { step, by, overdue: now.getTime() > new Date(by).getTime() };
 }
+
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+const validIso = (x: unknown): x is string => typeof x === 'string' && Number.isFinite(new Date(x).getTime());
+const REASON_IDS: string[] = REASONS.map((r) => r.id);
+
+/**
+ * Whatever came out of localStorage, reduced to something the screens can render. A hand-edited,
+ * half-written or older-shape record is dropped (or defaulted) instead of crashing the takedown log.
+ */
+export function sanitizeLegal(raw: unknown): { consent: Consent | null; takedowns: Takedown[]; shares: { id: string; name: string; ccBy: boolean; at: string }[] } {
+  const r = isObj(raw) ? raw : {};
+  const c = r.consent;
+  const consent = isObj(c) && typeof c.version === 'string' && validIso(c.acceptedAt) && c.age === 'adult' ? (c as unknown as Consent) : null;
+  const takedowns = (Array.isArray(r.takedowns) ? r.takedowns : [])
+    .filter((t): t is Record<string, unknown> => isObj(t) && typeof t.id === 'string' && validIso(t.receivedAt))
+    .map((t) => ({
+      id: t.id as string,
+      target: typeof t.target === 'string' ? t.target : '',
+      link: typeof t.link === 'string' ? t.link : undefined,
+      reason: (REASON_IDS.includes(t.reason as string) ? t.reason : 'other') as ReasonId,
+      details: typeof t.details === 'string' ? t.details : '',
+      contact: typeof t.contact === 'string' ? t.contact : '',
+      receivedAt: t.receivedAt as string,
+      acknowledgedAt: validIso(t.acknowledgedAt) ? t.acknowledgedAt : undefined,
+      resolvedAt: validIso(t.resolvedAt) ? t.resolvedAt : undefined,
+    }));
+  const shares = (Array.isArray(r.shares) ? r.shares : [])
+    .filter((s): s is Record<string, unknown> => isObj(s) && typeof s.id === 'string' && validIso(s.at))
+    .map((s) => ({ id: s.id as string, name: typeof s.name === 'string' ? s.name : '', ccBy: s.ccBy === true, at: s.at as string }));
+  return { consent, takedowns, shares };
+}
+
+/** The one line that states the deadlines, built from the constants so it cannot go stale. */
+export const deadlineRule = () => `${ACK_HOURS} hour and ${RESOLVE_DAYS} day rule`;

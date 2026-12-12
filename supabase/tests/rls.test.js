@@ -258,11 +258,16 @@ describe('takedown requests and grievances', () => {
       .rejects.toThrow(DENIED);
     expect((await q(U.dev, `update public.takedown_requests set reason = 'edited'`)).affectedRows).toBe(0);
   });
-  it('due dates default to 24 hours (acknowledge) and 15 days (resolve)', async () => {
+  it('due dates default to 24 hours (acknowledge) and 7 days (resolve), as the app and IT Rules say', async () => {
     await q(U.ana, `insert into public.takedown_requests (requester_id, requester_name, reason) values ($1, 'Ana', 'test')`, [U.ana]);
+    await q(U.ana, `insert into public.grievances (user_id, body) values ($1, 'x')`, [U.ana]);
     const r = await q(U.ana, `select (ack_due_at - created_at) = interval '24 hours' as ack,
-      (resolve_due_at - created_at) = interval '15 days' as res from public.takedown_requests`);
+      (resolve_due_at - created_at) = interval '7 days' as res from public.takedown_requests`);
     expect(r.rows).toEqual([{ ack: true, res: true }]);
+    const g = await q(U.ana, `select (ack_due_at - created_at) = interval '24 hours' as ack,
+      (resolve_due_at - created_at) = interval '7 days' as res from public.grievances`);
+    expect(g.rows.length).toBeGreaterThan(0);
+    expect(g.rows.every((x) => x.ack && x.res)).toBe(true);
   });
   it('a grievance is written by its author only', async () => {
     await expect(q(U.ana, `insert into public.grievances (user_id, body) values ($1, 'x')`, [U.cai])).rejects.toThrow(RLS);

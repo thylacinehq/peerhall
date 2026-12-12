@@ -8,6 +8,7 @@
  */
 import { findDates, formatWhen, resolvePhrase, toMs, type ResolvedDate, type TimeInput } from './dates.ts';
 import type { KNode } from '../data/types.ts';
+import { kindRe, uniRe } from './lexicon.ts';
 
 export type NoticeKind =
   | 'exam'
@@ -95,6 +96,8 @@ export interface NoticeCard {
   receivedAt: string;
   /** How many people passed this on. 1 until dedupe merges copies. */
   seenVia: number;
+  /** Distinct people (lower-cased names) behind seenVia, once chat authors are known. */
+  seenBy?: string[];
   /** More than one date was found and none was marked as the deadline. */
   manyDates: boolean;
   /** The student looked at the date and confirmed it. */
@@ -106,7 +109,9 @@ export interface NoticeCard {
 // ---------- text helpers ----------
 
 export function normaliseText(t: string): string {
-  return t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // Letters, marks and digits of any script. Marks are kept because Malayalam vowel signs are marks; the old
+  // a-z0-9 filter turned an all-Malayalam notice into "" and every such notice hashed the same and merged.
+  return t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 }
 
 /** FNV-1a, 32 bit, hex. Enough to tell notices apart in one class. */
@@ -126,25 +131,25 @@ const normCode = (s: string) => s.replace(/[\s\-]+/g, '').toUpperCase();
 
 // ---------- kind ----------
 
-/** Checked in this order, first match wins: these are about the class as a whole. */
+/** Checked in this order, first match wins: these are about the class as a whole. Words come from lexicon.ts. */
 const FIRST_RULES: [NoticeKind, RegExp][] = [
-  ['holiday', /\bholidays?\b|\bavadhi\b|\bno\s+(?:classes?|class)\b|\boff\s+day\b|\bclasses?\s+(?:are\s+)?(?:suspended|off)\b|\bleave\s+(?:is\s+)?declared\b/i],
-  ['timetable-change', /\b(?:cancell?ed|postponed|rescheduled|preponed|shifted|(?<!exam\s)time\s?table|extra\s+class|substitute|swapped|adjustment|class\s+timings?)\b|\bmaattiyi?\b|\bmattivech/i],
-  ['fee', /\bfees?\b|\bpay(?:ment|ing|able)?\b|\bdues\b|\bchallan\b|\bscholarship\b/i],
-  ['registration', /\bregist\w*|\benrol\w*|\bapplications?\b|\bapply\b|\bform\s+(?:fill|submission)|\bhall\s+ticket\b/i],
+  ['holiday', kindRe('holiday')],
+  ['timetable-change', kindRe('change', 'timetable')],
+  ['fee', kindRe('fee')],
+  ['registration', kindRe('registration')],
 ];
 /** Academic work: whichever is named FIRST wins, so "assignment before the series test" is an assignment. */
 const ACADEMIC_RULES: [NoticeKind, RegExp][] = [
-  ['viva', /\bviva(?:\s+voce)?\b|\boral\s+exam/i],
-  ['series-test', /\bseries\s*(?:test|exam|examination)?\b|\binternals?\b|\bclass\s+test\b|\btests?\b|\bcat\s?\d\b|\bunit\s+test\b/i],
-  ['exam', /\b(?:end\s+sem\w*|university\s+exam\w*|semester\s+exam\w*|exams?|examinations?|ese|pareeksha|pariksha)\b/i],
-  ['lab-record', /\b(?:lab|laboratory)\s*(?:record|report|manual|observation|file)s?\b|\brecord\s*(?:book|submission|work|file)?s?\b|\bobservation\s+book\b/i],
-  ['assignment', /\bassignments?\b|\bassgn\b|\bhomework\b|\bhw\b|\bmini[\s-]?project\b|\bseminar\s+report\b|\bproject\s+report\b|\bworksheet\b|\btutorial\b|\bcase\s+study\b/i],
+  ['viva', kindRe('viva')],
+  ['series-test', kindRe('series')],
+  ['exam', kindRe('exam')],
+  ['lab-record', uniRe(String.raw`\b(?:lab|laboratory)\s*(?:record|report|manual|observation|file)s?\b|\brecord\s*(?:book|submission|work|file)?s?\b|\bobservation\s+book\b|ലാബ്\s?റെക്കോർഡ്[\p{L}\p{M}]*`, 'i')],
+  ['assignment', kindRe('assignment')],
 ];
 /** Only when nothing above matched: a bare "submit" is most likely an assignment. */
 const LAST_RULES: [NoticeKind, RegExp][] = [
-  ['assignment', /\bsubmi(?:t|ssion)\b/i],
-  ['event', /\bseminar\b|\bworkshop\b|\bwebinar\b|\bguest\s+lecture\b|\bfest\b|\bhackathon\b|\bplacement\s+drive\b|\borientation\b|\bpta\b|\bcompetition\b|\bcontest\b|\binduction\b|\bsymposium\b|\bcultural\b|\bsports\s+day\b|\bcelebration\b|\bmeeting\b|\btalk\b/i],
+  ['assignment', kindRe('submit')],
+  ['event', kindRe('event')],
 ];
 
 export function classifyKind(text: string): { kind: NoticeKind; matched?: string } {
@@ -409,7 +414,16 @@ export function dedupeCards(cards: NoticeCard[]): NoticeCard[] {
   const rank = (c: NoticeCard) => (c.dueConfirmed ? 4 : 0) + (c.confidence === 'sure' ? 2 : 0) + (c.due ? 1 : 0);
   return [...groups.values()].map((g) => {
     const best = g.reduce((a, b) => (rank(b) > rank(a) ? b : a), g[0]);
-    return { ...best, seenVia: g.reduce((n, c) => n + (c.seenVia ?? 1), 0) };
+    // Count people, not messages: the same person posting twice is one. Cards with no known author
+    // (pasted notices) cannot be matched, so each counts by its own seenVia.
+    const people = new Set<string>();
+    let anonymous = 0;
+    for (const c of g) {
+      const who = c.seenBy ?? (c.from?.author ? [c.from.author.trim().toLowerCase()] : []);
+      if (who.length) who.forEach((w) => people.add(w));
+      else anonymous += c.seenVia ?? 1;
+    }
+    return { ...best, seenVia: people.size + anonymous, seenBy: people.size ? [...people] : undefined };
   });
 }
 

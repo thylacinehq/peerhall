@@ -93,7 +93,7 @@ function Review({ f }: { f: LocalFile }) {
           title="Check placements"
           sub={
             <>
-              <span className="text-ink-2">{title}</span> · {subject?.code} · {f.pages.length} pages · only on this device
+              <span className="break-all text-ink-2">{title}</span> · {subject?.code} · {f.pages.length} pages · only on this device
             </>
           }
           pill={

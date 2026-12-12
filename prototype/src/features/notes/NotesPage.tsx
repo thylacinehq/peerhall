@@ -255,7 +255,7 @@ function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags:
           {local && <span className="rounded-full border border-rule px-2 py-0.5 text-[11px] text-ink-2">Only on this device</span>}
           {other && <span className="ml-auto rounded-full border border-rule px-2 py-0.5 text-[11px] text-ink-2">from {other}</span>}
         </span>
-        <span className="mt-2 line-clamp-2 text-[14.5px] font-semibold leading-snug">{f.title}</span>
+        <span className="mt-2 line-clamp-2 [overflow-wrap:anywhere] text-[14.5px] font-semibold leading-snug">{f.title}</span>
         {tags.length > 0 && (
           <span className="mt-4 flex flex-wrap gap-1.5 max-sm:hidden">
             {tags.slice(0, narrowed ? 6 : 2).map((t) => (
@@ -505,7 +505,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
         </button>
         <span className="order-last flex min-w-0 basis-full items-center gap-2 sm:order-none sm:basis-auto sm:flex-1">
           <SourceTag kind={f.source.kind} />
-          <h1 className="line-clamp-2 text-[18px] sm:truncate sm:text-[20px] font-semibold tracking-[-0.015em]">{f.title}</h1>
+          <h1 className="line-clamp-2 [overflow-wrap:anywhere] text-[18px] sm:truncate sm:text-[20px] font-semibold tracking-[-0.015em]">{f.title}</h1>
         </span>
         <span className="order-last basis-full text-[12.5px] text-ink-2 sm:order-none sm:ml-0 sm:basis-auto">
           {local ? 'Only on this device' : `${by ? `Shared by ${by}` : ''} · ${f.source.label}`}

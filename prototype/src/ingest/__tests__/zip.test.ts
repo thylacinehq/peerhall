@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ENTRIES, MAX_ENTRY_BYTES, groupNameFrom, isUnsafeName, isZip, listZip, pickChatEntry, readChatBytes, readChatFile } from '../zip';
+import { MAX_ENTRIES, MAX_ENTRY_BYTES, groupNameFrom, isUnsafeName, isZip, listZip, pickChatEntry, readChatBytes, readEntry, readChatFile } from '../zip';
 import { parseWhatsApp } from '../whatsapp';
 import * as F from './fixtures';
 
@@ -105,8 +105,12 @@ describe('zip reader: hostile input', () => {
   });
 
   it('stops a zip bomb whose header lies about the size (streaming cap)', async () => {
-    const zip = await makeZip([{ name: '_chat.txt', data: new Uint8Array(MAX_ENTRY_BYTES + 1024 * 1024), deflated: true, lieSize: 1000000 }]);
-    await expect(readChatBytes(zip, 'x.zip')).rejects.toThrow(/too large|not a normal/);
+    // The cap is a parameter of readEntry, so prove the streaming stop with a 1 MB cap and 2 MB of zeros.
+    // The same test at the real 50 MB cap compressed and inflated 100 MB and timed out (5 s) on a busy machine.
+    const cap = 1024 * 1024;
+    const zip = await makeZip([{ name: '_chat.txt', data: new Uint8Array(cap * 2), deflated: true, lieSize: 1000 }]);
+    const [entry] = listZip(zip);
+    await expect(readEntry(zip, entry, cap)).rejects.toThrow(/too large|not a normal/);
   });
 
   it('refuses a header that declares a huge entry', async () => {

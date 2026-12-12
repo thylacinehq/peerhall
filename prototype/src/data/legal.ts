@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { CONSENT_VERSION, type AgeAnswer, type Consent, type ReasonId, type Takedown } from './legal-rules';
+import { CONSENT_VERSION, sanitizeLegal, type AgeAnswer, type Consent, type ReasonId, type Takedown } from './legal-rules';
 
 /**
  * Legal state, kept in this browser (localStorage) until there is a backend.
@@ -63,6 +63,7 @@ export const useLegal = create<LegalState>()(
     {
       name: LEGAL_KEY,
       version: 1,
+      merge: (persisted, current) => ({ ...current, ...sanitizeLegal(persisted) }),
       partialize: (s) => ({ consent: s.consent, takedowns: s.takedowns, shares: s.shares }),
     },
   ),
