@@ -7,7 +7,7 @@ import { pastQuestions, timesAsked } from '../../data/seed-pyq';
 import { channels, knowledge, messages } from '../../data/seed';
 import { asResource, useLocalFiles } from '../../data/local-files';
 import { institutionsById, nodesById, peopleById, subjectOf, useApp } from '../../data/store';
-import { search, snippet, syncLocalFiles, RANK, type Group, type Kind, type Piece } from '../../data/search';
+import { dropMissingLocalFiles, search, snippet, syncLocalFileSteps, RANK, type Group, type Kind, type Piece } from '../../data/search';
 import type { ID } from '../../data/types';
 import { Icon } from '../../ui/Icon';
 import { SourceTag } from '../../ui/SourceTag';
@@ -67,9 +67,37 @@ export function SearchPage() {
   useEffect(() => {
     void loadLocals();
   }, [loadLocals]);
+  // Indexed in slices of about 12 ms so a big library never freezes the box; a file whose record
+  // did not change is skipped inside syncLocalFileSteps.
   useEffect(() => {
-    syncLocalFiles(locals);
-    setSynced((n) => n + 1);
+    let live = true;
+    let timer = 0;
+    let i = 0;
+    let steps: ReturnType<typeof syncLocalFileSteps> | null = null;
+    let dirty = dropMissingLocalFiles(locals);
+    const slice = () => {
+      const t0 = performance.now();
+      do {
+        if (!steps) {
+          if (i >= locals.length) break;
+          steps = syncLocalFileSteps(locals[i++]);
+        }
+        const r = steps.next();
+        if (r.done) {
+          dirty = r.value || dirty;
+          steps = null;
+        }
+      } while (performance.now() - t0 < 12);
+      if (!live) return;
+      if (dirty) setSynced((n) => n + 1);
+      dirty = false;
+      if (steps || i < locals.length) timer = window.setTimeout(slice, 0);
+    };
+    slice();
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
   }, [locals]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const res = useMemo(() => search(q, circle, kind), [q, circle, kind, synced]);
@@ -289,14 +317,16 @@ function Result({ g }: { g: Group }) {
     const local = locals.find((x) => x.id === d.ref);
     const f = local ? asResource(local) : files.find((x) => x.id === d.ref)!;
     const by = peopleById.get(f.uploaderId)?.name;
+    // Stop at the third distinct hit: a file can match on hundreds of pages and each snippet runs a regex.
     const seen = new Set<string>();
-    const distinct = g.hits.filter((x) => {
+    const shown: typeof g.hits = [];
+    for (const x of g.hits) {
       const k = `${x.doc.topic}|${snippet(x.doc.text, x.terms, 170).map((p) => p.t).join('')}`;
-      if (seen.has(k)) return false;
+      if (seen.has(k)) continue;
       seen.add(k);
-      return true;
-    });
-    const shown = distinct.slice(0, 3);
+      shown.push(x);
+      if (shown.length === 3) break;
+    }
     return (
       <article className="rounded-tile border border-rule bg-sheet p-4 sm:p-5">
         <header className="flex items-start gap-2.5">

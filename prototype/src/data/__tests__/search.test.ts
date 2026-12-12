@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { docs, search, looksLikeQuestion, snippet, tokenize } from '../search';
-import { channels, messages } from '../seed';
+import { docs, dropMissingLocalFiles, search, looksLikeQuestion, snippet, syncLocalFile, syncLocalFileSteps, syncLocalFiles, tokenize } from '../search';
+import { channels, messages, nodes } from '../seed';
+import type { LocalFile } from '../local-db';
 
 const privateChannels = new Set(channels.filter((c) => c.visibility === 'private').map((c) => c.id));
 
@@ -107,5 +108,85 @@ describe('tokenize', () => {
 
   it('splits Latin text on punctuation and keeps digits', () => {
     expect(tokenize('Go-back-N, window=7')).toEqual(['Go', 'back', 'N', 'window', '7']);
+  });
+});
+
+describe('local files in the index', () => {
+  const page = (n: number, text: string) => ({ page: n, text, topic: null, module: null, confidence: 'high', checked: false, reason: '' });
+  const file = (id: string, pages: ReturnType<typeof page>[]) =>
+    ({ id, name: `${id}.pdf`, subjectId: nodes.find((n) => n.kind === 'subject')!.id, size: 1, addedAt: '2026-12-13', ccBy: false, timings: { text: 0, place: 0, total: 0 }, pages }) as unknown as LocalFile;
+
+  it('skips a file whose record is unchanged and re-indexes one that changed', () => {
+    const a = file('up-a', [page(1, 'zymurgy fermentation tanks')]);
+    expect(syncLocalFile(a)).toBe(true);
+    expect(syncLocalFile(a)).toBe(false);
+    expect(search('zymurgy', 'class').groups).toHaveLength(1);
+    const a2 = { ...a, pages: [page(1, 'brewing vats only')] } as unknown as LocalFile;
+    expect(syncLocalFile(a2)).toBe(true);
+    expect(search('zymurgy', 'class').groups).toHaveLength(0);
+    expect(search('brewing vats', 'class').groups).toHaveLength(1);
+  });
+
+  it('indexes a long file in batches, and a file abandoned half way leaves nothing behind', () => {
+    const long = file('up-long', Array.from({ length: 100 }, (_, i) => page(i + 1, `vermicelli noodle page ${i}`)));
+    const steps = syncLocalFileSteps(long, 40);
+    let pauses = 0;
+    for (let r = steps.next(); !r.done; r = steps.next()) pauses++;
+    expect(pauses).toBe(2);
+    expect(search('vermicelli', 'class').groups[0].hits).toHaveLength(100);
+    syncLocalFiles([]);
+
+    const half = file('up-half', Array.from({ length: 100 }, (_, i) => page(i + 1, `gorgonzola rind page ${i}`)));
+    const cut = syncLocalFileSteps(half, 40);
+    cut.next();
+    expect(search('gorgonzola', 'class').groups[0].hits.length).toBeGreaterThan(0);
+    expect(dropMissingLocalFiles([])).toBe(true);
+    expect(search('gorgonzola', 'class').groups).toHaveLength(0);
+  });
+
+  it('drops files that left the list and keeps the rest', () => {
+    const a = file('up-a', [page(1, 'quixotic alpha')]);
+    const b = file('up-b', [page(1, 'quixotic beta')]);
+    syncLocalFiles([a, b]);
+    expect(search('quixotic', 'class').groups).toHaveLength(2);
+    expect(dropMissingLocalFiles([b])).toBe(true);
+    expect(dropMissingLocalFiles([b])).toBe(false);
+    expect(search('quixotic', 'class').groups).toHaveLength(1);
+    syncLocalFiles([]);
+    expect(search('quixotic', 'class').groups).toHaveLength(0);
+  });
+});
+
+describe('query words', () => {
+  const groups = (q: string) => search(q, 'ktu').groups.length;
+
+  it("a possessive is the same search: Dijkstra's, Dijkstra’s and Dijkstra find the same files", () => {
+    expect(tokenize("Dijkstra's algorithm")).toEqual(['Dijkstra', 'algorithm']);
+    expect(tokenize('Dijkstra’s algorithm')).toEqual(['Dijkstra', 'algorithm']);
+    expect(groups("dijkstra's algorithm")).toBe(groups('dijkstra algorithm'));
+    expect(groups('dijkstra’s algorithm')).toBe(groups('dijkstra algorithm'));
+    expect(groups("dijkstra's algorithm")).toBeGreaterThan(0);
+  });
+
+  it('a plural finds the singular without a typo pass', () => {
+    expect(groups('vectors')).toBe(groups('vector'));
+  });
+
+  it('typos still find the page: the fuzzy pass runs when the exact pass finds too little', () => {
+    expect(groups('dijsktra')).toBe(groups('dijkstra'));
+    expect(groups('knapsak')).toBeGreaterThan(0);
+    expect(groups('xyzzy')).toBe(0);
+  });
+
+  it('exact matches are not widened by typo matches', () => {
+    // "sublist" is a plain word with 4+ exact hits, so its near neighbours must not join the results.
+    const exact = search('subnet', 'ktu').groups.length;
+    expect(exact).toBeGreaterThanOrEqual(3);
+    expect(search('subnet', 'ktu').groups.every((g) => g.hits.every((h) => h.terms.every((t) => t.startsWith('subnet'))))).toBe(true);
+  });
+
+  it('a compound typed without its space finds the two words: linkstate for link state', () => {
+    expect(groups('link state')).toBeGreaterThan(0);
+    expect(groups('linkstate')).toBe(groups('link state'));
   });
 });
