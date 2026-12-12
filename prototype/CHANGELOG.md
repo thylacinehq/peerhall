@@ -5,6 +5,11 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.11.3 (2026-12-12)
+Legal fixes from the global law research:
+- Reports and complaints are now resolved within 7 days, not 15. India's IT Rules changed this on 20 February 2026. The takedown page, the takedown log and the terms say so.
+- Peerhall is for people aged 18 and over for now. The "I am under 18 and my parent agrees" option is gone, because a ticked box is not the verifiable parental consent India's DPDP Act needs. Choosing "I am under 18" now explains this and saves nothing. Younger students will come later through their schools.
+
 ## 0.11.2 (2026-12-12)
 Anyone in the class can post, not only the rep.
 - The class stream now shows any classmate's post that reads like a notice, whoever wrote it. Before, only posts from faculty and the rep showed. Questions and chat stay in their subject.

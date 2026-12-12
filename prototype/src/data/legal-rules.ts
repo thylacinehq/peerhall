@@ -7,11 +7,18 @@
 export const CONSENT_VERSION = '2026-12-draft-1';
 
 export const HOUR_MS = 60 * 60 * 1000;
-/** IT Rules 2021, Rule 3(2): acknowledge within 24 hours, resolve within 15 days. */
+/**
+ * IT Rules 2021, Rule 3(2) as amended in Feb 2026 (in force 20 Feb 2026): resolve within 7 days.
+ * Sources disagree on 24 or 36 hours to acknowledge, so keep the stricter 24.
+ */
 export const ACK_HOURS = 24;
-export const RESOLVE_DAYS = 15;
+export const RESOLVE_DAYS = 7;
 
-export type AgeAnswer = 'adult' | 'minor-with-parent';
+/**
+ * Only adults can use Peerhall for now. Under DPDP a ticked "my parent agrees" box is not verifiable
+ * parental consent, so there is deliberately no half-built under-18 path.
+ */
+export type AgeAnswer = 'adult';
 
 export interface Consent {
   version: string;

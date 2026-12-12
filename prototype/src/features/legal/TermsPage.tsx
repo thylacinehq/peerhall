@@ -9,7 +9,7 @@ export function TermsPage() {
       <p>{NOT_AFFILIATED} It is not run, checked or endorsed by the university or by any college.</p>
 
       <h2>Who can use it</h2>
-      <p>You must be 18 or older. If you are under 18, a parent or guardian must agree for you. How we confirm that is still being decided.</p>
+      <p>You must be 18 or older to use Peerhall.</p>
 
       <h2>What you upload</h2>
       <ul>

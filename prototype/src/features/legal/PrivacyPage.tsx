@@ -45,7 +45,7 @@ export function PrivacyPage() {
       <p>You can take back your consent at any time. It is as easy to take back as to give.</p>
 
       <h2>Under 18</h2>
-      <p>The DPDP Act needs a parent's or guardian's consent for anyone under 18. Peerhall is for people aged 18 and over. How a parent's consent would be checked is still being decided.</p>
+      <p>Peerhall is for people aged 18 and over. We do not knowingly collect data from anyone under 18; under the DPDP Act that would need a parent's or guardian's verifiable consent, which we do not collect yet.</p>
 
       <h2 id="deletion" className="scroll-mt-5">When you delete your account</h2>
       <ul>

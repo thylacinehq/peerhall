@@ -16,11 +16,11 @@ export function ConsentGate() {
   const consent = useLegal((s) => s.consent);
   const accept = useLegal((s) => s.accept);
   const { pathname } = useLocation();
-  const [age, setAge] = useState<AgeAnswer | null>(null);
+  const [age, setAge] = useState<AgeAnswer | 'under-18' | null>(null);
   const [agreed, setAgreed] = useState(false);
 
   if (hasCurrentConsent(consent) || LEGAL_PATHS.some((p) => pathname.startsWith(p))) return null;
-  const ok = age !== null && agreed;
+  const ok = age === 'adult' && agreed;
   const choice = (on: boolean) =>
     clsx('flex cursor-pointer items-start gap-2.5 rounded-card border bg-paper p-3 text-[14px]', on ? 'border-verdigris' : 'border-rule');
 
@@ -30,7 +30,7 @@ export function ConsentGate() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (ok) accept(age);
+          if (ok) accept('adult');
         }}
         className="anim-sheet absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-[14px] bg-sheet p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:w-[480px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-tile lg:border lg:border-rule lg:p-6"
       >
@@ -46,14 +46,16 @@ export function ConsentGate() {
               <input type="radio" name="age" checked={age === 'adult'} onChange={() => setAge('adult')} className="mt-0.5 accent-[var(--verdigris)]" />
               I am 18 or older.
             </label>
-            <label className={choice(age === 'minor-with-parent')}>
-              <input type="radio" name="age" checked={age === 'minor-with-parent'} onChange={() => setAge('minor-with-parent')} className="mt-0.5 accent-[var(--verdigris)]" />
-              <span>
-                I am under 18, and my parent or guardian agrees.
-                <span className="mt-0.5 block text-[12.5px] text-ink-2">We do not check this yet. The rule for under 18 is still being reviewed.</span>
-              </span>
+            <label className={choice(age === 'under-18')}>
+              <input type="radio" name="age" checked={age === 'under-18'} onChange={() => setAge('under-18')} className="mt-0.5 accent-[var(--verdigris)]" />
+              I am under 18.
             </label>
           </div>
+          {age === 'under-18' && (
+            <p role="status" className="anim-appear mt-2 rounded-card bg-sunk p-3 text-[13.5px] leading-relaxed text-ink-2">
+              Peerhall is for people aged 18 and over for now. We are working on a safe way to include younger students. Nothing about you has been saved.
+            </p>
+          )}
         </fieldset>
 
         <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-[14px]">

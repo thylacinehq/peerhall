@@ -53,7 +53,7 @@ export function GrievanceOfficer() {
           Email: <span className="font-mono text-[13.5px]">{OFFICER_EMAIL}</span>
         </li>
       </ul>
-      <p>We acknowledge a complaint within 24 hours. We resolve it within 15 days of receiving it (IT Rules 2021, Rule 3(2)).</p>
+      <p>We acknowledge a complaint within 24 hours. We resolve it within 7 days of receiving it (IT Rules 2021, Rule 3(2), as amended in February 2026).</p>
       <p>
         To report a file or a page, use the <Link to="/takedown">report form</Link>. You can follow it in the <Link to="/takedown/log">takedown log</Link>.
       </p>

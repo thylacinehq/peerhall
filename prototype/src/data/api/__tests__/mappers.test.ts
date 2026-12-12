@@ -184,12 +184,12 @@ describe('takedowns and consent', () => {
     ];
     expect(toConsent(rows)).toEqual({ version: 'v2', acceptedAt: '2026-12-01T00:00:00Z', age: 'adult' });
     expect(toConsent([...rows, { kind: 'terms', terms_version: 'v2', granted: false, created_at: '2026-12-05T00:00:00Z' }])).toBeNull();
-    expect(toConsent([rows[0]])?.age).toBe('minor-with-parent');
+    expect(toConsent([rows[0]])).toBeNull();
   });
   it('writes the two consent rows', () => {
-    expect(consentInserts('v2', 'minor-with-parent', 'u1')).toEqual([
+    expect(consentInserts('v2', 'adult', 'u1')).toEqual([
       { user_id: 'u1', kind: 'terms', terms_version: 'v2', granted: true },
-      { user_id: 'u1', kind: 'age_18', granted: false },
+      { user_id: 'u1', kind: 'age_18', granted: true },
     ]);
   });
 });

@@ -44,7 +44,7 @@ export function TakedownPage() {
         <PageHeader title="Report received" sub={`Reference ${sent}`} />
         <Tile className="mt-5 max-w-read" title="What happens next">
           <p role="status" className="mt-3 text-[15px] leading-relaxed">
-            We acknowledge your report within 24 hours and resolve it within 15 days. You can follow it in the takedown log.
+            We acknowledge your report within 24 hours and resolve it within 7 days. You can follow it in the takedown log.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             <Link to="/takedown/log" className="btn btn-primary">
@@ -125,7 +125,7 @@ export function TakedownPage() {
         <Tile title="What we do">
           <ul className="mt-3 list-disc space-y-2 pl-5 text-[14px] leading-snug text-ink-2">
             <li>We acknowledge within 24 hours.</li>
-            <li>We resolve within 15 days.</li>
+            <li>We resolve within 7 days.</li>
             <li>We may hide the file while we look.</li>
           </ul>
           <p className="mt-4 text-[13px] text-ink-2">

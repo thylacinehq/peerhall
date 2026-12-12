@@ -333,7 +333,9 @@ export function toConsent(rows: ConsentRow[]): Consent | null {
   const terms = rows.filter((r) => r.kind === 'terms').sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   if (!terms || !terms.granted || !terms.terms_version) return null;
   const age = rows.filter((r) => r.kind === 'age_18').sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-  const adult: AgeAnswer = age && age.granted ? 'adult' : 'minor-with-parent';
+  // Without a granted 18+ answer there is no valid consent: the gate asks again.
+  if (!age || !age.granted) return null;
+  const adult: AgeAnswer = 'adult';
   return { version: terms.terms_version, acceptedAt: terms.created_at, age: adult };
 }
 
