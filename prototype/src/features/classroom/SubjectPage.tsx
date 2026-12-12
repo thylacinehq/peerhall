@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import clsx from 'clsx';
 import { examPortion, practiceCards } from '../../data/seed-student';
 import { daysUntil, notesOf, marginOf, markFor, modulesOf, nextExam, nodesById, peopleById, subjectOf, useApp, type Layer } from '../../data/store';
 import type { ID } from '../../data/types';
 import { HatchBars, PageHeader, Pill } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
+import { StateView } from '../../ui/StateView';
 import { Tile } from '../home/HomePage';
 import { Notch } from '../../ui/Notch';
 import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';
@@ -96,7 +97,16 @@ export function SubjectPage() {
     return () => io.disconnect();
   }, [wide, subjectId]);
 
-  if (!subj || subj.kind !== 'subject') return <Navigate to="/classroom" replace />;
+  if (!subj || subj.kind !== 'subject') {
+    return (
+      <StateView
+        kind="not-found"
+        body="This subject is not in your class. The link may be mistyped, or the subject may have been removed."
+        primary={{ label: 'Back to your class', to: '/classroom' }}
+        secondary={{ label: 'Search notes', to: '/search' }}
+      />
+    );
+  }
 
   const teacher = TEACHER[subj.id] ? peopleById.get(TEACHER[subj.id]) : undefined;
   const mark = markFor(subj.id);
@@ -335,6 +345,17 @@ export function SubjectPage() {
                     </span>
                   </div>
 
+                  {pages === 0 && (
+                    <div className="mt-4 rounded-card border border-rule bg-sunk/40">
+                      <StateView
+                        kind="empty"
+                        compact
+                        title={`No notes for Module ${mod.code?.replace('M', '')} yet`}
+                        body="Add a PDF and its pages get placed here."
+                        primary={{ label: 'Add notes', onClick: () => openSheet({ kind: 'share' }) }}
+                      />
+                    </div>
+                  )}
                   <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-2">
                     {empty ? null : (
                       <Notch {...c} active={isActive} onOpen={() => openMargin(mod.id, c.due ? 'dated' : c.kept ? 'kept' : 'doubts')} />

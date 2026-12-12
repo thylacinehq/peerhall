@@ -24,6 +24,8 @@ const ReviewPage = page(() => import('./features/notes/ReviewPage'), 'ReviewPage
 // Search carries the page-text index; it loads only when opened.
 const SearchPage = lazy(() => import('./features/search/SearchPage').then((m) => ({ default: m.SearchPage })));
 
+const StatesGallery = lazy(() => import('./features/dev/StatesGallery').then((m) => ({ default: m.StatesGallery })));
+
 export default function App() {
   return (
     <>
@@ -56,6 +58,8 @@ export default function App() {
       </Route>
       {/* Practice is full screen, no chrome. */}
       <Route path="/practice/:nodeId" element={<PracticePage />} />
+      {/* Review page for every state; not in any menu. */}
+      <Route path="/dev/states" element={<div className="h-full overflow-y-auto"><StatesGallery /></div>} />
     </Routes>
     </Suspense>
     </AuthGate>

@@ -9,6 +9,7 @@ import type { Arrival, NoteFile } from '../../data/api/types';
 import { useApp } from '../../data/store';
 import type { Resource } from '../../data/types';
 import { QueryView } from '../../ui/QueryView';
+import { StateView } from '../../ui/StateView';
 import { PageHeader, Pill } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
 import { SourceTag } from '../../ui/SourceTag';
@@ -156,15 +157,15 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
           }
         >
           {list.length === 0 ? (
-            <div className="mt-3 rounded-[18px] border border-rule bg-sunk/40 p-6 text-center">
-              <p className="text-[14px] text-ink-2">
-                Nothing {circle === 'ktu' ? 'anywhere in KTU' : circle === 'college' ? 'in your college' : 'in your class'} covers this yet.
-              </p>
-              {circle !== 'ktu' && (
-                <button onClick={() => set({ in: circle === 'class' ? 'college' : 'ktu' })} className="btn btn-secondary mt-3">
-                  Look in {circle === 'class' ? 'your college' : 'all KTU'}
-                </button>
-              )}
+            <div className="mt-3 rounded-[18px] border border-rule bg-sunk/40">
+              <StateView
+                kind="empty"
+                compact
+                title={node || topic ? 'No notes for this yet' : 'No notes here yet'}
+                body={`Nothing ${circle === 'ktu' ? 'anywhere in KTU' : circle === 'college' ? 'in your college' : 'in your class'} covers ${node || topic ? 'this' : 'it'} yet.`}
+                primary={circle !== 'ktu' ? { label: `Look in ${circle === 'class' ? 'your college' : 'all KTU'}`, onClick: () => set({ in: circle === 'class' ? 'college' : 'ktu' }) } : { label: 'Add a file', onClick: () => openSheet({ kind: 'share' }) }}
+                secondary={circle !== 'ktu' ? { label: 'Add a file', onClick: () => openSheet({ kind: 'share' }) } : undefined}
+              />
             </div>
           ) : (
             <ul className={clsx("mt-3 grid items-start gap-3", list.length > 2 && "md:grid-cols-2 xl:grid-cols-3")}>
@@ -446,7 +447,10 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
   const local = isLocalId(fileId);
   const where = (t: PageTag) => whereTag(syl, t);
   const total = f?.pages ?? 1;
+  const localFile = useLocalFiles((s) => (local ? s.files.find((x) => x.id === fileId) : undefined));
   const page = Math.min(total, Math.max(1, Number(params.get('page')) || 1));
+  const pg = localFile?.pages[page - 1];
+  const scanned = !!pg && pg.needsVision && pg.text.trim().length === 0;
   const go = (p: number) => {
     const n = new URLSearchParams(params);
     n.set('page', String(Math.min(total, Math.max(1, p))));
@@ -480,12 +484,13 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
 
   if (!f) {
     return (
-      <div className="p-8">
-        <p className="text-ink-2">That file is not here.</p>
-        <Link to="/notes" className="btn btn-secondary mt-3">
-          Back to notes
-        </Link>
-      </div>
+      <StateView
+        kind="not-found"
+        what={isLocalId(fileId) ? 'removed' : 'link'}
+        body={isLocalId(fileId) ? 'This file was on this device only, and it is no longer here.' : 'This file is not in your notes. The link may be mistyped or out of date.'}
+        primary={{ label: 'Back to notes', to: '/notes' }}
+        secondary={{ label: 'Search', to: '/search' }}
+      />
     );
   }
 
@@ -567,6 +572,16 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
           </div>
 
           <PdfPage f={f} page={page} />
+          {scanned && (
+            <div className="mt-3 rounded-card border border-rule bg-sunk/40">
+              <StateView
+                kind="empty"
+                compact
+                title="Looks scanned"
+                body="You can read this page, but search cannot see inside it yet."
+              />
+            </div>
+          )}
         </section>
 
         <aside className="flex flex-col gap-4">

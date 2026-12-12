@@ -180,6 +180,46 @@ await step('delete account clears everything', async () => {
   expect(!(await p.getByText('Only on this device').count()), 'uploaded file survived');
 });
 
+// ---------- States: not found, empty, gallery ----------
+await step('bad file link shows not-found with a way back', async () => {
+  await go('/notes/no-such-file');
+  const nf = p.locator('[data-state="not-found"]');
+  await nf.waitFor({ timeout: 10000 });
+  expect(/cannot find|not on this device|removed/i.test(await nf.innerText()), 'no plain not-found words');
+  await nf.getByRole('link', { name: 'Back to notes' }).click();
+  await p.waitForURL(/\/notes$/);
+});
+await step('bad subject link shows not-found, not a silent redirect', async () => {
+  await go('/classroom/no-such-subject');
+  await p.locator('[data-state="not-found"]').waitFor({ timeout: 10000 });
+  expect(/\/classroom\/no-such-subject/.test(p.url()), 'redirected away');
+});
+await step('search with no results shows the empty state', async () => {
+  await go('/search?q=zzqxjvk');
+  const empty = p.locator('[data-state="empty"]');
+  await empty.waitFor({ timeout: 10000 });
+  expect(/Nothing matches/.test(await empty.innerText()), 'no plain empty words');
+  expect(await empty.getByRole('button').count(), 'no action');
+});
+await step('/dev/states renders every state', async () => {
+  await go('/dev/states');
+  await p.getByRole('heading', { name: 'States' }).waitFor();
+  const kinds = await p.locator('[data-state]').evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('data-state')))]);
+  for (const k of ['loading', 'progress', 'empty', 'offline', 'error', 'not-found', 'not-allowed', 'storage-full']) expect(kinds.includes(k), `missing ${k}`);
+  const w = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(w <= 1, `page scrolls sideways by ${w}px`);
+  return `${await p.locator('[data-state-id]').count()} cards`;
+});
+await step('going offline shows the bar, coming back clears it', async () => {
+  await go('/today');
+  await ctx.setOffline(true);
+  await p.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await p.locator('[data-state="offline-banner"]').waitFor({ timeout: 5000 });
+  await ctx.setOffline(false);
+  await p.evaluate(() => window.dispatchEvent(new Event('online')));
+  await p.locator('[data-state="offline-banner"]').waitFor({ state: 'detached', timeout: 5000 });
+});
+
 await step('the app fonts load', async () => {
   const ok = await p.evaluate(async () => { await document.fonts.ready; return document.fonts.check('16px Manrope'); });
   expect(ok, 'Manrope did not load');

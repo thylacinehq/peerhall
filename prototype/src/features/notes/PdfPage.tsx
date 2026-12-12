@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import type { Resource } from '../../data/types';
 import { isLocalId } from '../../data/local-db';
+import { StateView } from '../../ui/StateView';
 import { fetchPdf, pageShape, parsed, previewUrl, warmReader } from './pdf-early';
 
 /**
@@ -20,7 +21,20 @@ type Phase =
   | { step: 'loading'; reader: boolean; loaded: number; total: number; fileDone: boolean }
   | { step: 'page' }
   | { step: 'ready' }
-  | { step: 'error'; why: string };
+  | { step: 'error'; cause: PdfCause };
+
+export type PdfCause = 'missing' | 'corrupt' | 'password' | 'too-big' | 'network' | 'draw';
+
+/** Sorts a pdf.js or fetch failure into the few causes a student can act on. */
+export function pdfCause(err: unknown): PdfCause {
+  const name = (err as { name?: string } | null)?.name ?? '';
+  const msg = (err as { message?: string } | null)?.message ?? '';
+  if (name === 'PasswordException') return 'password';
+  if (name === 'MissingPDFException' || name === 'ResponseException') return 'missing';
+  if (name === 'InvalidPDFException' || name === 'FormatError') return 'corrupt';
+  if (name === 'RangeError' || /out of memory|allocation|too large/i.test(msg)) return 'too-big';
+  return 'network';
+}
 
 const LOADING: Phase = { step: 'loading', reader: false, loaded: 0, total: 0, fileDone: false };
 
@@ -95,16 +109,7 @@ export function PdfPage({ f, page }: { f: Resource; page: number }) {
       })
       .catch((err: unknown) => {
         if (!live) return;
-        const name = (err as { name?: string })?.name;
-        setPhase({
-          step: 'error',
-          why:
-            name === 'MissingPDFException' || name === 'ResponseException'
-              ? 'The file is not on the server.'
-              : name === 'InvalidPDFException'
-                ? 'The file is damaged or is not a PDF.'
-                : 'The connection dropped while it was loading.',
-        });
+        setPhase({ step: 'error', cause: pdfCause(err) });
       });
     return () => {
       live = false;
@@ -156,7 +161,7 @@ export function PdfPage({ f, page }: { f: Resource; page: number }) {
         if (!live) return;
         const Cancelled = libRef.current?.RenderingCancelledException;
         if (Cancelled && err instanceof Cancelled) return;
-        setPhase({ step: 'error', why: 'This page could not be drawn.' });
+        setPhase({ step: 'error', cause: 'draw' });
       }
     })();
     return () => {
@@ -190,7 +195,7 @@ export function PdfPage({ f, page }: { f: Resource; page: number }) {
           {covered && (
             <div className="absolute inset-0 grid place-items-center rounded-[4px] border border-rule bg-sheet px-4">
               {phase.step === 'error' ? (
-                <ErrorState why={phase.why} onRetry={() => setAttempt((a) => a + 1)} />
+                <ErrorState cause={phase.cause} onRetry={() => setAttempt((a) => a + 1)} />
               ) : (
                 <LoadProgress phase={phase} page={page} />
               )}
@@ -249,14 +254,26 @@ function LoadProgress({ phase, page, compact }: { phase: Phase; page: number; co
   );
 }
 
-function ErrorState({ why, onRetry }: { why: string; onRetry: () => void }) {
+const PDF_COPY: Record<PdfCause, { title: string; body: string }> = {
+  missing: { title: 'This PDF did not open', body: 'The file is not on the server. It may have been moved or removed.' },
+  corrupt: { title: 'This PDF did not open', body: 'The file looks damaged, or it is not a PDF.' },
+  password: { title: 'This PDF is locked', body: 'It needs a password. Remove the password, then add the file again.' },
+  'too-big': { title: 'Too big for this device', body: 'This file needs more memory than is free right now. Close other tabs and try again.' },
+  network: { title: 'The connection dropped', body: 'The file did not finish loading.' },
+  draw: { title: 'This page could not be drawn', body: 'Try again, or go to another page.' },
+};
+
+function ErrorState({ cause, onRetry }: { cause: PdfCause; onRetry: () => void }) {
+  const c = PDF_COPY[cause];
+  const retry = cause === 'password' || cause === 'corrupt' ? undefined : onRetry;
   return (
-    <div className="anim-appear flex max-w-[22rem] flex-col items-center gap-2 text-center" role="alert">
-      <p className="text-[14px] font-semibold text-ink">This PDF did not open</p>
-      <p className="text-[13px] text-ink-2">{why} The topic list for this file still works, and you can still ask about this page.</p>
-      <button onClick={onRetry} className="btn btn-secondary mt-1">
-        Try again
-      </button>
-    </div>
+    <StateView
+      kind={cause === 'network' ? 'offline' : 'error'}
+      compact
+      title={c.title}
+      body={`${c.body} The topic list for this file still works, and you can still ask about this page.`}
+      onRetry={retry}
+      secondary={{ label: 'Back to notes', to: '/notes' }}
+    />
   );
 }
