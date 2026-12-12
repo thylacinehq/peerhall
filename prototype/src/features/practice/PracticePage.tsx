@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import clsx from 'clsx';
 import { practiceCards } from '../../data/seed-student';
 import { DAY, marginOf, nodesById, resourcesById, subjectOf, useApp } from '../../data/store';

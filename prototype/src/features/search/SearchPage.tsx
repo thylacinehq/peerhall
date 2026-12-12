@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { CIRCLE_LABEL, useSearchState } from './state';
 import clsx from 'clsx';
 import { files, type Circle } from '../../data/seed-notes';

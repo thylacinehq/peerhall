@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ComponentType } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router';
 import { Shell } from './shell/Shell';
 import { HomePage } from './features/home/HomePage';
 import { ClassroomPage } from './features/classroom/ClassroomPage';

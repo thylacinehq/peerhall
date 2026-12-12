@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { CONSENT_VERSION } from '../../data/legal-rules';
 import { Pill } from '../../ui/Bento';
 
