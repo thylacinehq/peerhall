@@ -5,6 +5,16 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.12.2 (2026-12-13)
+Faster search and a round of bug fixes.
+
+- **Search.** Typing "Dijkstra's" finds the same as "dijkstra", "linkstate" finds "link state", and plurals match. Queries are 2 to 3 times faster because typo matching runs only when exact matches come up short. Re-opening search no longer re-reads every uploaded file, and indexing a big upload no longer freezes the screen.
+- **Malayalam in class chats.** Notices written in Malayalam are now found and sorted (before, every keyword rule missed Malayalam letters, and different Malayalam notices were wrongly merged into one). Manglish like "pareeksha maatti vechu" counts as an exam change. Chat exports with year-first dates, Malayalam digits, or Arabic and Chinese am/pm now import.
+- **Merging.** The same person posting a notice twice counts once.
+- **Deadlines.** Reports and complaints on the server are now due in 7 days, matching the app (the server still said 15).
+- **Fixes.** A message like "You joined the lab group?" was dropped as a system line. A corrupted saved takedown list crashed the takedown log. A class with no timetable said "Last set on 1 Jan". Very long file names overflowed on phones.
+- **Database.** Indexes for the syllabus, the notes library and the study heatmap.
+
 ## 0.12.1 (2026-12-13)
 The public demo now starts the way a real student will: the welcome page, age and terms, sign-in, your name, "Is this your class?", then the app.
 
