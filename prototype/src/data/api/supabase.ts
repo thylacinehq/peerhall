@@ -13,6 +13,7 @@ import {
 } from './mappers';
 import { normalizeCode } from '../../features/auth/onboarding';
 import { peekMissing, toClassPreview } from './peek';
+import { lazyChat } from './lazy-chat';
 import type { Api, Classmate, Confirmer, GroupInvite, NoteFile, NotesData, Report, SlotInfo, Syllabus, Topic } from './types';
 
 interface ConfirmerRow { display_name: string; counts: boolean; new_member: boolean }
@@ -201,8 +202,21 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       const set = listeners.get(topic) ?? new Set();
       set.add(cb);
       listeners.set(topic, set);
-      return () => void set.delete(cb);
+      // Chat has no push yet: while a screen is watching it, ask again every 8 seconds.
+      const poll = topic === 'chat' ? window.setInterval(() => !document.hidden && cb(), 8000) : undefined;
+      return () => {
+        set.delete(cb);
+        if (poll) window.clearInterval(poll);
+      };
     },
+    chat: lazyChat(() =>
+      import('./supabase-chat').then((m) =>
+        m.createSupabaseChat(client, async () => {
+          const c = await ctx();
+          return { userId: c.userId, classId: c.classId };
+        }),
+      ),
+    ),
 
     async peekClass(code) {
       const { data, error } = await client.rpc('peek_class', { p_code: normalizeCode(code) });

@@ -12,6 +12,8 @@ import type { ChatNotice } from '../../data/store';
 import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';
 import { SourceTag } from '../../ui/SourceTag';
 import { SeenVia } from './SeenVia';
+import { ME } from '../../data/seed';
+import { MessageButton } from '../messages/MessageButton';
 import { Icon } from '../../ui/Icon';
 import { ago } from '../../ui/time';
 import { ImportChatSheet } from './ImportChat';
@@ -294,7 +296,7 @@ function Stream({ onImport }: { onImport: () => void }) {
               </p>
               <p className="mt-1.5 line-clamp-4 text-[14px] leading-relaxed text-ink">{m.body}</p>
               {m.source.originalSender && who && (
-                <p className="mt-1 text-[12px] text-ink-3">Brought in by {who.name}</p>
+                <p className="mt-1 flex items-center gap-1 text-[12px] text-ink-3">Brought in by {who.name}{who.id !== ME && who.role !== 'faculty' && <MessageButton personId={who.id} name={who.name} />}</p>
               )}
             </li>
           );

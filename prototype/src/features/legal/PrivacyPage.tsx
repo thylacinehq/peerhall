@@ -18,9 +18,20 @@ export function PrivacyPage() {
         <li>Account: your name, college, class and a way to sign in. To know who you are and which class you are in.</li>
         <li>Uploads: the files you add and what you write about them. To show them to your class and to place them on your syllabus.</li>
         <li>Class messages: questions and answers you post in your class. To keep the answers that help.</li>
+        <li>Chat messages: what you send and receive in direct chats and message requests. To deliver them, and to keep chats academic and safe.</li>
         <li>Study activity: which modules you open, practice answers and marks you enter. To tell you what to study next.</li>
       </ul>
       <p>We do not sell your data. We do not use it for ads. We do not collect your college login or password.</p>
+
+      <h2 id="chat" className="scroll-mt-5">Chat messages</h2>
+      <p>Chats are not end-to-end encrypted. We store your messages on our server, encrypted at rest, and we hold the keys. We do it on purpose: it lets us check messages, act on reports and show your chats on every device you sign in on.</p>
+      <ul>
+        <li>Every message is checked by a program before it is delivered. Some are also checked by an AI model (Anthropic's Claude). That check sees only the message text, not your name or college, and the AI provider is not meant to keep it.</li>
+        <li>A message that is reported, or that our checks hold back, can be read by a Peerhall moderator. Nobody else reads your chats.</li>
+        <li>Classmates can message each other. Anyone else has to send a request first, about a topic, and you can accept, decline or block it. The sender is not told which.</li>
+        <li>Phone numbers, e-mail addresses, social handles, links, pictures and files are not allowed until both people have replied, and contact details are never allowed. Chats are for studying.</li>
+        <li>Repeated messages that break these rules pause your chat for 24 hours, and a moderator reviews the account.</li>
+      </ul>
 
       <h2>Where it is stored</h2>
       <p>We plan to store it with Supabase, in the Mumbai region (India). This prototype has no server yet. In the prototype, everything stays in your own browser.</p>
@@ -29,6 +40,8 @@ export function PrivacyPage() {
       <ul>
         <li>Account details and study activity: until you delete your account.</li>
         <li>Uploads: until you remove them or delete your account.</li>
+        <li>Chat messages: 1 year, then deleted. Requests and strikes go after 1 year too.</li>
+        <li>A message that was reported, with the few before it, is kept for 180 days after a moderator decides, in case you want to appeal. Then it is deleted.</li>
         <li>Takedown reports: 3 years, so we can show what we did.</li>
         <li>An account that is not used for 2 years is deleted after we warn you.</li>
       </ul>

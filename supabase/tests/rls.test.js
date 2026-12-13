@@ -180,7 +180,9 @@ describe('private groups and DMs', () => {
       values ('d0000000-0000-4000-8000-000000000002', $1, 'spoof')`, [U.ana])).rejects.toThrow(RLS);
   });
   it('a DM holds two people at most', async () => {
-    await expect(q(U.ana, `insert into public.conversation_members (conversation_id, user_id)
+    // Since 20261214000400 a DM can only be opened between classmates, so RLS stops a stranger first (chat-moderation.test.js).
+    // The two-member trigger still backs it up for any trusted insert.
+    await expect(db.query(`insert into public.conversation_members (conversation_id, user_id)
       values ('d0000000-0000-4000-8000-000000000001', $1)`, [U.cai])).rejects.toThrow(/two members/);
   });
   it('class chat is visible to the class only', async () => {

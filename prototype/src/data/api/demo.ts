@@ -10,6 +10,8 @@ import { pastQuestions } from '../seed-pyq';
 import { institutionsById, isLab, peopleById, slotIds, slotInfo, useApp } from '../store';
 import { useLegal } from '../legal';
 import { confirmersOf, createDemoGroups } from './demo-groups';
+import { onChatChange } from './chat-bus';
+import { lazyChat } from './lazy-chat';
 import { settled, type Api, type ClassPreview, type NotesData, type Syllabus, type Topic } from './types';
 
 const syllabus: Syllabus = {
@@ -58,6 +60,7 @@ const changed: Record<Topic, (a: ReturnType<typeof useApp.getState>, b: ReturnTy
   blocks: (a, b) => a.studyBlocks !== b.studyBlocks,
   sessions: (a, b) => a.sessions !== b.sessions,
   files: () => false, // device files are announced by the local-notes wrapper
+  chat: () => false, // the demo chat announces itself through chat-bus
 };
 
 const classmates = seed.people.filter((p) => p.role === 'student' && p.id !== seed.ME).map((p) => ({ id: p.id, name: p.name }));
@@ -67,9 +70,11 @@ const demoGroups = createDemoGroups(
   [{ id: 'demo-group-1', groupName: 'Exam week revision', invitedBy: 'Fathima Rasheed', at: new Date().toISOString() }],
 );
 
+const chat = lazyChat(() => import('./demo-chat').then((m) => m.demoChat));
+
 export const demoApi: Api = {
   backend: 'demo',
-  subscribe: (topic, cb) => useApp.subscribe((s, prev) => changed[topic](s, prev) && cb()),
+  subscribe: (topic, cb) => topic === 'chat' ? onChatChange(cb) : useApp.subscribe((s, prev) => changed[topic](s, prev) && cb()),
 
   syllabus: () => settled(syllabus),
 
@@ -117,6 +122,7 @@ export const demoApi: Api = {
     confirmers: (id) => settled(confirmersOf(useApp.getState().noticeCards.find((c) => c.id === id), classmateNames)),
   },
   ...demoGroups,
+  chat,
 
   consent: {
     current: () => settled(useLegal.getState().consent),

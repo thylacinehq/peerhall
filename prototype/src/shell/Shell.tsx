@@ -18,6 +18,7 @@ import { Dot } from '../features/home/HomePage';
 import { ago } from '../ui/time';
 import { useReveal, useVisible } from '../features/reveal/useReveal';
 import { NEW_NOTE, type TabId } from '../data/reveal';
+import { api } from '../data/api';
 
 // The notes sidebar lives with the notes page, which loads as its own chunk.
 const NotesSidebar = lazy(() => import('../features/notes/NotesPage').then((m) => ({ default: m.NotesSidebar })));
@@ -39,7 +40,9 @@ const TABS: { id: TabId; to: string; label: string; icon: IconName }[] = [
 const GRID: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5' };
 
 /** Which tab the path belongs to, so that tab never hides while the student is on it. */
-const tabOf = (path: string): TabId | undefined => TABS.find((t) => path.startsWith(t.to))?.id;
+/** A whole path segment, so /me does not claim /messages. */
+const under = (path: string, to: string) => path === to || path.startsWith(`${to}/`);
+const tabOf = (path: string): TabId | undefined => TABS.find((t) => under(path, t.to))?.id;
 
 function EdgeBar({ on }: { on: boolean }) {
   return (
@@ -53,7 +56,7 @@ function EdgeBar({ on }: { on: boolean }) {
   );
 }
 
-function Rail({ show }: { show: Record<TabId, boolean> }) {
+function Rail({ show, inbox }: { show: Record<TabId, boolean>; inbox: { chats: number; requests: number } | null }) {
   const { pathname } = useLocation();
   const tile = (active: boolean) =>
     clsx(
@@ -62,9 +65,12 @@ function Rail({ show }: { show: Record<TabId, boolean> }) {
     );
   const today = pathname.startsWith('/today');
   const college = pathname.startsWith('/classroom');
-  const me = pathname.startsWith('/me');
+  const me = under(pathname, '/me');
   const notes = pathname.startsWith('/notes');
   const find = pathname.startsWith('/search');
+  const msgs = pathname.startsWith('/messages');
+  // Messages is not a tab. On a laptop it shows in the rail once there is a chat or a request, or while you are in it.
+  const showMsgs = msgs || (!!inbox && inbox.chats + inbox.requests > 0);
   return (
     <nav aria-label="Places" className="flex h-full w-[68px] shrink-0 flex-col items-center gap-1 bg-rail py-3">
       <NavLink to="/today" title="Home" aria-label="Home" className="group relative flex w-full justify-center py-1">
@@ -88,6 +94,17 @@ function Rail({ show }: { show: Record<TabId, boolean> }) {
           <Icon name="search" size={20} />
         </span>
       </NavLink>
+      )}
+      {showMsgs && (
+        <NavLink to="/messages" title="Messages" aria-label={inbox?.requests ? `Messages, ${inbox.requests} request${inbox.requests === 1 ? '' : 's'} waiting` : 'Messages'} className="group relative flex w-full justify-center py-1">
+          <EdgeBar on={msgs} />
+          <span className={clsx(tile(msgs), 'relative')}>
+            <Icon name="ask" size={20} />
+            {!!inbox?.requests && (
+              <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-[16px] min-w-[16px] place-items-center rounded-[5px] bg-rail-ink px-1 font-mono text-[10px] font-semibold text-rail">{inbox.requests}</span>
+            )}
+          </span>
+        </NavLink>
       )}
       <div className="my-1.5 h-px w-7 bg-rail-2" />
       {show.classroom && (
@@ -367,6 +384,22 @@ export function Shell() {
     if (here) useReveal.getState().seen(`tab:${here}`);
   }, [pathname, markDid]);
 
+  // The inbox count for the rail. Read once the app has settled (it loads the chat code), at once inside Messages.
+  const [inbox, setInbox] = useState<{ chats: number; requests: number } | null>(null);
+  const inMessages = pathname.startsWith('/messages');
+  useEffect(() => {
+    let live = true;
+    const read = () => void api.chat.counts().then((c) => live && setInbox(c), () => undefined);
+    const t = window.setTimeout(read, inMessages ? 0 : 4500);
+    // The real backend has no push yet and the subscription polls, so outside Messages the count is read once.
+    const off = api.backend === 'demo' || inMessages ? api.subscribe('chat', read) : () => undefined;
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+      off();
+    };
+  }, [inMessages]);
+
   // Tell screen readers when the menu grows, once, without moving focus.
   const newTab = v.newIds.find((id) => id.startsWith('tab:'));
 
@@ -411,8 +444,8 @@ export function Shell() {
   return (
     <div className="flex h-full bg-paper">
       <div className="hidden h-full lg:flex">
-        <Rail show={v.tabs} />
-        {pathname.startsWith('/today') ? <HomeSidebar /> : pathname.startsWith('/me') ? <MeSidebar /> : pathname.startsWith('/notes') ? <Suspense fallback={<div className="w-[272px] shrink-0 border-r border-rule bg-sunk" />}><NotesSidebar /></Suspense> : pathname.startsWith('/search') ? <SearchSidebar /> : <Sidebar />}
+        <Rail show={v.tabs} inbox={inbox} />
+        {pathname.startsWith('/messages') ? null : pathname.startsWith('/today') ? <HomeSidebar /> : under(pathname, '/me') ? <MeSidebar /> : pathname.startsWith('/notes') ? <Suspense fallback={<div className="w-[272px] shrink-0 border-r border-rule bg-sunk" />}><NotesSidebar /></Suspense> : pathname.startsWith('/search') ? <SearchSidebar /> : <Sidebar />}
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -432,7 +465,7 @@ export function Shell() {
           className={clsx('grid shrink-0 border-t border-rule bg-sheet pb-[env(safe-area-inset-bottom)] lg:hidden', GRID[TABS.filter((t) => v.tabs[t.id]).length])}
         >
           {TABS.filter((t) => v.tabs[t.id]).map((t) => {
-            const active = pathname.startsWith(t.to);
+            const active = under(pathname, t.to);
             return (
               <NavLink
                 key={t.to}

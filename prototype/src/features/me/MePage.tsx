@@ -11,6 +11,7 @@ import { Segmented, Tile } from '../home/HomePage';
 import { HatchBars } from '../../ui/Bento';
 import { ActivityHeat } from './ActivityHeat';
 import { GroupInvites } from './GroupInvites';
+import { MessagesEntry } from '../messages/MessagesEntry';
 import { auth } from '../../data/api';
 import { ShowEverything } from '../reveal/Reveal';
 import { DeleteAccountSheet } from '../legal/DeleteAccount';
@@ -326,6 +327,7 @@ export function MePage() {
           </div>
         </Tile>
 
+        <MessagesEntry className="lg:col-span-3" />
         <GroupInvites className="lg:col-span-3" />
 
         <Tile id="account" className="lg:col-span-3" title="Your account and data">
