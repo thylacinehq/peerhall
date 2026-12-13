@@ -5,6 +5,9 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.12.6 (2026-12-14)
+- The welcome page now shows the product working: "dijkstra" types itself into a search box and the matching pages, past paper and exam notice appear one by one. A second search, "routing table", shows results widening from your class to your college to everyone on the same syllabus. With reduced motion on, it shows the finished results without animating.
+
 ## 0.12.5 (2026-12-13)
 - Welcome page now describes the whole product, not just one class: "Everything students know, one search away." Notes, notices and past papers from your class, your college and everyone studying the same syllabus, each page placed on the topic it covers.
 
