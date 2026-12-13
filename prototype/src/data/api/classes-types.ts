@@ -35,6 +35,17 @@ export interface Programme {
 export interface StageInfo {
   label: string;
   count: number;
+  /** The stages that have a syllabus loaded, read from the data. Undefined = the source cannot say, treat every stage as loaded. */
+  available?: number[];
+}
+
+/** The class the signed-in person is in, with what is needed to invite others and to ask for its syllabus. */
+export interface MyClass {
+  classId: string;
+  collegeId: string;
+  programId: string;
+  stage: number;
+  code: string;
 }
 
 /** The four answers that make a class what it is. `division` is already normalised. */
@@ -73,4 +84,8 @@ export interface ClassesApi {
   /** Open requests for the classes the signed-in person is in. */
   pendingRequests(): Promise<JoinRequest[]>;
   decideRequest(id: string, approve: boolean): Promise<void>;
+  /** The signed-in person's class and its CURRENT invite code, read from the server (null when in no class). */
+  myClass(): Promise<MyClass | null>;
+  /** "My syllabus is not on Peerhall yet": tells the team which programme and stage to load. Safe to send twice. */
+  requestSyllabus(a: { collegeId: string; programId: string; stage: number; classId?: string }): Promise<void>;
 }

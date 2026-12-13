@@ -9,6 +9,7 @@ import { StateView } from '../../ui/StateView';
 import { Centered } from './Centered';
 import { rememberReturn, takeReturn } from './onboarding';
 import { SignedInContext } from './signedIn';
+import { ConsentWhenNeeded } from '../legal/ConsentWhenNeeded';
 
 // First-run screens are their own chunks: a signed-in student never downloads them.
 const InvitePreview = lazy(() => import('./InvitePreview').then((m) => ({ default: m.InvitePreview })));
@@ -103,7 +104,13 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
     case 'needsClass':
       // join_class and create_class refuse without the server's consent rows: wait until they are read or written.
       if (!serverChecked) return <Checking onRetry={state.refresh} />;
-      return <JoinFlow auth={auth} userId={state.userId} email={state.email} needsName={state.needsName} suggestedName={state.suggestedName} onDone={state.refresh} />;
+      return (
+        <>
+          <JoinFlow auth={auth} userId={state.userId} email={state.email} needsName={state.needsName} suggestedName={state.suggestedName} onDone={state.refresh} />
+          {/* Signed in with no consent anywhere: joining would fail with PH001, so ask here, with a way out. */}
+          <ConsentWhenNeeded />
+        </>
+      );
     case 'expired':
       return <SessionExpired auth={auth} />;
     case 'deleted':

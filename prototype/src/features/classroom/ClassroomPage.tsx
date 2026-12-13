@@ -21,6 +21,7 @@ import { ago } from '../../ui/time';
 import { ImportChatSheet } from './ImportChat';
 import { StateView } from '../../ui/StateView';
 import { PasteNotice } from './PasteNotice';
+import { InviteClassmates } from './InviteClassmates';
 import { formatWhen } from '../../ingest/dates';
 import { KIND_LABEL } from '../../ingest/notice';
 import { TEACHER, classNotices } from './classNotices';
@@ -62,6 +63,8 @@ export function ClassroomPage() {
           </span>
         }
       />
+
+      {REAL && <InviteClassmates className="mt-5" />}
 
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3.5 xl:grid-cols-[repeat(3,minmax(0,1fr))]">
         {rows.some((x) => x.m) && (
@@ -142,7 +145,8 @@ export function ClassroomPage() {
         </Tile>
         )}
 
-        <PasteNotice />
+        {/* A notice is placed on a subject; with no syllabus there is none to pick, so the tile would be a dead end. */}
+        {!(REAL && subs.length === 0) && <PasteNotice />}
         <Subjects />
         <Stream onImport={() => setImporting(true)} />
       </div>
@@ -218,7 +222,7 @@ function Subjects() {
         })}
       </ul>
       {subjects().length === 0 && (
-        <StateView kind="empty" compact title="No subjects yet" body="Your class has no syllabus on Peerhall yet. Add notes and they will be placed on it as it arrives." primary={{ label: 'Add notes', to: '/notes' }} />
+        <StateView kind="empty" compact title="No subjects yet" body={REAL ? "Your class's syllabus isn't on Peerhall yet, so there is nothing to place notes or notices on. Invite your classmates above. Subjects appear here as soon as the syllabus is loaded." : 'Your class has no syllabus on Peerhall yet. Add notes and they will be placed on it as it arrives.'} primary={REAL ? undefined : { label: 'Add notes', to: '/notes' }} />
       )}
       {examPortion.series2.length > 0 && <p className="mt-3 text-[12px] text-ink-3">Dimmed modules are not in the Series 2 portion.</p>}
       {/* The rest of the semester, so the list matches the student's real timetable. */}

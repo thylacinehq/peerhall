@@ -27,16 +27,20 @@ export function Landing({ auth }: { auth: AuthApi | null }) {
   const search = () => {
     const t = q.trim();
     if (!t) return;
-    if (auth) setSearchNote('Sign in below to search your class syllabus.');
+    if (auth) setSearchNote('Sign in to search your class syllabus.');
     else navigate(`/search?q=${encodeURIComponent(t)}`);
   };
 
   return (
     <main className="grid min-h-[calc(100dvh/var(--zoom))] place-items-center bg-paper text-ink">
-      <div className="mx-auto grid w-full grid-cols-[minmax(0,1fr)] max-w-[1120px] items-center gap-10 min-h-[calc(100dvh/var(--zoom))] min-[1920px]:min-h-0 px-5 py-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:px-8">
-        <section className="anim-appear">
+      <div className="mx-auto grid w-full grid-cols-[minmax(0,1fr)] max-w-[1120px] items-center gap-10 min-h-[calc(100dvh/var(--zoom))] min-[1920px]:min-h-0 px-5 py-8 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:px-8 lg:py-10 max-lg:gap-6">
+        {/* On a phone the sign-in card sits right under the headline, inside the first screen; the explanation follows it. */}
+        <section className="anim-appear max-lg:contents">
+          <div className="max-lg:order-1">
           <Wordmark />
           <h1 className="mt-5 max-w-[16ch] text-[clamp(2.1rem,6vw,3.6rem)] font-semibold leading-[1.04] tracking-[-0.03em]">Everything students know, one search away.</h1>
+          </div>
+          <div className="max-lg:order-3">
           <p className="mt-4 max-w-[44ch] text-[15px] leading-relaxed text-ink-2">
             Notes, notices and past papers from your class, your college and everyone studying the same syllabus, each page placed on the topic it covers. The night before the exam, open a topic and it is all there.
           </p>
@@ -62,9 +66,10 @@ export function Landing({ auth }: { auth: AuthApi | null }) {
               {searchNote}
             </p>
           )}
+          </div>
         </section>
 
-        <section className="anim-appear rounded-tile border border-rule bg-sheet p-5 lg:p-6" aria-label="Get started">
+        <section className="anim-appear max-lg:order-2 rounded-tile border border-rule bg-sheet p-5 lg:p-6" aria-label="Get started">
           {auth ? (
             <>
               <h2 className="text-[17px] font-semibold tracking-[-0.01em]">Sign in to join your class</h2>
@@ -119,9 +124,9 @@ export function Landing({ auth }: { auth: AuthApi | null }) {
             )}
           </form>
           <p className="mt-4 text-[12px] text-ink-3">
-            <a href={`${import.meta.env.BASE_URL}terms`} className="hit text-ink-2 underline">Terms</a>
+            <a href={`${import.meta.env.BASE_URL}terms`} className="hit inline-flex min-h-11 items-center text-ink-2 underline">Terms</a>
             {' · '}
-            <a href={`${import.meta.env.BASE_URL}privacy`} className="hit text-ink-2 underline">Privacy</a>
+            <a href={`${import.meta.env.BASE_URL}privacy`} className="hit inline-flex min-h-11 items-center text-ink-2 underline">Privacy</a>
           </p>
         </section>
       </div>

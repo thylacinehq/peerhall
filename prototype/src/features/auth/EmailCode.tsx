@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AuthApi } from '../../data/api/auth';
 import { isDemoAuth } from '../../data/api/demo-auth';
 import { explain } from '../../data/api/errors';
-import { digitsOnly, otpFailure, otpMessage, remaining, RESEND_SECONDS } from './onboarding';
+import { digitsOnly, otpFailure, otpMessage, remaining, RESEND_SECONDS, sendRateMessage } from './onboarding';
 import { field } from './Centered';
 
 /** Seconds left on a countdown that ends at `until` (ms). Ticks once a second and stops at 0. */
@@ -61,18 +61,16 @@ export function EmailCode({ auth, onBack, email: initial = '', onEmail }: { auth
     setError('');
     setNote('');
     try {
+      const resend = step === 'code';
       await auth.sendEmailCode(email);
       setCode('');
+      if (resend) setNote('New code sent. Use the newest email.');
       setUntil(Date.now() + RESEND_SECONDS * 1000);
       setStep('code');
     } catch (e) {
       const kind = otpFailure(e as Error);
-      if (kind === 'rate') {
-        // A code was sent a moment ago. Say so, and make the person wait out the timer.
-        setUntil(Date.now() + RESEND_SECONDS * 1000);
-        setStep('code');
-        setNote('A code was sent a moment ago. Use the latest email, or wait for the timer to ask again.');
-      } else setError(kind === 'other' ? explain(e) : otpMessage[kind]);
+      // A 429 on SENDING is not "a code was sent": say what it really is, and stay where the person is.
+      setError(kind === 'rate' ? sendRateMessage(e as Error) : kind === 'other' ? explain(e) : otpMessage[kind]);
     } finally {
       setBusy(null);
     }
@@ -86,6 +84,11 @@ export function EmailCode({ auth, onBack, email: initial = '', onEmail }: { auth
       // The session arrives through onChange and the gate moves on; keep the button busy until it does.
     } catch (e) {
       setError(otpMessage[otpFailure(e as Error)]);
+      // A wrong code is cleared, so the next try starts empty instead of making the student delete six digits.
+      if (otpFailure(e as Error) === 'wrong') {
+        setCode('');
+        codeRef.current?.focus();
+      }
       setBusy(null);
     }
   };
@@ -99,7 +102,7 @@ export function EmailCode({ auth, onBack, email: initial = '', onEmail }: { auth
           void send();
         }}
       >
-        <button type="button" onClick={onBack} className="hit -ml-1 mb-3 flex w-fit items-center gap-1 rounded-card px-1 text-[13.5px] font-semibold text-ink-2 hover:text-ink">
+        <button type="button" onClick={onBack} className="hit -ml-1 mb-2 flex min-h-11 w-fit items-center gap-1 rounded-card px-2 text-[14px] font-semibold text-ink-2 hover:text-ink">
           <span aria-hidden="true">&lsaquo;</span> Back
         </button>
         <label htmlFor="ec-email" className="label-caps text-ink-3">
@@ -124,7 +127,7 @@ export function EmailCode({ auth, onBack, email: initial = '', onEmail }: { auth
         if (code.length === 6 && !busy) void verify(code);
       }}
     >
-      <button type="button" onClick={toAddress} className="hit -ml-1 mb-3 flex w-fit items-center gap-1 rounded-card px-1 text-[13.5px] font-semibold text-ink-2 hover:text-ink">
+      <button type="button" onClick={toAddress} className="hit -ml-1 mb-2 flex min-h-11 w-fit items-center gap-1 rounded-card px-2 text-[14px] font-semibold text-ink-2 hover:text-ink">
         <span aria-hidden="true">&lsaquo;</span> Back to email
       </button>
       <p className="text-[14px] font-semibold">Check your inbox</p>

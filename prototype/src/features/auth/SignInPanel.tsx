@@ -12,6 +12,9 @@ import { beginGoogle, loadGis, type GoogleSession } from './google-identity';
 
 type Want = 'google' | 'email' | null;
 
+/** Instagram, Facebook, Snapchat and similar in-app browsers: Google refuses to sign in from inside them. */
+export const inAppBrowser = (ua: string) => /Instagram|FBAN|FBAV|FB_IAB|Snapchat|Line\/|MicroMessenger|; wv\)/i.test(ua);
+
 /**
  * Google first, email code second. Age and terms are asked here, on the first tap, before any provider
  * is opened: so the order is preview, age and terms, sign in.
@@ -112,7 +115,7 @@ export function SignInPanel({ auth }: { auth: AuthApi }) {
 
   return (
     <div>
-      {want && !consented && <ConsentGate force />}
+      {want && !consented && <ConsentGate force onExit={() => setWant(null)} />}
       {mode === 'email' ? (
         <EmailCode auth={auth} email={email} onEmail={setEmail} onBack={() => setMode('choose')} />
       ) : (
@@ -128,6 +131,9 @@ export function SignInPanel({ auth }: { auth: AuthApi }) {
               <p className="text-[12.5px] text-ink-3">Your browser held back the quick prompt. Use Google's button:</p>
               <div ref={slot} className="min-h-10 w-full max-w-[400px]" />
             </div>
+          )}
+          {real && inAppBrowser(navigator.userAgent) && (
+            <p role="note" className="text-[12.5px] text-ink-2">You seem to be inside another app. Google may refuse to sign in here. Use email, or open this page in your browser.</p>
           )}
           {error && (
             <p role="alert" className="anim-appear text-[13px] font-semibold text-ink">

@@ -34,6 +34,21 @@ export function JoinFlow({ auth, userId, email, needsName, suggestedName, onDone
     if (fromUrl) rememberCode(code);
   }, [fromUrl, code]);
 
+  // A join request still waiting for a classmate to say yes must survive a reload: go back to waiting, not to the code box.
+  useEffect(() => {
+    if (needsName || code) return;
+    let live = true;
+    auth.classes.myRequestStatus().then(
+      (st) => live && st === 'pending' && setStep('start'),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const afterName = () => {
     setNamed(true);
     setStep(code ? 'confirm' : 'code');
@@ -118,6 +133,7 @@ function NameStep({ auth, userId, initial, onSaved }: { auth: AuthApi; userId: s
         Name
       </label>
       <input id="nm" value={name} onChange={(e) => setName(e.target.value)} autoFocus autoComplete="name" maxLength={60} className={`${field} mt-2`} />
+      {name.trim().length < 2 && <p className="mt-2 text-[12.5px] text-ink-3">At least 2 letters.</p>}
       <button type="submit" disabled={busy || name.trim().length < 2} className="btn btn-primary mt-3 w-full justify-center">
         {busy ? 'Saving' : 'Continue'}
       </button>

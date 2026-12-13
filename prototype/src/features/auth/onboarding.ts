@@ -95,6 +95,24 @@ export const otpMessage: Record<OtpFailure, string> = {
   other: 'Something went wrong. Try again.',
 };
 
+/**
+ * What a 429 from "send a code" means, in words a student can act on. Supabase uses the same status for three
+ * different things: this address asked too soon ("after 42 seconds"), the whole project hit its email cap, or this
+ * network asked too often. Only the first one means a code is already on its way.
+ */
+export function sendRateMessage(e: AuthErr | null | undefined): string {
+  const msg = e?.message ?? '';
+  const wait = /(?:after|in|wait)\s+(\d{1,4})\s*(?:second|sec|s\b)/i.exec(msg);
+  if (wait) {
+    const n = Number(wait[1]);
+    return `Too many attempts for this address. Wait ${n} ${n === 1 ? 'second' : 'seconds'}, then ask again. A code you already received still works.`;
+  }
+  if (/email rate limit exceeded|over_email_send_rate_limit/i.test(`${e?.code ?? ''} ${msg}`)) {
+    return 'We could not send a code right now because too many people are signing in. Use Google instead, or try again in a little while.';
+  }
+  return 'Too many tries from this connection. Wait a few minutes, or use Google instead.';
+}
+
 /** Six digits typed or pasted, with anything else dropped. */
 export const digitsOnly = (s: string, max = 6) => s.replace(/\D/g, '').slice(0, max);
 
@@ -112,6 +130,17 @@ export function oauthReturnError(search: string, hash: string): 'cancelled' | 'o
 export function userGone(e: AuthErr | null | undefined): boolean {
   if (!e) return false;
   return e.code === 'user_not_found' || /user from sub claim in jwt does not exist|user not found/i.test(e.message ?? '');
+}
+
+/**
+ * A stored session the server will no longer honour: ended on another device, signed out everywhere, or its refresh
+ * token was used up or never existed. Retrying cannot fix it; the only way forward is to sign in again.
+ */
+export function sessionDead(e: AuthErr | null | undefined): boolean {
+  if (!e || userGone(e)) return false;
+  if (e.code && /^(session_not_found|session_expired|refresh_token_not_found|refresh_token_already_used|bad_jwt|no_authorization)$/.test(e.code)) return true;
+  if (/auth session missing|session.*(not found|expired|missing)|invalid refresh token|refresh token (not found|is not valid|already used)|jwt expired|invalid jwt/i.test(e.message ?? '')) return true;
+  return e.status === 401 || e.status === 403;
 }
 
 // ---------- dropped session vs deliberate sign-out ----------

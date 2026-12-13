@@ -81,8 +81,8 @@ export function migrationFiles() {
 /** pgmq is not available in PGlite; its migration is skipped. */
 export const SKIPPED = (name) => /pgmq/.test(name);
 
-export async function makeDb({ seed = true } = {}) {
-  const db = new PGlite();
+export async function makeDb({ seed = true, extensions } = {}) {
+  const db = new PGlite(extensions ? { extensions } : undefined);
   await db.exec(STUBS);
   for (const m of migrationFiles()) {
     if (SKIPPED(m.name)) continue;
