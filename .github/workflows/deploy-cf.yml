@@ -29,6 +29,11 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      # Feature switches (src/data/features.ts): set a repo variable to 1 once its server function is deployed.
+      VITE_FEATURE_FILE_SHARING: ${{ vars.VITE_FEATURE_FILE_SHARING }}
+      VITE_FEATURE_MODERATION: ${{ vars.VITE_FEATURE_MODERATION }}
+      VITE_FEATURE_ACCOUNT_DELETE: ${{ vars.VITE_FEATURE_ACCOUNT_DELETE }}
+      VITE_FEATURE_ASK: ${{ vars.VITE_FEATURE_ASK }}
     defaults:
       run:
         working-directory: prototype

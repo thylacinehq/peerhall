@@ -154,6 +154,14 @@ async function openAs(label) {
   page.on('pageerror', (e) => errors.push(scrub(e.message)));
   page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(scrub(m.text())));
   page.on('response', (r) => r.status() >= 500 && errors.push(`${r.status()} ${scrub(r.url()).split('?')[0]}`));
+  // A fresh browser asks for age and terms once (kept per device), even when the server already has the consent.
+  await page.goto(`http://localhost:${PORT}/today`, { waitUntil: 'networkidle' });
+  if (await page.getByRole('heading', { name: 'Before you start' }).count()) {
+    await page.getByLabel('I am 18 or older.').check();
+    await page.getByLabel(/I accept the terms/).check();
+    await page.getByRole('button', { name: 'Accept and continue' }).click();
+    await page.getByRole('heading', { name: 'Before you start' }).waitFor({ state: 'detached', timeout: 10000 });
+  }
   return { page, errors, ctx };
 }
 
@@ -180,7 +188,7 @@ try {
     expect(version, 'could not read CONSENT_VERSION');
     for (const l of ['a', 'b', 'c']) await makeUser(l);
     for (const u of Object.values(users)) {
-      must(await admin('POST', '/rest/v1/consents', [{ user_id: u.id, kind: 'terms', terms_version: version, granted: true }, { user_id: u.id, kind: 'age_18', granted: true }]), 'consent');
+      must(await admin('POST', '/rest/v1/consents', [{ user_id: u.id, kind: 'terms', terms_version: version, granted: true }, { user_id: u.id, kind: 'age_18', terms_version: version, granted: true }]), 'consent');
     }
   });
 
@@ -245,9 +253,10 @@ try {
   await step('A: the bytes are in R2 at the promised size', async () => {
     const d = await asUser(users.a.token, 'POST', '/functions/v1/r2-sign', { action: 'download', fileId: fileIds[0] });
     expect(d.status === 200 && d.data?.url, `download URL: ${d.status}`);
-    const head = await fetch(d.data.url, { method: 'HEAD' });
-    expect(head.ok, `R2 HEAD ${head.status}`);
-    expect(Number(head.headers.get('content-length')) === bytes.length, 'R2 object size differs');
+    // The signed link is for GET only, so read it (HEAD would need its own signature).
+    const got = await fetch(d.data.url);
+    expect(got.ok, `R2 GET ${got.status}`);
+    expect((await got.arrayBuffer()).byteLength === bytes.length, 'R2 object size differs');
   });
 
   await step('A: sees it in Notes (from the server) and opens it in the viewer', async () => {
@@ -301,8 +310,13 @@ try {
     expect(pages.length === 0, 'C can read page text');
     const dl = await asUser(users.c.token, 'POST', '/functions/v1/r2-sign', { action: 'download', fileId: fileIds[0] });
     expect(dl.status === 404, `C got a download answer: ${dl.status}`);
-    const up = await asUser(users.c.token, 'POST', '/functions/v1/r2-sign', { action: 'upload', classId, title: 'sneaky', kind: 'notes', pageCount: 1, sizeBytes: 100, sha256: 'a'.repeat(64) });
-    expect(up.status === 403, `C could reserve an upload into the class: ${up.status}`);
+    // A complete, valid request, so the only thing that can refuse it is the class-membership check.
+    // C is at the same college (as an outsider classmate would be), so only membership is left to stop them.
+    const col = must(await admin('GET', '/rest/v1/colleges?short=eq.MITS&select=id'), 'read MITS')[0].id;
+    must(await admin('PATCH', `/rest/v1/profiles?id=eq.${users.c.id}`, { college_id: col }), 'give C a college');
+    const subj = must(await admin('GET', `/rest/v1/files?id=eq.${fileIds[0]}&select=subject_id`), 'read subject')[0]?.subject_id;
+    const up = await asUser(users.c.token, 'POST', '/functions/v1/r2-sign', { action: 'upload', classId, subjectId: subj ?? null, title: 'sneaky', kind: 'notes', pageCount: 1, sizeBytes: 100, sha256: 'a'.repeat(64) });
+    expect(up.status === 403, `C could reserve an upload into the class: ${up.status} ${JSON.stringify(up.data)}`);
     const del = await asUser(users.b.token, 'POST', '/functions/v1/r2-sign', { action: 'delete', fileId: fileIds[0] });
     expect(del.status === 404, `B (not the uploader) could delete: ${del.status}`);
   });
