@@ -79,7 +79,7 @@ export function HomePage() {
       </Suspense>
       <FirstRunCard />
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[repeat(3,minmax(0,1fr))]">
         {/* phone order: what to do first, then how you stand, then the rest */}
         {calmGuide && <DailyCard className="order-1 lg:order-none lg:col-span-3" />}
         {t.shelf && (

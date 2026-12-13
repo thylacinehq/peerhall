@@ -60,7 +60,7 @@ export function PasteNotice() {
   };
 
   return (
-    <section aria-labelledby="paste-h" className="rounded-tile border border-rule bg-sheet p-5 lg:col-span-3 lg:p-6">
+    <section aria-labelledby="paste-h" className="rounded-tile border border-rule bg-sheet p-5 xl:col-span-3 lg:p-6">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 id="paste-h" className="text-[17px] font-semibold tracking-[-0.01em] text-ink">
           Paste a notice
