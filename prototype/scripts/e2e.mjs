@@ -128,8 +128,10 @@ await step('day one is calm: three tabs, one suggestion, no empty tiles', async 
   expect(tabs.length === 3, `tabs: ${tabs.join(', ')}`);
   expect(await p.getByRole('heading', { name: 'For today' }).count() || (await p.locator('#daily-h').count()), 'no daily suggestion');
   expect(await p.getByRole('heading', { name: 'Your subjects' }).count(), 'no subjects tile');
-  expect(!(await p.getByRole('heading', { name: 'Your guide' }).count()), 'guide shown on day one');
-  expect(!(await p.getByRole('heading', { name: "Today's goal" }).count()), 'goal shown on day one');
+  expect(!(await p.getByTestId('goal-ring').count()), 'goal ring shown on day one');
+  expect((await p.locator('.btn-primary:visible').count()) <= 1, 'more than one teal button on day one');
+  // The old Focus tile and the Circle half are gone from Home.
+  expect(!(await p.getByRole('heading', { name: 'Focus module' }).count()), 'focus tile still on Home');
   return tabs.map((t) => t.replace(/\s+/g, ' ')).join(' / ');
 });
 await step('Show everything in Me brings back every tab and tile', async () => {
@@ -137,9 +139,47 @@ await step('Show everything in Me brings back every tab and tile', async () => {
   await p.getByRole('switch', { name: 'Show everything' }).click();
   await go('/today');
   expect((await p.getByRole('navigation', { name: 'Main' }).getByRole('link').count()) === 5, 'not five tabs');
-  expect(await p.getByRole('heading', { name: 'Your guide' }).count(), 'no guide with everything on');
+  const hero = p.getByTestId('next-step');
+  expect(await hero.getByRole('button', { name: /^Start, \d+ min$/ }).count(), 'no next step with everything on');
   expect(await p.getByRole('heading', { name: 'Today', exact: true }).count(), 'no Today tile');
-  return `Studied ${await p.getByText(/^\d+h \d+m$/).first().innerText()}`;
+  expect((await p.locator('.btn-primary:visible').count()) === 1, 'not exactly one teal button');
+  const studied = (await p.getByRole('link', { name: /Studied/ }).innerText()).replace(/\s+/g, ' ');
+  expect(/\dh \d+m|New week|Nothing yet/.test(studied), `studied reads ${studied}`);
+  return studied;
+});
+await step('Something else swaps the next step, then rests', async () => {
+  await go('/today');
+  const hero = p.getByTestId('next-step');
+  const before = await hero.locator('#daily-h').innerText();
+  await hero.getByRole('button', { name: 'Something else' }).click();
+  await hero.getByText('Here is something lighter.').waitFor();
+  const after = await hero.locator('#daily-h').innerText();
+  expect(after !== before, `title did not change: ${before}`);
+  await hero.getByRole('button', { name: 'Something else' }).click();
+  await hero.getByText('Rest counts too. Back tomorrow.').waitFor();
+  expect(!(await hero.getByRole('button', { name: 'Something else' }).count()), 'Something else still offered after two');
+  return `${before} -> ${after}`;
+});
+await step('ticking a deadline sinks it to the bottom, Undo brings it back', async () => {
+  await go('/today');
+  const tile = p.locator('section').filter({ has: p.getByRole('heading', { name: 'Coming up', exact: true }) });
+  const first = await tile.locator('li').first().locator('.strike').innerText();
+  await tile.locator('li').first().getByRole('button', { name: /^Mark .* done$/ }).click();
+  await p.getByRole('status').filter({ hasText: 'Marked done' }).waitFor();
+  await p.waitForTimeout(900);
+  const last = await tile.locator('li').last().locator('.strike').innerText();
+  expect(last === first, `done row did not sink: last is ${last}`);
+  await p.getByRole('button', { name: /^Undo/ }).click();
+  await p.waitForTimeout(400);
+  const back = await tile.locator('li').first().locator('.strike').innerText();
+  expect(back === first, `undo did not restore: first is ${back}`);
+  return first;
+});
+await step('an unknown address shows a not-found page with a way home', async () => {
+  await go('/no-such-page');
+  await p.getByTestId('not-found').waitFor();
+  await p.getByRole('link', { name: 'Go to Today' }).click();
+  await p.getByTestId('next-step').waitFor();
 });
 await step('timetable: plan a free period', async () => {
   await go('/classroom/timetable');
@@ -378,6 +418,7 @@ await step('going offline shows the bar, coming back clears it', async () => {
   await ctx.setOffline(true);
   await p.evaluate(() => window.dispatchEvent(new Event('offline')));
   await p.locator('[data-state="offline-banner"]').waitFor({ timeout: 5000 });
+  expect(/Notes on this device still open/.test(await p.locator('[data-state="offline-banner"]').innerText()), 'offline bar does not say notes still open');
   await ctx.setOffline(false);
   await p.evaluate(() => window.dispatchEvent(new Event('online')));
   await p.locator('[data-state="offline-banner"]').waitFor({ state: 'detached', timeout: 5000 });

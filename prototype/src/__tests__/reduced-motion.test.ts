@@ -14,10 +14,13 @@ const KEEP_ALIVE: Record<string, string> = {
   pulse: 'the reduced-motion spinner',
 };
 
-async function css() {
+async function css(file = '../styles/index.css') {
   const fs = (await import(/* @vite-ignore */ fsName)) as { readFileSync: (u: URL, e: string) => string };
-  return fs.readFileSync(new URL('../styles/index.css', import.meta.url), 'utf8');
+  return fs.readFileSync(new URL(file, import.meta.url), 'utf8');
 }
+
+/** Screen stylesheets loaded with their own chunk. Each carries its own one reduced-motion block. */
+const CHUNK_CSS = ['../features/home/home.css'];
 
 /** The body of the one @media (prefers-reduced-motion: reduce) block, braces balanced. */
 function reducedBlocks(text: string): string[] {
@@ -38,11 +41,11 @@ describe('reduced motion', () => {
     expect(reducedBlocks(await css())).toHaveLength(1);
   });
 
-  it('covers every keyframe: each is in the block (by its class) or on the keep-alive list', async () => {
-    const text = await css();
+  it.each([['../styles/index.css'], ...CHUNK_CSS.map((f) => [f])])('covers every keyframe in %s: each is in the block (by its class) or on the keep-alive list', async (file) => {
+    const text = await css(file);
     const block = reducedBlocks(text)[0];
     const names = [...text.matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]);
-    expect(names.length).toBeGreaterThan(5);
+    expect(names.length).toBeGreaterThan(file.endsWith('index.css') ? 5 : 0);
     const missing = names.filter((name) => {
       if (KEEP_ALIVE[name]) return false;
       // The classes that run this keyframe.
@@ -53,6 +56,16 @@ describe('reduced motion', () => {
       return users.length === 0 || users.some((c) => !new RegExp(`\\.${c}\\b`).test(block));
     });
     expect(missing).toEqual([]);
+  });
+
+  it.each(CHUNK_CSS.map((f) => [f]))('%s has exactly one reduced-motion block', async (file) => {
+    expect(reducedBlocks(await css(file))).toHaveLength(1);
+  });
+
+  it('every stylesheet under src is checked here', async () => {
+    const fs = (await import(/* @vite-ignore */ fsName)) as { readdirSync: (p: URL, o: { recursive: true }) => string[] };
+    const all = fs.readdirSync(new URL('../', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.css')).map((f) => `../${f.replace(/\\/g, '/')}`);
+    expect(all.sort()).toEqual(['../styles/index.css', ...CHUNK_CSS].sort());
   });
 
   it('turns press scale off', async () => {

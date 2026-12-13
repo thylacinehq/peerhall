@@ -278,6 +278,14 @@ input.code-input:focus-visible {
 }
 /* The next cell of a progress strip while a step has no byte count yet. Left out of the
    reduced-motion list on purpose: waiting must still look alive. */
+/* Presence: "studying" breathes, the one ambient loop on a page (2.4s). Static ring under reduced motion. */
+@keyframes halo {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--ink) 35%, transparent); }
+  50% { box-shadow: 0 0 0 4px transparent; }
+}
+.anim-halo {
+  animation: halo 2.4s ease-in-out infinite;
+}
 @keyframes cell-wait {
   0%,
   100% {
@@ -791,6 +799,10 @@ input.code-input:focus-visible {
   }
   .hero-caret {
     animation: none;
+  }
+  .anim-halo {
+    animation: none;
+    box-shadow: 0 0 0 2px color-mix(in oklch, var(--ink) 35%, transparent);
   }
   .toast-bar {
     display: none;

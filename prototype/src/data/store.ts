@@ -315,7 +315,7 @@ export function pencilNote(s: Pick<AppState, 'progress' | 'notes' | 'notToday' |
       before: 'Taking a break is fine.',
       mark: ' Back when you are.',
       after: '',
-      why: 'You pressed "Not today" twice, so the guide stays quiet until you open a module yourself.',
+      why: 'You pressed "Something else" twice, so the guide stays quiet until you open a module yourself.',
     };
   }
   const exam = nextExam();
@@ -351,16 +351,19 @@ export function pencilNote(s: Pick<AppState, 'progress' | 'notes' | 'notToday' |
     };
   }
 
-  const top = scored[0];
+  // "Something else" once: a lighter task, the next module down, and a shorter session. It must visibly change.
+  const lighter = s.notToday === 1;
+  const top = lighter && scored.length > 1 ? scored[1] : scored[0];
   const node = nodesById.get(top.m)!;
   const subj = nodesById.get(top.subj)!;
-  const minutes = 15;
+  const minutes = lighter ? 10 : 15;
   const how = examples ? 'with worked examples' : 'of practice';
   const where = `${subj.code} Module ${node.code?.replace('M', '')}`;
   const st = s.progress[top.m]?.state;
   const now = st === 'untouched' ? " hasn't been opened yet" : st === 'due' ? ' is due for review' : ' is still shaky';
   const lost = proofs && top.subj === 'daa' ? `${now}, and DAA proofs cost you the most in Series 1` : now;
-  const daysText = days <= 0 ? 'Series 2 starts today.' : `Series 2 in ${days} day${days === 1 ? '' : 's'}.`;
+  const name = exam?.name ?? 'The exam';
+  const daysText = days <= 0 ? `${name} starts today.` : days === 1 ? `${name} starts tomorrow.` : `${name} in ${days} days.`;
 
   return {
     state: days <= 3 ? 'concern' : 'nudge',

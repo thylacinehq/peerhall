@@ -11,7 +11,7 @@ import { REAL } from '../../data/mode';
  * Shown on Today for the first days of a class this person started: the invite link, copy, WhatsApp, and what to
  * do while nobody else is here. Gone once dismissed, or after a week.
  */
-export function NewClassCard() {
+export function NewClassCard({ onHide }: { onHide?: () => void } = {}) {
   const [rec, setRec] = useState(() => loadNewClass());
   const [copied, setCopied] = useState(false);
   if (!rec) return null;
@@ -53,6 +53,7 @@ export function NewClassCard() {
           onClick={() => {
             clearNewClass();
             setRec(null);
+            onHide?.();
           }}
           className="hit text-[13px] font-semibold text-ink-2 hoverable:text-ink"
         >
@@ -73,7 +74,7 @@ export function NewClassCard() {
 }
 
 /** Anyone in the class sees who asked to join and can let them in. One yes is enough. */
-export function JoinRequestsCard() {
+export function JoinRequestsCard({ onCount }: { onCount?: (n: number) => void } = {}) {
   const [rows, setRows] = useState<JoinRequest[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -84,6 +85,8 @@ export function JoinRequestsCard() {
       live = false;
     };
   }, []);
+  // Home steps its own primary down to secondary while this card shows its "Let in" buttons.
+  useEffect(() => onCount?.(rows.length), [rows.length, onCount]);
   if (rows.length === 0 && !error) return null;
   const decide = async (id: string, yes: boolean) => {
     setBusy(id);

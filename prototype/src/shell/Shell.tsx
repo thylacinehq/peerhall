@@ -15,7 +15,8 @@ import { SheetHost } from '../features/sheets/SheetHost';
 import { SearchSidebar } from '../features/search/SearchSidebar';
 import { classNotices } from '../features/classroom/classNotices';
 import { circle, presence } from '../data/seed-student';
-import { Dot } from '../features/home/HomePage';
+import { Dot } from '../ui/Tile';
+import { HomeSkeleton } from '../features/home/HomeSkeleton';
 import { ago } from '../ui/time';
 import { useReveal, useVisible } from '../features/reveal/useReveal';
 import { NEW_NOTE, type TabId } from '../data/reveal';
@@ -285,9 +286,8 @@ function Sidebar() {
   );
 }
 
-/** Home's sidebar, like a chat app's home: where to go, then your circle with what each person is on. */
+/** Home's sidebar: your circle, with what each person is on. The rail already says Home, so this does not. */
 function HomeSidebar() {
-  const { pathname } = useLocation();
   const order = { studying: 0, online: 1, away: 2, offline: 3 } as const;
   const people = [...circle].sort((a, b) => order[presence[a.id]?.state ?? 'offline'] - order[presence[b.id]?.state ?? 'offline']);
   const rings = [
@@ -298,17 +298,11 @@ function HomeSidebar() {
   return (
     <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
-        <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">Home</h2>
-        <p className="mt-0.5 text-[12px] text-ink-3">{REAL ? 'Your plan' : 'Your plan and your circle'}</p>
+        <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">Your circle</h2>
+        <p className="mt-0.5 text-[12px] text-ink-3">Who is around now</p>
       </header>
-      <div className="flex-1 overflow-y-auto pb-6 pt-3">
-        <div className="space-y-px">
-          <Row to="/today" active={pathname.startsWith('/today')}>
-            <Icon name="home" size={16} className="shrink-0 opacity-70" />
-            <span>Home</span>
-          </Row>
-        </div>
-        {REAL && <p className="mx-4 mt-5 text-[12.5px] leading-snug text-ink-2">Classmates show up here once they join your class.</p>}
+      <div className="flex-1 overflow-y-auto pb-6 pt-1">
+        {REAL && <p className="mx-4 mt-4 text-[12.5px] leading-snug text-ink-2">Classmates show up here once they join your class.</p>}
         {(REAL ? [] : rings).map((r) => (
           <Group key={r.id} title={r.title}>
             {people
@@ -323,7 +317,7 @@ function HomeSidebar() {
                   <div
                     key={c.id}
                     title={c.why}
-                    className="mx-2 flex items-center gap-2.5 rounded-ctl px-2 py-1.5 hoverable:bg-paper"
+                    className="mx-2 flex items-center gap-2.5 px-2 py-1.5"
                   >
                     <span className="relative">
                       <Avatar id={c.id} size={32} />
@@ -468,6 +462,7 @@ export function Shell() {
           <Link to="/" className="hit font-mono text-[13px] font-medium tracking-[0.04em] text-ink-2 hoverable:text-ink">PEERHALL</Link>
           <Link to="/" className="btn btn-secondary h-9">Open Peerhall</Link>
         </header>
+        <OfflineBanner />
         <main className="min-h-0 flex-1 overflow-y-auto" id="main">
           <ErrorBoundary resetKey={pathname}>
             <Suspense fallback={<p className="p-8 text-[13px] text-ink-2">Opening…</p>}>
@@ -491,7 +486,7 @@ export function Shell() {
         <main className="min-h-0 flex-1 overflow-y-auto" id="main">
           <ErrorBoundary resetKey={pathname}>
             <Suspense fallback={<p className="p-8 text-[13px] text-ink-2">Opening…</p>}>
-              {data.status === 'ready' || ownsNoData ? <Outlet /> : data.status === 'error' ? <ErrorBox what="Your class" error={data.error!} retry={data.retry} /> : <StateView kind="loading" variant="page" label="Opening your class" />}
+              {data.status === 'ready' || ownsNoData ? <Outlet /> : data.status === 'error' ? <ErrorBox what="Your class" error={data.error!} retry={data.retry} /> : pathname.startsWith('/today') ? <HomeSkeleton /> : <StateView kind="loading" variant="page" label="Opening your class" />}
             </Suspense>
           </ErrorBoundary>
         </main>
