@@ -34,7 +34,14 @@ create table auth.users (
   id uuid primary key default gen_random_uuid(),
   email text,
   raw_app_meta_data jsonb default '{}'::jsonb,
-  raw_user_meta_data jsonb default '{}'::jsonb
+  raw_user_meta_data jsonb default '{}'::jsonb,
+  created_at timestamptz default now(),
+  last_sign_in_at timestamptz
+);
+create table auth.audit_log_entries (
+  id uuid primary key default gen_random_uuid(),
+  payload json,
+  created_at timestamptz default now()
 );
 create function auth.uid() returns uuid language sql stable as $$
   select coalesce(
