@@ -3,9 +3,10 @@ import { differenceInCalendarDays } from '../ui/datefmt';
 import * as seed from './seed';
 import * as student from './seed-student';
 import * as week from './seed-week';
+import { REAL } from './mode';
 import { dedupeCards } from '../ingest/notice-dedupe';
 import type { NoticeCard } from '../ingest/notice';
-import type { ClassTimetable, GuideNote, ID, KNode, ModuleState, Progress, StudyBlock, StudySession, Weekday } from './types';
+import type { ClassTimetable, GuideNote, ID, Institution, KnowledgeEntry, KNode, Person, Resource, ModuleState, Progress, StudyBlock, StudySession, Weekday } from './types';
 
 /**
  * Demo store. Seed data is static; the student's own state lives here so the screens react.
@@ -159,7 +160,7 @@ export const useApp = create<AppState>((set) => ({
   postDoubt: (nodeId, text, tried) =>
     set((s) => ({ doubts: [...s.doubts, { id: `local-q${++n}`, nodeId, text, tried, at: new Date().toISOString() }] })),
 
-  recent: ['dijkstra negative edge', 'subnetting'],
+  recent: REAL ? [] : ['dijkstra negative edge', 'subnetting'],
   remember: (q) =>
     set((s) => {
       const t = q.trim();
@@ -168,7 +169,7 @@ export const useApp = create<AppState>((set) => ({
     }),
 
   // Seeded so the demo shows the resume row: Aditi was last on the Dijkstra counter-example.
-  lastRead: {
+  lastRead: REAL ? ({} as AppState['lastRead']) : {
     daa: { fileId: 'r-daa-greedy', page: 6, at: new Date(Date.now() - 20 * 60 * 60 * 1000).toISOString() },
     cn: { fileId: 'r-cn-m3', page: 17, at: new Date(Date.now() - 2 * DAY_MS).toISOString() },
   },
@@ -214,6 +215,23 @@ export const resourcesById = byId(seed.resources);
 export const questionsById = byId(seed.questions);
 export const nodesById = byId(seed.nodes);
 export const knowledgeById = byId(seed.knowledge);
+
+/**
+ * The real build starts with all of the above empty and fills them from the server once (data/real-boot.ts), in place,
+ * so every screen that reads these lookups sees the student's own class and nobody else's. The demo never calls this.
+ */
+export function fillLookups(d: { nodes: KNode[]; people: Person[]; institutions: Institution[]; resources: Resource[]; knowledge: KnowledgeEntry[] }) {
+  const swap = <T extends { id: ID }>(list: T[], map: Map<ID, T>, next: T[]) => {
+    list.splice(0, list.length, ...next);
+    map.clear();
+    next.forEach((x) => map.set(x.id, x));
+  };
+  swap(seed.nodes, nodesById, d.nodes);
+  swap(seed.people, peopleById, d.people);
+  swap(seed.institutions, institutionsById, d.institutions);
+  swap(seed.resources, resourcesById, d.resources);
+  swap(seed.knowledge, knowledgeById, d.knowledge);
+}
 export const messagesById = byId(seed.messages);
 
 /** Node path from the board down to `id`, e.g. KTU > CSE > S5 > CN > M3. */
@@ -229,7 +247,7 @@ export function nodePath(id: ID | undefined) {
 
 export const subjectOf = (nodeId: ID) => nodePath(nodeId).find((x) => x.kind === 'subject');
 export const modulesOf = (subjectId: ID) => seed.nodes.filter((x) => x.kind === 'module' && x.parentId === subjectId);
-export const subjects = () => student.SUBJECTS.map((id) => nodesById.get(id)!);
+export const subjects = () => student.SUBJECTS.map((id) => nodesById.get(id)).filter((n): n is KNode => !!n);
 
 /** Everything at or below a node. */
 export function within(nodeId: ID, target: ID) {

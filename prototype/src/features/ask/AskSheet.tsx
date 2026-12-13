@@ -1,4 +1,6 @@
 import clsx from 'clsx';
+import { Link } from 'react-router';
+import { REAL } from '../../data/mode';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { format } from '../../ui/datefmt';
 import type { ID, KnowledgeEntry } from '../../data/types';
@@ -75,7 +77,32 @@ function routeTo(nodeId: ID, subjectId: ID | undefined): Route[] {
   return picked.slice(0, 3);
 }
 
-export function AskSheet({ nodeId, draft, onClose }: { nodeId: ID; draft?: string; onClose: () => void }) {
+/**
+ * Production: a question has nowhere to go yet (doubts are kept on this device only, with no class inbox behind them),
+ * so the sheet says so instead of taking a question it cannot deliver.
+ */
+export function AskSheet(p: { nodeId: ID; draft?: string; onClose: () => void }) {
+  return REAL ? <AskNotOpen onClose={p.onClose} /> : <AskForm {...p} />;
+}
+
+function AskNotOpen({ onClose }: { onClose: () => void }) {
+  return (
+    <Sheet title="Ask your class" onClose={onClose} wide>
+      <div className="px-5 py-6">
+        <p className="max-w-read font-read text-[17px] leading-[1.5] text-ink">Asking the class is not open yet.</p>
+        <p className="mt-2 max-w-read text-[14px] leading-relaxed text-ink-2">
+          For now, search the notes your class has added, or message a classmate directly from Messages.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Link to="/search" onClick={onClose} className="btn btn-primary">Search notes</Link>
+          <button onClick={onClose} className="btn btn-secondary">Close</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+function AskForm({ nodeId, draft, onClose }: { nodeId: ID; draft?: string; onClose: () => void }) {
   const postDoubt = useApp((s) => s.postDoubt);
   const openSheet = useApp((s) => s.openSheet);
   const node = nodesById.get(nodeId);
@@ -223,7 +250,7 @@ export function AskSheet({ nodeId, draft, onClose }: { nodeId: ID; draft?: strin
             el.style.height = 'auto';
             el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
           }}
-          placeholder="e.g. Why does Dijkstra fail here?"
+          placeholder={REAL ? 'Type your question' : 'e.g. Why does Dijkstra fail here?'}
           className="mt-2 block min-h-14 w-full resize-none rounded-[18px] border border-rule bg-paper px-4 py-3.5 leading-snug text-[clamp(1.05rem,0.98rem+0.3vw,1.2rem)] font-medium text-ink transition-[border-color,box-shadow] placeholder:font-normal placeholder:text-[var(--ph)] focus:border-verdigris focus:shadow-[0_0_0_4px_var(--verdigris-soft)] focus:outline-none"
         />
         {/* like Stack Overflow's "similar questions": shown under the title, before you write more */}

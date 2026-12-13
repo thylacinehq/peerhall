@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { REAL } from '../../data/mode';
 import type { Circle } from '../../data/seed-notes';
 import { CIRCLE_LABEL, useSearchState } from './state';
 
@@ -6,8 +7,8 @@ import { CIRCLE_LABEL, useSearchState } from './state';
 export function SearchSidebar() {
   const { circle } = useSearchState();
   const rows: { c: Circle; what: string }[] = [
-    { c: 'class', what: 'Files, answers and messages from S5 CSE B and its teachers.' },
-    { c: 'college', what: 'Adds the rest of Periyar College: notices and old series papers.' },
+    { c: 'class', what: REAL ? 'Files, answers and messages from your class.' : 'Files, answers and messages from S5 CSE B and its teachers.' },
+    { c: 'college', what: REAL ? 'Adds the rest of your college: notices and old series papers.' : 'Adds the rest of Periyar College: notices and old series papers.' },
     { c: 'ktu', what: 'Adds what other KTU colleges chose to share: notes, papers, answers.' },
   ];
   return (

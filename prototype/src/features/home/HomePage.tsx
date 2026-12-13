@@ -34,6 +34,8 @@ import { STATE_LABEL } from '../../ui/ModuleTicks';
 import { formatWhen } from '../../ingest/dates';
 import { NewChip, NewNote, DailyCard } from '../reveal/Reveal';
 import { useVisible } from '../reveal/useReveal';
+import { REAL } from '../../data/mode';
+import { realClass } from '../../data/real-boot';
 
 const ShelfTile = lazy(() => import('./ShelfTile'));
 const NewClassCard = lazy(() => import('./ClassInviteCards').then((m) => ({ default: m.NewClassCard })));
@@ -63,12 +65,12 @@ export function HomePage() {
       <header className="grid items-end gap-5 xl:grid-cols-[1fr_auto]">
         <div>
           <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.025em] lg:text-[36px]">{hello}{name ? `, ${name.split(' ')[0]}` : ''}</h1>
-          <p className="mt-1 text-[14px] text-ink-2">{format(new Date(), 'EEEE d MMMM')} · S5 CSE B, Periyar College</p>
+          <p className="mt-1 text-[14px] text-ink-2">{format(new Date(), 'EEEE d MMMM')} · {REAL ? [realClass.label, realClass.college].filter(Boolean).join(', ') : 'S5 CSE B, Periyar College'}</p>
         </div>
         {stats && <StatRow show={t} />}
         {!v.tabs.me && (
           <Link to="/me" aria-label="Your notebook" className="hit absolute right-4 top-4 rounded-full lg:hidden">
-            <Avatar id={ME} size={34} />
+            <Avatar id={ME} name={name} size={34} />
           </Link>
         )}
       </header>
@@ -361,7 +363,8 @@ function TodayTile({ className }: { className?: string }) {
   const rows = dayPlan(tt, day, now, isLab);
   const mine = blocksOn(blocks, day);
   const weakest = examPortion.series2.find((m) => progress[m]?.state === 'shaky') ?? examPortion.series2[0];
-  const wCode = `${subjectOf(weakest)?.code} ${nodesById.get(weakest)?.code}`;
+  const wCode = weakest ? `${subjectOf(weakest)?.code} ${nodesById.get(weakest)?.code}` : '';
+  const hasWeek = Object.values(tt.grid).some((row) => row?.some(Boolean));
   const next = rows.length ? undefined : nextClassDay(tt, now);
   const nextFirst = next ? dayPlan(tt, next.day, undefined, isLab).find((r) => r.slot) : undefined;
   const left = rows.filter((r) => r.state !== 'past');
@@ -401,7 +404,7 @@ function TodayTile({ className }: { className?: string }) {
                       <span className="font-mono text-[12px] font-semibold">{info.code}</span>
                       <span className={clsx(r.state === 'now' ? 'text-paper' : r.state === 'past' ? 'text-ink-3' : 'text-ink-2')}> {info.lab ? `until ${fmtTime(r.end)}` : info.name}</span>
                     </span>
-                  ) : r.state === 'past' ? (
+                  ) : r.state === 'past' || !weakest ? (
                     <span className="flex-1 text-[13px]">Free</span>
                   ) : (
                     <Link to={`/practice/${weakest}`} className={clsx('hit min-w-0 flex-1 truncate text-[13px] font-semibold hover:underline', r.state === 'now' ? 'text-paper' : 'text-verdigris-ink')}>
@@ -414,6 +417,8 @@ function TodayTile({ className }: { className?: string }) {
             })}
           </ol>
         </>
+      ) : !hasWeek ? (
+        <StateView kind="empty" compact title="No timetable yet" body="Anyone in your class can set the week. It shows here once it is in." primary={{ label: 'Set the timetable', to: '/classroom/timetable' }} />
       ) : (
         <p className="mt-1 text-[14px] leading-snug">
           No classes today.

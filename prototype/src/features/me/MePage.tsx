@@ -17,6 +17,9 @@ import { ShowEverything } from '../reveal/Reveal';
 import { WhatPeerhallUses } from './WhatPeerhallUses';
 import { DeleteAccountSheet } from '../legal/DeleteAccount';
 import { LegalLinks, NOT_AFFILIATED } from '../legal/LegalDoc';
+import { REAL } from '../../data/mode';
+import { realClass } from '../../data/real-boot';
+import { useMyName } from '../auth/useMyName';
 
 const KIND_LABEL: Record<GuideNote['kind'], string> = {
   goal: 'Your goal, in your words',
@@ -153,7 +156,8 @@ export function MePage() {
   const [extra, setExtra] = useState<{ subjectId: string; got: number }[]>([]);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [subjectId, setSubjectId] = useState(subjects()[0].id);
+  const [subjectId, setSubjectId] = useState(subjects()[0]?.id ?? '');
+  const myName = useMyName();
   const [got, setGot] = useState('');
 
   const next = pencilNote({ progress, notes, notToday, tone });
@@ -196,7 +200,7 @@ export function MePage() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Your notebook</h1>
-          <p className="mt-0.5 text-[12.5px] text-ink-3">Aditi Nair · PCE · S5 CSE B</p>
+          <p className="mt-0.5 text-[12.5px] text-ink-3">{REAL ? [myName, realClass.college, realClass.label].filter(Boolean).join(' · ') : 'Aditi Nair · PCE · S5 CSE B'}</p>
         </div>
         <span className="inline-flex h-9 items-center gap-2 rounded-full border border-rule bg-sheet px-3.5 text-[13px]">
           <Icon name="lock" size={14} className="text-verdigris" />
@@ -205,6 +209,8 @@ export function MePage() {
       </header>
 
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3.5 lg:grid-cols-3 lg:items-start">
+        {!REAL && (
+          <>
         <Tile
           id="noted"
           className="lg:col-span-2"
@@ -307,10 +313,13 @@ export function MePage() {
           )}
         </Tile>
 
+          </>
+        )}
+
         <ActivityHeat className="lg:col-span-3 lg:order-last" />
 
         <Tile id="week" title="This week">
-          <p className="mt-2 text-[16px] font-medium leading-snug text-ink">{weekSentence(progress)}</p>
+          {!REAL && <p className="mt-2 text-[16px] font-medium leading-snug text-ink">{weekSentence(progress)}</p>}
           <div className="mt-4 rounded-[16px] border border-rule bg-paper p-3.5">
             <p className="text-[13px] font-semibold">Explained by you</p>
             <p className="mt-1 text-[12.5px] leading-snug text-ink-2">

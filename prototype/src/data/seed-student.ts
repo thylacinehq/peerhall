@@ -4,6 +4,7 @@
  * college access). Everything here is fictional and seeded; no AI is involved yet.
  */
 import type { Exam, GuideNote, Mark, PracticeCard, Progress } from './types';
+import { REAL } from './mode';
 
 function at(days: number, hh: number, mm = 0): string {
   const d = new Date();
@@ -12,18 +13,21 @@ function at(days: number, hh: number, mm = 0): string {
   return d.toISOString();
 }
 
-export const SUBJECTS = ['daa', 'cn', 'ml', 'ai', 'mc'] as const;
+const demo_SUBJECTS = ['daa', 'cn', 'ml', 'ai', 'mc'] as const;
+export const SUBJECTS: string[] = REAL ? [] : [...demo_SUBJECTS];
 
-export const exams: Exam[] = [
+const demo_exams: Exam[] = [
   { id: 'series2', name: 'Series 2', starts: at(6, 9, 30), subjectIds: ['daa', 'cn', 'ml', 'ai', 'mc'] },
 ];
+export const exams = REAL ? ([] as typeof demo_exams) : demo_exams;
 
 /** Series 2 covers Modules 3 and 4 of each subject (from the exam cell's timetable notice). */
-export const examPortion: Record<string, string[]> = {
+const demo_examPortion: Record<string, string[]> = {
   series2: ['daa-m3', 'daa-m4', 'cn-m3', 'cn-m4', 'ml-m3', 'ml-m4', 'ai-m3', 'ai-m4', 'mc-m3', 'mc-m4'],
 };
+export const examPortion = REAL ? ({ series2: [] } as typeof demo_examPortion) : demo_examPortion;
 
-export const progress: Progress[] = [
+const demo_progress: Progress[] = [
   { nodeId: 'daa-m1', state: 'solid', right: 9, wrong: 1, lastPractised: at(-30, 21) },
   { nodeId: 'daa-m2', state: 'solid', right: 7, wrong: 2, lastPractised: at(-20, 22) },
   { nodeId: 'daa-m3', state: 'shaky', right: 3, wrong: 4, lastPractised: at(-2, 21, 30) },
@@ -45,25 +49,28 @@ export const progress: Progress[] = [
   { nodeId: 'mc-m3', state: 'solid', right: 5, wrong: 1, lastPractised: at(-6, 20) },
   { nodeId: 'mc-m4', state: 'untouched', right: 0, wrong: 0 },
 ];
+export const progress = REAL ? ([] as typeof demo_progress) : demo_progress;
 
-export const marks: Mark[] = [
+const demo_marks: Mark[] = [
   { examName: 'Series 1', subjectId: 'daa', got: 26, max: 50 },
   { examName: 'Series 1', subjectId: 'cn', got: 31, max: 50 },
   { examName: 'Series 1', subjectId: 'ml', got: 38, max: 50 },
   { examName: 'Series 1', subjectId: 'ai', got: 41, max: 50 },
   { examName: 'Series 1', subjectId: 'mc', got: 35, max: 50 },
 ];
+export const marks = REAL ? ([] as typeof demo_marks) : demo_marks;
 
-export const guideNotes: GuideNote[] = [
+const demo_guideNotes: GuideNote[] = [
   { id: 'g1', kind: 'goal', byStudent: true, text: '8.5 SGPA this semester', because: 'You wrote this on day one.' },
   { id: 'g2', kind: 'style', text: 'You learn faster from worked examples than from definitions', because: 'In DAA Module 2 you got 4 of 5 right after a worked example, and 1 of 4 after reading the definition first.' },
   { id: 'g3', kind: 'weak', text: 'Proof questions in DAA', because: 'Series 1: you lost 9 of the 12 marks on the two proof questions.' },
   { id: 'g4', kind: 'habit', text: 'You study best between 9 and 11 pm', because: 'Most of your practice in the last three weeks started after 9 pm, and your accuracy is higher then.' },
   { id: 'g5', kind: 'habit', text: 'Short sessions work for you; long ones you skip', because: 'You finished 11 of 12 sessions under 20 minutes and 1 of 5 longer ones.' },
 ];
+export const guideNotes = REAL ? ([] as typeof demo_guideNotes) : demo_guideNotes;
 
 /** DAA Module 3, greedy and dynamic programming. Answers checked by hand. Card p2 is deliberately not covered by any source. */
-export const practiceCards: PracticeCard[] = [
+const demo_practiceCards: PracticeCard[] = [
   {
     id: 'p1', nodeId: 'daa-m3',
     prompt: 'Edges: S→A (2), S→B (5), B→A (−4). Starting from S, which vertex does Dijkstra finalise with a wrong distance?',
@@ -135,6 +142,7 @@ export const practiceCards: PracticeCard[] = [
     citations: [{ kind: 'resource', id: 'r-daa-greedy' }],
   },
 ];
+export const practiceCards = REAL ? ([] as typeof demo_practiceCards) : demo_practiceCards;
 
 // ---------- Circle: the people you study with, and what they are on right now ----------
 // Not "friends": a circle forms around modules. Classmates are in by default; people from
@@ -146,7 +154,7 @@ export type Presence =
   | { state: 'away'; note: string }
   | { state: 'offline'; seen: string };
 
-export const circle: { id: string; ring: 'class' | 'beyond' | 'teacher'; why?: string }[] = [
+const demo_circle: { id: string; ring: 'class' | 'beyond' | 'teacher'; why?: string }[] = [
   { id: 'u-fathima', ring: 'class' },
   { id: 'u-arjun', ring: 'class' },
   { id: 'u-sneha', ring: 'class' },
@@ -158,8 +166,9 @@ export const circle: { id: string; ring: 'class' | 'beyond' | 'teacher'; why?: s
   { id: 'u-joseph', ring: 'teacher' },
   { id: 'u-meera', ring: 'teacher' },
 ];
+export const circle = REAL ? ([] as typeof demo_circle) : demo_circle;
 
-export const presence: Record<string, Presence> = {
+const demo_presence: Record<string, Presence> = {
   'u-fathima': { state: 'studying', nodeId: 'daa-m3', minutes: 40 },
   'u-arjun': { state: 'studying', nodeId: 'daa-m3', minutes: 25 },
   'u-sneha': { state: 'studying', nodeId: 'cn-m2', minutes: 12 },
@@ -171,11 +180,13 @@ export const presence: Record<string, Presence> = {
   'u-nikhil': { state: 'offline', seen: at(0, 14, 10) },
   'u-meera': { state: 'offline', seen: at(-1, 17, 40) },
 };
+export const presence = REAL ? ({} as typeof demo_presence) : demo_presence;
 
 /** Doubts routed to you because you are solid on the module they are about. */
-export const askedYou: { id: string; fromId: string; nodeId: string; text: string; at: string }[] = [
+const demo_askedYou: { id: string; fromId: string; nodeId: string; text: string; at: string }[] = [
   { id: 'ay1', fromId: 'u-arjun', nodeId: 'daa-m2', at: at(0, 18, 5),
     text: 'In Strassen, why does dropping from 8 multiplications to 7 change the big O? It is only one less.' },
   { id: 'ay2', fromId: 'u-nikhil', nodeId: 'cn-m1', at: at(0, 13, 40),
     text: 'Is the OSI session layer used by anything real, or does it only exist for the exam?' },
 ];
+export const askedYou = REAL ? ([] as typeof demo_askedYou) : demo_askedYou;

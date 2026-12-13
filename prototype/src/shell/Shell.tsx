@@ -19,6 +19,11 @@ import { ago } from '../ui/time';
 import { useReveal, useVisible } from '../features/reveal/useReveal';
 import { NEW_NOTE, type TabId } from '../data/reveal';
 import { api } from '../data/api';
+import { realClass, useRealData } from '../data/real-boot';
+import { REAL } from '../data/mode';
+import { useMyName } from '../features/auth/useMyName';
+import { ErrorBox } from '../ui/QueryView';
+import { StateView } from '../ui/StateView';
 
 // The notes sidebar lives with the notes page, which loads as its own chunk.
 const NotesSidebar = lazy(() => import('../features/notes/NotesPage').then((m) => ({ default: m.NotesSidebar })));
@@ -58,6 +63,8 @@ function EdgeBar({ on }: { on: boolean }) {
 
 function Rail({ show, inbox }: { show: Record<TabId, boolean>; inbox: { chats: number; requests: number } | null }) {
   const { pathname } = useLocation();
+  const myName = useMyName();
+  const tag = REAL ? realClass.college || 'Class' : 'PCE';
   const tile = (active: boolean) =>
     clsx(
       'grid h-[42px] w-[42px] place-items-center transition-all duration-200',
@@ -110,12 +117,12 @@ function Rail({ show, inbox }: { show: Record<TabId, boolean>; inbox: { chats: n
       {show.classroom && (
       <NavLink
         to="/classroom"
-        title="Periyar College of Engineering"
-        aria-label="PCE, Periyar College of Engineering"
+        title={REAL ? realClass.college || 'Your class' : 'Periyar College of Engineering'}
+        aria-label={REAL ? `${tag}, your class` : 'PCE, Periyar College of Engineering'}
         className="group relative flex w-full justify-center py-1"
       >
         <EdgeBar on={college} />
-        <span className={clsx(tile(college), 'font-mono text-[12px] font-medium')}>PCE</span>
+        <span className={clsx(tile(college), 'font-mono text-[12px] font-medium')}>{tag}</span>
       </NavLink>
       )}
       <span
@@ -132,7 +139,7 @@ function Rail({ show, inbox }: { show: Record<TabId, boolean>; inbox: { chats: n
         <span className="sr-only">Your notebook</span>
         <EdgeBar on={me} />
         <span className={tile(me)}>
-          <Avatar id={ME} size={34} />
+          <Avatar id={ME} name={myName} size={34} />
         </span>
       </NavLink>
     </nav>
@@ -186,6 +193,7 @@ const SOURCE_ORDER: Exclude<SourceKind, 'native'>[] = ['whatsapp', 'classroom', 
 
 function Sidebar() {
   const { pathname, hash } = useLocation();
+  const myName = useMyName();
   const progress = useApp((s) => s.progress);
   const current = pathname.match(/^\/classroom\/([^/]+)/)?.[1];
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -197,8 +205,8 @@ function Sidebar() {
   return (
     <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
-        <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">S5 CSE B</h2>
-        <p className="mt-0.5 text-[12px] text-ink-3">Periyar College · Semester 5</p>
+        <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">{REAL ? realClass.label || 'Your class' : 'S5 CSE B'}</h2>
+        <p className="mt-0.5 text-[12px] text-ink-3">{REAL ? realClass.college : 'Periyar College · Semester 5'}</p>
       </header>
 
       <div className="flex-1 overflow-y-auto pb-6 pt-3">
@@ -269,9 +277,9 @@ function Sidebar() {
           'hover:bg-paper',
         )}
       >
-        <Avatar id={ME} size={30} />
+        <Avatar id={ME} name={myName} size={30} />
         <span className="min-w-0 leading-tight">
-          <span className="block truncate text-[13px] font-semibold">Aditi Nair</span>
+          <span className="block truncate text-[13px] font-semibold">{REAL ? myName : 'Aditi Nair'}</span>
           <span className="block text-[12px] text-ink-3">Your notebook</span>
         </span>
       </NavLink>
@@ -293,7 +301,7 @@ function HomeSidebar() {
     <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
         <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">Home</h2>
-        <p className="mt-0.5 text-[12px] text-ink-3">Your plan and your circle</p>
+        <p className="mt-0.5 text-[12px] text-ink-3">{REAL ? 'Your plan' : 'Your plan and your circle'}</p>
       </header>
       <div className="flex-1 overflow-y-auto pb-6 pt-3">
         <div className="space-y-px">
@@ -302,7 +310,8 @@ function HomeSidebar() {
             <span>Home</span>
           </Row>
         </div>
-        {rings.map((r) => (
+        {REAL && <p className="mx-4 mt-5 text-[12.5px] leading-snug text-ink-2">Classmates show up here once they join your class.</p>}
+        {(REAL ? [] : rings).map((r) => (
           <Group key={r.id} title={r.title}>
             {people
               .filter((c) => c.ring === r.id)
@@ -345,6 +354,7 @@ function MeSidebar() {
     { id: 'marks', label: 'Marks', icon: 'file' },
     { id: 'week', label: 'This week and your data', icon: 'library' },
   ];
+  const shown = REAL ? items.filter((it) => it.id === 'week') : items;
   return (
     <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
@@ -352,7 +362,7 @@ function MeSidebar() {
         <p className="mt-0.5 text-[12px] text-ink-3">Only you can see this</p>
       </header>
       <div className="flex-1 space-y-px overflow-y-auto pb-6 pt-3">
-        {items.map((it, i) => (
+        {shown.map((it, i) => (
           <Row key={it.id} to={`/me#${it.id}`} active={hash ? hash === `#${it.id}` : i === 0}>
             <Icon name={it.icon} size={16} className="shrink-0 opacity-70" />
             <span className="truncate">{it.label}</span>
@@ -374,6 +384,9 @@ export function Shell() {
   const navigate = useNavigate();
   const v = useVisible(tabOf(pathname));
   const markDid = useReveal((r) => r.did);
+  // Production: the class's subjects, notes and timetable are read once before a screen draws them (see data/real-boot.ts).
+  const data = useRealData();
+  const ownsNoData = ['/terms', '/privacy', '/takedown'].some((p) => pathname.startsWith(p));
 
   // Going somewhere counts as doing it: it settles that day's suggestion and opens what follows.
   useEffect(() => {
@@ -454,7 +467,7 @@ export function Shell() {
         <main className="min-h-0 flex-1 overflow-y-auto" id="main">
           <ErrorBoundary resetKey={pathname}>
             <Suspense fallback={<p className="p-8 text-[13px] text-ink-2">Opening…</p>}>
-              <Outlet />
+              {data.status === 'ready' || ownsNoData ? <Outlet /> : data.status === 'error' ? <ErrorBox what="Your class" error={data.error!} retry={data.retry} /> : <StateView kind="loading" variant="page" label="Opening your class" />}
             </Suspense>
           </ErrorBoundary>
         </main>

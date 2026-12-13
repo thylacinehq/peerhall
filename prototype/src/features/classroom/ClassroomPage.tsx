@@ -24,6 +24,8 @@ import { PasteNotice } from './PasteNotice';
 import { formatWhen } from '../../ingest/dates';
 import { KIND_LABEL } from '../../ingest/notice';
 import { TEACHER, classNotices } from './classNotices';
+import { REAL } from '../../data/mode';
+import { realClass } from '../../data/real-boot';
 
 export { TEACHER, classNotices };
 
@@ -46,8 +48,8 @@ export function ClassroomPage() {
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7">
       <PageHeader
-        title="S5 CSE B"
-        sub="Periyar College of Engineering · Computer Science, semester 5 · KTU 2024 scheme · 62 students"
+        title={REAL ? realClass.label || 'Your class' : 'S5 CSE B'}
+        sub={REAL ? realClass.college : 'Periyar College of Engineering · Computer Science, semester 5 · KTU 2024 scheme · 62 students'}
         pill={
           <span className="flex flex-wrap items-center gap-2">
             <button onClick={() => setImporting(true)} className="btn btn-secondary">
@@ -62,6 +64,7 @@ export function ClassroomPage() {
       />
 
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3.5 xl:grid-cols-[repeat(3,minmax(0,1fr))]">
+        {rows.some((x) => x.m) && (
         <Tile title="Series 1 marks" action={<span className="text-[12.5px] text-ink-3">out of 50</span>}>
           <div className="mt-3">
             <HatchBars
@@ -79,6 +82,7 @@ export function ClassroomPage() {
             />
           </div>
         </Tile>
+        )}
 
         <Tile title="Notes" action={<span className="text-[12.5px] text-ink-2">read and placed on the syllabus</span>}>
           <ul className="mt-3 space-y-1.5">
@@ -99,7 +103,8 @@ export function ClassroomPage() {
           <p className="mt-auto pt-3 text-[12px] text-ink-2">Each block is a module. Hatched means no notes yet.</p>
         </Tile>
 
-        <Tile title={exam?.name ?? 'Next exam'}>
+        {exam && (
+        <Tile title={exam.name}>
           <div className="mt-2 flex items-end gap-3">
             <span className="text-[44px] font-semibold leading-none tracking-[-0.03em]">{exam ? daysUntil(exam.starts) : '-'}</span>
             <span className="pb-1 text-[13px] leading-tight text-ink-2">
@@ -135,6 +140,7 @@ export function ClassroomPage() {
             Practise DAA M3, your shakiest
           </Link>
         </Tile>
+        )}
 
         <PasteNotice />
         <Subjects />
@@ -189,14 +195,15 @@ function Subjects() {
                 {mods.map((mod) => {
                   const st = progress[mod.id]?.state ?? 'untouched';
                   const inExam = examPortion.series2.includes(mod.id);
+                  const hasExam = examPortion.series2.length > 0;
                   return (
                     <li key={mod.id}>
                       <Link
                         to={`/classroom/${subj.id}#${mod.id}`}
-                        title={`Module ${mod.code?.replace('M', '')}: ${mod.name}. ${STATE_LABEL[st]}${inExam ? ', in Series 2' : ', not in Series 2'}`}
+                        title={`Module ${mod.code?.replace('M', '')}: ${mod.name}. ${STATE_LABEL[st]}${hasExam ? (inExam ? ', in Series 2' : ', not in Series 2') : ''}`}
                         className={clsx(
                           'flex h-8 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[12px] transition-colors hover:border-ink-3 hover:bg-sheet',
-                          inExam ? 'border-rule text-ink-2' : 'border-dashed border-rule text-ink-2 opacity-75',
+                          !hasExam || inExam ? 'border-rule text-ink-2' : 'border-dashed border-rule text-ink-2 opacity-75',
                         )}
                       >
                         <Tick state={st} size="sm" />
@@ -210,8 +217,12 @@ function Subjects() {
           );
         })}
       </ul>
-      <p className="mt-3 text-[12px] text-ink-3">Dimmed modules are not in the Series 2 portion.</p>
+      {subjects().length === 0 && (
+        <StateView kind="empty" compact title="No subjects yet" body="Your class has no syllabus on Peerhall yet. Add notes and they will be placed on it as it arrives." primary={{ label: 'Add notes', to: '/notes' }} />
+      )}
+      {examPortion.series2.length > 0 && <p className="mt-3 text-[12px] text-ink-3">Dimmed modules are not in the Series 2 portion.</p>}
       {/* The rest of the semester, so the list matches the student's real timetable. */}
+      {otherCourses.length > 0 && (
       <div className="mt-4 border-t border-rule pt-3">
         <p className="text-[12.5px] font-semibold text-ink-2">Also this semester</p>
         <ul className="mt-1.5 space-y-1">
@@ -227,6 +238,7 @@ function Subjects() {
           ))}
         </ul>
       </div>
+      )}
     </section>
   );
 }

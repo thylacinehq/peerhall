@@ -1,4 +1,5 @@
 import type { ID } from './types';
+import { REAL } from './mode';
 
 /**
  * Past exam questions, tagged the way college question banks tag them: module, topic, marks, year,
@@ -32,7 +33,7 @@ const q = (
   paper?: [ID, number],
 ): PastQuestion => ({ id, nodeId, topic, year, exam, marks, institutionId, text, paperId: paper?.[0], page: paper?.[1] });
 
-export const pastQuestions: PastQuestion[] = [
+const demo_pastQuestions: PastQuestion[] = [
   // DAA
   q('pq1', 'daa-m3', 'Dijkstra', 2024, 'University', 7, 'wgec', 'Prove that Dijkstra\'s algorithm finds shortest paths when every edge weight is non-negative.', ['r-daa-qp24', 1]),
   q('pq2', 'daa-m3', 'Dijkstra', 2023, 'University', 7, 'mit', 'Trace Dijkstra\'s algorithm on the given graph from vertex A. Show the distance table after every step.'),
@@ -76,6 +77,7 @@ export const pastQuestions: PastQuestion[] = [
   q('pq81', 'mc-m3', 'CAN', 2023, 'University', 7, 'mit', 'Explain bit-wise arbitration in CAN with two nodes sending at once.'),
   q('pq82', 'mc-m2', 'Interrupts and timers', 2023, 'Series', 3, 'pce', 'What does the NVIC do in a Cortex-M processor?'),
 ];
+export const pastQuestions = REAL ? ([] as typeof demo_pastQuestions) : demo_pastQuestions;
 
 /** How many times a topic has come in past papers. */
 export function timesAsked(nodeId: ID, topic: string) {

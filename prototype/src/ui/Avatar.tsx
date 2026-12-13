@@ -12,9 +12,9 @@ function hueFor(id: string) {
  * Letters never go below 12px. Under 28px there is only room for one at that size, so small
  * avatars show the first initial alone.
  */
-export function Avatar({ id, size = 34 }: { id: ID; size?: number }) {
+export function Avatar({ id, name: own, size = 34 }: { id: ID; /** Used when the person is not in the shared lookups, for example the signed-in student in production. */ name?: string; size?: number }) {
   const p = peopleById.get(id);
-  const name = p?.name.replace(/^(Prof\.|Dr\.)\s+/, '') ?? '?';
+  const name = (p?.name ?? own)?.replace(/^(Prof\.|Dr\.)\s+/, '') ?? '?';
   const initials = name
     .split(/\s+/)
     .slice(0, size < 28 ? 1 : 2)
