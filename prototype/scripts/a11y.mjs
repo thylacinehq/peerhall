@@ -30,6 +30,9 @@ let checked = 0;
 const report = [];
 
 async function audit(p, label) {
+  // Measure the settled screen: a sheet still fading in reads as low contrast. Headless Chromium can also
+  // hold CSS animations at their first frame, so finish them instead of waiting.
+  await p.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* infinite: leave it */ } }));
   await p.addScriptTag({ path: fileURLToPath(AXE) });
   const res = await p.evaluate(async (ignore) => {
     // eslint-disable-next-line no-undef
