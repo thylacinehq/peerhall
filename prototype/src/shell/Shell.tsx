@@ -16,6 +16,8 @@ import { classNotices } from '../features/classroom/classNotices';
 import { circle, presence } from '../data/seed-student';
 import { Dot } from '../features/home/HomePage';
 import { ago } from '../ui/time';
+import { useReveal, useVisible } from '../features/reveal/useReveal';
+import { NEW_NOTE, type TabId } from '../data/reveal';
 
 // The notes sidebar lives with the notes page, which loads as its own chunk.
 const NotesSidebar = lazy(() => import('../features/notes/NotesPage').then((m) => ({ default: m.NotesSidebar })));
@@ -27,13 +29,17 @@ const NotesSidebar = lazy(() => import('../features/notes/NotesPage').then((m) =
  *  - main: the page
  * Phone: four tabs at the bottom. Practice is full screen, outside this shell.
  */
-const TABS: { to: string; label: string; icon: IconName }[] = [
-  { to: '/today', label: 'Home', icon: 'home' },
-  { to: '/notes', label: 'Notes', icon: 'library' },
-  { to: '/search', label: 'Search', icon: 'search' },
-  { to: '/classroom', label: 'Classroom', icon: 'classroom' },
-  { to: '/me', label: 'Notebook', icon: 'me' },
+const TABS: { id: TabId; to: string; label: string; icon: IconName }[] = [
+  { id: 'today', to: '/today', label: 'Home', icon: 'home' },
+  { id: 'notes', to: '/notes', label: 'Notes', icon: 'library' },
+  { id: 'search', to: '/search', label: 'Search', icon: 'search' },
+  { id: 'classroom', to: '/classroom', label: 'Classroom', icon: 'classroom' },
+  { id: 'me', to: '/me', label: 'Notebook', icon: 'me' },
 ];
+const GRID: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5' };
+
+/** Which tab the path belongs to, so that tab never hides while the student is on it. */
+const tabOf = (path: string): TabId | undefined => TABS.find((t) => path.startsWith(t.to))?.id;
 
 function EdgeBar({ on }: { on: boolean }) {
   return (
@@ -47,7 +53,7 @@ function EdgeBar({ on }: { on: boolean }) {
   );
 }
 
-function Rail() {
+function Rail({ show }: { show: Record<TabId, boolean> }) {
   const { pathname } = useLocation();
   const tile = (active: boolean) =>
     clsx(
@@ -67,19 +73,24 @@ function Rail() {
           <Icon name="home" size={20} />
         </span>
       </NavLink>
-      <NavLink to="/notes" title="Notes" aria-label="Notes" className="group relative flex w-full justify-center py-1">
+      {show.notes && (
+        <NavLink to="/notes" title="Notes" aria-label="Notes" className="group relative flex w-full justify-center py-1">
         <EdgeBar on={notes} />
         <span className={tile(notes)}>
           <Icon name="library" size={20} />
         </span>
       </NavLink>
-      <NavLink to="/search" title="Search (press /)" aria-label="Search" className="group relative flex w-full justify-center py-1">
+      )}
+      {show.search && (
+        <NavLink to="/search" title="Search (press /)" aria-label="Search" className="group relative flex w-full justify-center py-1">
         <EdgeBar on={find} />
         <span className={tile(find)}>
           <Icon name="search" size={20} />
         </span>
       </NavLink>
+      )}
       <div className="my-1.5 h-px w-7 bg-rail-2" />
+      {show.classroom && (
       <NavLink
         to="/classroom"
         title="Periyar College of Engineering"
@@ -89,6 +100,7 @@ function Rail() {
         <EdgeBar on={college} />
         <span className={clsx(tile(college), 'font-mono text-[12px] font-medium')}>PCE</span>
       </NavLink>
+      )}
       <span
         title="All KTU colleges. Opens once more colleges join."
         aria-label="All KTU colleges, not open yet"
@@ -342,6 +354,21 @@ export function Shell() {
   const { pathname } = useLocation();
   const sheet = useApp((s) => s.sheet);
   const navigate = useNavigate();
+  const v = useVisible(tabOf(pathname));
+  const markDid = useReveal((r) => r.did);
+
+  // Going somewhere counts as doing it: it settles that day's suggestion and opens what follows.
+  useEffect(() => {
+    if (pathname.startsWith('/notes')) markDid('openedNotes');
+    else if (pathname.startsWith('/search')) markDid('searched');
+    else if (pathname === '/classroom/timetable') markDid('openedTimetable');
+    else if (pathname.startsWith('/classroom')) markDid('openedClassroom');
+    const here = tabOf(pathname);
+    if (here) useReveal.getState().seen(`tab:${here}`);
+  }, [pathname, markDid]);
+
+  // Tell screen readers when the menu grows, once, without moving focus.
+  const newTab = v.newIds.find((id) => id.startsWith('tab:'));
 
   // Fetch search and notes in the background once the app has settled, so "/" opens it with nothing
   // to wait for. Not on Data Saver or a 2G link, and not while the first screen is still downloading.
@@ -384,7 +411,7 @@ export function Shell() {
   return (
     <div className="flex h-full bg-paper">
       <div className="hidden h-full lg:flex">
-        <Rail />
+        <Rail show={v.tabs} />
         {pathname.startsWith('/today') ? <HomeSidebar /> : pathname.startsWith('/me') ? <MeSidebar /> : pathname.startsWith('/notes') ? <Suspense fallback={<div className="w-[272px] shrink-0 border-r border-rule bg-sunk" />}><NotesSidebar /></Suspense> : pathname.startsWith('/search') ? <SearchSidebar /> : <Sidebar />}
       </div>
 
@@ -399,23 +426,26 @@ export function Shell() {
         </main>
 
         {/* Phone tabs */}
+        <p className="sr-only" role="status" aria-live="polite">{newTab ? NEW_NOTE[newTab] : ''}</p>
         <nav
           aria-label="Main"
-          className="grid shrink-0 grid-cols-5 border-t border-rule bg-sheet pb-[env(safe-area-inset-bottom)] lg:hidden"
+          className={clsx('grid shrink-0 border-t border-rule bg-sheet pb-[env(safe-area-inset-bottom)] lg:hidden', GRID[TABS.filter((t) => v.tabs[t.id]).length])}
         >
-          {TABS.map((t) => {
+          {TABS.filter((t) => v.tabs[t.id]).map((t) => {
             const active = pathname.startsWith(t.to);
             return (
               <NavLink
                 key={t.to}
                 to={t.to}
                 className={clsx(
-                  'flex h-[58px] min-w-0 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold',
+                  'relative flex h-[58px] min-w-0 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold',
+                  v.newIds.includes(`tab:${t.id}`) && 'anim-appear',
                   active ? 'text-verdigris-ink' : 'text-ink-3',
                 )}
               >
                 <span className={clsx('grid h-7 w-12 place-items-center rounded-full transition-colors', active && 'bg-verdigris-soft')}>
                   <Icon name={t.icon} size={19} />
+                  {v.newIds.includes(`tab:${t.id}`) && <span aria-hidden="true" className="anim-appear absolute right-[22%] top-2 h-2 w-2 rounded-full bg-verdigris" />}
                 </span>
                 {t.label}
               </NavLink>

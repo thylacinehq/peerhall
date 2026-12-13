@@ -12,6 +12,7 @@ import { HatchBars } from '../../ui/Bento';
 import { ActivityHeat } from './ActivityHeat';
 import { GroupInvites } from './GroupInvites';
 import { auth } from '../../data/api';
+import { ShowEverything } from '../reveal/Reveal';
 import { DeleteAccountSheet } from '../legal/DeleteAccount';
 import { LegalLinks, NOT_AFFILIATED } from '../legal/LegalDoc';
 
@@ -343,6 +344,7 @@ export function MePage() {
               </button>
             </div>
           </div>
+          <ShowEverything />
         </Tile>
       </div>
       {deleting && <DeleteAccountSheet onClose={() => setDeleting(false)} />}

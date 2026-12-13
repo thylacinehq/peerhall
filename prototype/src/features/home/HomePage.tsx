@@ -4,17 +4,20 @@ import { Link, useNavigate } from 'react-router';
 import clsx from 'clsx';
 import { format } from '../../ui/datefmt';
 import { deadlines, knowledge } from '../../data/seed';
+import { ME } from '../../data/seed';
 import { askedYou, circle, examPortion, presence } from '../../data/seed-student';
 import {
   daysUntil,
   isLab,
   messagesById,
   nextExam,
+  modulesOf,
   nodesById,
   peopleById,
   pencilNote,
   slotInfo,
   subjectOf,
+  subjects,
   useApp,
 } from '../../data/store';
 import type { ID, ModuleState, Weekday } from '../../data/types';
@@ -29,6 +32,10 @@ import { SourceTag } from '../../ui/SourceTag';
 import { SeenVia } from '../classroom/SeenVia';
 import { STATE_LABEL } from '../../ui/ModuleTicks';
 import { formatWhen } from '../../ingest/dates';
+import { NewChip, NewNote, DailyCard } from '../reveal/Reveal';
+import { useVisible } from '../reveal/useReveal';
+import type { ItemId } from '../../data/reveal';
+
 
 /**
  * Home, laid out as a calm dashboard:
@@ -43,39 +50,70 @@ export function HomePage() {
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const name = useMyName();
+  const v = useVisible('today');
+  const t = v.tiles;
+  const stats = [t.statExam, t.statDue, t.statReady, t.statStudied].some(Boolean);
+  const calmGuide = v.calm && !t.guide;
   return (
-    <div className="mx-auto w-full max-w-[1220px] px-4 pb-14 pt-6 lg:px-8 lg:pt-8">
+    <div className="relative mx-auto w-full max-w-[1220px] px-4 pb-14 pt-6 lg:px-8 lg:pt-8">
       <header className="grid items-end gap-5 xl:grid-cols-[1fr_auto]">
         <div>
           <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.025em] lg:text-[36px]">{hello}{name ? `, ${name.split(' ')[0]}` : ''}</h1>
           <p className="mt-1 text-[14px] text-ink-2">{format(new Date(), 'EEEE d MMMM')} · S5 CSE B, Periyar College</p>
         </div>
-        <StatRow />
+        {stats && <StatRow show={t} />}
+        {!v.tabs.me && (
+          <Link to="/me" aria-label="Your notebook" className="hit absolute right-4 top-4 rounded-full lg:hidden">
+            <Avatar id={ME} size={34} />
+          </Link>
+        )}
       </header>
 
       <FirstRunCard />
 
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
         {/* phone order: what to do first, then how you stand, then the rest */}
-        <ReadinessTile className="order-3 lg:order-none lg:col-span-2" />
-        <TodayTile className="order-2 lg:order-none" />
-        <ComingUpTile className="order-4 lg:order-none" />
-        <GuideTile className="order-1 lg:order-none" />
-        <FocusTile className="order-5 lg:order-none" />
-        <CircleTile className="order-7 lg:order-none lg:col-span-2" />
-        <GoalTile className="order-6 lg:order-none" />
+        {calmGuide && <DailyCard className="order-1 lg:order-none lg:col-span-3" />}
+        {t.subjects && <SubjectsTile className={clsx('order-2 lg:order-none', t.comingUp ? 'lg:col-span-2' : 'lg:col-span-3')} />}
+        {t.ready && <ReadinessTile className="order-3 lg:order-none lg:col-span-2" />}
+        {t.today && <TodayTile className="order-2 lg:order-none" />}
+        {t.comingUp && <ComingUpTile className="order-4 lg:order-none" />}
+        {t.guide && <GuideTile className="order-1 lg:order-none" />}
+        {t.focus && <FocusTile className="order-5 lg:order-none" />}
+        {(t.circle || t.asked) && <CircleTile showCircle={t.circle} showAsked={t.asked} className="order-7 lg:order-none lg:col-span-2" />}
+        {t.goal && <GoalTile className="order-6 lg:order-none" />}
       </div>
     </div>
   );
 }
 
-export function Tile({ id, title, action, className, children }: { id?: string; title: ReactNode; action?: ReactNode; className?: string; children: ReactNode }) {
+/** Your subjects: the first thing a new student needs. Each opens its modules. */
+function SubjectsTile({ className }: { className?: string }) {
+  return (
+    <Tile className={className} reveal="tile:subjects" title="Your subjects" action={<Link to="/classroom" className="hit text-[13px] font-semibold text-ink-2 hover:text-ink">All</Link>}>
+      <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
+        {subjects().map((s) => (
+          <li key={s.id} className="min-w-0">
+            <Link to={`/classroom/${s.id}`} className="flex items-center gap-3 rounded-[16px] border border-rule p-3 transition-colors hover:bg-paper">
+              <span className="w-9 shrink-0 font-mono text-[12px] font-semibold">{s.code}</span>
+              <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{s.name}</span>
+              <span className="shrink-0 text-[12px] text-ink-3">{modulesOf(s.id).length} modules</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Tile>
+  );
+}
+
+export function Tile({ id, title, action, className, reveal, children }: { id?: string; title: ReactNode; action?: ReactNode; className?: string; reveal?: ItemId; children: ReactNode }) {
   return (
     <section id={id} className={clsx('flex min-w-0 scroll-mt-5 flex-col rounded-tile border border-rule bg-sheet p-5 lg:p-6', className)}>
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="flex items-center gap-2 whitespace-nowrap text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>
         {action}
       </div>
+      {reveal && <NewNote id={reveal} />}
       {children}
     </section>
   );
@@ -109,7 +147,7 @@ function mastery(id: ID, progress: Record<ID, { right: number; wrong: number; st
 
 // ---------- Header numbers ----------
 
-function StatRow() {
+function StatRow({ show }: { show: Record<string, boolean> }) {
   const progress = useApp((s) => s.progress);
   const done = useApp((s) => s.done);
   const exam = nextExam();
@@ -119,17 +157,17 @@ function StatRow() {
   // While the sessions load (or fail), the studied figure is a dash rather than a made-up zero.
   const mins = sessions.status === 'ready' ? weekMinutes(sessions.data, new Date()).reduce((a, b) => a + b, 0) : undefined;
   const stats = [
-    { label: exam?.name ?? 'Next exam', value: exam ? `${daysUntil(exam.starts)} days` : '-', sub: exam ? `from ${format(new Date(exam.starts), 'EEE d MMM')}` : '', icon: 'classroom' as const, tone: 'copper' },
-    { label: 'Ready', value: `${ready}%`, sub: 'Series 2 portion', icon: 'check' as const, tone: 'verdigris' },
-    { label: 'Due this week', value: String(due), sub: due === 1 ? 'thing to hand in' : 'things to hand in', icon: 'file' as const, tone: 'ink' },
-    { label: 'Studied', value: mins === undefined ? '-' : `${Math.floor(mins / 60)}h ${mins % 60}m`, sub: sessions.status === 'error' ? 'could not load' : 'this week', icon: 'practice' as const, tone: 'ink' },
-  ];
+    { label: exam?.name ?? 'Next exam', value: exam ? `${daysUntil(exam.starts)} days` : '-', sub: exam ? `from ${format(new Date(exam.starts), 'EEE d MMM')}` : '', icon: 'classroom' as const, tone: 'copper', id: 'tile:statExam' as ItemId, on: show.statExam },
+    { label: 'Ready', value: `${ready}%`, sub: 'Series 2 portion', icon: 'check' as const, tone: 'verdigris', id: 'tile:statReady' as ItemId, on: show.statReady },
+    { label: 'Due this week', value: String(due), sub: due === 1 ? 'thing to hand in' : 'things to hand in', icon: 'file' as const, tone: 'ink', id: 'tile:statDue' as ItemId, on: show.statDue },
+    { label: 'Studied', value: mins === undefined ? '-' : `${Math.floor(mins / 60)}h ${mins % 60}m`, sub: sessions.status === 'error' ? 'could not load' : 'this week', icon: 'practice' as const, tone: 'ink', id: 'tile:statStudied' as ItemId, on: show.statStudied },
+  ].filter((x) => x.on);
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {stats.map((s) => (
         <div key={s.label} className="min-w-[9.5rem] rounded-[18px] border border-rule bg-sheet px-4 py-3">
           <p className="flex items-center justify-between gap-2 text-[13px] text-ink-2">
-            {s.label}
+            <span className="flex items-center gap-1.5">{s.label}<NewChip id={s.id} /></span>
             <span
               className={clsx(
                 'grid h-7 w-7 place-items-center rounded-full',
@@ -178,6 +216,7 @@ function ReadinessTile({ className }: { className?: string }) {
   return (
     <Tile
       className={className}
+      reveal="tile:ready"
       title="How ready you are"
       action={
         <Segmented
@@ -268,7 +307,7 @@ function GoalBody({ sessions, className }: { sessions: import('../../data/types'
   const R = 80;
   const L = Math.PI * R;
   return (
-    <Tile className={className} title="Today's goal">
+    <Tile className={className} reveal="tile:goal" title="Today's goal">
       <div className="relative mx-auto mt-4 w-full max-w-[260px]">
         <svg viewBox="0 0 200 112" className="w-full" aria-hidden="true">
           <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="var(--sunk)" strokeWidth="26" strokeLinecap="round" />
@@ -317,6 +356,7 @@ function TodayTile({ className }: { className?: string }) {
   return (
     <Tile
       className={className}
+      reveal="tile:today"
       title="Today"
       action={
         <Link to="/classroom/timetable" className="hit text-[13px] font-semibold text-ink-2 hover:text-ink">
@@ -405,7 +445,7 @@ function ComingUpTile({ className }: { className?: string }) {
   ].sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
 
   return (
-    <Tile className={className} title="Coming up" action={<Link to="/classroom" className="hit text-[13px] font-semibold text-ink-2 hover:text-ink">All</Link>}>
+    <Tile className={className} reveal="tile:comingUp" title="Coming up" action={<Link to="/classroom" className="hit text-[13px] font-semibold text-ink-2 hover:text-ink">All</Link>}>
       {rows.length === 0 && (
         <StateView kind="empty" compact title="Nothing coming up" body="Deadlines and notices from your class show up here." primary={{ label: 'Paste a notice', to: '/classroom' }} />
       )}
@@ -472,7 +512,7 @@ function GuideTile({ className }: { className?: string }) {
   const body = note.nodeId ? rest.charAt(0).toUpperCase() + rest.slice(1) : `${note.before}${note.mark}${note.after}`;
 
   return (
-    <Tile className={className} title={<><Spark /> Your guide</>}>
+    <Tile className={className} reveal="tile:guide" title={<><Spark /> Your guide</>}>
       <div className="mt-2 flex flex-1 flex-col rounded-[18px] bg-paper p-4">
         {note.nodeId && (
           <p className="flex items-center gap-2.5 text-[15px] font-semibold">
@@ -529,6 +569,7 @@ function FocusTile({ className }: { className?: string }) {
   return (
     <Tile
       className={className}
+      reveal="tile:focus"
       title={
         <span className="flex min-w-0 items-center gap-2">
           <span className="font-mono text-[12px] text-ink-3">{subjectOf(id)?.code} {node?.code}</span>
@@ -581,7 +622,7 @@ function FocusStat({ dot, label, value }: { dot: string; label: string; value: s
 
 // ---------- Row 3: your circle ----------
 
-function CircleTile({ className }: { className?: string }) {
+function CircleTile({ className, showCircle, showAsked }: { className?: string; showCircle: boolean; showAsked: boolean }) {
   const navigate = useNavigate();
   const studying = circle.filter((c) => presence[c.id]?.state === 'studying');
   const byNode = new Map<ID, typeof studying>();
@@ -595,12 +636,12 @@ function CircleTile({ className }: { className?: string }) {
   const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
 
   return (
-    <Tile className={className} title="Your circle">
-      <div className="mt-2 grid gap-6 md:grid-cols-[1fr_2fr]">
-        {!topNode && (
+    <Tile className={className} reveal={showCircle ? 'tile:circle' : 'tile:asked'} title={showCircle ? 'Your circle' : 'Asked you'}>
+      <div className={clsx('mt-2 grid gap-6', showCircle && showAsked && 'md:grid-cols-[1fr_2fr]')}>
+        {showCircle && !topNode && (
           <StateView kind="empty" compact title="Nobody is studying right now" body="When someone in your circle starts, you will see them here." primary={{ label: 'Practise a module', to: '/classroom' }} />
         )}
-        {topNode && crowd && (
+        {showCircle && topNode && crowd && (
           <div>
             <div className="flex items-center gap-3">
               <span className="flex -space-x-2">
@@ -622,7 +663,7 @@ function CircleTile({ className }: { className?: string }) {
             </button>
           </div>
         )}
-        <AskedYou />
+        {showAsked && <AskedYou />}
       </div>
     </Tile>
   );

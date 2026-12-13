@@ -5,6 +5,7 @@ import { HomePage } from './features/home/HomePage';
 import { AuthGate } from './features/auth/AuthGate';
 import { useLegal } from './data/legal';
 import { hasCurrentConsent } from './data/legal-rules';
+import { RevealBoot } from './features/reveal/Reveal';
 
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })));
@@ -42,6 +43,7 @@ export default function App() {
     <>
     <AuthGate>
     <ConsentWhenNeeded />
+    <RevealBoot />
     <Suspense fallback={null}>
     <Routes>
       <Route element={<Shell />}>
