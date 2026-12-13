@@ -38,7 +38,7 @@ export function ConsentGate({ force = false }: { force?: boolean }) {
           e.preventDefault();
           if (ok) accept('adult');
         }}
-        className="stage-zoom anim-sheet absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-[14px] bg-sheet p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:inset-0 lg:m-auto lg:h-fit lg:max-h-[calc(100dvh-2rem)] lg:w-[480px] lg:rounded-tile lg:border lg:border-rule lg:p-6"
+        className="anim-sheet absolute inset-x-0 bottom-0 max-h-[calc(92dvh/var(--zoom))] overflow-y-auto rounded-t-[14px] bg-sheet p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:inset-0 lg:m-auto lg:h-fit lg:max-h-[calc(100dvh/var(--zoom)-2rem)] lg:w-[480px] lg:rounded-tile lg:border lg:border-rule lg:p-6"
       >
         <h2 id="gate-title" className="text-[18px] font-semibold tracking-[-0.01em]">
           Before you start

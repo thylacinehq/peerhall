@@ -387,7 +387,7 @@ export function SubjectPage() {
 
         {/* ---------- the margin (laptop) ---------- */}
         <aside aria-label="Margin" className="hidden lg:block">
-          <div className="sticky top-6 min-h-[calc(100dvh-3rem)] rounded-tile border border-rule bg-sheet p-5">
+          <div className="sticky top-6 min-h-[calc(100dvh/var(--zoom)-3rem)] rounded-tile border border-rule bg-sheet p-5">
             {activeNode && am && (
               <div key={activeNode.id} className="anim-appear">
                 <p className="text-[12px] text-copper-ink">
@@ -406,7 +406,7 @@ export function SubjectPage() {
                   />
                   {layer === 'kept' && <ScopeSwitch value={scope} onChange={setScope} />}
                 </div>
-                <div className="mt-1 max-h-[calc(100dvh-13rem)] overflow-y-auto pr-1">
+                <div className="mt-1 max-h-[calc(100dvh/var(--zoom)-13rem)] overflow-y-auto pr-1">
                   <MarginBody nodeId={activeNode.id} layer={layer} scope={scope} />
                 </div>
               </div>

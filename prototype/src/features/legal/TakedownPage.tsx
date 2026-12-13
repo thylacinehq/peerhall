@@ -40,7 +40,7 @@ export function TakedownPage() {
 
   if (sent) {
     return (
-      <div className="stage-zoom mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
+      <div className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
         <PageHeader title="Report received" sub={`Reference ${sent}`} />
         <Tile className="mt-5 max-w-read" title="What happens next">
           <p role="status" className="mt-3 text-[15px] leading-relaxed">
@@ -60,7 +60,7 @@ export function TakedownPage() {
   }
 
   return (
-    <div className="stage-zoom mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
+    <div className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
       <PageHeader
         title="Report content"
         sub="Tell us what should not be here. We read every report."
@@ -202,7 +202,7 @@ function Row({ t }: { t: Takedown }) {
 export function TakedownLogPage() {
   const takedowns = useLegal((s) => s.takedowns);
   return (
-    <div className="stage-zoom mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
+    <div className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
       <PageHeader
         title="Takedown log"
         sub={`Reports made on this device. Due dates follow the ${deadlineRule()}.`}

@@ -93,7 +93,7 @@ export function PracticePage() {
 
   if (!deck.length) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-paper px-6 text-center">
+      <div className="flex min-h-[calc(100dvh/var(--zoom))] flex-col items-center justify-center gap-4 bg-paper px-6 text-center">
         <p className="font-read text-lg text-ink-2">There are no practice cards for this module yet.</p>
         <button type="button" onClick={() => navigate(back)} className="btn btn-secondary">
           Back
@@ -114,7 +114,7 @@ export function PracticePage() {
   };
 
   return (
-    <div className="flex min-h-dvh items-stretch justify-center bg-paper text-ink md:items-center md:px-6 md:py-10">
+    <div className="flex min-h-[calc(100dvh/var(--zoom))] items-stretch justify-center bg-paper text-ink md:items-center md:px-6 md:py-10">
       <div className="grid w-full max-w-[68rem] gap-4 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="flex w-full flex-col bg-sheet p-5 md:rounded-tile md:border md:border-rule md:p-9">
       <header>

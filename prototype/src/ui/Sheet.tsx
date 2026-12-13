@@ -55,7 +55,7 @@ export function Sheet({
       <div
         ref={panel}
         tabIndex={-1}
-        className={`outline-none anim-sheet absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-[14px] bg-sheet shadow-[0_-12px_40px_-12px_oklch(0.2_0.01_70/0.35)] lg:bottom-auto lg:top-4 lg:left-auto lg:right-4 lg:max-h-[calc(100dvh-2rem)] lg:rounded-tile lg:border lg:border-rule ${wide ? 'lg:w-[520px]' : 'lg:w-[460px]'}`}
+        className={`outline-none anim-sheet absolute inset-x-0 bottom-0 flex max-h-[calc(88dvh/var(--zoom))] flex-col rounded-t-[14px] bg-sheet shadow-[0_-12px_40px_-12px_oklch(0.2_0.01_70/0.35)] lg:bottom-auto lg:top-4 lg:left-auto lg:right-4 lg:max-h-[calc(100dvh/var(--zoom)-2rem)] lg:rounded-tile lg:border lg:border-rule ${wide ? 'lg:w-[520px]' : 'lg:w-[460px]'}`}
       >
         <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-rule lg:hidden" aria-hidden="true" />
         <header className="flex items-start gap-3 border-b border-rule px-5 pb-3 pt-3 lg:pt-5">

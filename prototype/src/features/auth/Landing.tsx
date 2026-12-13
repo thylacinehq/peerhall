@@ -32,8 +32,8 @@ export function Landing({ auth }: { auth: AuthApi | null }) {
   };
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-paper text-ink">
-      <div className="stage-zoom mx-auto grid w-full grid-cols-[minmax(0,1fr)] max-w-[1120px] items-center gap-10 min-h-dvh min-[1920px]:min-h-0 px-5 py-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:px-8">
+    <main className="grid min-h-[calc(100dvh/var(--zoom))] place-items-center bg-paper text-ink">
+      <div className="mx-auto grid w-full grid-cols-[minmax(0,1fr)] max-w-[1120px] items-center gap-10 min-h-[calc(100dvh/var(--zoom))] min-[1920px]:min-h-0 px-5 py-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:px-8">
         <section className="anim-appear">
           <Wordmark />
           <h1 className="mt-5 max-w-[16ch] text-[clamp(2.1rem,6vw,3.6rem)] font-semibold leading-[1.04] tracking-[-0.03em]">Everything students know, one search away.</h1>

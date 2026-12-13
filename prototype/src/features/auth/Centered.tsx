@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 /** A single column on the page. `left` keeps text left-aligned for forms and cards. */
 export function Centered({ children, left = false }: { children: ReactNode; left?: boolean }) {
   return (
-    <main className="grid min-h-dvh place-items-center bg-paper px-4 py-10 text-ink">
-      <div className={`stage-zoom ${left ? 'w-full max-w-[26rem] text-left' : 'w-full max-w-[26rem] text-center'}`}>{children}</div>
+    <main className="grid min-h-[calc(100dvh/var(--zoom))] place-items-center bg-paper px-4 py-10 text-ink">
+      <div className={`${left ? 'w-full max-w-[26rem] text-left' : 'w-full max-w-[26rem] text-center'}`}>{children}</div>
     </main>
   );
 }

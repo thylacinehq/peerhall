@@ -118,14 +118,20 @@ body,
 }
 
 /* Big screens (QHD+ and 4K TVs): type is in px, so without this the app is a small island. Scale the whole page. */
+:root {
+  --zoom: 1;
+}
+/* Zoom also multiplies dvh, so viewport-height sizes divide by --zoom (written as calc(100dvh/var(--zoom))). */
 @media (min-width: 2200px) {
-  html {
-    zoom: 1.4;
+  :root {
+    --zoom: 1.4;
+    zoom: var(--zoom);
   }
 }
 @media (min-width: 3000px) {
-  html {
-    zoom: 2;
+  :root {
+    --zoom: 2;
+    zoom: var(--zoom);
   }
 }
 
@@ -401,20 +407,3 @@ body {
   }
 }
 
-/* Big screens: a 1120px column is a small island on a 4K TV. Scale the content stage, not the viewport box
-   (zoom on a min-h-dvh element would overflow), so type and controls stay in proportion. */
-@media (min-width: 1920px) {
-  .stage-zoom {
-    zoom: 1.25;
-  }
-}
-@media (min-width: 2560px) {
-  .stage-zoom {
-    zoom: 1.7;
-  }
-}
-@media (min-width: 3200px) {
-  .stage-zoom {
-    zoom: 2.3;
-  }
-}
