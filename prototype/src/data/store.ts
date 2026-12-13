@@ -2,9 +2,9 @@ import { create } from 'zustand';
 import { differenceInCalendarDays } from '../ui/datefmt';
 import * as seed from './seed';
 import * as student from './seed-student';
-import * as notesSeed from './seed-notes';
 import * as week from './seed-week';
-import { dedupeCards, type NoticeCard } from '../ingest/notice';
+import { dedupeCards } from '../ingest/notice-dedupe';
+import type { NoticeCard } from '../ingest/notice';
 import type { ClassTimetable, GuideNote, ID, KNode, ModuleState, Progress, StudyBlock, StudySession, Weekday } from './types';
 
 /**
@@ -232,7 +232,7 @@ export const modulesOf = (subjectId: ID) => seed.nodes.filter((x) => x.kind === 
 export const subjects = () => student.SUBJECTS.map((id) => nodesById.get(id)!);
 
 /** Everything at or below a node. */
-function within(nodeId: ID, target: ID) {
+export function within(nodeId: ID, target: ID) {
   return target === nodeId || nodePath(target).some((x) => x.id === nodeId);
 }
 
@@ -275,14 +275,6 @@ export function readiness(subjectId: ID, progress: Record<ID, Progress>, examId 
   return { ready: solid / portion.length, portion, weakest };
 }
 const order = (s?: ModuleState) => ({ untouched: 0, shaky: 1, due: 2, solid: 3 })[s ?? 'untouched'];
-
-/** Notes brought in for a subject: files, pages, and which modules have at least one. */
-export function notesOf(subjectId: ID) {
-  const files = notesSeed.files.filter((r) => r.institutionId === notesSeed.HOME_COLLEGE && within(subjectId, r.nodeId));
-  const pages = files.reduce((n, r) => n + (r.pages ?? 1), 0);
-  const covered = new Set(files.map((r) => nodePath(r.nodeId).find((x) => x.kind === 'module')?.id).filter(Boolean));
-  return { files, pages, covered };
-}
 
 export const markFor = (subjectId: ID) => student.marks.find((m) => m.subjectId === subjectId);
 
