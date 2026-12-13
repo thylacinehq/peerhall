@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { useLocation } from 'react-router';
 import { useLegal } from '../../data/legal';
@@ -27,7 +28,9 @@ export function ConsentGate({ force = false }: { force?: boolean }) {
   const choice = (on: boolean) =>
     clsx('flex cursor-pointer items-start gap-2.5 rounded-card border bg-paper p-3 text-[14px]', on ? 'border-verdigris' : 'border-rule');
 
-  return (
+  // Portal to body: rendered inside the animated sign-in card, a "fixed" overlay is positioned against the card
+  // (a transformed ancestor becomes its containing block) and spills off smaller screens.
+  return createPortal(
     <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-labelledby="gate-title">
       <div className="absolute inset-0 bg-[oklch(0_0_0/0.75)] backdrop-blur-[4px]" />
       <form
@@ -35,7 +38,7 @@ export function ConsentGate({ force = false }: { force?: boolean }) {
           e.preventDefault();
           if (ok) accept('adult');
         }}
-        className="anim-sheet absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-[14px] bg-sheet p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:w-[480px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-tile lg:border lg:border-rule lg:p-6"
+        className="anim-sheet absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-[14px] bg-sheet p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:inset-0 lg:m-auto lg:h-fit lg:max-h-[calc(100dvh-2rem)] lg:w-[480px] lg:rounded-tile lg:border lg:border-rule lg:p-6"
       >
         <h2 id="gate-title" className="text-[18px] font-semibold tracking-[-0.01em]">
           Before you start
@@ -81,6 +84,7 @@ export function ConsentGate({ force = false }: { force?: boolean }) {
           Accept and continue
         </button>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }

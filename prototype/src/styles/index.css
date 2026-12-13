@@ -188,24 +188,25 @@ body {
   }
 }
 
-/* Appear: fade + 6px rise. */
+/* Appear: fade + 6px rise. Entry animations move with the `translate` property, not `transform`:
+   with fill-mode both a kept `transform` silently cancels Tailwind centering (-translate-x-1/2) on the same element. */
 @keyframes appear {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    translate: 0 6px;
   }
   to {
     opacity: 1;
-    transform: none;
+    translate: 0 0;
   }
 }
 @keyframes slide-in {
   from {
-    transform: translateX(24px);
+    translate: 24px 0;
     opacity: 0;
   }
   to {
-    transform: none;
+    translate: 0 0;
     opacity: 1;
   }
 }
@@ -282,11 +283,11 @@ body {
 /* Sheets rise from the bottom on phone, slide from the right on laptop. */
 @keyframes sheet-up {
   from {
-    transform: translateY(24px);
+    translate: 0 24px;
     opacity: 0;
   }
   to {
-    transform: none;
+    translate: 0 0;
     opacity: 1;
   }
 }
