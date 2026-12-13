@@ -92,7 +92,7 @@ export function ConsentGate({ force = false, onExit, exitLabel = 'Not now' }: { 
             </button>
             {!ok && <p className="mt-2 text-[12.5px] text-ink-3">{age === null ? 'Choose your age and tick the box to continue.' : age === 'adult' ? 'Tick the box to continue.' : ''}</p>}
             {onExit && (
-              <button type="button" onClick={onExit} className="hit mx-auto mt-2 flex min-h-11 items-center justify-center px-3 text-[13.5px] font-semibold text-ink-2 hover:text-ink">
+              <button type="button" onClick={onExit} className="hit mx-auto mt-2 flex min-h-11 items-center justify-center px-3 text-[13.5px] font-semibold text-ink-2 hoverable:text-ink">
                 {exitLabel}
               </button>
             )}

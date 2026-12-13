@@ -46,7 +46,7 @@ export function ThumbRail({ fileId, total, page, aspect, onPage, className }: { 
         aria-label={`Go to page ${p}`}
         aria-current={p === page ? 'page' : undefined}
         style={{ top: i * rowH, height: rowH - GAP }}
-        className={clsx('absolute left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 rounded-[6px] p-1 [&_[role=img]]:transition-colors', p === page ? '[&_[role=img]]:border-ink [&_[role=img]]:border-2' : 'hover:[&_[role=img]]:border-ink-3')}
+        className={clsx('absolute left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 rounded-[6px] p-1 [&_[role=img]]:transition-colors', p === page ? '[&_[role=img]]:border-ink [&_[role=img]]:border-2' : 'hoverable:[&_[role=img]]:border-ink-3')}
       >
         <span className="overflow-hidden" style={{ height: rowH - GAP - LABEL - 8 }}>
           <Thumb fileId={fileId} page={p} label={`Page ${p}`} />

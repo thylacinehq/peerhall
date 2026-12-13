@@ -85,7 +85,7 @@ export function PasteNotice() {
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
               <span className="text-[12px] text-ink-3">Try one</span>
               {EXAMPLES.map((e) => (
-                <button key={e} onClick={() => reset(e)} className="hit h-7 max-w-full truncate rounded-full border border-rule bg-paper px-3 text-[12px] text-ink-2 hover:border-ink-3 hover:text-ink">
+                <button key={e} onClick={() => reset(e)} className="hit h-7 max-w-full truncate rounded-full border border-rule bg-paper px-3 text-[12px] text-ink-2 hoverable:border-ink-3 hoverable:text-ink">
                   {e}
                 </button>
               ))}

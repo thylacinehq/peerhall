@@ -159,7 +159,7 @@ function Console() {
                 type="button"
                 aria-pressed={filter === f}
                 onClick={() => setFilter(f)}
-                className={clsx('flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] lg:h-8 font-semibold transition-colors', filter === f ? 'bg-ink text-paper' : 'text-ink-2 hover:bg-sunk hover:text-ink')}
+                className={clsx('flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] lg:h-8 font-semibold transition-colors', filter === f ? 'bg-ink text-paper' : 'text-ink-2 hoverable:bg-sunk hoverable:text-ink')}
               >
                 {f === 'all' ? 'All' : KIND_PLURAL[f]}
                 <span className={clsx('font-mono text-[11.5px]', filter === f ? 'text-paper/80' : 'text-ink-3')}>{n}</span>
@@ -250,7 +250,7 @@ function Row({ c, on, onPick }: { c: CaseSummary; on: boolean; onPick: () => voi
       type="button"
       onClick={onPick}
       aria-current={on ? 'true' : undefined}
-      className={clsx('relative flex w-full flex-col gap-1 border-b border-rule px-4 py-3 text-left transition-colors', on ? 'bg-sunk' : 'hover:bg-sunk/60')}
+      className={clsx('relative flex w-full flex-col gap-1 border-b border-rule px-4 py-3 text-left transition-colors', on ? 'bg-sunk' : 'hoverable:bg-sunk/60')}
     >
       <span aria-hidden="true" className={clsx('absolute inset-y-0 left-0 w-[3px]', on ? 'bg-verdigris' : sev(c.severity))} />
       <span className="flex items-center gap-2 text-[12px]">
@@ -390,7 +390,7 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
               />
             </label>
             <div className="flex gap-2">
-              <button type="button" className="btn bg-bad text-paper hover:opacity-90 disabled:opacity-50" disabled={busy || (pending === 'suspend' && !note.trim())} onClick={onConfirm}>
+              <button type="button" className="btn bg-bad text-paper hoverable:opacity-90 disabled:opacity-50" disabled={busy || (pending === 'suspend' && !note.trim())} onClick={onConfirm}>
                 {actionLabel(c.kind, pending)} <Kbd>Enter</Kbd>
               </button>
               <button type="button" className="btn btn-secondary" onClick={onCancel}>Cancel <Kbd>Esc</Kbd></button>
@@ -405,7 +405,7 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
               disabled={busy}
               aria-keyshortcuts={SHORTCUT[a]}
               onClick={() => onChoose(a)}
-              className={clsx('btn', a === 'allow' ? 'btn-primary' : NEEDS_CONFIRM.has(a) ? 'bg-bad-soft text-bad-ink hover:bg-bad/30' : 'btn-secondary', pending === a && 'ring-2 ring-bad')}
+              className={clsx('btn', a === 'allow' ? 'btn-primary' : NEEDS_CONFIRM.has(a) ? 'bg-bad-soft text-bad-ink hoverable:bg-bad/30' : 'btn-secondary', pending === a && 'ring-2 ring-bad')}
             >
               {actionLabel(c.kind, a)} <Kbd>{SHORTCUT[a]}</Kbd>
             </button>

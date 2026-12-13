@@ -54,7 +54,7 @@ export function NewClassCard() {
             clearNewClass();
             setRec(null);
           }}
-          className="hit text-[13px] font-semibold text-ink-2 hover:text-ink"
+          className="hit text-[13px] font-semibold text-ink-2 hoverable:text-ink"
         >
           Hide this
         </button>

@@ -173,7 +173,7 @@ function ActivityHeatBody({ sessions, className }: { sessions: StudySession[]; c
           <p className="mt-3 min-h-[2.6em] text-[12.5px] leading-snug text-ink-2" aria-live="polite">
             {detail ?? 'Tap a cell for its minutes.'}
           </p>
-          <Link to="/classroom/timetable" className="hit mt-2 inline-block text-[13px] font-semibold text-ink-2 hover:text-ink">
+          <Link to="/classroom/timetable" className="hit mt-2 inline-block text-[13px] font-semibold text-ink-2 hoverable:text-ink">
             Plan study blocks
           </Link>
         </div>

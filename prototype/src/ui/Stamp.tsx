@@ -31,7 +31,7 @@ export function Stamp({
     quiet ? 'border-rule text-ink-2' : 'border-copper text-copper-ink',
     kind === 'not-in-sources' && 'border-dashed',
     animate ? 'anim-stamp' : '[transform:rotate(-2deg)]',
-    onClick && 'cursor-pointer hover:bg-copper-soft',
+    onClick && 'cursor-pointer hoverable:bg-copper-soft',
     className,
   );
   if (onClick)

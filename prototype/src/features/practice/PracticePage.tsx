@@ -126,7 +126,7 @@ export function PracticePage() {
             type="button"
             aria-label="Close practice"
             onClick={() => navigate(back)}
-            className="-mr-2 grid h-10 w-10 place-items-center rounded-ctl text-ink-2 hover:bg-sunk"
+            className="-mr-2 grid h-10 w-10 place-items-center rounded-ctl text-ink-2 hoverable:bg-sunk"
           >
             <Icon name="close" size={20} />
           </button>
@@ -205,7 +205,7 @@ export function PracticePage() {
                         isPicked && !checked ? 'border-verdigris bg-verdigris-soft' : 'border-rule bg-sunk',
                         isAnswer && 'border-verdigris bg-verdigris-soft',
                         isWrongPick && 'bg-sunk',
-                        !checked && !isPicked && 'hover:border-ink-3',
+                        !checked && !isPicked && 'hoverable:border-ink-3',
                       )}
                     >
                       <span className={clsx('grid h-6 w-6 shrink-0 place-items-center rounded-full border font-mono text-[11px]', (isPicked && !checked) || isAnswer ? 'border-verdigris bg-verdigris font-semibold text-paper' : 'border-rule text-ink-2')}>{i + 1}</span>
@@ -234,7 +234,7 @@ export function PracticePage() {
                           onClick={() => setSure(sure === i ? null : i)}
                           className={clsx(
                             'h-8 rounded-full px-4 text-[13.5px] font-semibold transition-colors',
-                            sure === i ? 'bg-ink text-paper' : 'text-ink-2 hover:bg-sunk hover:text-ink',
+                            sure === i ? 'bg-ink text-paper' : 'text-ink-2 hoverable:bg-sunk hoverable:text-ink',
                           )}
                         >
                           {label}

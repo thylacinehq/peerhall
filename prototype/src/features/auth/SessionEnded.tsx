@@ -14,7 +14,7 @@ export function SessionExpired({ auth }: { auth: AuthApi }) {
       <div className="anim-appear mt-5 rounded-tile border border-rule bg-sheet p-5">
         <SignInPanel auth={auth} />
       </div>
-      <button onClick={() => { markSignedOutByUser(); window.location.reload(); }} className="hit mt-4 text-[12.5px] font-semibold text-ink-2 underline hover:text-ink">
+      <button onClick={() => { markSignedOutByUser(); window.location.reload(); }} className="hit mt-4 text-[12.5px] font-semibold text-ink-2 underline hoverable:text-ink">
         Use a different account
       </button>
     </Centered>

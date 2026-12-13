@@ -39,7 +39,7 @@ function Row<T extends string>({ legend, options, label, value, ask, onPick }: {
             onClick={() => onPick(o)}
             className={clsx(
               'hit inline-flex h-9 items-center rounded-full border px-3.5 text-[13px] transition-colors',
-              value === o ? 'border-verdigris bg-paper font-semibold text-ink' : 'border-rule text-ink-2 hover:border-ink-3',
+              value === o ? 'border-verdigris bg-paper font-semibold text-ink' : 'border-rule text-ink-2 hoverable:border-ink-3',
             )}
           >
             {label(o)}

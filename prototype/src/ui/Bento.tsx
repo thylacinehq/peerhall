@@ -99,7 +99,7 @@ export function HatchBars({ bars, height = 170, axis }: { bars: Bar[]; height?: 
                     tone !== 'plain' && 'hatch',
                     FILL[tone],
                     b.selected && 'ring-2 ring-ink ring-offset-2 ring-offset-[var(--sheet)]',
-                    b.onClick && !b.selected && 'hover:border-ink-3',
+                    b.onClick && !b.selected && 'hoverable:border-ink-3',
                   )}
                   style={{ height: `${Math.max(b.value, 4)}%` }}
                 >

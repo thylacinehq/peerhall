@@ -93,7 +93,7 @@ export function ScopeSwitch({ value, onChange }: { value: Scope; onChange: (s: S
           onClick={() => onChange(s)}
           aria-pressed={value === s}
           className={`h-7 rounded-full border px-2.5 font-semibold transition-colors ${
-            value === s ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hover:bg-sunk'
+            value === s ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hoverable:bg-sunk'
           }`}
         >
           {s === 'class' ? 'Your college' : 'All KTU'}

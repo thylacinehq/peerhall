@@ -177,7 +177,7 @@ export function FileMenu({ f, reading = false }: { f: Resource; reading?: boolea
   );
 }
 
-const ITEM = 'flex min-h-11 w-full items-center rounded-[10px] px-3 text-left text-[13.5px] hover:bg-paper focus-visible:bg-paper sm:min-h-9 [@media(pointer:coarse)]:min-h-11';
+const ITEM = 'flex min-h-11 w-full items-center rounded-[10px] px-3 text-left text-[13.5px] hoverable:bg-paper focus-visible:bg-paper sm:min-h-9 [@media(pointer:coarse)]:min-h-11';
 
 /** A menu portaled to body, placed against its button. Arrow keys move, Esc and an outside press close. */
 function Menu({ id, anchor, onClose, label, children }: { id: string; anchor: React.RefObject<HTMLElement | null>; onClose: () => void; label: string; children: ReactNode }) {
@@ -265,7 +265,7 @@ function DeleteSheet({ title, shared, onCancel, onConfirm }: { title: string; sh
       footer={
         <div className="flex flex-wrap justify-end gap-2">
           <button onClick={onCancel} className="btn btn-secondary">Cancel</button>
-          <button onClick={onConfirm} className="btn bg-bad text-paper hover:opacity-90">{c.button}</button>
+          <button onClick={onConfirm} className="btn bg-bad text-paper hoverable:opacity-90">{c.button}</button>
         </div>
       }
     >

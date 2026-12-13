@@ -28,7 +28,7 @@ export function FirstRunCard() {
         <button onClick={() => openSheet({ kind: 'share' })} className="btn btn-primary">
           Add a PDF
         </button>
-        <button onClick={() => navigate('/classroom')} className="hit text-[13px] font-semibold text-ink-2 hover:text-ink">
+        <button onClick={() => navigate('/classroom')} className="hit text-[13px] font-semibold text-ink-2 hoverable:text-ink">
           Or paste a notice
         </button>
       </div>

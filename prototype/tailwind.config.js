@@ -31,5 +31,10 @@ export default {
       maxWidth: { read: '68ch' },
     },
   },
-  plugins: [],
+  // Hover sticks on touch screens (a tapped chip stays "hovered"), so every hover style waits for a fine pointer.
+  // hoverOnlyWhenSupported also covers group-hover and peer-hover; `hoverable:` is the name new code writes.
+  future: { hoverOnlyWhenSupported: true },
+  plugins: [
+    ({ addVariant }) => addVariant('hoverable', '@media (hover: hover) and (pointer: fine) { &:hover }'),
+  ],
 };

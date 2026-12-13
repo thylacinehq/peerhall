@@ -57,7 +57,7 @@ export function LayerTabs({
           onClick={() => onChange(l.id)}
           className={clsx(
             'hit flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold transition-colors',
-            value === l.id ? 'bg-ink text-paper [&>span]:text-paper' : 'text-ink-2 hover:text-ink',
+            value === l.id ? 'bg-ink text-paper [&>span]:text-paper' : 'text-ink-2 hoverable:text-ink',
           )}
         >
           {l.label}
@@ -91,7 +91,7 @@ export function MarginBody({ nodeId, layer, scope }: { nodeId: ID; layer: Layer;
                 aria-label={done[d.id] ? `Mark ${d.title} not done` : `Mark ${d.title} done`}
                 className={clsx(
                   'mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-[4px] border',
-                  done[d.id] ? 'border-verdigris bg-verdigris text-sheet' : 'border-ink-3 hover:border-verdigris',
+                  done[d.id] ? 'border-verdigris bg-verdigris text-sheet' : 'border-ink-3 hoverable:border-verdigris',
                 )}
               >
                 {done[d.id] && <Icon name="check" size={14} strokeWidth={2.2} />}
@@ -183,7 +183,7 @@ export function KeptCard({ k, onOpen }: { k: KnowledgeEntry; onOpen: () => void 
   return (
     <button
       onClick={onOpen}
-      className="group block w-full rounded-card border border-rule bg-sheet p-3.5 text-left transition-colors hover:border-ink-3"
+      className="group block w-full rounded-card border border-rule bg-sheet p-3.5 text-left transition-colors hoverable:border-ink-3"
     >
       <span className="flex items-start gap-2">
         <span className="min-w-0 flex-1 text-[14.5px] font-semibold leading-snug group-hover:text-verdigris-ink">{k.title}</span>

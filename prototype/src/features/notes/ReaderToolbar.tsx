@@ -7,7 +7,7 @@ import { ZOOM_PRESETS, parsePageInput, type FitMode, type View } from './reader-
 const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl';
 
 const BTN =
-  'hit grid h-9 w-9 shrink-0 place-items-center rounded-full border border-rule text-ink transition-colors hover:border-ink-3 disabled:opacity-40 disabled:hover:border-rule [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11';
+  'hit grid h-9 w-9 shrink-0 place-items-center rounded-full border border-rule text-ink transition-colors hoverable:border-ink-3 disabled:opacity-40 disabled:hoverable:border-rule [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11';
 
 function IconBtn({ icon, label, tip, onClick, disabled, pressed, flip }: { icon: ReaderIcon; label: string; tip: string; onClick: () => void; disabled?: boolean; pressed?: boolean; flip?: boolean }) {
   return (
@@ -72,7 +72,7 @@ function Item({ children, onClick, checked, kbd }: { children: ReactNode; onClic
       role={checked === undefined ? 'menuitem' : 'menuitemradio'}
       aria-checked={checked}
       onClick={onClick}
-      className="flex min-h-9 w-full items-center gap-2 rounded-[10px] px-2.5 text-left text-[13px] hover:bg-paper focus-visible:bg-paper [@media(pointer:coarse)]:min-h-11"
+      className="flex min-h-9 w-full items-center gap-2 rounded-[10px] px-2.5 text-left text-[13px] hoverable:bg-paper focus-visible:bg-paper [@media(pointer:coarse)]:min-h-11"
     >
       <span className="grid w-4 place-items-center">{checked && <RIcon name="check" size={14} />}</span>
       <span className="flex-1">{children}</span>
@@ -133,7 +133,7 @@ export function ReaderToolbar(t: ToolbarProps) {
               aria-label={`Zoom ${pct}%${t.fit ? `, fit ${t.fit}` : ''}. Choose a zoom level`}
               title={`Zoom level (${MOD} 0 fits the page)`}
               onClick={() => setMenu(menu === 'zoom' ? null : 'zoom')}
-              className="hit flex h-9 min-w-[4.25rem] items-center justify-center gap-1 rounded-full border border-rule px-2.5 font-mono text-[12.5px] hover:border-ink-3 [@media(pointer:coarse)]:h-11"
+              className="hit flex h-9 min-w-[4.25rem] items-center justify-center gap-1 rounded-full border border-rule px-2.5 font-mono text-[12.5px] hoverable:border-ink-3 [@media(pointer:coarse)]:h-11"
             >
               {pct}%<RIcon name="down" size={12} className="text-ink-2" />
             </button>

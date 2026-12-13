@@ -325,7 +325,7 @@ function FixSheet({
                 title={m.name}
                 className={clsx(
                   'hit inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[13px]',
-                  mod === m.code ? 'border-verdigris bg-paper text-ink' : 'border-rule text-ink-2 hover:border-ink-3',
+                  mod === m.code ? 'border-verdigris bg-paper text-ink' : 'border-rule text-ink-2 hoverable:border-ink-3',
                 )}
               >
                 <span className="font-mono text-[12px]">{subjectCode} {m.code}</span>
@@ -342,14 +342,14 @@ function FixSheet({
               <button
                 key={t}
                 onClick={() => onApply(lo, hi, { module: mod, topic: t })}
-                className="hit inline-flex h-9 items-center rounded-full border border-rule px-3.5 text-[13px] hover:border-verdigris"
+                className="hit inline-flex h-9 items-center rounded-full border border-rule px-3.5 text-[13px] hoverable:border-verdigris"
               >
                 {t}
               </button>
             ))}
             <button
               onClick={() => onApply(lo, hi, { module: mod, topic: null })}
-              className="hit inline-flex h-9 items-center rounded-full border border-dashed border-rule px-3.5 text-[13px] text-ink-2 hover:border-ink-3"
+              className="hit inline-flex h-9 items-center rounded-full border border-dashed border-rule px-3.5 text-[13px] text-ink-2 hoverable:border-ink-3"
             >
               Module only
             </button>

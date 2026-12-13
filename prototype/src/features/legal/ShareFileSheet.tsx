@@ -191,7 +191,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
                   onClick={() => setSubjectId(s.id)}
                   className={clsx(
                     'hit inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] transition-colors',
-                    subjectId === s.id ? 'border-verdigris bg-paper text-ink' : 'border-rule text-ink-2 hover:border-ink-3',
+                    subjectId === s.id ? 'border-verdigris bg-paper text-ink' : 'border-rule text-ink-2 hoverable:border-ink-3',
                   )}
                 >
                   <span className="font-mono text-[12px]">{s.code}</span>

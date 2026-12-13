@@ -198,7 +198,7 @@ function AskForm({ nodeId, draft, onClose }: { nodeId: ID; draft?: string; onClo
             <button
               onClick={() => setTopic(null)}
               aria-label="Clear topic, ask about the whole module"
-              className="hit -mr-1.5 grid h-7 w-7 place-items-center rounded-full text-ink-2 hover:text-ink"
+              className="hit -mr-1.5 grid h-7 w-7 place-items-center rounded-full text-ink-2 hoverable:text-ink"
             >
               ×
             </button>
@@ -278,7 +278,7 @@ function AskForm({ nodeId, draft, onClose }: { nodeId: ID; draft?: string; onClo
                   <li key={k.id}>
                     <button
                       onClick={() => openSheet({ kind: 'kept', id: k.id })}
-                      className="flex w-full items-center gap-2 rounded-[10px] py-1 text-left text-[13px] text-ink-2 hover:text-ink"
+                      className="flex w-full items-center gap-2 rounded-[10px] py-1 text-left text-[13px] text-ink-2 hoverable:text-ink"
                     >
                       <span className="h-3.5 w-[2px] shrink-0 rounded-full bg-copper" />
                       <span className="truncate">{k.title}</span>
@@ -316,7 +316,7 @@ function AskForm({ nodeId, draft, onClose }: { nodeId: ID; draft?: string; onClo
               onClick={() => setTopic(topic === t ? null : t)}
               aria-pressed={topic === t}
               className={`hit h-7 rounded-full border px-2.5 text-[12px] font-medium transition-colors ${
-                topic === t ? 'border-verdigris bg-verdigris-soft text-verdigris-ink' : 'border-rule text-ink-2 hover:border-ink-3 hover:text-ink'
+                topic === t ? 'border-verdigris bg-verdigris-soft text-verdigris-ink' : 'border-rule text-ink-2 hoverable:border-ink-3 hoverable:text-ink'
               }`}
             >
               {t}

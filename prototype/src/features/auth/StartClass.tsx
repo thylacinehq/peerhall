@@ -22,7 +22,7 @@ interface Props {
 const STEPS: Step[] = ['college', 'prog', 'stage', 'division', 'review'];
 /** What the programme step needs of a university; a college carries it. */
 type Univ = Pick<University, 'id' | 'name' | 'short'>;
-const row = 'flex w-full min-h-[48px] items-center gap-3 rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 text-left text-[14px] transition-colors hover:bg-sunk';
+const row = 'flex w-full min-h-[48px] items-center gap-3 rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 text-left text-[14px] transition-colors hoverable:bg-sunk';
 
 /**
  * Start your class: college, programme, stage, division, then a duplicate check and the class. The university
@@ -171,7 +171,7 @@ export function StartClass({ auth, onBack, onDone }: Props) {
       )}
       {step === 'requested' && <Requested api={api} onIn={onDone} onStartOver={() => setStep('college')} />}
       {step !== 'requested' && (
-        <button type="button" onClick={back} className="hit mt-5 text-[13px] font-semibold text-ink-2 hover:text-ink">
+        <button type="button" onClick={back} className="hit mt-5 text-[13px] font-semibold text-ink-2 hoverable:text-ink">
           Back
         </button>
       )}

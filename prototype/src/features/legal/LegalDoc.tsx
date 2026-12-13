@@ -47,7 +47,7 @@ export function LegalDoc({ title, children }: { title: string; children: ReactNo
 }
 
 export function LegalLinks({ className = '' }: { className?: string }) {
-  const link = 'hit text-[13px] text-ink-2 underline-offset-2 hover:text-ink hover:underline';
+  const link = 'hit text-[13px] text-ink-2 underline-offset-2 hoverable:text-ink hoverable:underline';
   return (
     <nav aria-label="Legal" className={`mt-6 flex flex-wrap gap-x-5 gap-y-2 ${className}`}>
       <Link to="/terms" className={link}>Terms of use</Link>

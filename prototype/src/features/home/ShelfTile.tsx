@@ -16,7 +16,7 @@ export default function ShelfTile({ className }: { className?: string }) {
   const personalise = useLegal((s) => s.optional.personalise);
   if (!picks || picks.length === 0) return null;
   return (
-    <Tile className={className} reveal="tile:shelf" title="Read next" action={<Link to="/notes" className="hit text-[13px] font-semibold text-ink-2 hover:text-ink">All notes</Link>}>
+    <Tile className={className} reveal="tile:shelf" title="Read next" action={<Link to="/notes" className="hit text-[13px] font-semibold text-ink-2 hoverable:text-ink">All notes</Link>}>
       <ol className="mt-3 divide-y divide-rule">
         {picks.map((p, i) => {
           const c = p.candidate;

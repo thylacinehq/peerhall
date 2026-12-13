@@ -173,7 +173,7 @@ function Subjects() {
           const m = marginOf(subj.id);
           const mark = markFor(subj.id);
           return (
-            <li key={subj.id} className="rounded-[18px] border border-rule bg-paper p-4 transition-colors hover:border-ink-3">
+            <li key={subj.id} className="rounded-[18px] border border-rule bg-paper p-4 transition-colors hoverable:border-ink-3">
               <Link to={`/classroom/${subj.id}`} className="group flex items-start gap-4">
                 <span className="min-w-0 flex-1">
                   <span className="block font-mono text-[12px] font-medium text-ink-3">
@@ -207,7 +207,7 @@ function Subjects() {
                         to={`/classroom/${subj.id}#${mod.id}`}
                         title={`Module ${mod.code?.replace('M', '')}: ${mod.name}. ${STATE_LABEL[st]}${hasExam ? (inExam ? ', in Series 2' : ', not in Series 2') : ''}`}
                         className={clsx(
-                          'flex h-8 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[12px] transition-colors hover:border-ink-3 hover:bg-sheet',
+                          'flex h-8 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[12px] transition-colors hoverable:border-ink-3 hoverable:bg-sheet',
                           !hasExam || inExam ? 'border-rule text-ink-2' : 'border-dashed border-rule text-ink-2 opacity-75',
                         )}
                       >
@@ -279,13 +279,13 @@ function Stream({ onImport }: { onImport: () => void }) {
               {c.from && <SourceTag kind="whatsapp" />}
               <span className="font-ui text-[12.5px] font-semibold text-ink">{c.from ? c.from.author : 'Added by you'}</span>
               {c.subjectId && (
-                <Link to={`/classroom/${c.subjectId}`} className="text-verdigris-ink hover:underline">
+                <Link to={`/classroom/${c.subjectId}`} className="text-verdigris-ink hoverable:underline">
                   {nodesById.get(c.subjectId)?.code}
                 </Link>
               )}
               <SeenVia itemId={c.id} count={c.seenVia} title={c.title} />
               {isServerId(c.id) && !c.seenByMe && (
-                <button type="button" onClick={() => void confirmCard(c.id).catch(() => {})} className="hit text-[12px] font-semibold text-verdigris-ink hover:underline">
+                <button type="button" onClick={() => void confirmCard(c.id).catch(() => {})} className="hit text-[12px] font-semibold text-verdigris-ink hoverable:underline">
                   Looks right
                 </button>
               )}
@@ -294,7 +294,7 @@ function Stream({ onImport }: { onImport: () => void }) {
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[12.5px] text-ink-2">
               <span>{c.due ? formatWhen(c.due, new Date().getFullYear()) : 'No date'}</span>
               {c.from && <span className="text-ink-3">from chat export{c.from.group ? `, ${c.from.group}` : ''}</span>}
-              <button onClick={() => removeCard(c.id)} className="hit text-[12px] text-ink-3 hover:text-ink">
+              <button onClick={() => removeCard(c.id)} className="hit text-[12px] text-ink-3 hoverable:text-ink">
                 Remove
               </button>
             </p>
@@ -313,7 +313,7 @@ function Stream({ onImport }: { onImport: () => void }) {
                 <span className="font-ui text-[12.5px] font-semibold text-ink">{m.source.originalSender ?? who?.name}</span>
                 <span>{ago(m.at)}</span>
                 {subj?.kind === 'subject' && (
-                  <Link to={`/classroom/${subj.id}`} className="text-verdigris-ink hover:underline">
+                  <Link to={`/classroom/${subj.id}`} className="text-verdigris-ink hoverable:underline">
                     {subj.code}
                   </Link>
                 )}
@@ -329,7 +329,7 @@ function Stream({ onImport }: { onImport: () => void }) {
       {all.length > 5 && (
         <button
           onClick={() => setMore(!more)}
-          className="mt-2 h-9 w-full rounded-ctl text-[13px] font-semibold text-ink-2 hover:bg-sunk hover:text-ink"
+          className="mt-2 h-9 w-full rounded-ctl text-[13px] font-semibold text-ink-2 hoverable:bg-sunk hoverable:text-ink"
         >
           {more ? 'Show fewer' : `Show all ${all.length}`}
         </button>

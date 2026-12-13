@@ -95,7 +95,7 @@ export function JoinFlow({ auth, userId, email, needsName, suggestedName, onDone
       </div>
       <p className="mt-8 text-[12px] text-ink-3">
         {email ? `Signed in as ${email}. ` : ''}
-        <button onClick={signOut} className="hit font-semibold text-ink-2 underline hover:text-ink">
+        <button onClick={signOut} className="hit font-semibold text-ink-2 underline hoverable:text-ink">
           Sign out
         </button>
       </p>
@@ -189,7 +189,7 @@ function CodeStep({ initial, onCheck, onNoCode }: { initial: string; onCheck: (c
       <button type="submit" disabled={code.trim().length < 4} className="btn btn-primary mt-3 w-full justify-center">
         Check this class
       </button>
-      <button type="button" onClick={onNoCode} className="hit mt-3 text-[13px] font-semibold text-ink-2 hover:text-ink">
+      <button type="button" onClick={onNoCode} className="hit mt-3 text-[13px] font-semibold text-ink-2 hoverable:text-ink">
         I do not have a code
       </button>
     </form>

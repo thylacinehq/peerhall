@@ -99,7 +99,7 @@ function Inbox({ tab, activeId, activeRequest }: { tab: 'chats' | 'requests'; ac
               to={t.id === 'chats' ? '/messages' : '/messages?tab=requests'}
               className={clsx(
                 'hit relative flex h-8 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors',
-                tab === t.id ? 'bg-sheet text-ink shadow-[0_0_0_1px_var(--rule)]' : 'text-ink-3 hover:text-ink',
+                tab === t.id ? 'bg-sheet text-ink shadow-[0_0_0_1px_var(--rule)]' : 'text-ink-3 hoverable:text-ink',
               )}
             >
               {t.label}
@@ -154,7 +154,7 @@ function ChatList({ list, activeId }: { list: ChatSummary[]; activeId?: string }
           <Link
             to={`/messages/${c.id}`}
             aria-current={c.id === activeId ? 'page' : undefined}
-            className={clsx('mx-2 flex items-center gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors', c.id === activeId ? 'bg-[var(--fill)]' : 'hover:bg-paper')}
+            className={clsx('mx-2 flex items-center gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors', c.id === activeId ? 'bg-[var(--fill)]' : 'hoverable:bg-paper')}
           >
             <Initial name={c.title} />
             <span className="min-w-0 flex-1 leading-tight">
@@ -182,7 +182,7 @@ function RequestList({ list, active }: { list: MessageRequest[]; active?: string
           <Link
             to={`/messages/requests/${r.id}`}
             aria-current={r.id === active ? 'page' : undefined}
-            className={clsx('mx-2 flex items-start gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors', r.id === active ? 'bg-[var(--fill)]' : 'hover:bg-paper')}
+            className={clsx('mx-2 flex items-start gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors', r.id === active ? 'bg-[var(--fill)]' : 'hoverable:bg-paper')}
           >
             <Initial name={r.from} />
             <span className="min-w-0 flex-1 leading-tight">
@@ -338,7 +338,7 @@ function ThreadBody({ t }: { t: ChatThread }) {
   return (
     <>
       <header className="flex items-center gap-3 border-b border-rule px-3 py-3 lg:px-5">
-        <Link to="/messages" aria-label="Back to messages" className="hit grid h-9 w-9 place-items-center rounded-full text-ink-2 hover:bg-sunk lg:hidden">
+        <Link to="/messages" aria-label="Back to messages" className="hit grid h-9 w-9 place-items-center rounded-full text-ink-2 hoverable:bg-sunk lg:hidden">
           <Icon name="chevron" size={18} className="rotate-180" />
         </Link>
         <Initial name={t.title} size={38} />
@@ -436,7 +436,7 @@ function Bubble({ m, onReport }: { m: ChatMessage; onReport: () => void }) {
           </span>
         )}
         {!mine && m.state === 'delivered' && (
-          <button onClick={onReport} className="hit underline decoration-dotted underline-offset-2 hover:text-ink" aria-label={`Report this message from ${m.author}`}>Report</button>
+          <button onClick={onReport} className="hit underline decoration-dotted underline-offset-2 hoverable:text-ink" aria-label={`Report this message from ${m.author}`}>Report</button>
         )}
       </div>
     </li>

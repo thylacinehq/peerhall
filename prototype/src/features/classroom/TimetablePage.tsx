@@ -72,7 +72,7 @@ function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex
         <p className="anim-appear mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] border border-rule bg-sheet px-4 py-2.5 text-[13px] text-ink-2">
           <Icon name="lock" size={14} className="text-ink-3" />
           <span className="min-w-0 flex-1">Your changes are only on your phone. The class timetable is unchanged.</span>
-          <button onClick={() => void run(() => api.timetable.reset())} className="hit font-semibold text-ink hover:underline">
+          <button onClick={() => void run(() => api.timetable.reset())} className="hit font-semibold text-ink hoverable:underline">
             Undo my changes
           </button>
         </p>
@@ -145,7 +145,7 @@ function WeekGrid({ td, syl, mode, run }: { td: TimetableData; syl: SyllabusInde
                   onClick={() => setBrush(id)}
                   className={clsx(
                     'hit h-8 rounded-full border px-3 font-mono text-[12px] font-semibold transition-colors',
-                    on ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hover:text-ink',
+                    on ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hoverable:text-ink',
                   )}
                 >
                   {info?.code ?? 'Free'}
@@ -219,7 +219,7 @@ function WeekGrid({ td, syl, mode, run }: { td: TimetableData; syl: SyllabusInde
                             info?.lab && !on && 'bg-sunk',
                             on && 'border-ink bg-ink text-paper',
                             isNow && !on && 'ring-2 ring-ink ring-offset-2 ring-offset-[var(--sheet)]',
-                            editing && 'hover:border-ink-3',
+                            editing && 'hoverable:border-ink-3',
                           )}
                         >
                           <span className="truncate px-0.5">{info?.code ?? (editing ? '+' : '')}</span>
@@ -261,7 +261,7 @@ function PeriodDetail({ td, syl, day, period, slot, onClose }: { td: TimetableDa
           </p>
           <p className="mt-1 text-[15px] font-semibold leading-snug">{info ? info.name : 'Free period'}</p>
         </div>
-        <button onClick={onClose} aria-label="Close" className="hit grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-3 hover:text-ink">
+        <button onClick={onClose} aria-label="Close" className="hit grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-3 hoverable:text-ink">
           <Icon name="close" size={15} />
         </button>
       </div>
@@ -339,7 +339,7 @@ function CopyDay({ td, run }: { td: TimetableData; run: Run }) {
                 key={d}
                 aria-pressed={on}
                 onClick={() => setTo(on ? to.filter((x) => x !== d) : [...to, d])}
-                className={clsx('hit h-8 rounded-full border px-3 text-[12.5px] font-semibold', on ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hover:text-ink')}
+                className={clsx('hit h-8 rounded-full border px-3 text-[12.5px] font-semibold', on ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hoverable:text-ink')}
               >
                 {DAY_SHORT[d]}
               </button>
@@ -424,7 +424,7 @@ function MyBlocksBody({ blocks, syl }: { blocks: import('../../data/types').Stud
                       {b.minutes} min, until {fmtTime(endOf(b))}
                     </span>
                   </span>
-                  <button onClick={() => removeBlock(b.id)} aria-label={`Remove ${DAY_NAMES[d]} ${fmtTime(b.start)} block`} className="hit grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-3 hover:text-ink">
+                  <button onClick={() => removeBlock(b.id)} aria-label={`Remove ${DAY_NAMES[d]} ${fmtTime(b.start)} block`} className="hit grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-3 hoverable:text-ink">
                     <Icon name="close" size={14} />
                   </button>
                 </li>

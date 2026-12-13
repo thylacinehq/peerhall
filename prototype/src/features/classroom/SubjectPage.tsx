@@ -157,7 +157,7 @@ export function SubjectPage() {
         title={subj.name}
         sub={
           <>
-            <Link to="/classroom" className="hit hover:text-ink">{REAL ? [realClass.college, realClass.label].filter(Boolean).join(' / ') || 'Your class' : 'PCE / S5 CSE B'}</Link> / {subj.code}
+            <Link to="/classroom" className="hit hoverable:text-ink">{REAL ? [realClass.college, realClass.label].filter(Boolean).join(' / ') || 'Your class' : 'PCE / S5 CSE B'}</Link> / {subj.code}
             {subj.course && (
               <>
                 {' '}
@@ -201,7 +201,7 @@ export function SubjectPage() {
       {resumeFile && resume && (
         <Link
           to={`/notes/${resumeFile.id}?page=${resume.page}`}
-          className="flex items-center gap-3 rounded-tile border border-rule bg-sheet py-4 pl-4 pr-5 transition-colors hover:border-ink-3"
+          className="flex items-center gap-3 rounded-tile border border-rule bg-sheet py-4 pl-4 pr-5 transition-colors hoverable:border-ink-3"
         >
           <Icon name="file" size={18} className="shrink-0 text-ink-2" />
           <span className="min-w-0 flex-1">
@@ -250,7 +250,7 @@ export function SubjectPage() {
           </div>
           )}
           {notes.files.length > 0 ? (
-            <Link to={`/notes?node=${subj.id}`} className="hit mt-4 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-[20px] border border-rule bg-paper px-3.5 py-2 hover:border-ink-3">
+            <Link to={`/notes?node=${subj.id}`} className="hit mt-4 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-[20px] border border-rule bg-paper px-3.5 py-2 hoverable:border-ink-3">
               <span className="shrink-0 text-[12px] text-ink-2">Notes</span>
               <span className="flex-1 whitespace-nowrap font-mono text-[12px] text-ink">
                 {plural(notes.files.length, 'file')} · {plural(notes.pages, 'page')}
@@ -258,7 +258,7 @@ export function SubjectPage() {
               <span className="whitespace-nowrap text-[12px] text-ink-2">{notes.covered.size}/{mods.length} modules</span>
             </Link>
           ) : (
-            <Link to={`/notes?in=ktu&node=${subj.id}`} className="mt-4 block rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 hover:border-ink-3">
+            <Link to={`/notes?in=ktu&node=${subj.id}`} className="mt-4 block rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 hoverable:border-ink-3">
               <span className="block text-[12.5px] text-ink">No notes from your class yet</span>
               <span className="block text-[12px] text-verdigris-ink">
                 {elsewhere > 0 ? `${plural(elsewhere, 'file')} from other KTU colleges` : 'See what other KTU colleges shared'}
@@ -329,7 +329,7 @@ export function SubjectPage() {
                             <Link
                               to={`/notes?in=ktu&node=${mod.id}&topic=${encodeURIComponent(tp)}`}
                               title={n ? `Came ${n} time${n === 1 ? '' : 's'} in past papers` : 'Open the pages on this'}
-                              className="hit inline-flex h-7 items-center gap-1.5 rounded-full border border-rule px-2.5 text-[12.5px] text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
+                              className="hit inline-flex h-7 items-center gap-1.5 rounded-full border border-rule px-2.5 text-[12.5px] text-ink-2 transition-colors hoverable:border-ink-3 hoverable:text-ink"
                             >
                               {tp}
                               {n > 0 && <span className="font-mono text-[11px] font-semibold text-ink">{n}×</span>}

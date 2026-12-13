@@ -102,7 +102,7 @@ export function EmailCode({ auth, onBack, email: initial = '', onEmail }: { auth
           void send();
         }}
       >
-        <button type="button" onClick={onBack} className="hit -ml-1 mb-2 flex min-h-11 w-fit items-center gap-1 rounded-card px-2 text-[14px] font-semibold text-ink-2 hover:text-ink">
+        <button type="button" onClick={onBack} className="hit -ml-1 mb-2 flex min-h-11 w-fit items-center gap-1 rounded-card px-2 text-[14px] font-semibold text-ink-2 hoverable:text-ink">
           <span aria-hidden="true">&lsaquo;</span> Back
         </button>
         <label htmlFor="ec-email" className="label-caps text-ink-3">
@@ -127,7 +127,7 @@ export function EmailCode({ auth, onBack, email: initial = '', onEmail }: { auth
         if (code.length === 6 && !busy) void verify(code);
       }}
     >
-      <button type="button" onClick={toAddress} className="hit -ml-1 mb-2 flex min-h-11 w-fit items-center gap-1 rounded-card px-2 text-[14px] font-semibold text-ink-2 hover:text-ink">
+      <button type="button" onClick={toAddress} className="hit -ml-1 mb-2 flex min-h-11 w-fit items-center gap-1 rounded-card px-2 text-[14px] font-semibold text-ink-2 hoverable:text-ink">
         <span aria-hidden="true">&lsaquo;</span> Back to email
       </button>
       <p className="text-[14px] font-semibold">Check your inbox</p>
@@ -166,11 +166,11 @@ export function EmailCode({ auth, onBack, email: initial = '', onEmail }: { auth
       {note && <p role="status" className="mt-3 text-[13px] text-ink-2">{note}</p>}
       {error && <Problem>{error}</Problem>}
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
-        <button type="button" onClick={() => void send()} disabled={left > 0 || busy !== null} className="hit font-semibold text-ink-2 hover:text-ink disabled:cursor-not-allowed disabled:text-ink-3 disabled:hover:text-ink-3">
+        <button type="button" onClick={() => void send()} disabled={left > 0 || busy !== null} className="hit font-semibold text-ink-2 hoverable:text-ink disabled:cursor-not-allowed disabled:text-ink-3 disabled:hoverable:text-ink-3">
           {left > 0 ? `Send a new code in ${left}s` : 'Send a new code'}
         </button>
         {gmail && (
-          <a href="https://mail.google.com/" target="_blank" rel="noreferrer" className="hit font-semibold text-ink-2 underline hover:text-ink">
+          <a href="https://mail.google.com/" target="_blank" rel="noreferrer" className="hit font-semibold text-ink-2 underline hoverable:text-ink">
             Open Gmail
           </a>
         )}

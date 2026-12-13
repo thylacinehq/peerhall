@@ -9,7 +9,7 @@ export function Crumbs({ items }: { items: { label: string; to?: string; title?:
         <Fragment key={i}>
           {i > 0 && <span aria-hidden="true">/</span>}
           {it.to ? (
-            <Link to={it.to} title={it.title} className="hover:text-verdigris-ink hover:underline">
+            <Link to={it.to} title={it.title} className="hoverable:text-verdigris-ink hoverable:underline">
               {it.label}
             </Link>
           ) : (

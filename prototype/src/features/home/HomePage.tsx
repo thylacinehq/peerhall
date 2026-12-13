@@ -105,11 +105,11 @@ export function HomePage() {
 /** Your subjects: the first thing a new student needs. Each opens its modules. */
 function SubjectsTile({ className }: { className?: string }) {
   return (
-    <Tile className={className} reveal="tile:subjects" title="Your subjects" action={<Link to="/classroom" className="hit text-[13px] font-semibold text-ink-2 hover:text-ink">All</Link>}>
+    <Tile className={className} reveal="tile:subjects" title="Your subjects" action={<Link to="/classroom" className="hit text-[13px] font-semibold text-ink-2 hoverable:text-ink">All</Link>}>
       <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
         {subjects().map((s) => (
           <li key={s.id} className="min-w-0">
-            <Link to={`/classroom/${s.id}`} className="flex items-center gap-3 rounded-[16px] border border-rule p-3 transition-colors hover:bg-paper">
+            <Link to={`/classroom/${s.id}`} className="flex items-center gap-3 rounded-[16px] border border-rule p-3 transition-colors hoverable:bg-paper">
               <span className="w-9 shrink-0 font-mono text-[12px] font-semibold">{s.code}</span>
               <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{s.name}</span>
               <span className="shrink-0 text-[12px] text-ink-3">{modulesOf(s.id).length} modules</span>
@@ -144,7 +144,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
           aria-pressed={value === o.id}
           className={clsx(
             'hit h-7 whitespace-nowrap rounded-full px-3 text-[12.5px] font-semibold transition-colors',
-            value === o.id ? 'bg-ink text-paper' : 'text-ink-3 hover:text-ink',
+            value === o.id ? 'bg-ink text-paper' : 'text-ink-3 hoverable:text-ink',
           )}
         >
           {o.label}
@@ -296,7 +296,7 @@ function ReadinessTile({ className }: { className?: string }) {
             <span className="font-mono text-[12px] text-ink-3">{subjectOf(sel!)?.code} {selNode.code} </span>
             {selNode.name}
           </span>
-          <Link to={`/classroom/${selNode.parentId}#${sel}`} className="hit text-[13px] font-semibold text-ink-2 hover:text-ink">
+          <Link to={`/classroom/${selNode.parentId}#${sel}`} className="hit text-[13px] font-semibold text-ink-2 hoverable:text-ink">
             Open module
           </Link>
         </div>
@@ -343,7 +343,7 @@ function GoalBody({ sessions, className }: { sessions: import('../../data/types'
         {today} of {goal} minutes practised today
       </p>
       <p className="mt-auto pt-4 text-center text-[12.5px] text-ink-3">{goal - today > 0 ? `${goal - today} more minutes and today is done.` : 'Done for today.'}</p>
-      <Link to="/me#activity" className="hit mx-auto mt-2 text-[13px] font-semibold text-ink-2 hover:text-ink">
+      <Link to="/me#activity" className="hit mx-auto mt-2 text-[13px] font-semibold text-ink-2 hoverable:text-ink">
         When you study
       </Link>
     </Tile>
@@ -375,7 +375,7 @@ function TodayTile({ className }: { className?: string }) {
       reveal="tile:today"
       title="Today"
       action={
-        <Link to="/classroom/timetable" className="hit text-[13px] font-semibold text-ink-2 hover:text-ink">
+        <Link to="/classroom/timetable" className="hit text-[13px] font-semibold text-ink-2 hoverable:text-ink">
           Week
         </Link>
       }
@@ -407,7 +407,7 @@ function TodayTile({ className }: { className?: string }) {
                   ) : r.state === 'past' || !weakest ? (
                     <span className="flex-1 text-[13px]">Free</span>
                   ) : (
-                    <Link to={`/practice/${weakest}`} className={clsx('hit min-w-0 flex-1 truncate text-[13px] font-semibold hover:underline', r.state === 'now' ? 'text-paper' : 'text-verdigris-ink')}>
+                    <Link to={`/practice/${weakest}`} className={clsx('hit min-w-0 flex-1 truncate text-[13px] font-semibold hoverable:underline', r.state === 'now' ? 'text-paper' : 'text-verdigris-ink')}>
                       Free · revise {wCode}
                     </Link>
                   )}
@@ -463,7 +463,7 @@ function ComingUpTile({ className }: { className?: string }) {
   ].sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
 
   return (
-    <Tile className={className} reveal="tile:comingUp" title="Coming up" action={<Link to="/classroom" className="hit text-[13px] font-semibold text-ink-2 hover:text-ink">All</Link>}>
+    <Tile className={className} reveal="tile:comingUp" title="Coming up" action={<Link to="/classroom" className="hit text-[13px] font-semibold text-ink-2 hoverable:text-ink">All</Link>}>
       {rows.length === 0 && (
         <StateView kind="empty" compact title="Nothing coming up" body="Deadlines and notices from your class show up here." primary={{ label: 'Paste a notice', to: '/classroom' }} />
       )}
@@ -488,7 +488,7 @@ function ComingUpTile({ className }: { className?: string }) {
                 onClick={() => toggleDone(d.id)}
                 aria-pressed={isDone}
                 aria-label={isDone ? `Mark ${d.title} not done` : `Mark ${d.title} done`}
-                className={clsx('hit grid h-8 w-8 shrink-0 place-items-center rounded-full border', isDone ? 'border-verdigris bg-verdigris text-paper' : 'border-rule text-ink-3 hover:border-ink-3 hover:text-ink')}
+                className={clsx('hit grid h-8 w-8 shrink-0 place-items-center rounded-full border', isDone ? 'border-verdigris bg-verdigris text-paper' : 'border-rule text-ink-3 hoverable:border-ink-3 hoverable:text-ink')}
               >
                 <Icon name="check" size={15} />
               </button>
@@ -548,10 +548,10 @@ function GuideTile({ className }: { className?: string }) {
         )}
       </div>
       <div className="mt-3 flex items-center justify-between gap-3 text-[13px]">
-        <button onClick={pressNotToday} className="hit font-semibold text-ink-2 hover:text-ink">
+        <button onClick={pressNotToday} className="hit font-semibold text-ink-2 hoverable:text-ink">
           Not today
         </button>
-        <button onClick={() => openSheet({ kind: 'ask', nodeId: askNode })} className="hit font-semibold text-ink-2 hover:text-ink">
+        <button onClick={() => openSheet({ kind: 'ask', nodeId: askNode })} className="hit font-semibold text-ink-2 hoverable:text-ink">
           Ask your class instead
         </button>
       </div>
@@ -595,7 +595,7 @@ function FocusTile({ className }: { className?: string }) {
         </span>
       }
       action={
-        <Link to={`/classroom/${node?.parentId}#${id}`} aria-label="Open module" className="hit grid h-8 w-8 place-items-center rounded-full border border-rule text-ink-2 hover:text-ink">
+        <Link to={`/classroom/${node?.parentId}#${id}`} aria-label="Open module" className="hit grid h-8 w-8 place-items-center rounded-full border border-rule text-ink-2 hoverable:text-ink">
           <Icon name="arrow" size={15} className="-rotate-45" />
         </Link>
       }
@@ -737,7 +737,7 @@ function AskedYou() {
                 </div>
               </form>
             ) : (
-              <button onClick={() => { setOpen(a.id); setText(''); }} className="hit mt-2 text-[13px] font-semibold text-ink-2 hover:text-ink">
+              <button onClick={() => { setOpen(a.id); setText(''); }} className="hit mt-2 text-[13px] font-semibold text-ink-2 hoverable:text-ink">
                 Answer
               </button>
             )}

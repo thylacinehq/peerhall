@@ -5,7 +5,7 @@ import { field } from './Centered';
 import { moveActive } from './classStart';
 
 const DEBOUNCE_MS = 200;
-const optionRow = 'flex w-full min-h-[56px] items-center gap-3 rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 text-left text-[14px] transition-colors hover:bg-sunk';
+const optionRow = 'flex w-full min-h-[56px] items-center gap-3 rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 text-left text-[14px] transition-colors hoverable:bg-sunk';
 
 /** A phone keeps the keyboard closed until the person taps the box, so the guess above it stays visible. */
 const canAutofocus = () => typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
