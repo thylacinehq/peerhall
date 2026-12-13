@@ -38,6 +38,7 @@ function ConsentWhenNeeded() {
 const SearchPage = lazy(() => import('./features/search/SearchPage').then((m) => ({ default: m.SearchPage })));
 
 const ErrorsPage = lazy(() => import('./features/dev/ErrorsPage').then((m) => ({ default: m.ErrorsPage })));
+const ModConsole = lazy(() => import('./features/mod/ModConsole').then((m) => ({ default: m.ModConsole })));
 const StatesGallery = lazy(() => import('./features/dev/StatesGallery').then((m) => ({ default: m.StatesGallery })));
 
 export default function App() {
@@ -81,6 +82,8 @@ export default function App() {
       <Route path="/practice/:nodeId" element={<PracticePage />} />
       {/* Review page for every state; not in any menu. */}
       <Route path="/dev/states" element={<div className="h-full overflow-y-auto"><StatesGallery /></div>} />
+      {/* Moderator console: its own chunk, full screen. The page checks the role; the server checks it again. */}
+      <Route path="/mod" element={<div className="h-full"><ModConsole /></div>} />
       {/* Crash reports kept on this device (demo) or waiting to be sent (Supabase). Not in any menu. */}
       <Route path="/dev/errors" element={<div className="h-full overflow-y-auto"><ErrorsPage /></div>} />
     </Routes>

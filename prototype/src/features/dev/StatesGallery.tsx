@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StateView, type StateViewProps } from '../../ui/StateView';
+import { Link } from 'react-router';
 import { Icon } from '../../ui/Icon';
 
 /**
@@ -63,7 +64,8 @@ export function StatesGallery() {
     <div className="min-h-full bg-paper px-4 py-6 sm:px-8">
       <h1 className="text-[20px] font-semibold tracking-[-0.01em]">States</h1>
       <p className="mt-1 max-w-read text-[13.5px] text-ink-2">
-        Every state in the catalog at phone width, with its ID. Skeletons show immediately here. Turn on reduced motion in your system to check that the shimmer stops.
+        Every state in the catalog at phone width, with its ID. Skeletons show immediately here. Turn on reduced motion in your system to check that the shimmer stops.{' '}
+        <Link to="/mod" className="text-ink-3 underline">Moderator console (demo cases)</Link>
       </p>
       <ul className="mt-6 flex flex-wrap items-start gap-5">
         <li className="w-[390px] max-w-full overflow-hidden rounded-tile border border-rule bg-sheet" data-state-id="N1-bar">
