@@ -20,9 +20,10 @@ export function buildCsp(supabaseUrl?: string, extra: { connect?: string[]; fram
   if (supabaseUrl) {
     try {
       const u = new URL(supabaseUrl);
-      // A local stack is plain http; a hosted project is https. R2 serves every account at its own subdomain.
+      // A local stack is plain http; a hosted project is https. File bytes come from our one R2 bucket's endpoint:
+      // never a wildcard, which would let injected code send data to any R2 account in the world.
       const secure = u.protocol === 'https:';
-      connect.push(`${u.protocol}//${u.host}`, `${secure ? 'wss' : 'ws'}://${u.host}`, 'https://*.r2.cloudflarestorage.com');
+      connect.push(`${u.protocol}//${u.host}`, `${secure ? 'wss' : 'ws'}://${u.host}`, R2_ORIGIN);
     } catch {
       /* a bad URL means no Supabase; the app falls back to demo data */
     }
