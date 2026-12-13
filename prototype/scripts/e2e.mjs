@@ -395,9 +395,13 @@ async function pickQ(search, rowName) {
   await q.locator('#sc-search').fill(search);
   await q.getByRole('button', { name: rowName }).first().click();
 }
+/** College first: the combobox lists colleges under the box; the university comes from the pick. */
+async function pickCollegeQ(search, rowName) {
+  await q.getByRole('combobox').fill(search);
+  await q.getByRole('option', { name: rowName }).first().click();
+}
 async function startToDivision(division, stageLabel = 'Semester 3', progQuery = 'Computer', college = ['muthoot', /Muthoot/]) {
-  await pickQ('KTU', /APJ Abdul Kalam/);
-  await pickQ(college[0], college[1]);
+  await pickCollegeQ(college[0], college[1]);
   await pickQ(progQuery, /Computer Science/);
   await q.getByRole('button', { name: stageLabel, exact: true }).click();
   await q.locator('#sc-div').fill(division);
@@ -409,14 +413,15 @@ await step('start a class: no code, pick KTU, MITS (unconfirmed), CSE, Semester 
   await q.getByRole('button', { name: 'Not mine' }).click();
   await q.getByRole('button', { name: 'I do not have a code' }).click();
   await q.getByRole('button', { name: 'Start your class' }).click();
-  // KTU is listed first and its stage word is Semester
-  await q.getByRole('button', { name: /APJ Abdul Kalam/ }).waitFor();
-  expect(/KTU|APJ/.test(await q.getByRole('list', { name: 'Results' }).locator('li').first().innerText()), 'KTU not first');
-  await pickQ('KTU', /APJ Abdul Kalam/);
-  await q.locator('#sc-search').fill('muthoot');
-  const mits = await q.getByRole('button', { name: /Muthoot/ }).first().innerText();
-  expect(/Not confirmed yet/.test(mits), `MITS is not marked unconfirmed: ${mits}`);
-  await q.getByRole('button', { name: /Muthoot/ }).first().click();
+  // College first: a labelled box with a hint, no university question, step 1 of 5
+  const box = q.getByRole('combobox', { name: /search for your college/i });
+  await box.waitFor();
+  expect(/MITS/.test((await box.getAttribute('placeholder')) ?? ''), 'college box has no hint');
+  expect(/step 1 of 5/.test(await q.getByTestId('start-step').innerText()), 'step count is not 1 of 5');
+  await box.fill('muthoot');
+  const mits = await q.getByRole('option', { name: /Muthoot/ }).first().innerText();
+  expect(/Not confirmed yet/.test(mits) && /KTU/.test(mits), `MITS row: ${mits}`);
+  await q.getByRole('option', { name: /Muthoot/ }).first().click();
   await pickQ('Computer', /Computer Science/);
   await q.getByRole('button', { name: 'Semester 3', exact: true }).click();
   await q.locator('#sc-div').fill('div a');

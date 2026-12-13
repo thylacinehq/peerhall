@@ -23,6 +23,11 @@ export interface College {
   dateOrder?: DateOrder;
 }
 
+/** A college found without choosing a university first: it carries the university it reports to. */
+export interface CollegeHit extends College {
+  university: Pick<University, 'id' | 'name' | 'short'>;
+}
+
 export type DateOrder = 'dmy' | 'mdy' | 'ymd';
 
 export interface Programme {
@@ -67,6 +72,10 @@ export interface JoinRequest {
 export interface ClassesApi {
   universities(query: string): Promise<University[]>;
   colleges(universityId: string, query: string): Promise<College[]>;
+  /** College-first search across every university. Fewer than 2 letters returns nothing. */
+  searchColleges(query: string): Promise<CollegeHit[]>;
+  /** The college the signed-in person's own email domain points at, or null. Never throws: a missing server function means no guess. */
+  collegeForMyEmail(): Promise<CollegeHit | null>;
   programmes(universityId: string): Promise<Programme[]>;
   stageInfo(programId: string): Promise<StageInfo>;
   /** "Not listed" for a university or a programme: a proposal for staff; nothing becomes usable yet. */
