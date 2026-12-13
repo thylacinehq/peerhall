@@ -571,13 +571,16 @@ revoke all on function private.chat_retention() from public, anon, authenticated
 create or replace function private.cleanup_rate_events(p_keep interval default interval '1 day') returns bigint
 language plpgsql security definer set search_path = ''
 as $$
-declare v_rate bigint; v_queue bigint; v_chat bigint;
+declare v_rate bigint; v_queue bigint; v_err bigint; v_chat bigint;
 begin
+  -- Keep every earlier sweep: this function is replaced whole, so a dropped line silently stops a deletion.
   delete from private.rate_events where at < now() - greatest(p_keep, interval '1 day');
   get diagnostics v_rate = row_count;
   delete from public.pending_storage_deletions where done_at is not null and done_at < now() - interval '30 days';
   get diagnostics v_queue = row_count;
+  delete from public.client_errors where received_at < now() - interval '30 days';
+  get diagnostics v_err = row_count;
   v_chat := private.chat_retention();
-  return v_rate + v_queue + v_chat;
+  return v_rate + v_queue + v_err + v_chat;
 end $$;
 revoke all on function private.cleanup_rate_events(interval) from public, anon, authenticated;
