@@ -1,3 +1,4 @@
+import { canvasPixelRatio } from './pixel-ratio';
 import { useEffect, useRef, useState } from 'react';
 import { warmReader } from './pdf-early';
 
@@ -41,7 +42,7 @@ export function Thumb({ fileId, page, label }: { fileId: string; page: number; l
         const pg = await doc.getPage(page);
         if (!live) return;
         const base = pg.getViewport({ scale: 1 });
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = canvasPixelRatio(3);
         const vp = pg.getViewport({ scale: (THUMB_W * dpr) / base.width });
         const c = document.createElement('canvas');
         c.width = Math.round(vp.width);

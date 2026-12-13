@@ -1,3 +1,4 @@
+import { canvasPixelRatio } from './pixel-ratio';
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import type { Resource } from '../../data/types';
@@ -135,7 +136,7 @@ export function PdfPage({ f, page }: { f: Resource; page: number }) {
         setAspect(ratio);
         const cssW = Math.min(width, ratio < 1 ? MAX_PORTRAIT : MAX_LANDSCAPE);
         const cssH = cssW / ratio;
-        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        const dpr = canvasPixelRatio(4);
         const vp = pg.getViewport({ scale: (cssW * dpr) / base.width });
         const c = document.createElement('canvas');
         c.width = Math.round(cssW * dpr);
