@@ -13,6 +13,7 @@
     "shots": "node scripts/shots.mjs",
     "e2e": "node scripts/e2e.mjs",
     "ready": "node scripts/ready.mjs",
+    "deploy:cf": "node scripts/deploy-cf.mjs",
     "samples": "node scripts/make-sample-pdfs.mjs && node scripts/extract-page-text.mjs && node scripts/make-previews.mjs",
     "previews": "node scripts/make-previews.mjs",
     "pagetext": "node scripts/extract-page-text.mjs",
@@ -41,7 +42,8 @@
     "tailwindcss": "^3.4.19",
     "typescript": "^5.9.3",
     "vite": "^7.3.8",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "4.173.1"
   },
   "overrides": {
     "rollup": "4.61.1"
