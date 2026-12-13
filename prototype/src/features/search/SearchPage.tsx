@@ -111,7 +111,7 @@ export function SearchPage() {
   return (
     <div className="mx-auto max-w-[56rem] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-7">
       <h1 className="sr-only">Search</h1>
-      <label className="flex h-[52px] items-center gap-3 rounded-full border border-rule bg-sheet px-5 focus-within:border-verdigris">
+      <label className="flex h-[52px] items-center gap-3 field-wrap rounded-full border border-rule bg-sheet px-5">
         <Icon name="search" size={19} className="shrink-0 text-ink-2" />
         <input
           ref={input}
@@ -127,7 +127,7 @@ export function SearchPage() {
           className="h-full min-w-0 flex-1 bg-transparent text-[15.5px] outline-none placeholder:text-[var(--ph)] focus-visible:shadow-none focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {text && (
-          <button onClick={() => type('')} aria-label="Clear search" className="hit grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-paper hover:text-ink">
+          <button onClick={() => type('')} aria-label="Clear search" className="hit grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-2 hoverable:bg-paper hoverable:text-ink">
             <Icon name="close" size={16} />
           </button>
         )}
@@ -152,7 +152,7 @@ export function SearchPage() {
                     aria-pressed={on}
                     className={clsx(
                       'hit inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-semibold transition-colors',
-                      on ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hover:border-ink-3 hover:text-ink',
+                      on ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hoverable:border-ink-3 hoverable:text-ink',
                     )}
                   >
                     {k.label}
@@ -199,7 +199,7 @@ function ScopeRow({ circle, counts, onPick }: { circle: Circle; counts: Record<C
               onClick={() => onPick(c)}
               className={clsx(
                 'hit inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] transition-colors sm:px-3',
-                on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hover:bg-[var(--fill)] hover:text-ink',
+                on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hoverable:bg-[var(--fill)] hoverable:text-ink',
               )}
             >
               {CIRCLE_LABEL[c]}
@@ -225,7 +225,7 @@ function Widen({ circle, counts, onPick }: { circle: Circle; counts: Record<Circ
       onClick={() => onPick(next)}
       className={clsx(
         'mt-3 flex w-full items-center gap-3 rounded-[16px] border px-4 py-3 text-left transition-colors',
-        none ? 'border-verdigris/50 bg-verdigris-soft/40 hover:border-verdigris' : 'border-rule bg-sheet hover:border-ink-3',
+        none ? 'border-verdigris/50 bg-verdigris-soft/40 hoverable:border-verdigris' : 'border-rule bg-sheet hoverable:border-ink-3',
       )}
     >
       <Icon name="explore" size={18} className="shrink-0 text-verdigris-ink" />
@@ -296,7 +296,7 @@ function From({ circle, institutionId }: { circle: Circle; institutionId?: ID })
 }
 
 function Card({ to, onClick, children }: { to?: string; onClick?: () => void; children: ReactNode }) {
-  const cls = 'block rounded-tile border border-rule bg-sheet p-4 transition-colors hover:border-ink-3 sm:p-5';
+  const cls = 'block rounded-tile border border-rule bg-sheet p-4 transition-colors hoverable:border-ink-3 sm:p-5';
   return to ? (
     <Link to={to} className={cls}>
       {children}
@@ -334,7 +334,7 @@ function Result({ g }: { g: Group }) {
         <header className="flex items-start gap-2.5">
           <SourceTag kind={f.source.kind} className="mt-0.5" />
           <div className="min-w-0 flex-1">
-            <Link to={`/notes/${f.id}?page=${d.page}`} className="line-clamp-2 text-[15px] font-semibold leading-snug hover:underline">
+            <Link to={`/notes/${f.id}?page=${d.page}`} className="line-clamp-2 text-[15px] font-semibold leading-snug hoverable:underline">
               {f.title}
             </Link>
             <p className="mt-0.5 truncate text-[12.5px] text-ink-2">
@@ -349,7 +349,7 @@ function Result({ g }: { g: Group }) {
             <li key={x.doc.id}>
               <button
                 onClick={() => navigate(`/notes/${f.id}?page=${x.doc.page}`)}
-                className="-mx-2 flex w-[calc(100%+1rem)] gap-3 rounded-[12px] px-2 py-2.5 text-left hover:bg-paper"
+                className="-mx-2 flex w-[calc(100%+1rem)] gap-3 rounded-[12px] px-2 py-2.5 text-left hoverable:bg-paper"
               >
                 <span className="w-12 shrink-0 pt-0.5 font-mono text-[12px] text-ink-2">p {x.doc.page}</span>
                 <span className="min-w-0 flex-1">
@@ -491,7 +491,7 @@ function Start({ onPick }: { onPick: (q: string) => void }) {
           <ul className="mt-2">
             {recent.map((r) => (
               <li key={r}>
-                <button onClick={() => onPick(r)} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-[12px] px-2 py-2 text-left text-[14px] hover:bg-paper">
+                <button onClick={() => onPick(r)} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-[12px] px-2 py-2 text-left text-[14px] hoverable:bg-paper">
                   <Icon name="search" size={15} className="shrink-0 text-ink-3" />
                   <span className="truncate">{r}</span>
                 </button>
@@ -505,7 +505,7 @@ function Start({ onPick }: { onPick: (q: string) => void }) {
         <ul className="mt-2 space-y-1.5">
           {tries.map((t) => (
             <li key={t.q}>
-              <button onClick={() => onPick(t.q)} className="w-full rounded-[14px] border border-rule px-3 py-2 text-left hover:border-ink-3">
+              <button onClick={() => onPick(t.q)} className="w-full rounded-[14px] border border-rule px-3 py-2 text-left hoverable:border-ink-3">
                 <span className="block text-[13.5px]">{t.q}</span>
                 <span className="block text-[12px] text-ink-3">{t.why}</span>
               </button>
@@ -521,7 +521,7 @@ function Start({ onPick }: { onPick: (q: string) => void }) {
         <ol className="mt-3 space-y-1">
           {top.map((t) => (
             <li key={t.nodeId + t.topic}>
-              <button onClick={() => onPick(t.topic)} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-[12px] px-2 py-2 text-left hover:bg-paper">
+              <button onClick={() => onPick(t.topic)} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-[12px] px-2 py-2 text-left hoverable:bg-paper">
                 <span className="w-14 shrink-0 font-mono text-[12px] text-ink-2">{code(t.nodeId)}</span>
                 <span className="min-w-0 flex-1 truncate text-[14px]">{t.topic}</span>
                 <span className="shrink-0 font-mono text-[12px] text-ink-2">{t.n}×</span>

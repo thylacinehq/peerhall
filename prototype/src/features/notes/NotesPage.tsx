@@ -145,7 +145,7 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
       />
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <label className="flex h-11 min-w-[16rem] flex-1 items-center gap-2.5 rounded-full border border-rule bg-sheet px-4 focus-within:border-verdigris">
+        <label className="flex h-11 min-w-[16rem] flex-1 items-center gap-2.5 field-wrap rounded-full border border-rule bg-sheet px-4">
           <Icon name="search" size={17} className="text-ink-2" />
           {/* Typing hands off to Search, which looks inside every page, not just titles. */}
           <input
@@ -260,7 +260,7 @@ function PastQuestionsList({ list, colleges, topic, className }: { list: import(
             return (
               <li key={q.id}>
                 {q.paperId ? (
-                  <Link to={`/notes/${q.paperId}?page=${q.page}`} className="-mx-2 block rounded-[12px] px-2 py-3 hover:bg-paper">
+                  <Link to={`/notes/${q.paperId}?page=${q.page}`} className="-mx-2 block rounded-[12px] px-2 py-3 hoverable:bg-paper">
                     {body}
                   </Link>
                 ) : (
@@ -288,7 +288,7 @@ function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags:
     <ExitBox as="li" gone={gone}>
       {/* One bordered card: the link and the action row both live inside it (founder: buttons floating under the card
           looked detached). The link is not stretched over the row, so no interactive element nests in another. */}
-      <div className="flex h-full flex-col rounded-[18px] border border-rule bg-paper transition-colors hover:border-ink-3">
+      <div className="flex h-full flex-col rounded-[18px] border border-rule bg-paper transition-colors hoverable:border-ink-3">
       <Link
         to={`/notes/${f.id}${first ? `?page=${first.from}` : ''}`}
         className="flex flex-1 flex-col rounded-t-[18px] p-4 pb-3"
@@ -361,7 +361,7 @@ function ArrivalsTile({ b, arrivals, className }: { b: NotesBundle; arrivals: Ar
               <span className="min-w-0">
                 <span className="flex items-center gap-2">
                   <SourceTag kind={f.source.kind} />
-                  <Link to={`/notes/${f.id}`} className="-my-[11px] truncate py-[11px] text-[14px] font-semibold hover:text-verdigris-ink">
+                  <Link to={`/notes/${f.id}`} className="-my-[11px] truncate py-[11px] text-[14px] font-semibold hoverable:text-verdigris-ink">
                     {f.title}
                   </Link>
                 </span>
@@ -634,7 +634,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
                       onClick={() => go(t.from)}
                       className={clsx(
                         'flex w-full items-center gap-2.5 rounded-[14px] border px-3 py-2 text-left transition-colors',
-                        on ? 'border-ink-2 bg-paper' : 'border-rule hover:border-ink-3',
+                        on ? 'border-ink-2 bg-paper' : 'border-rule hoverable:border-ink-3',
                       )}
                     >
                       <Tick state={st} size="sm" />
@@ -671,7 +671,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
                         setFixed({ ...fixed, [here.from]: tp });
                         setFixing(null);
                       }}
-                      className="h-8 rounded-full border border-rule px-3 text-[12px] hover:border-ink-3"
+                      className="h-8 rounded-full border border-rule px-3 text-[12px] hoverable:border-ink-3"
                     >
                       {tp}
                     </button>
@@ -685,7 +685,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
                           setFixed({ ...fixed, [here.from]: `${m.code} ${m.name}` });
                           setFixing(null);
                         }}
-                        className="h-8 rounded-full border border-dashed border-rule px-3 text-[12px] text-ink-2 hover:border-ink-3"
+                        className="h-8 rounded-full border border-dashed border-rule px-3 text-[12px] text-ink-2 hoverable:border-ink-3"
                       >
                         {m.code}
                       </button>
@@ -748,7 +748,7 @@ function SidebarFrame({ children }: { children: React.ReactNode }) {
               role="radio"
               aria-checked={circle === c.id}
               onClick={() => set({ in: c.id })}
-              className={clsx('mx-2 flex h-8 w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pl-2 pr-2 text-left text-[13.5px] transition-colors', circle === c.id ? 'font-semibold text-ink' : 'text-ink-2 hover:bg-paper hover:text-ink')}
+              className={clsx('mx-2 flex h-8 w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pl-2 pr-2 text-left text-[13.5px] transition-colors', circle === c.id ? 'font-semibold text-ink' : 'text-ink-2 hoverable:bg-paper hoverable:text-ink')}
             >
               <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', circle === c.id ? 'bg-ink' : 'bg-rule')} aria-hidden="true" data-i={i} />
               {c.label}
@@ -782,7 +782,7 @@ function SidebarTree({ b }: { b: NotesBundle }) {
     else set(next);
   };
   const rowCls = (on: boolean) =>
-    clsx('mx-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pr-2 text-left transition-colors', on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hover:bg-paper hover:text-ink');
+    clsx('mx-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pr-2 text-left transition-colors', on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hoverable:bg-paper hoverable:text-ink');
   const Count = ({ n }: { n?: number }) => <span className="ml-auto shrink-0 font-mono text-[11px] text-ink-3">{n ? `${n}p` : '-'}</span>;
 
   return (
@@ -805,7 +805,7 @@ function SidebarTree({ b }: { b: NotesBundle }) {
                   onClick={() => setOpen({ ...open, [s.id]: !ex })}
                   aria-expanded={!!ex}
                   aria-label={`${ex ? 'Hide' : 'Show'} ${s.code} modules`}
-                  className="hit absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-ink-3 hover:bg-sheet hover:text-ink"
+                  className="hit absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-ink-3 hoverable:bg-sheet hoverable:text-ink"
                 >
                   <Icon name="down" size={13} className={clsx('transition-transform duration-150', !ex && '-rotate-90')} />
                 </button>

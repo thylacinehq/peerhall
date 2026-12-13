@@ -52,7 +52,22 @@
   --src-tg: oklch(0.48 0.08 225);
   --src-tg-bg: oklch(0.94 0.025 225);
 
+  /* Motion: one set of tokens (docs/specs/apple/00-system.md section 1). Exits use --dur-fast or --dur-release. */
+  --dur-press: 90ms;
+  --dur-release: 160ms;
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-step: 220ms;
+  --dur-slow: 240ms;
+  --dur-count: 400ms;
+  --dur-stamp: 120ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --rise: 6px;
+  --slide-x: 12px;
+  --press-scale: 0.97;
+  --stagger: 30ms;
   color-scheme: light;
 }
 
@@ -157,6 +172,20 @@ body {
   outline: 2px solid var(--verdigris);
   outline-offset: 2px;
 }
+/* Text fields take focus as a teal border plus a soft halo instead, so there is never a doubled ring.
+   A pill that wraps a bare input (.field-wrap) takes the halo itself. Focus is instant: no transition on the ring. */
+:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='button'], [type='submit']), textarea, select):focus-visible,
+.field-wrap:focus-within {
+  outline: none;
+  border-color: var(--verdigris);
+  box-shadow: 0 0 0 3px var(--verdigris-soft);
+}
+.field-wrap :is(input, textarea):focus-visible {
+  box-shadow: none;
+}
+:is(input, textarea, select)[aria-invalid='true'] {
+  border-color: var(--bad);
+}
 
 /* Thin, warm scrollbars */
 * {
@@ -238,10 +267,10 @@ body {
   }
 }
 .anim-appear {
-  animation: appear 180ms var(--ease-out) both;
+  animation: appear var(--dur-base) var(--ease-out) both;
 }
 .anim-slide {
-  animation: slide-in 220ms var(--ease-out) both;
+  animation: slide-in var(--dur-step) var(--ease-out) both;
 }
 /* The next cell of a progress strip while a step has no byte count yet. Left out of the
    reduced-motion list on purpose: waiting must still look alive. */
@@ -273,12 +302,6 @@ body {
   background-size: 200% 100%;
   animation: skel-sweep 1.6s linear infinite;
 }
-@media (prefers-reduced-motion: reduce) {
-  .skel {
-    animation: none;
-    background-image: none;
-  }
-}
 
 /* The Stamp lands: 1.15 -> 1, no overshoot, 120ms. */
 @keyframes stamp-land {
@@ -292,7 +315,7 @@ body {
   }
 }
 .anim-stamp {
-  animation: stamp-land 120ms var(--ease-out) both;
+  animation: stamp-land var(--dur-stamp) var(--ease-out) both;
 }
 
 /* The Pencil Note underline is drawn once, 400ms, after the text settles. */
@@ -319,7 +342,7 @@ body {
   }
 }
 .anim-sheet {
-  animation: sheet-up 220ms var(--ease-out) both;
+  animation: sheet-up var(--dur-step) var(--ease-out) both;
 }
 @media (min-width: 1024px) {
   .anim-sheet {
@@ -347,41 +370,76 @@ body {
   animation: fold-away 420ms ease-in forwards;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .anim-appear,
-  .anim-slide,
-  .anim-sheet,
-  .anim-stamp,
-  .anim-fold {
-    animation-duration: 1ms;
-  }
-  .pencil-line {
-    animation-duration: 1ms;
-    animation-delay: 0ms;
-  }
-}
 
-/* One button system: primary (teal fill), secondary (raised surface), tertiary (text). 36px, pill. */
+/* One button system: primary (teal fill), secondary (raised surface), tertiary (text), danger. 44px, pill.
+   Hover only on a fine pointer; a tap never leaves a hover look behind. */
 @layer components {
+  /* Press: every tappable thing gives under the finger. `scale` (not `transform`) so it composes with
+     Tailwind's translate/rotate utilities instead of replacing them. */
+  .press,
+  .btn,
+  .hit {
+    transition:
+      scale var(--dur-release) var(--ease-settle),
+      background-color var(--dur-fast) linear,
+      color var(--dur-fast) linear,
+      border-color var(--dur-fast) linear;
+  }
+  .press:active,
+  .btn:active:not(:disabled):not([aria-disabled='true']),
+  .hit:active {
+    scale: var(--press-scale);
+    transition-duration: var(--dur-press);
+    transition-timing-function: ease-out;
+  }
+  /* Surfaces wider than 400px (rows, cards, tiles, drop zones) give less. */
+  .press-wide {
+    --press-scale: 0.985;
+  }
+
   .btn {
-    @apply inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition-colors;
+    @apply inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold;
   }
   .btn-primary {
-    @apply bg-verdigris text-paper hover:bg-verdigris-ink;
+    @apply bg-verdigris text-paper;
   }
-  .btn-primary:disabled {
-    @apply cursor-not-allowed border border-dashed border-ink-3 bg-transparent text-ink-2 hover:bg-transparent;
+  .btn-primary:disabled,
+  .btn-primary[aria-disabled='true'] {
+    @apply cursor-not-allowed border border-dashed border-ink-3 bg-transparent text-ink-2;
   }
   .btn-secondary {
-    @apply bg-sunk text-ink hover:bg-rule;
+    @apply bg-sunk text-ink;
+  }
+  .btn-secondary:disabled,
+  .btn-secondary[aria-disabled='true'] {
+    @apply cursor-not-allowed opacity-50;
   }
   .btn-tertiary {
-    @apply px-2 text-ink-2 hover:text-ink;
+    @apply px-2 text-ink-2 underline decoration-transparent underline-offset-[3px];
+    transition-property: scale, color, text-decoration-color;
+  }
+  /* Destructive: delete account, delete everything, block, sign out everywhere. Never teal. */
+  .btn-danger {
+    @apply bg-bad-soft text-bad-ink;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:not(:disabled):not([aria-disabled='true']):hover {
+      @apply bg-verdigris-ink;
+    }
+    .btn-secondary:not(:disabled):not([aria-disabled='true']):hover {
+      @apply bg-rule;
+    }
+    .btn-tertiary:hover {
+      @apply text-ink decoration-current;
+    }
+    .btn-danger:hover {
+      background-color: color-mix(in oklch, var(--bad) 28%, var(--bad-soft));
+    }
   }
 
   /*
    * Touch target: at least 44 x 44 px to the finger, whatever size the control draws at. An
-   * invisible layer centred on the control grows it past its edges, so 28px chips and 36px buttons
+   * invisible layer centred on the control grows it past its edges, so 28px chips
    * keep their look. Where two targets sit closer than 44px, the later one in the page wins the
    * overlap, which is the one under the finger's centre in practice.
    */
@@ -401,6 +459,114 @@ body {
   }
 }
 
+/* Loading: a 14px ring at the label's left, 2px currentColor on a 30% track. */
+@keyframes ring-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 9999px;
+  border: 2px solid color-mix(in oklch, currentColor 30%, transparent);
+  border-top-color: currentColor;
+  animation: ring-spin 700ms linear infinite;
+}
+
+/* Success: a check drawn over --dur-slow. The SVG path carries pathLength="1". */
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.check-draw {
+  stroke-dasharray: 1;
+  animation: check-draw var(--dur-slow) var(--ease-out) both;
+}
+
+/* Error line: drops in 4px. Helper line: grows from 0fr so what sits below slides instead of jumping. */
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.anim-error {
+  animation: drop-in var(--dur-base) var(--ease-out) both;
+}
+.reveal-rows {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--dur-step) var(--ease-settle),
+    opacity var(--dur-step) linear;
+}
+.reveal-rows[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.reveal-rows > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Undo toast: a 2px bar runs out over the undo window and stops while the toast is hovered or focused.
+   Under reduced motion the bar goes and a text countdown takes its place. */
+.toast-bar {
+  height: 2px;
+  transform-origin: left;
+  background: var(--ink-3);
+  animation: toast-run linear forwards;
+}
+.toast:hover .toast-bar,
+.toast:focus-within .toast-bar {
+  animation-play-state: paused;
+}
+.toast-left {
+  display: none;
+}
+
+/* Exits: faster than entries, eased in. */
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+.anim-exit {
+  animation: fade-out var(--dur-fast) var(--ease-in) both;
+}
+@keyframes sheet-down {
+  to {
+    translate: 0 24px;
+    opacity: 0;
+  }
+}
+@keyframes slide-out {
+  to {
+    translate: 24px 0;
+    opacity: 0;
+  }
+}
+.anim-sheet-out {
+  animation: sheet-down var(--dur-release) var(--ease-in) both;
+}
+@media (min-width: 1024px) {
+  .anim-sheet-out {
+    animation-name: slide-out;
+  }
+}
+
 /* Welcome demo: the typing caret blinks once typing is done. Steps, not a fade, like a terminal. */
 @keyframes hero-caret {
   50% {
@@ -410,9 +576,67 @@ body {
 .hero-caret {
   animation: hero-caret 1s steps(1) infinite;
 }
+
+/* Reduced motion: one block. Movement (translate, scale, height, stagger) becomes a plain opacity change of at
+   most --dur-fast; press gives a darker step instead of a scale. Real progress and waiting keep moving: the
+   spinner turns into an opacity pulse, and cell-wait keeps going on purpose
+   (src/__tests__/reduced-motion.test.ts holds the list). */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .anim-appear,
+  .anim-slide,
+  .anim-sheet,
+  .anim-stamp,
+  .anim-error {
+    animation: fade-in var(--dur-fast) linear both;
+  }
+  .anim-fold,
+  .anim-exit,
+  .anim-sheet-out {
+    animation: fade-out var(--dur-fast) linear both;
+  }
+  .pencil-line,
+  .check-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .spinner {
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  .skel {
+    animation: none;
+    background-image: none;
+  }
   .hero-caret {
     animation: none;
   }
+  .toast-bar {
+    display: none;
+  }
+  .toast-left {
+    display: inline;
+  }
+  .reveal-rows {
+    transition: opacity var(--dur-fast) linear;
+  }
+  .press,
+  .btn,
+  .hit {
+    transition-property: background-color, color, border-color, filter;
+  }
+  .press:active,
+  .btn:active:not(:disabled):not([aria-disabled='true']),
+  .hit:active {
+    scale: none;
+    filter: brightness(0.92);
+  }
 }
-

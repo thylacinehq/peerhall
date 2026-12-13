@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+
+// Every animation has to say what it does under prefers-reduced-motion: each @keyframes name must appear inside the
+// reduced-motion block, or be on the keep-alive list below (real progress and waiting keep moving).
+// Vitest blanks CSS imports (even ?raw), so read the file from disk. A variable module name keeps tsc from needing Node typings.
+const fsName = 'node:fs';
+
+/** Kept moving on purpose, or only ever used from inside the reduced-motion block. */
+const KEEP_ALIVE: Record<string, string> = {
+  'cell-wait': 'a waiting cell must still look alive',
+  'toast-run': 'the undo bar; .toast-bar is hidden under reduced motion, FileActions keeps its own until Batch 3',
+  'fade-in': 'the reduced-motion replacement itself',
+  'fade-out': 'the reduced-motion replacement itself',
+  pulse: 'the reduced-motion spinner',
+};
+
+async function css() {
+  const fs = (await import(/* @vite-ignore */ fsName)) as { readFileSync: (u: URL, e: string) => string };
+  return fs.readFileSync(new URL('../styles/index.css', import.meta.url), 'utf8');
+}
+
+/** The body of the one @media (prefers-reduced-motion: reduce) block, braces balanced. */
+function reducedBlocks(text: string): string[] {
+  const out: string[] = [];
+  const re = /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    let depth = 1;
+    let i = m.index + m[0].length;
+    for (; i < text.length && depth > 0; i++) depth += text[i] === '{' ? 1 : text[i] === '}' ? -1 : 0;
+    out.push(text.slice(m.index + m[0].length, i - 1));
+  }
+  return out;
+}
+
+describe('reduced motion', () => {
+  it('has exactly one reduced-motion block', async () => {
+    expect(reducedBlocks(await css())).toHaveLength(1);
+  });
+
+  it('covers every keyframe: each is in the block (by its class) or on the keep-alive list', async () => {
+    const text = await css();
+    const block = reducedBlocks(text)[0];
+    const names = [...text.matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]);
+    expect(names.length).toBeGreaterThan(5);
+    const missing = names.filter((name) => {
+      if (KEEP_ALIVE[name]) return false;
+      // The classes that run this keyframe.
+      const users = [...text.matchAll(new RegExp(`([.\\w-][^{}]*)\\{[^{}]*animation(?:-name)?:\\s*${name}\\b`, 'g'))]
+        .flatMap((m) => m[1].split(',').map((s) => s.trim()))
+        .map((sel) => /\.([\w-]+)/.exec(sel)?.[1])
+        .filter((c): c is string => !!c);
+      return users.length === 0 || users.some((c) => !new RegExp(`\\.${c}\\b`).test(block));
+    });
+    expect(missing).toEqual([]);
+  });
+
+  it('turns press scale off', async () => {
+    const block = reducedBlocks(await css())[0];
+    expect(block).toMatch(/scale:\s*none/);
+  });
+});
