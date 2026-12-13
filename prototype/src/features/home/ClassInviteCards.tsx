@@ -4,6 +4,8 @@ import type { JoinRequest } from '../../data/api/classes-types';
 import { explain } from '../../data/api/errors';
 import { clearNewClass, inviteLink, inviteText, loadNewClass, whatsappShare } from '../auth/classStart';
 import { Icon } from '../../ui/Icon';
+import { subjects } from '../../data/store';
+import { REAL } from '../../data/mode';
 
 /**
  * Shown on Today for the first days of a class this person started: the invite link, copy, WhatsApp, and what to
@@ -13,6 +15,7 @@ export function NewClassCard() {
   const [rec, setRec] = useState(() => loadNewClass());
   const [copied, setCopied] = useState(false);
   if (!rec) return null;
+  const noSubjects = REAL && subjects().length === 0;
   const link = inviteLink(rec.code, window.location.origin, import.meta.env.BASE_URL);
   const copy = async () => {
     try {
@@ -58,7 +61,11 @@ export function NewClassCard() {
       </div>
       <ol className="mt-5 grid max-w-read gap-1.5 border-t border-rule pt-4 text-[13.5px] text-ink-2">
         <li>1. Share the link with two or three classmates first.</li>
-        <li>2. Add one PDF your class uses, or paste a notice from the group.</li>
+        {noSubjects ? (
+          <li>2. Your syllabus is not loaded yet, so there is nothing to add to. Tell us below that you need it.</li>
+        ) : (
+          <li>2. Add one PDF your class uses, or paste a notice from the group.</li>
+        )}
         <li>3. Come back tomorrow. Today shows one small thing a day.</li>
       </ol>
     </section>

@@ -37,11 +37,20 @@ describe('delete account fails honestly', () => {
 });
 
 describe('sign out', () => {
-  it('still ends the session on this device when the server cannot be told', async () => {
+  it('ends THIS device only, so a phone and a laptop do not sign each other out', async () => {
+    vi.stubGlobal('window', { location: { origin: 'https://x.test' } });
+    const signOut = vi.fn().mockResolvedValue({ error: null });
+    const api = createAuthApi({ auth: { signOut } } as unknown as SupabaseClient);
+    await api.signOut();
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+  it('"everywhere" asks the server to end every session, and still ends this one if the server cannot be told', async () => {
     vi.stubGlobal('window', { location: { origin: 'https://x.test' } });
     const signOut = vi.fn().mockResolvedValueOnce({ error: new Error('network') }).mockResolvedValue({ error: null });
     const api = createAuthApi({ auth: { signOut } } as unknown as SupabaseClient);
-    await expect(api.signOut()).resolves.toBeUndefined();
+    await expect(api.signOutEverywhere()).resolves.toBeUndefined();
+    expect(signOut).toHaveBeenNthCalledWith(1, { scope: 'global' });
     expect(signOut).toHaveBeenLastCalledWith({ scope: 'local' });
   });
 });

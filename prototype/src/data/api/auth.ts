@@ -3,7 +3,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { explain } from './errors';
 import { exportMyData } from './export-data';
 import { createSupabaseClasses } from './supabase-classes';
-import { accountWasDeleted, markAccountGone, markSignedIn, markSignedOutByUser, normalizeCode, userGone, wasDropped } from '../../features/auth/onboarding';
+import { accountWasDeleted, markAccountGone, markSignedIn, markSignedOutByUser, normalizeCode, sessionDead, userGone, wasDropped } from '../../features/auth/onboarding';
 
 /** Sign-in, sign-out and the class join step, over a Supabase client. */
 export function createAuthApi(client: SupabaseClient) {
@@ -36,22 +36,26 @@ export function createAuthApi(client: SupabaseClient) {
       const { error } = await client.auth.signInWithIdToken({ provider: 'google', token: credential, nonce });
       if (error) throw error;
     },
+    /** Ends THIS device only: the other devices stay signed in. */
     async signOut() {
       markSignedOutByUser();
-      const { error } = await client.auth.signOut();
-      // The server could not be told (offline, or it is down): the person still asked to leave, so end the session
-      // on this device. The token may live on at the server until it expires; it cannot be used from here.
+      await client.auth.signOut({ scope: 'local' });
+    },
+    /** Ends every device this person is signed in on, this one included. Falls back to this device if the server cannot be reached. */
+    async signOutEverywhere() {
+      markSignedOutByUser();
+      const { error } = await client.auth.signOut({ scope: 'global' });
       if (error) await client.auth.signOut({ scope: 'local' });
     },
     /** Asks the server whether this person still exists. A live token can outlast a deleted account by up to an hour. */
-    async userStatus(): Promise<'ok' | 'gone' | 'unknown'> {
+    async userStatus(): Promise<'ok' | 'gone' | 'revoked' | 'unknown'> {
       const { error } = await client.auth.getUser();
       if (!error) return 'ok';
-      return userGone(error) ? 'gone' : 'unknown';
+      return userGone(error) ? 'gone' : sessionDead(error) ? 'revoked' : 'unknown';
     },
     /** Drops the stored session on this device without a server call. */
-    async dropLocalSession() {
-      markSignedOutByUser();
+    async dropLocalSession(opts: { keepMarker?: boolean } = {}) {
+      if (!opts.keepMarker) markSignedOutByUser();
       await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
     },
     /** The display name on the profile, or '' when none is set yet. */
@@ -187,14 +191,22 @@ export function useAuth(auth: AuthApi | null): AuthState & { refresh: () => void
   useEffect(() => {
     if (!auth) return;
     let live = true;
+    // The server will not honour the stored session (ended elsewhere, refresh token used up): clear it here and say so.
+    const endedElsewhere = async () => {
+      // Keep the "was signed in" marker so the null session that follows reads as a dropped one, not a chosen sign-out.
+      await auth.dropLocalSession({ keepMarker: true });
+      if (live) setState({ status: 'expired' });
+    };
     const settle = async (s: Session | null) => {
       if (!s) return live && setState({ status: accountWasDeleted() ? 'deleted' : wasDropped() ? 'expired' : 'signedOut' });
       try {
-        if ((await auth.userStatus()) === 'gone') {
+        const status = await auth.userStatus();
+        if (status === 'gone') {
           markAccountGone();
           await auth.dropLocalSession();
           return live && setState({ status: 'deleted' });
         }
+        if (status === 'revoked') return await endedElsewhere();
         markSignedIn();
         const has = await auth.hasClass(s.user.id);
         if (!live) return;
@@ -204,11 +216,12 @@ export function useAuth(auth: AuthApi | null): AuthState & { refresh: () => void
         const meta = s.user.user_metadata as { full_name?: string; name?: string } | undefined;
         if (live) setState({ status: 'needsClass', userId: s.user.id, email: s.user.email, needsName: name === '', suggestedName: (meta?.full_name ?? meta?.name ?? '').trim() });
       } catch (e) {
+        if (sessionDead(e as Error)) return void (await endedElsewhere());
         if (live) setState({ status: 'error', message: explain(e) });
       }
     };
     setState({ status: 'loading' });
-    void auth.getSession().then(settle, (e: Error) => live && setState({ status: 'error', message: explain(e) }));
+    void auth.getSession().then(settle, (e: Error) => (sessionDead(e) ? endedElsewhere() : live && setState({ status: 'error', message: explain(e) })));
     const off = auth.onChange((s) => void settle(s));
     return () => {
       live = false;

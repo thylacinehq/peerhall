@@ -7,7 +7,7 @@ import { MAX_DIVISION, matches, normalizeDivision, regionLine, saveNewClass, sta
 import { rememberCode } from './onboarding';
 
 type Mode = 'list' | 'add' | 'sent';
-type Step = 'univ' | 'college' | 'prog' | 'stage' | 'division' | 'dup' | 'review' | 'requested' | 'proposed';
+type Step = 'univ' | 'college' | 'prog' | 'stage' | 'division' | 'dup' | 'review' | 'requested' | 'proposed' | 'nosyllabus';
 
 interface Props {
   auth: AuthApi;
@@ -35,10 +35,22 @@ export function StartClass({ auth, onBack, onDone }: Props) {
   const [division, setDivision] = useState('');
   // "Not listed" forms on the college and programme steps; Back closes the form before it leaves the step.
   const [mode, setMode] = useState<Mode>('list');
+  // Arriving with a request already waiting (after a reload): show the waiting screen, not the first question.
+  useEffect(() => {
+    let live = true;
+    api.myRequestStatus().then(
+      (st) => live && st === 'pending' && setStep('requested'),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const answers = (): ClassAnswers => ({ collegeId: college!.id, programId: prog!.id, stage, division: normalizeDivision(division) });
   const at = STEPS.indexOf(step);
   const back = () => {
-    const prev: Partial<Record<Step, Step>> = { college: 'univ', prog: 'college', stage: 'prog', division: 'stage', dup: 'division', review: 'division', proposed: 'univ' };
+    const prev: Partial<Record<Step, Step>> = { college: 'univ', prog: 'college', stage: 'prog', division: 'stage', nosyllabus: 'stage', dup: 'division', review: 'division', proposed: 'univ' };
     if (mode !== 'list') setMode('list');
     else if (step === 'univ') onBack();
     else setStep(prev[step] ?? 'univ');
@@ -85,27 +97,17 @@ export function StartClass({ auth, onBack, onDone }: Props) {
         />
       )}
       {step === 'stage' && info && prog && (
-        <div>
-          <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em]">Where are you now?</h1>
-          <p className="mt-1.5 text-[13.5px] text-ink-2">{prog.name}</p>
-          <div role="group" aria-label={`${info.label}`} className="mt-5 grid grid-cols-2 gap-2.5">
-            {stageOptions(info).map((o) => (
-              <button
-                key={o.n}
-                type="button"
-                aria-pressed={stage === o.n}
-                onClick={() => {
-                  setStage(o.n);
-                  setStep('division');
-                }}
-                className={`${row} justify-center font-semibold ${stage === o.n ? 'border-verdigris' : ''}`}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <StageStep
+          prog={prog}
+          info={info}
+          stage={stage}
+          onPick={(n) => {
+            setStage(n);
+            setStep(info.available && !info.available.includes(n) ? 'nosyllabus' : 'division');
+          }}
+        />
       )}
+      {step === 'nosyllabus' && info && <NoSyllabus api={api} info={info} stage={stage} answers={answers()} onContinue={() => setStep('division')} />}
       {step === 'division' && (
         <DivisionStep
           value={division}
@@ -219,7 +221,7 @@ function Pick<T extends { id: string }>({ title, hint, searchLabel, load, text, 
         </li>
       </ul>
       {items === null && !error && <p role="status" className="mt-3 text-[13px] text-ink-3">Loading</p>}
-      {items?.length === 0 && <p role="status" className="mt-3 text-[13px] text-ink-3">Nothing matches. Try fewer letters, or say it is not listed.</p>}
+      {items?.length === 0 && <p role="status" className="mt-3 text-[13px] text-ink-3">Nothing matches. Check the spelling, or say it is not listed.</p>}
       {error && (
         <p role="alert" className="mt-3 text-[13px] font-semibold text-ink">
           {error}{' '}
@@ -369,6 +371,77 @@ function ProgrammeStep({ api, univ, mode, setMode, onPick }: { api: ClassesApi; 
       notListed="My programme is not listed"
       onNotListed={() => setMode('add')}
     />
+  );
+}
+
+/**
+ * Only the stages that have a syllabus loaded are offered up front (the data says which). The rest sit behind
+ * "not here", so nobody lands in a class with no subjects without being told.
+ */
+function StageStep({ prog, info, stage, onPick }: { prog: Programme; info: StageInfo; stage: number; onPick: (n: number) => void }) {
+  const [more, setMore] = useState(false);
+  const all = stageOptions(info);
+  const loaded = info.available ? all.filter((o) => info.available!.includes(o.n)) : all;
+  const rest = all.filter((o) => !loaded.includes(o));
+  const shown = more ? all : loaded;
+  const word = info.label.toLowerCase();
+  return (
+    <div>
+      <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em]">Where are you now?</h1>
+      <p className="mt-1.5 text-[13.5px] text-ink-2">{prog.name}</p>
+      {loaded.length === 0 && !more && (
+        <p role="status" className="mt-3 rounded-card bg-sunk p-3 text-[13.5px] leading-relaxed text-ink-2">
+          No {word} of this programme has its syllabus on Peerhall yet. You can still start your class, and we will load the syllabus when we have it.
+        </p>
+      )}
+      <div role="group" aria-label={info.label} className="mt-5 grid grid-cols-2 gap-2.5">
+        {shown.map((o) => (
+          <button key={o.n} type="button" aria-pressed={stage === o.n} onClick={() => onPick(o.n)} className={`${row} justify-center font-semibold ${stage === o.n ? 'border-verdigris' : ''} ${loaded.includes(o) ? '' : 'text-ink-2'}`}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {!more && (rest.length > 0 || loaded.length === 0) && (
+        <button type="button" onClick={() => setMore(true)} className={`${row} mt-2.5 justify-center border-dashed text-ink-2`}>
+          {loaded.length === 0 ? `Choose my ${word}` : `My ${word} is not here`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A stage with no syllabus yet: say so calmly, offer to tell the team, and still let the class start. */
+function NoSyllabus({ api, info, stage, answers, onContinue }: { api: ClassesApi; info: StageInfo; stage: number; answers: ClassAnswers; onContinue: () => void }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'sent'>('idle');
+  const [error, setError] = useState('');
+  const word = info.label.toLowerCase();
+  const tell = async () => {
+    setState('busy');
+    setError('');
+    try {
+      await api.requestSyllabus({ collegeId: answers.collegeId, programId: answers.programId, stage });
+      setState('sent');
+    } catch (e) {
+      setError(explain(e));
+      setState('idle');
+    }
+  };
+  return (
+    <div>
+      <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em]">Your {word}'s syllabus isn't on Peerhall yet</h1>
+      <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-2">
+        You can still start or join your class for {info.label} {stage}. Subjects, notes and notices for it appear once the syllabus is loaded. Telling us helps it come sooner.
+      </p>
+      <div className="mt-5 grid gap-2.5">
+        <button type="button" onClick={() => void tell()} disabled={state !== 'idle'} className="btn btn-secondary h-11 w-full justify-center text-[14px]">
+          {state === 'sent' ? 'Thanks, we have your request' : state === 'busy' ? 'Sending' : `Tell Peerhall I need this ${word}`}
+        </button>
+        <button type="button" onClick={onContinue} className="btn btn-primary h-11 w-full justify-center text-[14px]">
+          Continue with {info.label} {stage}
+        </button>
+      </div>
+      {error && <p role="alert" className="mt-3 text-[13px] font-semibold text-ink">{error}</p>}
+    </div>
   );
 }
 

@@ -12,10 +12,11 @@ const PREVIEW_PATHS = ['/welcome', '/j/'];
 const base = import.meta.env.BASE_URL;
 
 /**
- * One-time first-run sheet. It has no close button and ignores Escape and the scrim: accepting is the only way past.
+ * One-time first-run sheet. Accepting is the way past; when the caller gives `onExit` there is also a plain way out
+ * ("Not now"), so nobody is trapped behind it. Escape and the scrim stay inert so a stray tap cannot dismiss it.
  * It stays out of the way on the legal pages themselves so the text can be read first.
  */
-export function ConsentGate({ force = false }: { force?: boolean }) {
+export function ConsentGate({ force = false, onExit, exitLabel = 'Not now' }: { force?: boolean; onExit?: () => void; exitLabel?: string }) {
   const consent = useLegal((s) => s.consent);
   const accept = useLegal((s) => s.accept);
   const { pathname } = useLocation();
@@ -59,7 +60,7 @@ export function ConsentGate({ force = false }: { force?: boolean }) {
           </div>
           {age === 'under-18' && (
             <p role="status" className="anim-appear mt-2 rounded-card bg-sunk p-3 text-[13.5px] leading-relaxed text-ink-2">
-              Peerhall is for people aged 18 and over for now. We are working on a safe way to include younger students. Nothing about you has been saved.
+              Peerhall is for people aged 18 and over for now. We are working on a safe way to include younger students. Nothing about you has been saved, and nothing will be.
             </p>
           )}
         </fieldset>
@@ -80,9 +81,23 @@ export function ConsentGate({ force = false }: { force?: boolean }) {
         </label>
 
         <p className="mt-3 text-[12.5px] text-ink-3">{NOT_AFFILIATED}</p>
-        <button type="submit" disabled={!ok} className="btn btn-primary mt-4 w-full">
-          Accept and continue
-        </button>
+        {age === 'under-18' && onExit ? (
+          <button type="button" onClick={onExit} className="btn btn-primary mt-4 h-11 w-full justify-center">
+            OK, leave
+          </button>
+        ) : (
+          <>
+            <button type="submit" disabled={!ok} className="btn btn-primary mt-4 w-full">
+              Accept and continue
+            </button>
+            {!ok && <p className="mt-2 text-[12.5px] text-ink-3">{age === null ? 'Choose your age and tick the box to continue.' : age === 'adult' ? 'Tick the box to continue.' : ''}</p>}
+            {onExit && (
+              <button type="button" onClick={onExit} className="hit mx-auto mt-2 flex min-h-11 items-center justify-center px-3 text-[13.5px] font-semibold text-ink-2 hover:text-ink">
+                {exitLabel}
+              </button>
+            )}
+          </>
+        )}
       </form>
     </div>,
     document.body,

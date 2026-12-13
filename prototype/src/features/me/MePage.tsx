@@ -22,6 +22,7 @@ import { LegalLinks, NOT_AFFILIATED } from '../legal/LegalDoc';
 import { REAL } from '../../data/mode';
 import { realClass } from '../../data/real-boot';
 import { useMyName } from '../auth/useMyName';
+import { InviteClassmates } from '../classroom/InviteClassmates';
 
 const KIND_LABEL: Record<GuideNote['kind'], string> = {
   goal: 'Your goal, in your words',
@@ -364,6 +365,7 @@ export function MePage() {
           )}
         </Tile>
 
+        {REAL && <InviteClassmates className="lg:col-span-3" />}
         <MessagesEntry className="lg:col-span-3" />
         <GroupInvites className="lg:col-span-3" />
 
@@ -387,6 +389,23 @@ export function MePage() {
                   className="btn btn-secondary"
                 >
                   {leaving ? 'Signing out' : 'Sign out'}
+                </button>
+              )}
+              {auth && !isDemoAuth(auth) && (
+                <button
+                  disabled={leaving}
+                  onClick={() => {
+                    if (!window.confirm('Sign out on every device where you are signed in, this one included?')) return;
+                    setLeaving(true);
+                    setLeaveError('');
+                    auth.signOutEverywhere().catch((e) => {
+                      setLeaveError(`You are still signed in. ${explain(e)}`);
+                      setLeaving(false);
+                    });
+                  }}
+                  className="btn btn-secondary"
+                >
+                  Sign out everywhere
                 </button>
               )}
               <button onClick={() => setDeleting(true)} className="btn btn-secondary">

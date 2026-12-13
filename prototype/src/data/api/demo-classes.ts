@@ -133,6 +133,12 @@ export function createDemoClasses(st: StorageLike | null, onJoined: () => void) 
       const s = read();
       return s.requests.filter((r) => r.status === 'pending' && r.classId === (s.mine ?? 'demo-class')).map(({ id, name, at }) => ({ id, name, at }));
     },
+    async myClass() {
+      const s = read();
+      const c = s.classes.find((x) => x.id === s.mine) ?? (s.mine ? undefined : ({ id: 'demo-class', code: 'DEMO1234', ...SEEDED } as DemoClass));
+      return c ? { classId: c.id, collegeId: c.collegeId, programId: c.programId, stage: c.stage, code: c.code } : null;
+    },
+    async requestSyllabus() {},
     async decideRequest(id, approve) {
       const s = read();
       write({ ...s, requests: s.requests.map((r) => (r.id === id ? { ...r, status: approve ? 'approved' : 'denied' } : r)) });

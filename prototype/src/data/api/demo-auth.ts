@@ -94,8 +94,13 @@ export function createDemoAuth(st: StorageLike | null = local()) {
       write(null);
       emit();
     },
-    userStatus: async (): Promise<'ok' | 'gone' | 'unknown'> => 'ok',
-    async dropLocalSession() {
+    async signOutEverywhere() {
+      markSignedOutByUser();
+      write(null);
+      emit();
+    },
+    userStatus: async (): Promise<'ok' | 'gone' | 'revoked' | 'unknown'> => 'ok',
+    async dropLocalSession(_opts: { keepMarker?: boolean } = {}) {
       write(null);
     },
     profileName: async (_userId?: string) => read()?.name ?? '',

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { joinMessage } from './auth';
 import { stageWord } from '../../features/auth/classStart';
-import type { ClassAnswers, ClassesApi, College, DateOrder, JoinRequest, RequestStatus } from './classes-types';
+import type { ClassAnswers, ClassesApi, College, DateOrder, JoinRequest, MyClass, RequestStatus } from './classes-types';
 
 /** The server's class table allows stages 1 to 8 (migration 1). When it widens, this follows the curriculum. */
 const STAGE_COUNT = 8;
@@ -32,6 +32,18 @@ const toCollege = (r: CollegeRow): College => {
 };
 const COLLEGE_COLS = 'id,name,city,confirmed,timezone,date_order,universities(timezone,date_order)';
 
+interface SearchRow {
+  id: string;
+  name: string;
+  city: string | null;
+  confirmed: boolean;
+  timezone: string | null;
+  date_order: string | null;
+}
+/** The function is not in the schema cache (migration not applied yet) or the table is missing. */
+const missing = (e: { code?: string; message?: string; status?: number } | null) =>
+  !!e && (e.code === 'PGRST202' || e.code === 'PGRST205' || e.code === '42883' || e.code === '42P01' || e.status === 404);
+
 /** Starting a class over Supabase: the reference tables, create_class, request_to_join and the proposals table. */
 export function createSupabaseClasses(client: SupabaseClient): ClassesApi {
   const fail = (e: { code?: string; message?: string }): never => {
@@ -52,6 +64,16 @@ export function createSupabaseClasses(client: SupabaseClient): ClassesApi {
       return (data ?? []) as { id: string; name: string; short: string; country: string }[];
     },
     async colleges(universityId, query) {
+      // Typos and short names ("MITS") go through search_colleges (trigram + aliases). Until that migration is
+      // applied, or if it fails, the plain substring search below still works.
+      if (query.trim().length >= 2) {
+        const r = await client.rpc('search_colleges', { q: query.trim(), lim: 30, p_university: universityId });
+        if (!r.error) {
+          return ((r.data ?? []) as SearchRow[]).map((x) =>
+            toCollege({ id: x.id, name: x.name, city: x.city, confirmed: x.confirmed, timezone: x.timezone, date_order: x.date_order }),
+          );
+        }
+      }
       let q = client.from('colleges').select(COLLEGE_COLS).eq('university_id', universityId).order('name').limit(30);
       if (query.trim()) q = q.or(`name.ilike.${like(query)},city.ilike.${like(query)}`);
       const { data, error } = await q;
@@ -64,9 +86,16 @@ export function createSupabaseClasses(client: SupabaseClient): ClassesApi {
       return (data ?? []) as { id: string; name: string; code: string }[];
     },
     async stageInfo(programId) {
-      const { data, error } = await client.from('curricula').select('label_pack').eq('program_id', programId).eq('status', 'published').limit(1);
+      const { data, error } = await client.from('curricula').select('id,label_pack').eq('program_id', programId).eq('status', 'published');
       if (error) return fail(error);
-      return { label: stageWord((data?.[0] as { label_pack?: unknown } | undefined)?.label_pack), count: STAGE_COUNT };
+      const rows = (data ?? []) as { id: string; label_pack?: unknown }[];
+      // Which stages have a syllabus: the stages its published curricula place courses in. Read, never assumed.
+      const label = stageWord(rows[0]?.label_pack);
+      if (rows.length === 0) return { label, count: STAGE_COUNT, available: [] };
+      const cc = await client.from('curriculum_courses').select('stage').in('curriculum_id', rows.map((r) => r.id));
+      if (cc.error) return { label, count: STAGE_COUNT };
+      const available = [...new Set(((cc.data ?? []) as { stage: number | null }[]).map((r) => r.stage).filter((n): n is number => typeof n === 'number' && n >= 1 && n <= STAGE_COUNT))].sort((a, b) => a - b);
+      return { label, count: STAGE_COUNT, available };
     },
     async proposeUniversity({ name, country, note }) {
       const { error } = await client.from('proposals').insert({
@@ -114,6 +143,35 @@ export function createSupabaseClasses(client: SupabaseClient): ClassesApi {
       const { data, error } = await client.rpc('my_class_join_requests');
       if (error) return fail(error);
       return ((data ?? []) as { id: string; requester_name: string; created_at: string }[]).map((r) => ({ id: r.id, name: r.requester_name, at: r.created_at }));
+    },
+    async myClass(): Promise<MyClass | null> {
+      const m = await client.from('class_members').select('class_id').eq('user_id', await me()).limit(1);
+      if (m.error) return fail(m.error);
+      const classId = (m.data?.[0] as { class_id?: string } | undefined)?.class_id;
+      if (!classId) return null;
+      const [c, j] = await Promise.all([
+        client.from('classes').select('college_id,program_id,semester').eq('id', classId).limit(1),
+        client.from('class_join_codes').select('code').eq('class_id', classId).limit(1),
+      ]);
+      if (c.error) return fail(c.error);
+      if (j.error) return fail(j.error);
+      const row = c.data?.[0] as { college_id: string; program_id: string; semester: number } | undefined;
+      if (!row) return null;
+      return { classId, collegeId: row.college_id, programId: row.program_id, stage: row.semester, code: (j.data?.[0] as { code?: string } | undefined)?.code ?? '' };
+    },
+    async requestSyllabus({ collegeId, programId, stage, classId }) {
+      const user = await me();
+      const { error } = await client.from('syllabus_requests').upsert(
+        { user_id: user, college_id: collegeId, program_id: programId, stage, class_id: classId ?? null },
+        { onConflict: 'user_id,program_id,stage', ignoreDuplicates: true },
+      );
+      if (!error) return;
+      if (!missing(error)) return fail(error);
+      // The table is not there yet: the grievance box still reaches the team.
+      const g = await client.from('grievances').insert({
+        user_id: user, category: 'other', body: `Syllabus request: programme ${programId}, stage ${stage}, college ${collegeId}.`,
+      });
+      if (g.error) fail(g.error);
     },
     async decideRequest(id, approve) {
       const { error } = await client.rpc(approve ? 'approve_join_request' : 'deny_join_request', { p_id: id });

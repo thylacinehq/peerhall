@@ -4,8 +4,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { Shell } from './shell/Shell';
 import { HomePage } from './features/home/HomePage';
 import { AuthGate } from './features/auth/AuthGate';
-import { useLegal } from './data/legal';
-import { hasCurrentConsent } from './data/legal-rules';
+import { ConsentWhenNeeded } from './features/legal/ConsentWhenNeeded';
 import { RevealBoot } from './features/reveal/Reveal';
 import { RealDataGate } from './ui/RealDataGate';
 
@@ -28,14 +27,6 @@ const PrivacyPage = page(() => import('./features/legal/PrivacyPage'), 'PrivacyP
 const HelpPage = page(() => import('./features/legal/HelpPage'), 'HelpPage');
 const TakedownPage = page(() => import('./features/legal/TakedownPage'), 'TakedownPage');
 const TakedownLogPage = page(() => import('./features/legal/TakedownPage'), 'TakedownLogPage');
-const ConsentGate = lazy(() => import('./features/legal/ConsentGate').then((m) => ({ default: m.ConsentGate })));
-
-function ConsentWhenNeeded() {
-  const consent = useLegal((s) => s.consent);
-  // Wait for the server's answer first: a person who accepted on another device must not be asked again.
-  const checked = useLegal((s) => s.serverChecked);
-  return hasCurrentConsent(consent) || !checked ? null : <Suspense fallback={null}><ConsentGate /></Suspense>;
-}
 
 // Search carries the page-text index; it loads only when opened.
 // First-run screens (welcome, invite preview, sign-in, join) are shown by AuthGate to anyone signed out, demo included.
