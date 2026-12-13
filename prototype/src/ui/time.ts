@@ -1,4 +1,4 @@
-import { format, formatDistanceToNowStrict, isToday, isYesterday } from 'date-fns';
+import { format, formatDistanceToNowStrict, isToday, isYesterday } from './datefmt';
 
 export const clock = (iso: string) => format(new Date(iso), 'h:mm a');
 

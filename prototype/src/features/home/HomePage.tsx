@@ -2,7 +2,7 @@ import { useMyName } from '../auth/useMyName';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import clsx from 'clsx';
-import { format } from 'date-fns';
+import { format } from '../../ui/datefmt';
 import { deadlines, knowledge } from '../../data/seed';
 import { askedYou, circle, examPortion, presence } from '../../data/seed-student';
 import {

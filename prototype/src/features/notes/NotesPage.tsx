@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import clsx from 'clsx';
-import { formatDistanceToNowStrict } from 'date-fns';
+import { formatDistanceToNowStrict } from '../../ui/datefmt';
 import { api } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
 import { useSyllabus, type SyllabusIndex } from '../../data/api/syllabus';

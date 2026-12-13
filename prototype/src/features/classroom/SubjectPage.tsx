@@ -12,7 +12,7 @@ import { Notch } from '../../ui/Notch';
 import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';
 import { LayerTabs, MarginBody, keptAt, marginCounts, type Scope } from '../margin/Margin';
 import { ScopeSwitch } from '../sheets/SheetHost';
-import { TEACHER } from './ClassroomPage';
+import { TEACHER } from './classNotices';
 import { askedIn, timesAsked } from '../../data/seed-pyq';
 import { files, HOME_COLLEGE } from '../../data/seed-notes';
 

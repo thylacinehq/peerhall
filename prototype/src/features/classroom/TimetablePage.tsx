@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import clsx from 'clsx';
-import { format } from 'date-fns';
+import { format } from '../../ui/datefmt';
 import { api } from '../../data/api';
 import { useAction, useQuery } from '../../data/api/hooks';
 import { useSyllabus, type SyllabusIndex } from '../../data/api/syllabus';

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { differenceInCalendarDays } from 'date-fns';
+import { differenceInCalendarDays } from '../ui/datefmt';
 import * as seed from './seed';
 import * as student from './seed-student';
 import * as notesSeed from './seed-notes';
