@@ -10,8 +10,8 @@ export const OFFICER_EMAIL = '[contact email, to be added]';
 /** One page of legal text: a title, the draft marker, then sections in plain prose. */
 export function LegalDoc({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+    <div className="stage-zoom mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
+      <header className="flex max-w-read flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
           <p className="mt-0.5 font-mono text-[12px] text-ink-3">Version {CONSENT_VERSION}</p>
