@@ -1,2 +1,5 @@
 # the repo-wide *.sql ignore guards against data dumps; these are hand-written migrations and a fictional seed
 !*.sql
+
+# Supabase CLI link state (project ref, versions): machine-local
+.temp/

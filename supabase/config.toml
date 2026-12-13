@@ -59,5 +59,26 @@ otp_expiry = 600
 # secret = "env(AUTH_CAPTCHA_SECRET)"
 
 # Edge Function: the platform verifies the caller's JWT before the code runs.
+# Code emails. Turn on after custom SMTP is set (free tier refuses template edits on the built-in sender).
+# [auth.email.template.magic_link]
+# subject = "Your Peerhall code"
+# content_path = "./supabase/templates/magic_link.html"
+#
+# [auth.email.template.confirmation]
+# subject = "Your Peerhall code"
+# content_path = "./supabase/templates/confirmation.html"
+
 [functions.delete-account]
 verify_jwt = true
+
+# Production project. Values here override the local ones above on `supabase config push`.
+[remotes.production]
+project_id = "hizpyulfrzhnzxitdscl"
+
+[remotes.production.auth]
+site_url = "https://thylacinehq.github.io/peerhall/"
+additional_redirect_urls = ["https://thylacinehq.github.io/peerhall/", "http://localhost:5173"]
+
+[remotes.production.api]
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
