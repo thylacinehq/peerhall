@@ -1,7 +1,7 @@
 /**
  * Pure helpers for the class week and the study heatmap. No React, so they are tested directly.
  */
-import { startOfWeek, addDays, differenceInCalendarDays } from 'date-fns';
+import { startOfWeek, addDays, differenceInCalendarDays } from '../ui/datefmt';
 import type { ClassTimetable, ID, StudyBlock, StudySession, Weekday } from './types';
 
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;

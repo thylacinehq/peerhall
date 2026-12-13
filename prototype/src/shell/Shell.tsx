@@ -12,7 +12,7 @@ import { Tick } from '../ui/ModuleTicks';
 import { SOURCE, SourceTag } from '../ui/SourceTag';
 import { SheetHost } from '../features/sheets/SheetHost';
 import { SearchSidebar } from '../features/search/SearchSidebar';
-import { classNotices } from '../features/classroom/ClassroomPage';
+import { classNotices } from '../features/classroom/classNotices';
 import { circle, presence } from '../data/seed-student';
 import { Dot } from '../features/home/HomePage';
 import { ago } from '../ui/time';

@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
 
 // Lower these when the app gets lighter; never raise them without saying why in the CHANGELOG.
-const BUDGET = { firstLoadJsKB: 160, cssKB: 15 };
+const BUDGET = { firstLoadJsKB: 125, cssKB: 15 };
 // A free port and private folders per run: parallel runs from several worktrees used to share
 // port 5197 and one build folder, so one run tested another run's build.
 const PORT = await new Promise((res, rej) => {

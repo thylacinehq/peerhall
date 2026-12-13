@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import clsx from 'clsx';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { format } from 'date-fns';
+import { format } from '../../ui/datefmt';
 import { useLegal } from '../../data/legal';
 import { REASONS, deadlineRule, dueDates, nextDue, statusOf, type ReasonId, type Takedown, type TakedownStatus } from '../../data/legal-rules';
 import { PageHeader } from '../../ui/Bento';

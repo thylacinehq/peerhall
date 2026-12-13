@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { format } from 'date-fns';
+import { Suspense, lazy, useCallback, useState } from 'react';
+import { format } from '../../ui/datefmt';
 import { Link } from 'react-router';
 import {
   institutionsById,
@@ -20,8 +20,9 @@ import { SourceTag } from '../../ui/SourceTag';
 import { Icon } from '../../ui/Icon';
 import { StateView } from '../../ui/StateView';
 import { LayerTabs, MarginBody, keptAt, type Scope } from '../margin/Margin';
-import { AskSheet } from '../ask/AskSheet';
-import { ShareFileSheet } from '../legal/ShareFileSheet';
+// Both sheets are big (the ask flow, and the upload pipeline behind sharing a file) and open on a tap, so they load then.
+const AskSheet = lazy(() => import('../ask/AskSheet').then((m) => ({ default: m.AskSheet })));
+const ShareFileSheet = lazy(() => import('../legal/ShareFileSheet').then((m) => ({ default: m.ShareFileSheet })));
 
 /** Renders whichever sheet the store says is open. */
 export function SheetHost() {
@@ -30,9 +31,9 @@ export function SheetHost() {
   const close = useCallback(() => openSheet(null), [openSheet]);
   if (!sheet) return null;
   if (sheet.kind === 'margin') return nodesById.has(sheet.nodeId) ? <MarginSheet nodeId={sheet.nodeId} initial={sheet.layer} onClose={close} /> : <GoneSheet what="module" onClose={close} />;
-  if (sheet.kind === 'share') return <ShareFileSheet onClose={close} />;
+  if (sheet.kind === 'share') return <Suspense fallback={null}><ShareFileSheet onClose={close} /></Suspense>;
   if (sheet.kind === 'kept') return knowledgeById.has(sheet.id) ? <KeptSheet id={sheet.id} onClose={close} /> : <GoneSheet what="answer" onClose={close} />;
-  return <AskSheet nodeId={sheet.nodeId} draft={sheet.draft} onClose={close} />;
+  return <Suspense fallback={null}><AskSheet nodeId={sheet.nodeId} draft={sheet.draft} onClose={close} /></Suspense>;
 }
 
 /** A sheet opened on an id that no longer exists (a stale link or a removed item). Says so and closes. */

@@ -2,24 +2,33 @@ import { Suspense, lazy, type ComponentType } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { Shell } from './shell/Shell';
 import { HomePage } from './features/home/HomePage';
-import { ClassroomPage } from './features/classroom/ClassroomPage';
-// The legal pages are a few KB and the report flow is a short hop from the viewer, so they stay in the first load.
-import { TermsPage } from './features/legal/TermsPage';
-import { PrivacyPage } from './features/legal/PrivacyPage';
-import { TakedownLogPage, TakedownPage } from './features/legal/TakedownPage';
-import { ConsentGate } from './features/legal/ConsentGate';
 import { AuthGate } from './features/auth/AuthGate';
+import { useLegal } from './data/legal';
+import { hasCurrentConsent } from './data/legal-rules';
 
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })));
 
 // Each screen but Today loads as its own chunk, so a first visit downloads only what it opens.
+const ClassroomPage = page(() => import('./features/classroom/ClassroomPage'), 'ClassroomPage');
 const SubjectPage = page(() => import('./features/classroom/SubjectPage'), 'SubjectPage');
 const TimetablePage = page(() => import('./features/classroom/TimetablePage'), 'TimetablePage');
 const MePage = page(() => import('./features/me/MePage'), 'MePage');
 const PracticePage = page(() => import('./features/practice/PracticePage'), 'PracticePage');
 const NotesPage = page(() => import('./features/notes/NotesPage'), 'NotesPage');
 const ReviewPage = page(() => import('./features/notes/ReviewPage'), 'ReviewPage');
+
+// Legal pages are read once, so they load when opened. The consent sheet is fetched only while consent is missing.
+const TermsPage = page(() => import('./features/legal/TermsPage'), 'TermsPage');
+const PrivacyPage = page(() => import('./features/legal/PrivacyPage'), 'PrivacyPage');
+const TakedownPage = page(() => import('./features/legal/TakedownPage'), 'TakedownPage');
+const TakedownLogPage = page(() => import('./features/legal/TakedownPage'), 'TakedownLogPage');
+const ConsentGate = lazy(() => import('./features/legal/ConsentGate').then((m) => ({ default: m.ConsentGate })));
+
+function ConsentWhenNeeded() {
+  const consent = useLegal((s) => s.consent);
+  return hasCurrentConsent(consent) ? null : <Suspense fallback={null}><ConsentGate /></Suspense>;
+}
 
 // Search carries the page-text index; it loads only when opened.
 // First-run screens (welcome, invite preview, sign-in, join) are shown by AuthGate to anyone signed out, demo included.
@@ -32,7 +41,7 @@ export default function App() {
   return (
     <>
     <AuthGate>
-    <ConsentGate />
+    <ConsentWhenNeeded />
     <Suspense fallback={null}>
     <Routes>
       <Route element={<Shell />}>

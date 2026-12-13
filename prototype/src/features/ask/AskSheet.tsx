@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { format } from 'date-fns';
+import { format } from '../../ui/datefmt';
 import type { ID, KnowledgeEntry } from '../../data/types';
 import { daysUntil, marginOf, nextExam, nodesById, peopleById, subjectOf, useApp } from '../../data/store';
 import { ME } from '../../data/seed';

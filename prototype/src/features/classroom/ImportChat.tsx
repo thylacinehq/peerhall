@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO } from '../../ui/datefmt';
 import { Sheet } from '../../ui/Sheet';
 import { Icon } from '../../ui/Icon';
 import { SourceTag } from '../../ui/SourceTag';
