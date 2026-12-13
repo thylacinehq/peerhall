@@ -48,7 +48,10 @@ function inPage() {
   const inside = (r) => r.left >= -TOL && r.top >= -TOL && r.right <= iw + TOL && r.bottom <= ih + TOL;
   const covers = (r) => r.left <= TOL && r.top <= TOL && r.right >= iw - TOL && r.bottom >= ih - TOL;
   // sr-only style hiding: a 1px clipped box is not content.
-  const hiddenBySize = (el) => { const r = el.getBoundingClientRect(); return r.width <= 1 || r.height <= 1; };
+  // On big screens html { zoom } scales that 1px box to 1.4px or 2px (the sr-only "Your guide" label in /me failed
+  // at 2560 and 3840 only), so the limit grows with the zoom.
+  const pageZoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+  const hiddenBySize = (el) => { const r = el.getBoundingClientRect(); return r.width <= pageZoom + 0.5 || r.height <= pageZoom + 0.5; };
 
   // a. horizontal page scroll
   if (document.documentElement.scrollWidth > iw + TOL) add('page-scrolls-sideways', document.documentElement, `scrollWidth ${document.documentElement.scrollWidth} > ${iw}`);
@@ -146,7 +149,7 @@ function inPage() {
       const hx = /hidden|clip/.test(pcs.overflowX), hy = /hidden|clip/.test(pcs.overflowY);
       if (/auto|scroll/.test(pcs.overflowX) && /auto|scroll/.test(pcs.overflowY)) break;
       const pr = par.getBoundingClientRect();
-      if (pr.width <= 1 || pr.height <= 1) continue;
+      if (hiddenBySize(par)) continue; // an sr-only parent clips its text on purpose (see pageZoom)
       if ((hx && (r.right > pr.right + 2 || r.left < pr.left - 2)) || (hy && (r.bottom > pr.bottom + 2 || r.top < pr.top - 2))) {
         // Only a cut if the visible part is smaller than the element (a fully clipped one is hidden on purpose).
         const vw = Math.min(r.right, pr.right) - Math.max(r.left, pr.left);

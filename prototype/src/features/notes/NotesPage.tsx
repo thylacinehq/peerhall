@@ -163,12 +163,12 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
       </div>
 
       {view !== 'class' && <LibraryViews view={view} notes={notes} card={(nf) => <FileCard b={b} f={nf.file} tags={nf.tags} narrowed={false} />} />}
-      {view === 'class' && <div className="mt-4 grid gap-4 lg:grid-cols-3 lg:items-start">
-        {notes.arrivals && <ArrivalsTile b={b} arrivals={notes.arrivals} className={clsx("lg:col-span-2", label && "order-2")} />}
-        {syl.examPortion.length > 0 && <ThinTile b={b} circle={circle} className={clsx(!notes.arrivals && "lg:col-span-3", label && "order-3")} />}
+      {view === 'class' && <div className="mt-4 grid gap-4 xl:grid-cols-3 xl:items-start">
+        {notes.arrivals && <ArrivalsTile b={b} arrivals={notes.arrivals} className={clsx("xl:col-span-2", label && "order-2")} />}
+        {syl.examPortion.length > 0 && <ThinTile b={b} circle={circle} className={clsx(!notes.arrivals && "xl:col-span-3", label && "order-3")} />}
 
         <Tile
-          className={clsx("lg:col-span-3", label && "order-1")}
+          className={clsx("xl:col-span-3", label && "order-1")}
           title={
             <>
               {label ? label : 'All files'}{' '}
@@ -205,7 +205,7 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
           )}
         </Tile>
 
-        {topic && node && <PastQuestionsTile colleges={notes.colleges} nodeId={node} topic={topic} className="order-1 lg:col-span-3" />}
+        {topic && node && <PastQuestionsTile colleges={notes.colleges} nodeId={node} topic={topic} className="order-1 xl:col-span-3" />}
       </div>}
     </div>
   );

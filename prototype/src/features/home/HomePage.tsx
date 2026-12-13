@@ -79,22 +79,22 @@ export function HomePage() {
       </Suspense>
       <FirstRunCard />
 
-      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[repeat(3,minmax(0,1fr))]">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[repeat(2,minmax(0,1fr))] min-[1366px]:grid-cols-[repeat(3,minmax(0,1fr))]">
         {/* phone order: what to do first, then how you stand, then the rest */}
-        {calmGuide && <DailyCard className="order-1 lg:order-none lg:col-span-3" />}
+        {calmGuide && <DailyCard className="order-1 lg:order-none lg:col-span-2 min-[1366px]:col-span-3" />}
         {t.shelf && (
           <Suspense fallback={null}>
-            <ShelfTile className="order-2 lg:order-none lg:col-span-3" />
+            <ShelfTile className="order-2 lg:order-none lg:col-span-2 min-[1366px]:col-span-3" />
           </Suspense>
         )}
-        {t.subjects && <SubjectsTile className={clsx('order-2 lg:order-none', t.comingUp ? 'lg:col-span-2' : 'lg:col-span-3')} />}
+        {t.subjects && <SubjectsTile className={clsx('order-2 lg:order-none', t.comingUp ? 'lg:col-span-2' : 'lg:col-span-2 min-[1366px]:col-span-3')} />}
         {t.ready && <ReadinessTile className="order-3 lg:order-none lg:col-span-2" />}
         {t.today && <TodayTile className="order-2 lg:order-none" />}
         {t.comingUp && <ComingUpTile className="order-4 lg:order-none" />}
         {t.guide && <GuideTile className="order-1 lg:order-none" />}
         {t.focus && <FocusTile className="order-5 lg:order-none" />}
         {(t.circle || t.asked) && <CircleTile showCircle={t.circle} showAsked={t.asked} className="order-7 lg:order-none lg:col-span-2" />}
-        {t.goal && <GoalTile className="order-6 lg:order-none" />}
+        {t.goal && <GoalTile className="order-6 lg:order-none lg:col-span-2 min-[1366px]:col-span-1" />}
       </div>
     </div>
   );

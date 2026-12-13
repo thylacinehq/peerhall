@@ -88,9 +88,8 @@ if (built) {
     r = run(`node scripts/e2e.mjs "${process.env.E2E_OUT ?? join(tmpdir(), `peerhall-ready-e2e-${process.pid}`)}"`, { BASE_URL: base });
     const failed = (r.stdout.match(/^FAIL .*/gm) ?? []).join('; ');
     record('e2e', r.status === 0, r.status === 0 ? `${(r.stdout.match(/^ok /gm) ?? []).length} steps` : failed || tail(r));
-    // LAYOUT_STRICT is off until the screens being fixed on other branches have merged: failures are listed
-    // but do not fail the gate. Set the default to '1' (or run with LAYOUT_STRICT=1) once layout shows 0 failures.
-    const strict = process.env.LAYOUT_STRICT ?? '0';
+    // LAYOUT_STRICT defaults to on: the layout check reached 0 failures and now fails the gate. Set LAYOUT_STRICT=0 to only list.
+    const strict = process.env.LAYOUT_STRICT ?? '1';
     r = run(`node scripts/layout.mjs "${join(tmpdir(), `peerhall-ready-layout-${process.pid}`)}"`, { BASE_URL: base, LAYOUT_STRICT: strict });
     const n = /: (\d+) failure/.exec(r.stdout)?.[1] ?? '?';
     if (n !== '0') console.log(r.stdout.split('\n').filter((l) => l.startsWith('FAIL')).slice(0, 40).join('\n'));
