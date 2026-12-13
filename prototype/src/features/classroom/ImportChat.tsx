@@ -10,7 +10,7 @@ import { findNotices, type Scored } from '../../ingest/notice-filter';
 import { readChatFile } from '../../ingest/zip';
 import { formatWhen, type ResolvedDate } from '../../ingest/dates';
 import { KIND_LABEL, noticeToCard, withDue, withSubject, type NoticeCard } from '../../ingest/notice';
-import { classCtx, dateOptions, needsSubject } from './noticeCtx';
+import { classCtx, classDateCtx, dateOptions, needsSubject } from './noticeCtx';
 
 const day = (iso: string) => format(parseISO(iso), 'd MMM yyyy');
 const when = (iso: string) => format(parseISO(iso), 'd MMM, h:mm a');
@@ -47,7 +47,7 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
     setBusy(true);
     try {
       const src = await readChatFile(file);
-      const chat = parseWhatsApp(src.text);
+      const chat = parseWhatsApp(src.text, classDateCtx());
       if (!chat.messages.length) {
         setError('No WhatsApp messages found in that file. In WhatsApp, open the group, tap Export chat, and choose the file it gives you.');
         setLoaded(null);
@@ -195,6 +195,7 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
               {loaded.group ? `${loaded.group} · ` : ''}
               {loaded.found.length} look like notices: {likely.length} likely, {maybe.length} not sure.
               {loaded.chat.dateOrder === 'dmy-assumed' && ' Dates are read as day/month.'}
+              {loaded.chat.dateOrder === 'mdy-assumed' && ' Dates are read as month/day.'}
               {loaded.chat.dateOrder === 'mdy' && ' Dates are read as month/day.'}
             </p>
             {loaded.found.length === 0 ? (

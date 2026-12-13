@@ -1,17 +1,16 @@
 // End-to-end check in a headless browser: every main flow, as a new student would use it.
 // Needs the dev server (default http://localhost:5190). Usage: node scripts/e2e.mjs [outDir]
 // Prints one line per step and exits 1 if any step fails; failed steps leave a screenshot.
-import { chromium } from 'playwright-core';
+import { launchBrowser } from './browser.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5190';
 const OUT = process.argv[2] ?? 'e2e-out';
 mkdirSync(OUT, { recursive: true });
-const exe = process.env.CHROME ?? join(process.env.LOCALAPPDATA ?? '', 'ms-playwright', 'chromium-1248', 'chrome-win64', 'chrome.exe');
 const PDF = new URL('../public/samples/r-cn-m3.pdf', import.meta.url);
 
-const browser = await chromium.launch({ executablePath: exe });
+const browser = await launchBrowser();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
 const p = await ctx.newPage();
 const errors = [];
@@ -275,6 +274,11 @@ await step('/dev/states renders every state', async () => {
   const w = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(w <= 1, `page scrolls sideways by ${w}px`);
   return `${await p.locator('[data-state-id]').count()} cards`;
+});
+await step('/dev/errors lists the crash reports kept on this device', async () => {
+  await go('/dev/errors');
+  await p.getByRole('heading', { name: 'Crash reports on this device' }).waitFor();
+  expect(await p.getByText('Demo mode: reports stay in this browser and are never sent.').count(), 'demo note missing');
 });
 await step('going offline shows the bar, coming back clears it', async () => {
   await go('/today');

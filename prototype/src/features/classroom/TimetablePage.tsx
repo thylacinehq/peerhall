@@ -204,7 +204,7 @@ function WeekGrid({ td, syl, mode, run }: { td: TimetableData; syl: SyllabusInde
                     const end = tt.periods[i + span - 1].end;
                     const isNow = d === today && mins >= toMin(p.start) && mins < toMin(end);
                     const on = picked?.day === d && picked.period === i;
-                    const label = `${DAY_NAMES[d]} ${fmtTime(p.start)} to ${fmtTime(end)}: ${info ? info.name : 'free period'}${isNow ? ', now' : ''}`;
+                    const label = `${info ? `${info.code}, ` : ''}${DAY_NAMES[d]} ${fmtTime(p.start)} to ${fmtTime(end)}: ${info ? info.name : 'free period'}${isNow ? ', now' : ''}`;
                     return (
                       <td key={d} rowSpan={span} className="p-0 align-top">
                         <button

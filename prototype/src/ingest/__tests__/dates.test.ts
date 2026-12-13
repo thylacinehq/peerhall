@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { findDates, formatWhen, resolvePhrase, type ResolvedDate } from '../dates.ts';
+import { IST_CTX, browserDateCtx, localeDayFirst, findDates as findDatesIn, formatWhen, resolvePhrase as resolvePhraseIn, type DateCtx, type ResolvedDate, type TimeInput } from '../dates.ts';
+
+// Existing cases are the KTU class: Asia/Kolkata, day first.
+const findDates = (text: string, received: TimeInput, ctx: DateCtx = IST_CTX) => findDatesIn(text, received, ctx);
+const resolvePhrase = (text: string, received: TimeInput, ctx: DateCtx = IST_CTX) => resolvePhraseIn(text, received, ctx);
 
 // The project has no node types, so reach the process object this way.
 const proc = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process;
@@ -237,5 +241,55 @@ describe('formatWhen and resolvePhrase', () => {
   it('resolves one phrase', () => {
     expect(resolvePhrase('16/12 FN', R)?.start).toBe('2026-12-16T09:30:00+05:30');
     expect(resolvePhrase('nothing here', R)).toBeUndefined();
+  });
+});
+
+describe('other countries', () => {
+  const NY: DateCtx = { timeZone: 'America/New_York', dayFirst: false };
+  const LON: DateCtx = { timeZone: 'Europe/London', dayFirst: true };
+  // Wednesday 9 Dec 2026, 10:00 in New York (15:00 UTC).
+  const RNY = '2026-12-09T10:00:00-05:00';
+
+  it('reads 05/06 month first in a month-first class, with the other reading offered', () => {
+    const r = findDates('Test on 05/06', RNY, NY)[0];
+    expect(r.start).toBe('2027-05-06T00:00:00-04:00'); // May 6, EDT
+    expect(r.alternatives?.[0].start).toBe('2027-06-05T00:00:00-04:00');
+    expect(r.ambiguous).toContain('6th of May');
+  });
+  it('is not ambiguous when a part over 12 settles the order', () => {
+    expect(findDates('Test on 12/16', RNY, NY)[0].start).toBe('2026-12-16T00:00:00-05:00');
+    expect(findDates('Test on 12/16', RNY, NY)[0].ambiguous).toBeNull();
+    // a month-first writer's other date settles 05/06 as well
+    const [a] = findDates('Quiz 12/16, lab 05/06', RNY, NY).slice(1);
+    expect(a.ambiguous).toBeNull();
+    expect(a.start.slice(0, 10)).toBe('2027-05-06');
+  });
+  it('a day-first writer in a month-first class still resolves with the other order', () => {
+    const r = findDates('Quiz 16/12, lab 05/06', RNY, NY);
+    expect(r[1].ambiguous).toBeNull();
+    expect(r[1].start.slice(0, 10)).toBe('2027-06-05');
+  });
+  it('uses the zone for today, tomorrow and clock times', () => {
+    // 23:30 in New York on 9 Dec is 04:30 UTC on 10 Dec: still the 9th for this class.
+    expect(findDates('tomorrow 10 am', '2026-12-10T04:30:00Z', NY)[0].start).toBe('2026-12-10T10:00:00-05:00');
+    expect(findDates('tomorrow 10 am', '2026-12-10T04:30:00Z', IST_CTX)[0].start).toBe('2026-12-11T10:00:00+05:30');
+  });
+  it('follows daylight saving', () => {
+    expect(findDates('exam 15 Jun 10 am', '2026-06-01T12:00:00Z', NY)[0].start).toBe('2026-06-15T10:00:00-04:00');
+    expect(findDates('exam 15 Jun 10 am', '2026-06-01T12:00:00Z', LON)[0].start).toBe('2026-06-15T10:00:00+01:00');
+    expect(findDates('exam 15 Dec 10 am', '2026-12-01T12:00:00Z', LON)[0].start).toBe('2026-12-15T10:00:00+00:00');
+  });
+  it('London is day first', () => {
+    const r = findDates('Test on 16/12 at 2 pm', '2026-12-09T10:00:00Z', LON)[0];
+    expect(r.start).toBe('2026-12-16T14:00:00+00:00');
+    expect(findDates('Test on 05/06', '2026-12-09T10:00:00Z', LON)[0].start.slice(0, 10)).toBe('2027-06-05');
+  });
+  it('browser defaults come from Intl', () => {
+    const d = browserDateCtx();
+    expect(typeof d.timeZone).toBe('string');
+    expect(typeof d.dayFirst).toBe('boolean');
+    expect(localeDayFirst('en-US')).toBe(false);
+    expect(localeDayFirst('en-GB')).toBe(true);
+    expect(localeDayFirst('en-IN')).toBe(true);
   });
 });

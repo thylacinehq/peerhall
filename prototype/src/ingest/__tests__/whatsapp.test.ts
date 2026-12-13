@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { isPhoneLike, maskAuthor, parseWhatsApp, summarise } from '../whatsapp';
+import { isPhoneLike, maskAuthor, parseWhatsApp as parseChat, summarise } from '../whatsapp';
+import { IST_CTX } from '../dates.ts';
+const parseWhatsApp = (t: string) => parseChat(t, IST_CTX);
 import * as F from './fixtures';
 
 describe('parseWhatsApp', () => {
@@ -135,5 +137,13 @@ describe('parseWhatsApp: other locales', () => {
     const r = parseWhatsApp(`⁦[16/12/26, 9:41:05 PM]⁩ Asha: ${chillu}`);
     expect(r.messages).toHaveLength(1);
     expect(r.messages[0].text).toBe(chillu);
+  });
+});
+
+describe('chat clock outside India', () => {
+  it('stamps the class zone offset and assumes the class order', () => {
+    const r = parseChat('05/06/26, 9:41 pm - Sam: Test on Monday', { timeZone: 'America/New_York', dayFirst: false });
+    expect(r.dateOrder).toBe('mdy-assumed');
+    expect(r.messages[0].at).toBe('2026-05-06T21:41:00-04:00');
   });
 });

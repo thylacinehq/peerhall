@@ -13,7 +13,7 @@ const SESSION = 3;
 const SURE = ['Guessing', 'Fairly', 'Sure'] as const;
 
 const weekdayIn = (days: number) =>
-  new Date(Date.now() + days * DAY).toLocaleDateString('en-IN', { weekday: 'long' });
+  new Date(Date.now() + days * DAY).toLocaleDateString('en', { weekday: 'long' });
 
 export function PracticePage() {
   const { nodeId = '' } = useParams();

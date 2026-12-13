@@ -5,7 +5,8 @@
 // 2. tests     vitest passes
 // 3. build     the Pages build succeeds
 // 4. budget    first-load JS and CSS stay under the gzip budget below
-// 5. e2e       the 16-step click-through passes against the built site, phone width, no errors
+// 5. e2e       the click-through passes against the built site, phone width, no errors
+//              (uses CHROME, else the Windows Playwright download, else Playwright's own Chromium; see scripts/browser.mjs)
 //
 // Exit code 1 if any check fails.
 import { spawn, spawnSync } from 'node:child_process';
@@ -62,7 +63,7 @@ if (built) {
   );
 
   const server = spawn(`npx vite preview --outDir "${out}" --port ${PORT} --strictPort`, {
-    cwd: root, shell: true, env: { ...process.env, PAGES: '1' },
+    cwd: root, shell: true, env: { ...process.env, PAGES: '1' }, detached: process.platform !== 'win32',
   });
   const base = `http://localhost:${PORT}/peerhall`;
   let up = false;
@@ -72,13 +73,17 @@ if (built) {
   }
   if (!up) record('e2e', false, 'preview server did not start');
   else {
-    r = run(`node scripts/e2e.mjs "${join(tmpdir(), `peerhall-ready-e2e-${process.pid}`)}"`, { BASE_URL: base });
+    // E2E_OUT: CI points this at a folder it uploads when a step fails.
+    r = run(`node scripts/e2e.mjs "${process.env.E2E_OUT ?? join(tmpdir(), `peerhall-ready-e2e-${process.pid}`)}"`, { BASE_URL: base });
     const failed = (r.stdout.match(/^FAIL .*/gm) ?? []).join('; ');
     record('e2e', r.status === 0, r.status === 0 ? `${(r.stdout.match(/^ok /gm) ?? []).length} steps` : failed || tail(r));
   }
   // Stop only the preview server this script started, with its child processes.
   if (process.platform === 'win32') spawnSync(`taskkill /pid ${server.pid} /T /F`, { shell: true });
-  else server.kill();
+  else {
+    // The preview runs inside a shell; signal its whole process group so vite does not outlive this script.
+    try { process.kill(-server.pid); } catch { server.kill(); }
+  }
 } else {
   record('budget', false, 'no build');
   record('e2e', false, 'no build');

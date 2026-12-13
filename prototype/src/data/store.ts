@@ -25,7 +25,7 @@ export type Tone = 'gentle' | 'blunt';
 /** A notice the student ticked from a WhatsApp chat export. Lives on this device only. */
 export interface ChatNotice {
   id: ID;
-  /** ISO time the message was sent, in IST. */
+  /** ISO time the message was sent, with the class zone's offset. */
   at: string;
   /** Original author, already masked if it was a phone number. */
   author: string;

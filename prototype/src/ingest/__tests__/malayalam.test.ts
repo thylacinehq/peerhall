@@ -1,3 +1,4 @@
+import { IST_CTX } from '../dates.ts';
 import { describe, expect, it } from 'vitest';
 import { classifyKind, dedupeCards, hashText, noticeToCard, normaliseText, subjectsFromNodes, type NoticeCard } from '../notice.ts';
 import { scoreMessages } from '../notice-filter.ts';
@@ -5,7 +6,7 @@ import { uniRe } from '../lexicon.ts';
 import { nodes } from '../../data/seed.ts';
 
 const subs = nodes.filter((n) => n.kind === 'subject');
-const ctx = { subjects: subjectsFromNodes(subs, (id) => nodes.filter((n) => n.kind === 'module' && n.parentId === id)) };
+const ctx = { subjects: subjectsFromNodes(subs, (id) => nodes.filter((n) => n.kind === 'module' && n.parentId === id)), dates: IST_CTX };
 const R = '2026-12-11T09:00:00+05:30';
 const msg = (text: string, author = 'Asha') => ({ at: R, author, text, attachments: [] as string[] });
 const verdict = (text: string) => scoreMessages([msg(text)])[0].verdict;

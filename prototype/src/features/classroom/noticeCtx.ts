@@ -1,11 +1,14 @@
 import { modulesOf, subjects } from '../../data/store';
-import type { ResolvedDate } from '../../ingest/dates';
+import { IST_CTX, type DateCtx, type ResolvedDate } from '../../ingest/dates';
 import { readingsOf, subjectsFromNodes, type NoticeCard, type NoticeCtx } from '../../ingest/notice';
+
+/** The demo class is KTU: Asia/Kolkata, day first. A real class carries its own. */
+export const classDateCtx = (): DateCtx => IST_CTX;
 
 let ctxCache: NoticeCtx | undefined;
 /** The class's subjects and modules, from the syllabus nodes. Built once. */
 export function classCtx(): NoticeCtx {
-  return (ctxCache ??= { subjects: subjectsFromNodes(subjects(), modulesOf) });
+  return (ctxCache ??= { subjects: subjectsFromNodes(subjects(), modulesOf), dates: classDateCtx() });
 }
 
 /** The doubt about the date, if any (subject doubts and a plain missing date are not date choices). */
