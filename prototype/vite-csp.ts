@@ -11,7 +11,11 @@ import type { Plugin } from 'vite';
  *  - img-src data: blob:: the inline favicon and rendered PDF pages.
  *  - connect-src: this origin, plus the Supabase project when one is configured.
  */
-export function buildCsp(supabaseUrl?: string): string {
+export const DEFAULT_SUPABASE_URL = 'https://hizpyulfrzhnzxitdscl.supabase.co';
+/** The R2 S3 endpoint that presigned GET/PUT URLs point at. Only the Cloudflare build allows it. */
+export const R2_ORIGIN = 'https://b03be6ad2818a62c16d9cbd01ca58d88.r2.cloudflarestorage.com';
+
+export function buildCsp(supabaseUrl?: string, extra: { connect?: string[]; frameAncestors?: boolean } = {}): string {
   const connect = ["'self'", 'blob:', 'data:'];
   if (supabaseUrl) {
     try {
@@ -21,6 +25,7 @@ export function buildCsp(supabaseUrl?: string): string {
       /* a bad URL means no Supabase; the app falls back to demo data */
     }
   }
+  connect.push(...(extra.connect ?? []));
   return [
     "default-src 'self'",
     "script-src 'self' 'wasm-unsafe-eval'",
@@ -33,15 +38,50 @@ export function buildCsp(supabaseUrl?: string): string {
     "base-uri 'self'",
     "form-action 'self'",
     "manifest-src 'self'",
+    ...(extra.frameAncestors ? ["frame-ancestors 'none'"] : []),
   ].join('; ');
 }
 
-export function cspPlugin(supabaseUrl?: string): Plugin {
+export function cspPlugin(supabaseUrl?: string, extra?: { connect?: string[] }): Plugin {
   return {
     name: 'peerhall-csp',
     apply: 'build',
     transformIndexHtml: () => [
-      { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: buildCsp(supabaseUrl) }, injectTo: 'head-prepend' },
+      { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: buildCsp(supabaseUrl, extra) }, injectTo: 'head-prepend' },
     ],
+  };
+}
+
+/** Security headers for Cloudflare Pages (_headers). Real headers can carry frame-ancestors; a meta tag cannot. */
+export function buildHeadersFile(supabaseUrl: string = DEFAULT_SUPABASE_URL): string {
+  const csp = buildCsp(supabaseUrl, { connect: [R2_ORIGIN], frameAncestors: true });
+  return `/*
+  Content-Security-Policy: ${csp}
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cross-Origin-Opener-Policy: same-origin
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/index.html
+  Cache-Control: no-cache
+
+/
+  Cache-Control: no-cache
+`;
+}
+
+/** Emits _redirects (SPA fallback) and _headers into the Cloudflare build only. */
+export function cloudflarePlugin(supabaseUrl?: string): Plugin {
+  return {
+    name: 'peerhall-cloudflare',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: '_redirects', source: '/* /index.html 200\n' });
+      this.emitFile({ type: 'asset', fileName: '_headers', source: buildHeadersFile(supabaseUrl || undefined) });
+    },
   };
 }

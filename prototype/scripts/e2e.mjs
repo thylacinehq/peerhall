@@ -5,7 +5,7 @@ import { launchBrowser } from './browser.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const BASE = process.env.BASE_URL ?? 'http://localhost:5190';
+const BASE = (process.env.BASE_URL ?? 'http://localhost:5190').replace(/\/+$/, ''); // with or without /peerhall
 const OUT = process.argv[2] ?? 'e2e-out';
 mkdirSync(OUT, { recursive: true });
 const PDF = new URL('../public/samples/r-cn-m3.pdf', import.meta.url);
