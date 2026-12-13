@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import {
+  inviteLink, inviteText, loadNewClass, matches, normalizeDivision, regionLine, rolloutFirst, saveNewClass, stageName, stageOptions, stageWord, whatsappShare,
+} from '../classStart';
+import type { StorageLike } from '../onboarding';
+
+const mem = (): StorageLike => {
+  const m = new Map<string, string>();
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
+};
+
+describe('normalizeDivision', () => {
+  it.each([
+    ['b', 'B'],
+    [' Division b ', 'B'],
+    ['DIV. c', 'C'],
+    ['Section  a 1', 'A 1'],
+    ['', ''],
+    ['b!!', 'B'],
+  ])('%j becomes %j', (raw, want) => expect(normalizeDivision(raw)).toBe(want));
+  it('does not cut a long one: the screen refuses it instead', () => expect(normalizeDivision('way too long')).toBe('WAY TOO LONG'));
+});
+
+describe('stage wording comes from the label pack, never from code', () => {
+  it('uses the curriculum word', () => {
+    expect(stageName(stageWord({ stage: 'Semester' }), 5)).toBe('Semester 5');
+    expect(stageName(stageWord({ stage: 'Term' }), 2)).toBe('Term 2');
+    expect(stageName(stageWord({ stage: ' Year ' }), 1)).toBe('Year 1');
+  });
+  it('falls back to a neutral word when the pack has none', () => {
+    for (const bad of [undefined, null, {}, { stage: '' }, { stage: 4 }, 'x']) expect(stageWord(bad)).toBe('Stage');
+  });
+  it('lists the stages with that word', () => {
+    expect(stageOptions({ label: 'Term', count: 3 })).toEqual([
+      { n: 1, label: 'Term 1' }, { n: 2, label: 'Term 2' }, { n: 3, label: 'Term 3' },
+    ]);
+  });
+});
+
+describe('matches', () => {
+  it('is case, accent and order blind', () => {
+    expect(matches('Muthoot Institute of Technology and Science', 'science muthoot')).toBe(true);
+    expect(matches('Cafe College', 'café')).toBe(true);
+    expect(matches('Periyar College', 'mits')).toBe(false);
+    expect(matches('APJ Abdul Kalam Technological University', 'kerala', ['Kerala Technological University'])).toBe(true);
+    expect(matches('x', '')).toBe(true);
+  });
+});
+
+describe('regionLine', () => {
+  it('names what the college gave, and only that', () => {
+    expect(regionLine({ timezone: 'Asia/Kolkata', dateOrder: 'dmy' })).toBe('Your class starts with times in Asia/Kolkata and dates day first.');
+    expect(regionLine({ dateOrder: 'mdy' })).toBe('Your class starts with dates month first.');
+    expect(regionLine({})).toBe('');
+  });
+});
+
+describe('the invite', () => {
+  it('builds the link under the site base and shares text only', () => {
+    expect(inviteLink('ab12cd34ef', 'https://peerhall.app', '/')).toBe('https://peerhall.app/j/ab12cd34ef');
+    expect(inviteLink('ab12', 'https://x.github.io', '/peerhall')).toBe('https://x.github.io/peerhall/j/ab12');
+    const link = inviteLink('ab12cd34ef', 'https://peerhall.app');
+    const url = whatsappShare(inviteText(link));
+    expect(url.startsWith('https://wa.me/?text=')).toBe(true);
+    expect(decodeURIComponent(url.split('text=')[1])).toContain(link);
+  });
+  it('rolls KTU out first', () => {
+    expect(rolloutFirst([{ short: 'ESU' }, { short: 'KTU' }, { short: 'AAA' }]).map((x) => x.short)).toEqual(['KTU', 'ESU', 'AAA']);
+  });
+});
+
+describe('the first-days record', () => {
+  it('is kept for a week and then dropped', () => {
+    const st = mem();
+    const at = '2026-12-14T09:00:00.000Z';
+    saveNewClass({ classId: 'c', code: 'abc12345', at }, st);
+    expect(loadNewClass(Date.parse(at) + 6 * 86_400_000, st)?.code).toBe('abc12345');
+    expect(loadNewClass(Date.parse(at) + 8 * 86_400_000, st)).toBeNull();
+    expect(loadNewClass(Date.parse(at), st)).toBeNull();
+  });
+  it('survives garbage in storage', () => {
+    const st = mem();
+    st.setItem('peerhall-new-class', '{nope');
+    expect(loadNewClass(Date.now(), st)).toBeNull();
+  });
+});

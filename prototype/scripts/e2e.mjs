@@ -342,6 +342,100 @@ await step('going offline shows the bar, coming back clears it', async () => {
   await p.locator('[data-state="offline-banner"]').waitFor({ state: 'detached', timeout: 5000 });
 });
 
+
+// ---------- Start your class (a student with no invite) ----------
+const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+const q = await ctx2.newPage();
+q.on('pageerror', (e) => errors.push(e.message));
+q.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text()));
+let madeLink = '';
+/** Email sign-in on the page `q`, then the name. Leaves it on whatever comes next. */
+async function signUpQ(name) {
+  await q.getByRole('button', { name: 'Use email' }).first().click();
+  if (await q.getByRole('dialog').count()) {
+    await q.getByLabel('I am 18 or older.').check();
+    await q.getByLabel(/I accept the terms/).check();
+    await q.getByRole('button', { name: 'Accept and continue' }).click();
+  }
+  await q.locator('#ec-email').fill(`${name.toLowerCase().replace(/\W+/g, '')}@example.com`);
+  await q.getByRole('button', { name: 'Email me a code' }).click();
+  await q.getByLabel('6-digit code').fill('123456');
+  await q.locator('#nm').fill(name);
+  await q.getByRole('button', { name: 'Continue' }).click();
+}
+/** Pick from a searchable list: type, press the matching row. */
+async function pickQ(search, rowName) {
+  await q.locator('#sc-search').fill(search);
+  await q.getByRole('button', { name: rowName }).first().click();
+}
+async function startToDivision(division, stageLabel = 'Semester 3', progQuery = 'Computer', college = ['muthoot', /Muthoot/]) {
+  await pickQ('KTU', /APJ Abdul Kalam/);
+  await pickQ(college[0], college[1]);
+  await pickQ(progQuery, /Computer Science/);
+  await q.getByRole('button', { name: stageLabel, exact: true }).click();
+  await q.locator('#sc-div').fill(division);
+  await q.getByRole('button', { name: 'Continue' }).click();
+}
+await step('start a class: no code, pick KTU, MITS (unconfirmed), CSE, Semester 3, div; lands on Today with the invite card', async () => {
+  await q.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await signUpQ('Asha First');
+  await q.getByRole('button', { name: 'Not mine' }).click();
+  await q.getByRole('button', { name: 'I do not have a code' }).click();
+  await q.getByRole('button', { name: 'Start your class' }).click();
+  // KTU is listed first and its stage word is Semester
+  await q.getByRole('button', { name: /APJ Abdul Kalam/ }).waitFor();
+  expect(/KTU|APJ/.test(await q.getByRole('list', { name: 'Results' }).locator('li').first().innerText()), 'KTU not first');
+  await pickQ('KTU', /APJ Abdul Kalam/);
+  await q.locator('#sc-search').fill('muthoot');
+  const mits = await q.getByRole('button', { name: /Muthoot/ }).first().innerText();
+  expect(/Not confirmed yet/.test(mits), `MITS is not marked unconfirmed: ${mits}`);
+  await q.getByRole('button', { name: /Muthoot/ }).first().click();
+  await pickQ('Computer', /Computer Science/);
+  await q.getByRole('button', { name: 'Semester 3', exact: true }).click();
+  await q.locator('#sc-div').fill('div a');
+  expect(await q.getByText('Saved as A').count(), 'division not normalised on screen');
+  await q.getByRole('button', { name: 'Continue' }).click();
+  await q.getByRole('heading', { name: 'Start this class?' }).waitFor();
+  expect(/day first/.test(await q.locator('main').innerText()), 'region line missing');
+  await q.getByRole('button', { name: 'Start my class' }).click();
+  await q.getByRole('heading', { name: 'Today', exact: true }).waitFor({ timeout: 8000 });
+  await q.getByTestId('new-class-card').waitFor();
+  madeLink = (await q.getByTestId('invite-link').innerText()).trim();
+  expect(/\/j\/[0-9a-f]{10}$/.test(madeLink), `link: ${madeLink}`);
+  expect(await q.getByRole('heading', { name: 'You are the first one here' }).count(), 'no first-one guidance');
+  const wa = await q.getByRole('link', { name: 'Share on WhatsApp' }).getAttribute('href');
+  expect(wa.startsWith('https://wa.me/?text=') && decodeURIComponent(wa).includes(madeLink), 'WhatsApp text lacks the link');
+  expect(!(await q.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'sideways scroll');
+  return madeLink;
+});
+await step('start a class: the second student joins with that link', async () => {
+  await q.evaluate(() => { localStorage.removeItem('peerhall-demo-session'); localStorage.removeItem('peerhall-was-signed-in'); });
+  await q.goto(madeLink, { waitUntil: 'networkidle' });
+  const card = await q.getByTestId('class-card').innerText();
+  expect(/Muthoot/.test(card) && /Semester 3/.test(card) && /Division A/.test(card), `card: ${card.replace(/\s+/g, ' ')}`);
+  await q.getByRole('button', { name: 'Join this class' }).click();
+  await signUpQ('Ben Second');
+  await q.getByRole('heading', { name: 'Is this your class?' }).waitFor();
+  await q.getByRole('button', { name: 'Yes, this is my class' }).click();
+  await q.getByRole('heading', { name: 'Today', exact: true }).waitFor({ timeout: 8000 });
+});
+await step('start a class: an existing class says so, shows nothing about it, and offers to ask', async () => {
+  await q.evaluate(() => { localStorage.removeItem('peerhall-demo-session'); localStorage.removeItem('peerhall-was-signed-in'); });
+  await q.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await signUpQ('Cara Third');
+  await q.getByRole('button', { name: 'Not mine' }).click();
+  await q.getByRole('button', { name: 'I do not have a code' }).click();
+  await q.getByRole('button', { name: 'Start your class' }).click();
+  await startToDivision('b', 'Semester 5', 'Computer', ['periyar', /Periyar/]);
+  await q.getByRole('heading', { name: 'Your class may already be on Peerhall' }).waitFor();
+  const text = await q.locator('main').innerText();
+  expect(!/DEMO1234|58 people|members/i.test(text), 'the page reveals the class');
+  expect(/Ask a classmate for the invite link/.test(text), 'no ask-a-classmate line');
+  await q.getByRole('button', { name: 'Ask to join' }).click();
+  await q.getByRole('heading', { name: 'Asked your class' }).waitFor();
+});
+await ctx2.close();
+
 await step('the app fonts load', async () => {
   const ok = await p.evaluate(async () => { await document.fonts.ready; return document.fonts.check('16px Manrope'); });
   expect(ok, 'Manrope did not load');

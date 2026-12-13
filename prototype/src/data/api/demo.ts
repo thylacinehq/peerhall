@@ -3,6 +3,7 @@
  * Every read comes back already settled, so a screen renders it on its first frame and the demo
  * looks exactly as it did before the seam existed.
  */
+import { peekCreatedClass } from './demo-classes';
 import * as seed from '../seed';
 import * as student from '../seed-student';
 import { arrivals, files as seedFiles, inCircle, pageTags, HOME_COLLEGE } from '../seed-notes';
@@ -78,7 +79,7 @@ export const demoApi: Api = {
 
   syllabus: () => settled(syllabus),
 
-  peekClass: async (code) => (code.trim().toUpperCase() === DEMO_CODE ? DEMO_CLASS : null),
+  peekClass: async (code) => (code.trim().toUpperCase() === DEMO_CODE ? DEMO_CLASS : peekCreatedClass(code)),
 
   notes: {
     list: (circle) => settled(notesData(circle)),

@@ -1,0 +1,76 @@
+/**
+ * Starting a class, as the screens see it. Two backends fill this in: demo-classes.ts (this browser) and
+ * supabase-classes.ts (the RPCs in migration 20261214000800). Nothing here names a country, a time zone or
+ * a word like "semester": those arrive as data (a label pack on the curriculum, a region on the college).
+ */
+export interface University {
+  id: string;
+  name: string;
+  /** The short form people say: KTU. */
+  short: string;
+  country: string;
+}
+
+export interface College {
+  id: string;
+  name: string;
+  city?: string;
+  /** false = a student proposed it and staff have not confirmed it yet. It still works. */
+  confirmed: boolean;
+  /** IANA time zone the college's classes default to. Undefined = use the device's. */
+  timezone?: string;
+  /** 'dmy' day first, 'mdy' month first, 'ymd' year first. Undefined = use the device's. */
+  dateOrder?: DateOrder;
+}
+
+export type DateOrder = 'dmy' | 'mdy' | 'ymd';
+
+export interface Programme {
+  id: string;
+  name: string;
+  code: string;
+}
+
+/** What the curriculum calls its stages ("Semester", "Term", "Year") and how many a student can pick from. */
+export interface StageInfo {
+  label: string;
+  count: number;
+}
+
+/** The four answers that make a class what it is. `division` is already normalised. */
+export interface ClassAnswers {
+  collegeId: string;
+  programId: string;
+  stage: number;
+  division: string;
+}
+
+export type RequestStatus = 'none' | 'pending' | 'approved' | 'denied';
+
+export interface JoinRequest {
+  id: string;
+  name: string;
+  at: string;
+}
+
+export interface ClassesApi {
+  universities(query: string): Promise<University[]>;
+  colleges(universityId: string, query: string): Promise<College[]>;
+  programmes(universityId: string): Promise<Programme[]>;
+  stageInfo(programId: string): Promise<StageInfo>;
+  /** "Not listed" for a university or a programme: a proposal for staff; nothing becomes usable yet. */
+  proposeUniversity(a: { name: string; country?: string; note?: string }): Promise<void>;
+  proposeProgramme(a: { universityId: string; name: string }): Promise<void>;
+  /** "Not listed" for a college: usable at once, marked unconfirmed. */
+  proposeCollege(a: { universityId: string; name: string; city?: string }): Promise<College>;
+  /** Yes or no, nothing about the class. */
+  classExists(a: ClassAnswers): Promise<boolean>;
+  /** Creates the class and returns the id and the invite code. */
+  createClass(a: ClassAnswers): Promise<{ classId: string; code: string }>;
+  /** Ask a member to let you in. Null when no class matches (the server tells nothing more). */
+  requestToJoin(a: ClassAnswers): Promise<string | null>;
+  myRequestStatus(): Promise<RequestStatus>;
+  /** Open requests for the classes the signed-in person is in. */
+  pendingRequests(): Promise<JoinRequest[]>;
+  decideRequest(id: string, approve: boolean): Promise<void>;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import type { AuthApi } from '../../data/api/auth';
 import { explain } from '../../data/api/errors';
@@ -7,7 +7,9 @@ import { Centered, field, Wordmark } from './Centered';
 import { usePeek } from './InvitePreview';
 import { ASK_MESSAGE, clearCode, isPlausibleCode, normalizeCode, pendingCode, rememberCode, whatsappLink } from './onboarding';
 
-type Step = 'name' | 'code' | 'confirm' | 'nocode';
+const StartClass = lazy(() => import('./StartClass').then((m) => ({ default: m.StartClass })));
+
+type Step = 'name' | 'code' | 'confirm' | 'nocode' | 'start';
 
 interface Props {
   auth: AuthApi;
@@ -69,7 +71,12 @@ export function JoinFlow({ auth, userId, email, needsName, suggestedName, onDone
             }}
           />
         )}
-        {step === 'nocode' && <NoCodeStep onBack={() => setStep('code')} />}
+        {step === 'nocode' && <NoCodeStep onStart={() => setStep('start')} onBack={() => setStep('code')} />}
+        {step === 'start' && (
+          <Suspense fallback={<p role="status" className="text-[14px] text-ink-2">Loading</p>}>
+            <StartClass auth={auth} onBack={() => setStep('nocode')} onDone={onDone} />
+          </Suspense>
+        )}
       </div>
       <p className="mt-8 text-[12px] text-ink-3">
         {email ? `Signed in as ${email}. ` : ''}
@@ -242,8 +249,8 @@ function ConfirmStep({ auth, code, onJoined, onNotMine }: { auth: AuthApi; code:
   );
 }
 
-/** S9b. No code yet: ask a classmate on WhatsApp. Starting a class is not open. */
-function NoCodeStep({ onBack }: { onBack: () => void }) {
+/** S9b. No code yet: start the class, or ask a classmate on WhatsApp. */
+function NoCodeStep({ onStart, onBack }: { onStart: () => void; onBack: () => void }) {
   const ask = async () => {
     const message = ASK_MESSAGE;
     // On a phone the share sheet lists WhatsApp; elsewhere open WhatsApp's own link.
@@ -262,16 +269,13 @@ function NoCodeStep({ onBack }: { onBack: () => void }) {
       <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em]">No code yet</h1>
       <p className="mt-1.5 text-[13.5px] text-ink-2">Someone in your class has it. Ask in the class group and paste what they send.</p>
       <div className="mt-5 grid gap-2.5">
-        <button onClick={() => void ask()} className="btn btn-primary h-11 w-full justify-center text-[14px]">
+        <button onClick={onStart} className="btn btn-primary h-11 w-full justify-center text-[14px]">
+          Start your class
+        </button>
+        <p className="-mt-1 text-[13px] text-ink-3">If your class is already here, we will tell you and help you ask to join.</p>
+        <button onClick={() => void ask()} className="btn btn-secondary h-11 w-full justify-center text-[14px]">
           Ask my classmates on WhatsApp
         </button>
-        <div className="rounded-card border border-dashed border-rule p-3.5">
-          <p className="flex items-center justify-between gap-3 text-[14px] font-semibold">
-            Start a class
-            <span className="rounded-full bg-sunk px-2.5 py-0.5 text-[11.5px] font-semibold text-ink-2">Coming soon</span>
-          </p>
-          <p className="mt-1 text-[13px] text-ink-3">If nobody in your class has joined yet, we will help you start it. Not open yet.</p>
-        </div>
         <button onClick={onBack} className="btn btn-tertiary h-11 w-full justify-center text-[14px]">
           I have a code
         </button>

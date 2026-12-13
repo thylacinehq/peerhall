@@ -36,6 +36,8 @@ import { NewChip, NewNote, DailyCard } from '../reveal/Reveal';
 import { useVisible } from '../reveal/useReveal';
 
 const ShelfTile = lazy(() => import('./ShelfTile'));
+const NewClassCard = lazy(() => import('./ClassInviteCards').then((m) => ({ default: m.NewClassCard })));
+const JoinRequestsCard = lazy(() => import('./ClassInviteCards').then((m) => ({ default: m.JoinRequestsCard })));
 import type { ItemId } from '../../data/reveal';
 
 
@@ -71,6 +73,10 @@ export function HomePage() {
         )}
       </header>
 
+      <Suspense fallback={null}>
+        <NewClassCard />
+        <JoinRequestsCard />
+      </Suspense>
       <FirstRunCard />
 
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
