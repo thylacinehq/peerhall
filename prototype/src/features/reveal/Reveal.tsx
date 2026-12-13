@@ -13,7 +13,7 @@ export function NewNote({ id, className = '' }: { id: ItemId; className?: string
   return (
     <p className={`anim-appear mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-verdigris-ink ${className}`}>
       <span>{NEW_NOTE[id]}</span>
-      <button onClick={() => seen(id)} className="hit font-semibold text-ink-2 hover:text-ink">
+      <button onClick={() => seen(id)} className="hit font-semibold text-ink-2 hoverable:text-ink">
         Got it
       </button>
     </p>
@@ -88,7 +88,7 @@ export function ShowEverything() {
       </div>
       <div className="flex items-center gap-3">
         {rec.legacy && (
-          <button onClick={restart} className="hit text-[13px] font-semibold text-ink-2 hover:text-ink">
+          <button onClick={restart} className="hit text-[13px] font-semibold text-ink-2 hoverable:text-ink">
             Start the calm first week
           </button>
         )}
