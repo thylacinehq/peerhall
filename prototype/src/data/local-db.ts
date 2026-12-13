@@ -4,6 +4,8 @@
  * reads the PDFs.
  */
 import type { PlacedPage } from '../placement/review';
+import type { DuplicateMatch } from '../ingest/fingerprint';
+import type { PdfMeta } from '../ingest/pdf-text';
 
 export interface LocalFile {
   id: string;
@@ -16,6 +18,16 @@ export interface LocalFile {
   pages: PlacedPage[];
   /** How long each step took, in milliseconds. */
   timings: { text: number; place: number; total: number };
+  /** SHA-256 of the original bytes, hex. Absent on files added before DB version 2. */
+  sha256?: string;
+  /** One hash per page of its normalised text, null for pages with too little text. Absent before version 2. */
+  pageHashes?: (string | null)[];
+  /** Title, author and so on from the PDF's own Info/XMP. Read only; the PDF is never rewritten. */
+  pdfMeta?: PdfMeta;
+  /** Set when this file looked like one already on the device. Both copies are kept. */
+  duplicateOf?: DuplicateMatch;
+  /** Later uploads that looked like this file. Credit stays here: nothing is dropped. */
+  alsoAdded?: { fileId: string; kind: DuplicateMatch['kind']; at: string }[];
 }
 
 /** Every local file id starts with this; the seeded demo files never do. */
@@ -23,15 +35,35 @@ export const LOCAL_PREFIX = 'up-';
 export const isLocalId = (id: string) => id.startsWith(LOCAL_PREFIX);
 
 const DB = 'peerhall-local';
+/** v1: meta + bytes. v2: an index on meta.sha256. Existing records are kept as they are. */
+export const DB_VERSION = 2;
+
+/** The part of IDBDatabase the upgrade touches, so a test can run it without a browser. */
+export interface UpgradeDb {
+  objectStoreNames: { contains(name: string): boolean };
+  createObjectStore(name: string, opts?: { keyPath?: string }): unknown;
+}
+export interface UpgradeTx {
+  objectStore(name: string): { indexNames: { contains(name: string): boolean }; createIndex(name: string, keyPath: string, opts?: { unique?: boolean }): unknown };
+}
+
+/** Runs on open when the stored version is older. Adds what is missing and never rewrites or deletes a record. */
+export function upgradeLocalDb(d: UpgradeDb, tx: UpgradeTx, oldVersion: number): void {
+  if (oldVersion < 1) {
+    if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', { keyPath: 'id' });
+    if (!d.objectStoreNames.contains('bytes')) d.createObjectStore('bytes');
+  }
+  if (oldVersion < 2) {
+    const meta = tx.objectStore('meta');
+    if (!meta.indexNames.contains('sha256')) meta.createIndex('sha256', 'sha256', { unique: false });
+  }
+}
 
 let opened: Promise<IDBDatabase> | null = null;
 function db(): Promise<IDBDatabase> {
   opened ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
-    req.onupgradeneeded = () => {
-      req.result.createObjectStore('meta', { keyPath: 'id' });
-      req.result.createObjectStore('bytes');
-    };
+    const req = indexedDB.open(DB, DB_VERSION);
+    req.onupgradeneeded = (e) => upgradeLocalDb(req.result, req.transaction as IDBTransaction, e.oldVersion);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => {
       opened = null;
@@ -55,6 +87,11 @@ function run<T>(stores: string[], mode: IDBTransactionMode, fn: (tx: IDBTransact
 }
 
 export const dbListFiles = async (): Promise<LocalFile[]> => ((await run<LocalFile[]>(['meta'], 'readonly', (tx) => tx.objectStore('meta').getAll())) ?? []);
+
+/** Files whose original bytes hash to this SHA-256, through the v2 index. */
+export async function dbFindBySha(sha256: string): Promise<LocalFile[]> {
+  return (await run<LocalFile[]>(['meta'], 'readonly', (tx) => tx.objectStore('meta').index('sha256').getAll(sha256))) ?? [];
+}
 
 export async function dbSaveFile(meta: LocalFile, bytes: ArrayBuffer): Promise<void> {
   await run(['meta', 'bytes'], 'readwrite', (tx) => {

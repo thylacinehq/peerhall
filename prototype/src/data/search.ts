@@ -59,7 +59,7 @@ const CHILLU: [RegExp, string][] = [
 ];
 // "Dijkstra's" and "Dijkstra’s" are Dijkstra: without this the 's becomes a stray token that no page has.
 const POSSESSIVE = /(?<=\p{L})['\u2019\u2018]s(?![\p{L}\p{M}\p{N}])/giu;
-const normalise = (s: string) => CHILLU.reduce((t, [re, ch]) => t.replace(re, ch), s.normalize('NFC')).replace(POSSESSIVE, '');
+export const normalise = (s: string) => CHILLU.reduce((t, [re, ch]) => t.replace(re, ch), s.normalize('NFC')).replace(POSSESSIVE, '');
 
 /** Splits on anything that is not a letter, a combining mark or a digit. Keeping \p{M} stops
  * Malayalam (and every Indic script) from being cut apart at its vowel signs. */

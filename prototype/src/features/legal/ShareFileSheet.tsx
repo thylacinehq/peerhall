@@ -5,7 +5,8 @@ import { useLegal } from '../../data/legal';
 import type { LocalFile } from '../../data/local-db';
 import { subjects } from '../../data/store';
 import { counts } from '../../placement/review';
-import { MAX_BYTES, UploadError, addPdf, checkFile, type Progress } from '../notes/upload';
+import { MAX_BYTES, UploadError, addPdf, checkFile, duplicateNotice, type Progress } from '../notes/upload';
+import { useLocalFiles } from '../../data/local-files';
 import { Sheet } from '../../ui/Sheet';
 import { StateView } from '../../ui/StateView';
 
@@ -54,6 +55,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
   const [full, setFull] = useState(false);
   const [work, setWork] = useState<Progress | null>(null);
   const [done, setDone] = useState<LocalFile | null>(null);
+  const [same, setSame] = useState<string | null>(null);
   const busy = useRef(false);
   const ok = !!file && !!subjectId && own && !problem && !work;
 
@@ -71,6 +73,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
     try {
       const saved = await addPdf(file, { subjectId, ccBy: cc }, setWork);
       logShare(file.name, cc);
+      setSame(await duplicateNotice(saved, useLocalFiles.getState().files));
       setDone(saved);
     } catch (err) {
       if (err instanceof UploadError && err.kind === 'storage-full') setFull(true);
@@ -82,6 +85,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
   };
 
   const c = done ? counts(done.pages) : null;
+  const unreadableCount = done ? done.pages.filter((p) => p.textUnreadable).length : 0;
   const unsure = c ? c.medium + c.low : 0;
 
   return (
@@ -123,7 +127,9 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
           <p className="text-[15px] leading-relaxed">
             Placed {done.pages.length} page{done.pages.length === 1 ? '' : 's'}. {c.high} look sure, {unsure} {unsure === 1 ? 'is' : 'are'} not sure
             {c.noText ? `, ${c.noText} need${c.noText === 1 ? 's' : ''} a photo reader` : ''}.
+            {unreadableCount ? ` ${unreadableCount} page${unreadableCount === 1 ? ' has' : 's have'} text this app cannot read, so ${unreadableCount === 1 ? 'it was' : 'they were'} placed from the pages around.` : ''}
           </p>
+          {same && <p className="rounded-card border border-rule bg-sunk/40 px-3 py-2 text-[14px] leading-relaxed">{same}</p>}
           <p className="text-[13px] text-ink-2">
             Read in {(done.timings.total / 1000).toFixed(1)} s. The file is only on this device.{cc ? ' It is marked CC BY 4.0.' : ''} Check the pages that are not sure, and fix any that are wrong.
           </p>

@@ -26,7 +26,7 @@ describe('files.storage_path', () => {
       [U.ana, C(1), `${U.ana}/../${U.dev}/f3.pdf`])).rejects.toThrow(RLS);
   });
   it('own folder is fine', async () => {
-    const r = await q(U.ana, `insert into public.files (uploader_id, class_id, title, storage_path) values ($1, $2, 't', $3)`,
+    const r = await q(U.ana, `insert into public.files (uploader_id, class_id, title, storage_path, size_bytes) values ($1, $2, 't', $3, 1000)`,
       [U.ana, C(1), `${U.ana}/ok.pdf`]);
     expect(r.affectedRows).toBe(1);
   });

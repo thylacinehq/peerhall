@@ -10,11 +10,14 @@ import { useLocalFiles } from '../../data/local-files';
 import keywords from '../../../scripts/placement/keywords.json';
 import { noProvider, placePages } from '../../placement/pipeline';
 import { syllabusFromNodes } from '../../placement/syllabus';
-import { cleanText, needsVision } from '../../placement/text';
+import { cleanText } from '../../placement/text';
 import { fromPlacement } from '../../placement/review';
 import { checkPdfBytes, checkPdfDocument } from '../../ingest/pdf-active';
+import type { DuplicateMatch, Known } from '../../ingest/fingerprint';
+import type { Item } from '../../ingest/pdf-text';
 
-export const MAX_BYTES = 50 * 1024 * 1024;
+/** Hard cap per file. The server's bucket limit is the same number (migration 20261214000101). */
+export const MAX_BYTES = 150 * 1024 * 1024;
 /** A 50 MB file can still hold tens of thousands of tiny pages; reading each one would hang the tab. */
 export const MAX_PAGES = 1500;
 /** Longest page text kept for search and for placing again. */
@@ -40,7 +43,7 @@ export class UploadError extends Error {
 export function checkFile(file: { name: string; size: number; type: string }): string | null {
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return 'Only PDF files can be added for now.';
   if (file.size === 0) return 'That file is empty.';
-  if (file.size > MAX_BYTES) return `That file is ${Math.round(file.size / 1048576)} MB. The limit is 50 MB.`;
+  if (file.size > MAX_BYTES) return `That file is ${Math.round(file.size / 1048576)} MB. The limit is ${MAX_BYTES / 1048576} MB.`;
   return null;
 }
 
@@ -62,6 +65,9 @@ export async function addPdf(
   if (active) throw new UploadError(active);
 
   const lib = await import('./pdf');
+  // Loaded with the PDF reader, so the Home bundle does not carry the text rules.
+  const { joinItems, judgePages, readMeta } = await import('../../ingest/pdf-text');
+  const { findMatch, pageHashes, sha256Hex } = await import('../../ingest/fingerprint');
   let doc;
   try {
     doc = await lib.openBytes(new Uint8Array(buf.slice(0)));
@@ -81,26 +87,44 @@ export async function addPdf(
     throw new UploadError(`That PDF has ${doc.numPages} pages. The limit is ${MAX_PAGES}.`);
   }
 
+  // The PDF's own title and author, kept as fields. The bytes are never rewritten.
+  let pdfMeta: LocalFile['pdfMeta'];
+  try {
+    pdfMeta = readMeta((await doc.getMetadata()) as Parameters<typeof readMeta>[0]);
+  } catch {
+    pdfMeta = undefined;
+  }
+
   const tText = now();
-  const raw: { page: number; text: string; needsVision: boolean }[] = [];
+  const joined: string[] = [];
   for (let p = 1; p <= doc.numPages; p++) {
     onProgress({ step: 'text', page: p, total: doc.numPages });
     const pg = await doc.getPage(p);
     const tc = await pg.getTextContent();
-    const text = cleanText(tc.items.map((it) => ('str' in it ? it.str : '')).join(' ')).slice(0, KEEP_CHARS);
-    raw.push({ page: p, text, needsVision: needsVision(text) });
+    joined.push(joinItems(tc.items.filter((it): it is typeof it & Item => 'str' in it && 'transform' in it) as Item[]));
     pg.cleanup();
   }
   void doc.loadingTask.destroy();
+  // Footers and watermarks go first, then each page is judged: readable, unreadable (legacy-font junk), or a scan.
+  const judged = judgePages(joined);
+  const full = judged.map((j) => (j.state === 'ok' ? cleanText(j.text) : ''));
+  const raw = judged.map((j, i) => ({ page: j.page, text: full[i].slice(0, KEEP_CHARS), needsVision: j.state !== 'ok' }));
+  const unreadable = judged.map((j) => j.state === 'unreadable');
   const textMs = now() - tText;
 
   onProgress({ step: 'place' });
   const tPlace = now();
   const placed = await placePages(raw, { subjects: syllabusFromNodes(nodes), subjectId: opts.subjectId, provider: noProvider, keywords });
   const placeMs = now() - tPlace;
-  const pages = fromPlacement(raw.map((r) => r.text), placed);
+  const pages = fromPlacement(raw.map((r) => r.text), placed, unreadable);
 
   onProgress({ step: 'save' });
+  const sha256 = await sha256Hex(buf);
+  const hashes = pageHashes(full);
+  const store = useLocalFiles.getState();
+  await store.load();
+  const known: Known[] = store.files.map((f) => ({ id: f.id, sha256: f.sha256, hashes: f.pageHashes ?? pageHashes(f.pages.map((p) => p.text)) }));
+  const duplicateOf = findMatch(sha256, hashes, known) ?? undefined;
   const meta: LocalFile = {
     id: `${LOCAL_PREFIX}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
     name: file.name,
@@ -110,9 +134,16 @@ export async function addPdf(
     ccBy: opts.ccBy,
     pages,
     timings: { text: Math.round(textMs), place: Math.round(placeMs * 10) / 10, total: Math.round(now() - t0) },
+    sha256,
+    pageHashes: hashes,
+    ...(pdfMeta && Object.keys(pdfMeta).length ? { pdfMeta } : {}),
+    ...(duplicateOf ? { duplicateOf } : {}),
   };
   try {
     await useLocalFiles.getState().add(meta, buf);
+    // The earlier copy keeps its credit and learns about the later one. Nothing is dropped or merged.
+    const first = duplicateOf && store.files.find((f) => f.id === duplicateOf.fileId);
+    if (duplicateOf && first) await useLocalFiles.getState().update({ ...first, alsoAdded: [...(first.alsoAdded ?? []), { fileId: meta.id, kind: duplicateOf.kind, at: duplicateOf.at }] });
   } catch (err) {
     if (isStorageFull(err)) throw new UploadError('There is no space left on this device for this file.', 'storage-full');
     throw new UploadError('This browser would not save the file. It may be in private mode.');
@@ -127,4 +158,15 @@ export async function localBytes(id: string): Promise<Uint8Array> {
   const b = await dbGetBytes(id);
   if (!b) throw Object.assign(new Error('missing'), { name: 'MissingPDFException' });
   return b;
+}
+
+/** The line to show a student after adding a file that looked like one they already have, or null. */
+export async function duplicateNotice(file: LocalFile, all: LocalFile[]): Promise<string | null> {
+  const m: DuplicateMatch | undefined = file.duplicateOf;
+  if (!m) return null;
+  const other = all.find((f) => f.id === m.fileId);
+  if (!other) return null;
+  const author = other.pdfMeta?.author;
+  const { matchNotice } = await import('../../ingest/fingerprint');
+  return matchNotice(m, author ? `${author}'s notes` : `"${other.name.replace(/\.pdf$/i, '')}"`);
 }
