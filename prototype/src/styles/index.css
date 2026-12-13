@@ -117,6 +117,18 @@ body,
   height: 100%;
 }
 
+/* Big monitors and TVs: sizes are in px, so scale the whole app instead of leaving a small island in empty space. */
+@media (min-width: 2200px) {
+  html {
+    zoom: 1.25;
+  }
+}
+@media (min-width: 3200px) {
+  html {
+    zoom: 1.75;
+  }
+}
+
 body {
   margin: 0;
   background: var(--paper);

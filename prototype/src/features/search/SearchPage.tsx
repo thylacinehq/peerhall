@@ -482,7 +482,7 @@ function Start({ onPick }: { onPick: (q: string) => void }) {
     { q: 'Why does Dijkstra fail with negative edge weights?', why: 'A whole question, pasted' },
   ];
   return (
-    <div className="mt-5 grid gap-4 md:grid-cols-2">
+    <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
       <section className="rounded-tile border border-rule bg-sheet p-5">
         <h2 className="text-[15px] font-semibold">Recent</h2>
         {recent.length ? (

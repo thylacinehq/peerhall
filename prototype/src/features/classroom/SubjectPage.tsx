@@ -209,9 +209,9 @@ export function SubjectPage() {
       </div>
       )}
 
-      <div className="mt-5 grid gap-3.5 lg:grid-cols-3">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3.5 xl:grid-cols-[repeat(3,minmax(0,1fr))]">
         <Tile
-          className="lg:col-span-2"
+          className="xl:col-span-2"
           title="Readiness by module"
           action={<span className="text-[12.5px] text-ink-3">Right answers. Tap a module</span>}
         >
@@ -279,7 +279,7 @@ export function SubjectPage() {
         </Tile>
       </div>
 
-      <div className="mt-3.5 grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)]">
+      <div className="mt-3.5 grid grid-cols-[minmax(0,1fr)] gap-3.5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)]">
         {/* ---------- the page ---------- */}
         <article className="min-w-0">
           <ol className="space-y-3">
@@ -332,14 +332,14 @@ export function SubjectPage() {
                       })}
                     </ul>
                   )}
-                  <div className="mt-4 flex items-center gap-3">
-                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-sunk" role="img" aria-label={`${right}% right`}>
+                  <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <span className="h-2 min-w-[6rem] flex-1 overflow-hidden rounded-full bg-sunk" role="img" aria-label={`${right}% right`}>
                       <span
                         className={clsx('block h-full rounded-full', st === 'solid' ? 'bg-verdigris' : st === 'shaky' ? 'bg-copper' : st === 'due' ? 'bg-verdigris/60' : 'bg-rule')}
                         style={{ width: `${Math.max(right, 2)}%` }}
                       />
                     </span>
-                    <span className="shrink-0 font-mono text-[12px] text-ink-2">
+                    <span className="min-w-0 font-mono text-[12px] text-ink-2">
                       {[`${right}% right`, pages && `${pages}p notes`, c.kept && `${c.kept} kept`, c.doubts && `${c.doubts} doubt${c.doubts === 1 ? '' : 's'}`]
                         .filter(Boolean)
                         .join(' · ')}

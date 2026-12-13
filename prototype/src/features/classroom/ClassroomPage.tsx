@@ -61,7 +61,7 @@ export function ClassroomPage() {
         }
       />
 
-      <div className="mt-5 grid gap-3.5 lg:grid-cols-3">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3.5 xl:grid-cols-[repeat(3,minmax(0,1fr))]">
         <Tile title="Series 1 marks" action={<span className="text-[12.5px] text-ink-3">out of 50</span>}>
           <div className="mt-3">
             <HatchBars
@@ -148,7 +148,7 @@ export function ClassroomPage() {
 function Subjects() {
   const progress = useApp((s) => s.progress);
   return (
-    <section aria-labelledby="subj-h" className="rounded-tile border border-rule bg-sheet p-5 lg:col-span-2">
+    <section aria-labelledby="subj-h" className="rounded-tile border border-rule bg-sheet p-5 xl:col-span-2">
       <div className="flex items-baseline gap-3 pb-3">
         <h2 id="subj-h" className="text-[17px] font-semibold tracking-[-0.01em] text-ink">
           Subjects
