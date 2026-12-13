@@ -10,6 +10,10 @@ Peerhall runs as two sites built from one codebase.
 | Who it is for | Us: try ideas, find UI bugs, break things | Students |
 | Deploys | Every push to `proto/web` that passes the gate (`deploy-staging.yml`) | Only when `main` is moved to a staging commit (`deploy-cf.yml`) |
 
+**Real preview** (for checking sign-in and anything that needs the real server before promotion):
+https://staging.peerhall.pages.dev, a Cloudflare preview of `proto/web` built with the real backend, not indexed,
+not the public address. Deploy: `wrangler pages deploy <real build> --project-name peerhall --branch staging`.
+
 ```mermaid
 flowchart TD
   A[Idea or fix] --> B[Feature branch + worktree]
