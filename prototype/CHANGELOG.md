@@ -3,7 +3,16 @@
 Every push to the live site bumps the version in `package.json` and adds an entry here.
 The version shows at the bottom of the Me page, so anyone giving feedback can say which one they saw.
 
-Live: https://thylacinehq.github.io/peerhall/
+Live: https://peerhall.pages.dev (old address: https://thylacinehq.github.io/peerhall/)
+
+## 0.15.1 (2026-12-14)
+Fits every screen, from a small phone to a 4K TV. New home: https://peerhall.pages.dev
+
+- **Sign-in on smaller laptops.** The "Before you start" box could run off the right and bottom of the screen and only dimmed part of the page. It now sits in the middle of any screen.
+- **Big monitors and TVs.** The app used to be a small block of tiny text in empty space. It now scales up to fill the screen, and PDF pages stay sharp.
+- **Short laptop screens.** Classroom, Today, Notes and subject pages no longer squeeze three panels into a narrow column, cut off the Practise button or break titles across four lines.
+- **Small phones.** Search and subject pages no longer scroll sideways, cards on the Me page stay inside their box, and small buttons are easier to tap.
+- **Checked on every release.** Before each release, every page and popup is now opened at 12 screen sizes. Anything that runs off the screen, scrolls sideways, gets cut off or is squeezed stops the release.
 
 ## 0.15.0 (2026-12-14)
 Ready for a real class: start one, upload for real, and a moderator console.
