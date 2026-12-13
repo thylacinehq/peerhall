@@ -5,6 +5,10 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.14.1 (2026-12-14)
+- Build and test tools upgraded (Vite 7, Vitest 5). The security scan now finds 0 known vulnerabilities.
+- The first download is 6 KB smaller: the margin and kept sheets load when you open them.
+
 ## 0.14.0 (2026-12-14)
 Messages, and a library that understands its files.
 
