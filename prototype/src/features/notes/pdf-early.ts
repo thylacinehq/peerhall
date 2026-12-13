@@ -10,6 +10,7 @@
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import shapes from '../../data/page-shapes.json';
 import { dbGetBytes, isLocalId } from '../../data/local-db';
+import { useLocalFiles } from '../../data/local-files';
 
 export { workerUrl };
 
@@ -72,7 +73,19 @@ export function fetchPdf(fileId: string, onBytes: Bytes): { bytes: Promise<Uint8
         tell(local.length, local.length);
         return local;
       }
-      const res = await fetch(pdfUrl(fileId));
+      // On a server, the bytes live in R2. A copy this device sent is its own cache; anything else is fetched by a
+      // short-lived signed URL (pdf.js reads it whole, so the 5 minutes only has to cover the start of the request).
+      const mine = useLocalFiles.getState().files.find((f) => f.serverId === fileId);
+      if (mine) {
+        const cached = await dbGetBytes(mine.id).catch(() => null);
+        if (cached) {
+          tell(cached.length, cached.length);
+          return cached;
+        }
+      }
+      // A dynamic import: this module is loaded early and must not pull the data layer's graph into its own chunk.
+      const signed = await import('../../data/api').then(({ api }) => api.files.url(fileId));
+      const res = await fetch(signed ?? pdfUrl(fileId));
       if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { name: 'MissingPDFException' });
       const total = Number(res.headers.get('content-length')) || 0;
       if (!res.body) {

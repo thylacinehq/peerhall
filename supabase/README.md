@@ -190,3 +190,15 @@ The local CLI cannot set these, and neither is in `config.toml` as a live value 
 2. **Auth OTP expiry**: Authentication, Providers, Email: "Email OTP Expiration" = 600 (seconds).
 3. **Cloudflare Turnstile**: in Cloudflare, Turnstile, Add widget for the app hostname, copy the site key and the secret. Supabase dashboard: Authentication, Attack Protection, Enable Captcha protection, provider Turnstile, paste the secret, Save. The site key is public and goes in the app (`VITE_TURNSTILE_SITE_KEY`, not yet wired: `sendEmailCode` must pass `options.captchaToken` to `signInWithOtp` first, or sign-in breaks the moment captcha is on). Never put the secret in the repo or in a `VITE_` variable.
 4. Keep Google sign-in off or behind the same captcha decision; set Site URL and redirect URLs to the final origin.
+
+## File bytes in Cloudflare R2 (migrations 20261214000600 and 20261214000610)
+
+File bytes go to the R2 bucket `peerhall-files`, never to Supabase Storage. The `notes` bucket and its policies stay for old rows; nothing new is written there.
+
+- `functions/r2-sign` (verify_jwt = true) answers four actions. `upload` inserts the `files` row with the caller's own JWT (so class membership and the 2 GiB / 50-a-day quota are judged by the database), sets `storage_path = 'r2:classes/<class>/files/<file>.pdf'` and `status = 'queued'` with the service role, and returns a 5 minute PUT URL signed for exactly that content type and byte length. `confirm` checks the object is at R2 with the announced size and sets `status = 'ready'` (a wrong size deletes the object and the row). `download` returns a 5 minute GET URL only for a row the caller can read. `delete` is for the uploader and removes row and bytes.
+- Lists show only `uploaded` and `ready` files, so a half-finished upload is invisible to everyone but its uploader and is swept after an hour.
+- `publish_file_pages(file, pages, placements)` is the one write path for page text and placements (`file_pages` has no client grant). Replaces what the uploader sent before.
+- Deleting a `files` row queues `bucket = 'r2'` with the object key; `delete-account` drains it through the same signer (`_shared/sigv4.ts`, tested against AWS's published example).
+- Secrets on the project: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Bucket CORS must allow GET, PUT and HEAD with the `content-type` header from the site's origin.
+- `20261214000610_ktu_reference_data.sql` is production data: KTU, B.Tech CSE, semester 5 (5 courses, 20 modules, 111 topics, 111 topic keys) and one unconfirmed college (MITS), mirrored into the academic model. `seed.sql` clears it first because the fixtures use their own ids.
+- `prototype/scripts/real-e2e.mjs` runs the whole flow against a real project or a local stack with three throwaway users (see its header).

@@ -1,0 +1,144 @@
+/**
+ * Files on the server: bytes in Cloudflare R2 through the r2-sign Edge Function (supabase/functions/r2-sign),
+ * page text and placements in the database through publish_file_pages. Takes the client as an argument so a test
+ * can pass a recording fake. Nothing here is imported by the demo build.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { PlacedPage } from '../../placement/review';
+import type { Api, PublishInput, Syllabus } from './types';
+
+export interface NodeRow { id: string; parent_id: string | null; ordinal: number; title: string }
+export interface PlacementInput { page: number; topic: string; confidence: number; source: 'bm25' | 'human' }
+
+const CONF = { high: 0.9, medium: 0.75, low: 0.5 } as const;
+/** The same cap as the database (migration 20261214000600) and the upload sheet. */
+const PAGE_TEXT = 8000;
+
+export class FileError extends Error {
+  constructor(message: string, readonly reason?: string) {
+    super(message);
+    this.name = 'FileError';
+  }
+}
+
+/** The topic ids of one course, by module ordinal and topic name, from its syllabus_nodes rows. */
+export function topicIndex(rows: NodeRow[]): Map<string, string> {
+  const ordinalOf = new Map(rows.filter((r) => r.parent_id === null).map((r) => [r.id, r.ordinal]));
+  const out = new Map<string, string>();
+  for (const r of rows) {
+    const mod = r.parent_id ? ordinalOf.get(r.parent_id) : undefined;
+    if (mod !== undefined) out.set(`${mod}/${r.title}`, r.id);
+  }
+  return out;
+}
+
+/** One row per page that sits on a topic the server knows. Pages on no topic, photo pages and unknown topics are left out. */
+export function placementRows(pages: PlacedPage[], topics: Map<string, string>): PlacementInput[] {
+  const out: PlacementInput[] = [];
+  for (const p of pages) {
+    if (!p.module || !p.topic || p.needsVision) continue;
+    const mod = Number(p.module.replace(/^M/i, ''));
+    const topic = topics.get(`${mod}/${p.topic}`);
+    if (!topic) continue;
+    out.push({ page: p.page, topic, confidence: p.checked ? 1 : CONF[p.confidence], source: p.checked ? 'human' : 'bm25' });
+  }
+  return out;
+}
+
+export const pageRows = (pages: PlacedPage[]) => pages.map((p) => ({ page: p.page, text: p.text.slice(0, PAGE_TEXT) }));
+
+interface Deps {
+  client: SupabaseClient;
+  ctx: () => Promise<{ classId: string }>;
+  syllabus: () => Promise<Syllabus>;
+  fetch?: typeof fetch;
+}
+
+export function createFilesApi({ client, ctx, syllabus, fetch: doFetch = (...a) => fetch(...a) }: Deps): Api['files'] {
+  async function sign(action: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const { data, error } = await client.functions.invoke('r2-sign', { body: { action, ...body } });
+    if (error) {
+      let detail: { error?: string; reason?: string } = {};
+      try {
+        detail = (await (error as { context?: Response }).context?.json?.()) ?? {};
+      } catch {
+        /* no body: fall back to the generic text */
+      }
+      throw new FileError(detail.error ?? 'Could not reach the file store. Check your connection and try again.', detail.reason);
+    }
+    return (data ?? {}) as Record<string, unknown>;
+  }
+
+  async function topicsOf(subjectCode: string) {
+    const s = await syllabus();
+    const subject = s.nodes.find((n) => n.kind === 'subject' && n.code === subjectCode);
+    if (!subject) throw new FileError(`This class has no subject ${subjectCode}.`);
+    const { data, error } = await client.from('syllabus_nodes').select('id,parent_id,ordinal,title').eq('course_id', subject.id).is('archived_at', null);
+    if (error) throw new FileError(error.message);
+    return { subjectId: subject.id, topics: topicIndex((data ?? []) as NodeRow[]) };
+  }
+
+  async function writePages(fileId: string, pages: PlacedPage[], topics: Map<string, string>) {
+    const { error } = await client.rpc('publish_file_pages', { p_file: fileId, p_pages: pageRows(pages), p_placements: placementRows(pages, topics) });
+    if (error) throw new FileError(error.message);
+  }
+
+  const urls = new Map<string, { url: string; until: number }>();
+
+  return {
+    async publish({ local, bytes, subjectCode, onStep }: PublishInput) {
+      const { classId } = await ctx();
+      const { subjectId, topics } = await topicsOf(subjectCode);
+      const t = local.tags;
+      onStep?.('reserve');
+      const slot = await sign('upload', {
+        classId,
+        subjectId,
+        title: local.name.replace(/\.pdf$/i, '').slice(0, 200),
+        kind: t?.role?.value === 'paper' || t?.role?.value === 'solutions' ? 'question_paper' : t?.form?.value === 'slides' ? 'slides' : t?.role?.value === 'lab' ? 'lab_manual' : 'notes',
+        pageCount: local.pages.length,
+        sizeBytes: bytes.byteLength,
+        sha256: local.sha256,
+        ccBy: local.ccBy,
+        tags: t
+          ? { form: t.form?.value, role: t.role?.value, language: t.language?.value, scheme: t.scheme?.value, modules: t.modules, legibility: t.legibility }
+          : undefined,
+      });
+      const fileId = String(slot.fileId);
+      try {
+        onStep?.('send');
+        const put = await doFetch(String(slot.url), { method: 'PUT', headers: { 'content-type': 'application/pdf' }, body: new Blob([bytes], { type: 'application/pdf' }) });
+        if (!put.ok) throw new FileError('The file store would not take the file. Try again in a moment.');
+        onStep?.('confirm');
+        await sign('confirm', { fileId });
+      } catch (e) {
+        // Give the reservation back so the failed try does not hold space.
+        await sign('delete', { fileId }).catch(() => {});
+        throw e;
+      }
+      onStep?.('pages');
+      await writePages(fileId, local.pages, topics);
+      return { fileId };
+    },
+
+    async url(fileId) {
+      const hit = urls.get(fileId);
+      if (hit && hit.until > Date.now()) return hit.url;
+      const r = await sign('download', { fileId });
+      const url = String(r.url);
+      // The URL lives 5 minutes; reuse it for 4 so a page turn does not ask again.
+      urls.set(fileId, { url, until: Date.now() + 4 * 60_000 });
+      return url;
+    },
+
+    async setPlacements(fileId, subjectCode, pages) {
+      const { topics } = await topicsOf(subjectCode);
+      await writePages(fileId, pages, topics);
+    },
+
+    async remove(fileId) {
+      urls.delete(fileId);
+      await sign('delete', { fileId });
+    },
+  };
+}

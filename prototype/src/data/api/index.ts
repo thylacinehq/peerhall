@@ -4,6 +4,8 @@ import { createSupabaseApi } from './supabase';
 import { createAuthApi } from './auth';
 import { createDemoAuth } from './demo-auth';
 import { withLocalFiles } from './local-notes';
+import { setSyncHooks } from '../local-files';
+import { subjectCodeOf } from './subject-code';
 import { setErrorSink } from '../telemetry';
 import type { Api } from './types';
 
@@ -11,11 +13,16 @@ import type { Api } from './types';
  * The one place that picks a backend. Demo is the default; Supabase is used only when both
  * VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set at build time.
  */
-const cfg = supabaseEnv({
-  // Named reads, not the whole env object: the demo build then sees both as constants and drops supabase-js.
-  VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
-  VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
-});
+// The test on the two raw reads is what lets the bundler see, in the demo build, that there is no backend and drop
+// supabase-js and every adapter below. (supabaseEnv alone is a function call, which it does not always fold.)
+const cfg =
+  import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY
+    ? supabaseEnv({
+        // Named reads, not the whole env object: the demo build then sees both as constants.
+        VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+        VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
+      })
+    : null;
 const client = cfg ? makeClient(cfg) : null;
 
 export const api: Api = withLocalFiles(client ? createSupabaseApi(client) : demoApi);
@@ -24,5 +31,23 @@ export const auth = client ? createAuthApi(client) : createDemoAuth();
 export const isSupabase = client !== null;
 // Crash reports go to Supabase only when there is one. Demo keeps them on the device (/dev/errors).
 if (client) setErrorSink(async (rows) => !(await client.from('client_errors').insert(rows)).error);
+
+if (client) {
+  // A device copy that is also on the server tells the server when its placements change or it is removed here.
+  // Sign-in is when the rest of the device catches up: notices from the class, practice state, files whose send failed.
+  setSyncHooks({
+    pagesChanged: (f) => {
+      const code = f.serverId ? subjectCodeOf(f.subjectId) : '';
+      if (f.serverId && code) void api.files.setPlacements(f.serverId, code, f.pages).catch(() => {});
+    },
+    removed: (f) => f.serverId && void api.files.remove(f.serverId).catch(() => {}),
+  });
+  const catchUp = () => {
+    void import('./catch-up').then((m) => m.catchUp()).catch(() => {});
+  };
+  client.auth.onAuthStateChange((event, session) => session && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') && catchUp());
+  window.addEventListener('online', catchUp);
+}
+
 
 export type { Api } from './types';

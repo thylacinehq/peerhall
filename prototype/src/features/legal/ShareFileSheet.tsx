@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import clsx from 'clsx';
+import { api } from '../../data/api';
 import { useLegal } from '../../data/legal';
 import type { LocalFile } from '../../data/local-db';
 import { subjects } from '../../data/store';
@@ -36,6 +37,7 @@ function progressText(p: Progress): { frac: number; label: string } {
   if (p.step === 'read') return { frac: 0.04, label: 'Reading the file' };
   if (p.step === 'text') return { frac: 0.05 + 0.8 * ((p.page - 1) / p.total), label: `Reading the text on page ${p.page} of ${p.total}` };
   if (p.step === 'place') return { frac: 0.9, label: 'Placing every page on the syllabus' };
+  if (p.step === 'send') return { frac: p.part === 'reserve' ? 0.92 : p.part === 'send' ? 0.95 : 0.98, label: p.part === 'send' ? 'Sending the file to your class' : p.part === 'pages' ? 'Saving where every page goes' : 'Getting ready to send' };
   return { frac: 0.97, label: 'Saving on this device' };
 }
 
@@ -108,7 +110,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
             <button
               onClick={() => {
                 onClose();
-                navigate(`/notes/${done.id}`);
+                navigate(`/notes/${done.serverId ?? done.id}`);
               }}
               className="btn btn-secondary"
             >
@@ -133,7 +135,9 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
           <TagChips fileId={done.id} />
           {same && <p className="rounded-card border border-rule bg-sunk/40 px-3 py-2 text-[14px] leading-relaxed">{same}</p>}
           <p className="text-[13px] text-ink-2">
-            Read in {(done.timings.total / 1000).toFixed(1)} s. The file is only on this device.{cc ? ' It is marked CC BY 4.0.' : ''} Check the pages that are not sure, and fix any that are wrong.
+            Read in {(done.timings.total / 1000).toFixed(1)} s.{' '}
+            {done.serverId ? 'Your class can see it now, and a copy stays on this device.' : done.syncError ? `It is saved on this device, but it is not shared yet: ${done.syncError}` : 'The file is only on this device.'}
+            {cc ? ' It is marked CC BY 4.0.' : ''} Check the pages that are not sure, and fix any that are wrong.
           </p>
         </div>
       ) : (
@@ -213,7 +217,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
             </div>
           )}
           <p className="text-[12.5px] text-ink-3">
-            The file stays in this browser. If something here should not be shared, anyone can <Link to="/takedown" onClick={onClose} className="underline">report it</Link>.
+            {api.backend === 'supabase' ? 'The file is sent to your class, and a copy stays in this browser.' : 'The file stays in this browser.'} If something here should not be shared, anyone can <Link to="/takedown" onClick={onClose} className="underline">report it</Link>.
           </p>
         </form>
       )}

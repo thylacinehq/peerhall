@@ -15,6 +15,7 @@ import { fromPlacement } from '../../placement/review';
 import { checkPdfBytes, checkPdfDocument } from '../../ingest/pdf-active';
 import type { DuplicateMatch, Known } from '../../ingest/fingerprint';
 import type { Item } from '../../ingest/pdf-text';
+import { publishLocal } from './publish';
 
 /** Hard cap per file. The server's bucket limit is the same number (migration 20261214000101). */
 export const MAX_BYTES = 150 * 1024 * 1024;
@@ -27,7 +28,9 @@ export type Progress =
   | { step: 'read' }
   | { step: 'text'; page: number; total: number }
   | { step: 'place' }
-  | { step: 'save' };
+  | { step: 'save' }
+  /** Sending to the server (supabase only): asking for room, the bytes, checking they arrived, the page text. */
+  | { step: 'send'; part: 'reserve' | 'send' | 'confirm' | 'pages' };
 
 export class UploadError extends Error {
   /** 'storage-full' when the device ran out of room, so the sheet can say so and not blame the file. */
@@ -166,7 +169,8 @@ export async function addPdf(
   }
   // After the first save, ask the browser to keep our files when it clears space. Never blocks the upload.
   void requestPersist();
-  return meta;
+  // With a server, the file now goes up. A failure keeps the device copy and says why on the returned file.
+  return publishLocal(meta, (part) => onProgress({ step: 'send', part }));
 }
 
 /** The bytes of a stored file, for the viewer. */

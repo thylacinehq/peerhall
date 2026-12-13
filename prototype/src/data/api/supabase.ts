@@ -4,7 +4,7 @@
  * the explicit filters here only choose which of the rows a person may see to ask for.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { ID, StudyBlock } from '../types';
+import type { ID, Progress, StudyBlock } from '../types';
 import {
   consentInserts, placementsToTags, toOptionalConsents, toUsage, studyBlockInsert, studySessionInsert, takedownInsert, timetableToRows, toConsent,
   toKnowledge, toMessage, toModuleRows, toNodes, toSubjectRows, toTopicRows, toPastQuestion, toResource, toStudyBlock, toStudySession, toTakedown, toTimetable,
@@ -14,7 +14,9 @@ import {
 import { normalizeCode } from '../../features/auth/onboarding';
 import { peekMissing, toClassPreview } from './peek';
 import { lazyChat } from './lazy-chat';
-import type { Api, Classmate, Confirmer, GroupInvite, NoteFile, NotesData, Report, SlotInfo, Syllabus, Topic } from './types';
+import { createNoticesApi, toItem, type ItemRow } from './notices';
+import { createFilesApi } from './supabase-files';
+import type { Api, Classmate, Confirmer, GroupInvite, NoteFile, NotesData, Report, ServerHit, SlotInfo, Syllabus, Topic } from './types';
 
 interface ConfirmerRow { display_name: string; counts: boolean; new_member: boolean }
 interface InviteRow { conversation_id: string; group_name: string; invited_by_name: string; created_at: string }
@@ -49,6 +51,7 @@ const FILE_COLS = 'id,uploader_id,class_id,college_id,subject_id,title,kind,shar
 const PQ_COLS = 'id,subject_id,module_id,topic_id,year,exam,marks,body,source_college_id,file_id,page_no';
 const KEPT_COLS = 'id,author_id,college_id,subject_id,topic_id,title,body,share_level,licence,created_at';
 const TT_COLS = 'id,weekday,starts_at,ends_at,subject_id,room,set_by,created_at';
+const ITEM_COLS = 'id,class_id,kind,title,subject_id,due,all_day,date_state,seen_via,flag_count,created_at';
 const IN_CHUNK = 100;
 /** Sessions older than this are not fetched; the heatmap shows four weeks. */
 const SESSION_DAYS = 35;
@@ -179,6 +182,7 @@ export function createSupabaseApi(client: SupabaseClient): Api {
   }
 
   const subjectOf = (l: Loaded) => (id: ID) => l.subjectOfNode.get(id);
+  const noticeRpc = createNoticesApi(client);
 
   async function currentTimetable() {
     const c = await ctx();
@@ -237,7 +241,8 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         const c = await ctx();
         const l = await loaded();
         report?.(0, 4, 'Opening your files');
-        let q = client.from('files').select(FILE_COLS).is('taken_down_at', null);
+        // 'queued' and 'failed' rows are uploads that never finished; only the uploader's own device shows them.
+        let q = client.from('files').select(FILE_COLS).is('taken_down_at', null).in('status', ['uploaded', 'ready']);
         if (circle === 'class') q = q.eq('class_id', c.classId);
         else if (circle === 'college') q = q.eq('college_id', c.collegeId);
         const rows = must<FileRow[]>(await q.order('created_at', { ascending: false }));
@@ -296,6 +301,30 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         const { data, error } = await client.rpc('item_confirmers', { p_item: itemId });
         if (error) throw Object.assign(new Error(error.message), { code: error.code });
         return ((data ?? []) as ConfirmerRow[]).map(toConfirmer);
+      },
+      async list() {
+        const c = await ctx();
+        const rows = must<ItemRow[]>(await client.from('class_items').select(ITEM_COLS).eq('class_id', c.classId).order('created_at', { ascending: false }).limit(200));
+        const mine = new Set(must<{ item_id: string }[]>(await client.from('item_sightings').select('item_id').eq('class_id', c.classId).eq('user_id', c.userId)).map((r) => r.item_id));
+        return rows.map((r) => ({ ...toItem(r), seenByMe: mine.has(r.id) }));
+      },
+      async post(card) {
+        return { ...(await noticeRpc.postOrMerge((await ctx()).classId, card, card.from ? 'chat' : 'paste')), seenByMe: true };
+      },
+      confirm: async (itemId) => ({ ...(await noticeRpc.confirm(itemId)), seenByMe: true }),
+      retract: (itemId) => noticeRpc.retract(itemId),
+    },
+
+    files: createFilesApi({ client, ctx, syllabus: async () => (await loaded()).syllabus }),
+
+    search: {
+      async pages(query, limit = 30) {
+        const q = query.trim();
+        if (!q) return [];
+        const rows = must<{ kind: ServerHit['kind']; ref_id: string; page_no: number | null; ring: number; rank: number; snippet: string }[]>(
+          await client.rpc('search_all', { p_query: q, p_limit: limit }),
+        );
+        return rows.map((r) => ({ kind: r.kind, refId: r.ref_id, page: r.page_no ?? undefined, ring: r.ring, rank: r.rank, snippet: r.snippet }));
       },
     },
 
@@ -421,8 +450,23 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       },
     },
 
-    // The schema has no per-module progress table yet; see supabase/README.md, "Connecting the app".
-    progress: { list: async () => [] },
+    progress: {
+      async list() {
+        await ctx();
+        return must<{ node_id: string; state: Progress['state']; right_count: number; wrong_count: number; last_practised: string | null }[]>(
+          await client.from('module_progress').select('node_id,state,right_count,wrong_count,last_practised'),
+        ).map((r) => ({ nodeId: r.node_id, state: r.state, right: r.right_count, wrong: r.wrong_count, lastPractised: r.last_practised ?? undefined }));
+      },
+      async save(p) {
+        const c = await ctx();
+        must(
+          await client.from('module_progress').upsert(
+            { user_id: c.userId, node_id: p.nodeId, state: p.state, right_count: p.right, wrong_count: p.wrong, last_practised: p.lastPractised ?? null, updated_at: new Date().toISOString() },
+            { onConflict: 'user_id,node_id' },
+          ),
+        );
+      },
+    },
 
     consent: {
       async current() {

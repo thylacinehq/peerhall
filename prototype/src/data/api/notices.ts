@@ -35,6 +35,8 @@ export interface ClassItem {
   dateState: ItemRow['date_state'];
   seenVia: number;
   createdAt: string;
+  /** This person has posted, merged or confirmed it. Set by the adapter, which knows who is asking. */
+  seenByMe?: boolean;
 }
 
 export function toItem(r: ItemRow): ClassItem {

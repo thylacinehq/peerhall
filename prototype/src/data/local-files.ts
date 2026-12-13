@@ -12,6 +12,19 @@ import type { PageTag } from './seed-notes';
 
 export { LOCAL_PREFIX, isLocalId };
 
+/**
+ * What to tell the server when a file that is already on it changes here. Set once by data/api when a backend
+ * exists; this file cannot import the api (the api imports this one).
+ */
+export interface SyncHooks {
+  pagesChanged?: (file: LocalFile) => void;
+  removed?: (file: LocalFile) => void;
+}
+let hooks: SyncHooks = {};
+export const setSyncHooks = (h: SyncHooks) => {
+  hooks = h;
+};
+
 interface LocalState {
   files: LocalFile[];
   ready: boolean;
@@ -49,9 +62,12 @@ export const useLocalFiles = create<LocalState>((set, get) => ({
     const next = { ...cur, pages };
     set((s) => ({ files: s.files.map((f) => (f.id === id ? next : f)) }));
     await dbSaveMeta(next);
+    if (next.serverId) hooks.pagesChanged?.(next);
   },
   remove: async (id) => {
+    const gone = get().files.find((f) => f.id === id);
     await dbDeleteFile(id);
+    if (gone?.serverId) hooks.removed?.(gone);
     set((s) => ({ files: s.files.filter((f) => f.id !== id) }));
   },
   clearAll: async () => {

@@ -1,3 +1,7 @@
+import type { NoticeCard } from '../../ingest/notice';
+import type { ClassItem } from './notices';
+import type { PlacedPage } from '../../placement/review';
+import type { LocalFile } from '../local-db';
 import type { AgeAnswer, Consent, OptionalConsent, OptionalConsents, ReasonId, Takedown } from '../legal-rules';
 import type {
   ClassTimetable,
@@ -100,6 +104,32 @@ export interface TimetableData {
   setByName?: string;
   /** Who may change it: the student's own copy (demo), any member of the class (supabase), or nobody. */
   editableBy: 'self' | 'member' | 'none';
+}
+
+/** A class notice as the server holds it (class_items). Its id is the server's uuid, which SeenVia needs. */
+export type ServerNotice = ClassItem;
+
+export interface PublishInput {
+  /** The file as the device holds it: text, placements, hash, tags. */
+  local: LocalFile;
+  bytes: ArrayBuffer;
+  /** "DAA": the subject's short code, which is how the device's subject maps to the server's. */
+  subjectCode: string;
+  onStep?: (step: 'reserve' | 'send' | 'confirm' | 'pages') => void;
+}
+
+export interface PublishedFile {
+  fileId: ID;
+}
+
+export interface ServerHit {
+  kind: 'page' | 'pyq' | 'kept' | 'message';
+  refId: ID;
+  page?: number;
+  /** 0 = your class, 1 = college, 2 = KTU. */
+  ring: number;
+  rank: number;
+  snippet: string;
 }
 
 /** What a join code points at, shown before anyone signs in. Nothing here identifies a person. */
@@ -243,12 +273,41 @@ export interface Api {
     list(): Promise<StudySession[]>;
     record(s: StudySession): Promise<void>;
   };
-  progress: { list(): Promise<Progress[]> };
+  progress: {
+    list(): Promise<Progress[]>;
+    /** Saves one module's practice state for this person. Demo: the store already holds it. */
+    save(p: Progress): Promise<void>;
+  };
 
   notices: {
     /** Who has seen this class notice. Demo: derived from the card's own `seenBy`. */
     confirmers(itemId: ID): Promise<Confirmer[]>;
+    /** The class's notices, merged by the server. Null in the demo, where cards live in the local store. */
+    list(): Promise<ServerNotice[] | null>;
+    /** Posts a card. The server merges it with a notice the class already has. Null in the demo. */
+    post(card: NoticeCard): Promise<ServerNotice | null>;
+    /** "I looked at this and it is right." */
+    confirm(itemId: ID): Promise<ServerNotice | null>;
+    /** Takes back one's own post. */
+    retract(itemId: ID): Promise<void>;
   };
+
+  files: {
+    /**
+     * Sends a file added on this device to the server: bytes to R2, page text and placements to the database.
+     * The demo has no server, so it returns null and the file stays on the device.
+     */
+    publish(input: PublishInput): Promise<PublishedFile | null>;
+    /** A short-lived URL the viewer can read the PDF from. Null where bytes are not on a server. */
+    url(fileId: ID): Promise<string | null>;
+    /** Replaces where a person says each page belongs (after the review screen). */
+    setPlacements(fileId: ID, subjectCode: string, pages: PlacedPage[]): Promise<void>;
+    /** Deletes a file the person uploaded, bytes included. */
+    remove(fileId: ID): Promise<void>;
+  };
+
+  /** Page-text search on the server (search_all). Null where the screen's own index does it. */
+  search: { pages(query: string, limit?: number): Promise<ServerHit[] | null> };
   groups: {
     /** Invites waiting for this person. */
     invites(): Promise<GroupInvite[]>;
