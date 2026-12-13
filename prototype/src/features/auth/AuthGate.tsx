@@ -1,6 +1,8 @@
-import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router';
-import { auth as authApi } from '../../data/api';
+import { api, auth as authApi } from '../../data/api';
+import { useLegal } from '../../data/legal';
+import { syncConsent } from './consent-sync';
 import { useAuth, type AuthApi } from '../../data/api/auth';
 import { LoadingBar } from '../../ui/QueryView';
 import { StateView } from '../../ui/StateView';
@@ -49,6 +51,26 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
 
+  // Signed in: make this device and the server agree about the 18+/terms answer (see consent-sync.ts).
+  const consent = useLegal((s) => s.consent);
+  const serverChecked = useLegal((s) => s.serverChecked);
+  const signedInId = state.status === 'needsClass' || state.status === 'ready' ? state.userId : null;
+  const synced = useRef('');
+  useEffect(() => {
+    if (!signedInId) {
+      synced.current = '';
+      useLegal.getState().setServerChecked(false);
+      return;
+    }
+    const key = `${signedInId}:${consent?.version ?? ''}`;
+    if (synced.current === key) return;
+    synced.current = key;
+    void syncConsent(api.consent, consent, (c) => useLegal.getState().adopt(c)).then((r) => {
+      if (r === 'failed') synced.current = '';
+      useLegal.getState().setServerChecked(true);
+    });
+  }, [signedInId, consent]);
+
   // A dropped session: remember the page so signing back in lands there.
   useEffect(() => {
     if (state.status === 'expired' && !matchPath('/j/:code', pathname)) rememberReturn(pathname + search);
@@ -79,6 +101,8 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
         </Centered>
       );
     case 'needsClass':
+      // join_class and create_class refuse without the server's consent rows: wait until they are read or written.
+      if (!serverChecked) return <Checking onRetry={state.refresh} />;
       return <JoinFlow auth={auth} userId={state.userId} email={state.email} needsName={state.needsName} suggestedName={state.suggestedName} onDone={state.refresh} />;
     case 'expired':
       return <SessionExpired auth={auth} />;

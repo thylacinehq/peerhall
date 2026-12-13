@@ -31,6 +31,11 @@ export function createAuthApi(client: SupabaseClient) {
       const { error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
       if (error) throw error;
     },
+    /** Finishes Google Identity Services sign-in: `nonce` is the RAW nonce whose SHA-256 hex was given to Google. */
+    async signInWithGoogleIdToken(credential: string, nonce: string) {
+      const { error } = await client.auth.signInWithIdToken({ provider: 'google', token: credential, nonce });
+      if (error) throw error;
+    },
     async signOut() {
       markSignedOutByUser();
       const { error } = await client.auth.signOut();

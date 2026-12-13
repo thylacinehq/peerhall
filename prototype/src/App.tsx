@@ -32,7 +32,9 @@ const ConsentGate = lazy(() => import('./features/legal/ConsentGate').then((m) =
 
 function ConsentWhenNeeded() {
   const consent = useLegal((s) => s.consent);
-  return hasCurrentConsent(consent) ? null : <Suspense fallback={null}><ConsentGate /></Suspense>;
+  // Wait for the server's answer first: a person who accepted on another device must not be asked again.
+  const checked = useLegal((s) => s.serverChecked);
+  return hasCurrentConsent(consent) || !checked ? null : <Suspense fallback={null}><ConsentGate /></Suspense>;
 }
 
 // Search carries the page-text index; it loads only when opened.

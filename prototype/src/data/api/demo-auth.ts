@@ -85,6 +85,10 @@ export function createDemoAuth(st: StorageLike | null = local()) {
     async signInWithGoogle() {
       signIn('demo.student@example.com', 'Asha Menon');
     },
+    /** The demo has no Google; the panel never calls this because `demo` is set. */
+    async signInWithGoogleIdToken(_credential: string, _nonce: string) {
+      signIn('demo.student@example.com', 'Asha Menon');
+    },
     async signOut() {
       markSignedOutByUser();
       write(null);
