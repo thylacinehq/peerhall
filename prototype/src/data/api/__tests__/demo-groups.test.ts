@@ -11,6 +11,10 @@ describe('demo confirmers', () => {
     expect(r.map((p) => p.name)).toEqual(['Anu Menon', 'Ravi', 'A classmate']);
     expect(r.every((p) => p.counts && !p.newMember)).toBe(true);
   });
+  it('fills unnamed viewers from the class, skipping names already shown', () => {
+    const r = confirmersOf(card({ seenVia: 3, seenBy: ['fathima rasheed'] }), ['Fathima Rasheed', 'Arjun Das', 'Sneha Pillai']);
+    expect(r.map((p) => p.name)).toEqual(['Fathima Rasheed', 'Arjun Das', 'Sneha Pillai']);
+  });
   it('is empty for an unknown card, and the api reads the store', async () => {
     expect(confirmersOf(undefined)).toEqual([]);
     expect(await demoApi.notices.confirmers('nope')).toEqual([]);

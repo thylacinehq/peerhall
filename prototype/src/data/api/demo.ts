@@ -60,8 +60,10 @@ const changed: Record<Topic, (a: ReturnType<typeof useApp.getState>, b: ReturnTy
   files: () => false, // device files are announced by the local-notes wrapper
 };
 
+const classmates = seed.people.filter((p) => p.role === 'student' && p.id !== seed.ME).map((p) => ({ id: p.id, name: p.name }));
+const classmateNames = classmates.map((c) => c.name);
 const demoGroups = createDemoGroups(
-  seed.people.filter((p) => p.role === 'student' && p.id !== seed.ME).map((p) => ({ id: p.id, name: p.name })),
+  classmates,
   [{ id: 'demo-group-1', groupName: 'Exam week revision', invitedBy: 'Fathima Rasheed', at: new Date().toISOString() }],
 );
 
@@ -112,7 +114,7 @@ export const demoApi: Api = {
   progress: { list: () => settled(Object.values(useApp.getState().progress)) },
 
   notices: {
-    confirmers: (id) => settled(confirmersOf(useApp.getState().noticeCards.find((c) => c.id === id))),
+    confirmers: (id) => settled(confirmersOf(useApp.getState().noticeCards.find((c) => c.id === id), classmateNames)),
   },
   ...demoGroups,
 

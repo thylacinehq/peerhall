@@ -11,11 +11,14 @@ import type { NoticeCard } from '../../ingest/notice';
 const titleCase = (s: string) => s.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
 
 /** Names behind a card, from `seenBy`. Anyone the card cannot name is "A classmate", so the list adds up to `seenVia`. */
-export function confirmersOf(card: NoticeCard | undefined): Awaited<ReturnType<Api['notices']['confirmers']>> {
+export function confirmersOf(card: NoticeCard | undefined, classmates: string[] = []): Awaited<ReturnType<Api['notices']['confirmers']>> {
   if (!card) return [];
-  const named = (card.seenBy ?? (card.from?.author ? [card.from.author] : [])).map((n) => ({ name: titleCase(n.trim()), counts: true, newMember: false }));
-  const rest = Math.max(0, (card.seenVia ?? 1) - named.length);
-  return [...named, ...Array.from({ length: rest }, () => ({ name: 'A classmate', counts: true, newMember: false }))];
+  const known = (card.seenBy ?? (card.from?.author ? [card.from.author] : [])).map((n) => titleCase(n.trim()));
+  // People the card cannot name are drawn from the class, in order, so the same notice always shows the same names.
+  const pool = classmates.filter((n) => !known.some((k) => k.toLowerCase() === n.toLowerCase()));
+  const rest = Math.max(0, (card.seenVia ?? 1) - known.length);
+  const names = [...known, ...Array.from({ length: rest }, (_, i) => pool[i] ?? 'A classmate')];
+  return names.map((name) => ({ name, counts: true, newMember: false }));
 }
 
 export function createDemoGroups(
