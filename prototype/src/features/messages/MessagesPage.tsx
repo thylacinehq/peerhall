@@ -420,7 +420,8 @@ function Bubble({ m, onReport }: { m: ChatMessage; onReport: () => void }) {
           'max-w-[82%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[18px] px-3.5 py-2.5 text-[14.5px] leading-snug',
           mine ? 'rounded-br-[6px] bg-sunk text-ink' : 'rounded-bl-[6px] border border-rule bg-sheet text-ink',
           m.state === 'sending' && 'opacity-70',
-          m.state === 'held' && 'border border-copper bg-copper-soft/30',
+          // Held is a wait, not a "not sure": ink, never copper (copper means the app is unsure of a fact).
+          m.state === 'held' && 'border border-ink-3',
           m.state === 'blocked' && 'border border-dashed border-ink-3 bg-transparent text-ink-2',
         )}
       >
@@ -429,7 +430,7 @@ function Bubble({ m, onReport }: { m: ChatMessage; onReport: () => void }) {
       <div className="mt-1 flex max-w-[82%] flex-wrap items-center gap-x-2 px-1 text-[11.5px] text-ink-3">
         {m.state === 'delivered' && <time dateTime={m.at}>{clock(m.at)}</time>}
         {m.state === 'sending' && <span>{features.moderation ? 'Sending...' : 'Waiting for a check that is not switched on yet. Not delivered.'}</span>}
-        {m.state === 'held' && <span className="font-semibold text-copper-ink">{HELD_NOTE}</span>}
+        {m.state === 'held' && <span className="font-semibold text-ink-2">{HELD_NOTE}</span>}
         {m.state === 'blocked' && (
           <span role="alert" className="flex items-center gap-1 font-semibold text-ink">
             <Icon name="alert" size={13} /> Not sent. {m.reason}

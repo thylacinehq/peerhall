@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '../../ui/Icon';
-import { FILLED_AT, frameAt, RUNGS, SCENES, STATIC_FRAME, type Frame } from './demoTimeline';
+import { FILLED_AT, frameAt, holdAt, RUNGS, SCENES, STATIC_FRAME, type Frame } from './demoTimeline';
 
 const TICK = 50;
 
@@ -21,7 +21,8 @@ function useFrame(): Frame {
     const id = window.setInterval(() => {
       const now = performance.now();
       const typing = !!document.activeElement?.closest('[data-hold-demo]');
-      if (!document.hidden && !typing) elapsed += Math.min(now - last, 250);
+      if (typing) elapsed = holdAt(elapsed);
+      else if (!document.hidden) elapsed += Math.min(now - last, 250);
       last = now;
       const next = frameAt(elapsed);
       setFrame((p) => (p.scene === next.scene && p.typed === next.typed && p.shown === next.shown && p.rung === next.rung && p.leaving === next.leaving ? p : next));

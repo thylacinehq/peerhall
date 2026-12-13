@@ -102,7 +102,7 @@ export function Landing({ auth }: { auth: AuthApi | null }) {
 
         <section
           data-hold-demo
-          className="anim-appear [animation-delay:60ms] max-lg:order-2 rounded-tile border border-rule bg-sheet p-5 transition-[border-color] duration-[var(--dur-fast)] focus-within:border-[color-mix(in_oklch,var(--rule),var(--verdigris)_35%)] lg:sticky lg:top-10 lg:max-w-[480px] lg:p-6"
+          className="anim-appear [animation-delay:60ms] max-lg:order-2 rounded-tile border border-rule bg-sheet p-5 transition-[border-color] duration-[var(--dur-fast)] focus-within:border-ink-3 lg:sticky lg:top-10 lg:max-w-[480px] lg:p-6"
           aria-label="Get started"
         >
           {auth ? (

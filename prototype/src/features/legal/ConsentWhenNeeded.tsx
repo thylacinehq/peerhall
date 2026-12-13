@@ -16,7 +16,7 @@ export function ConsentWhenNeeded() {
   if (hasCurrentConsent(consent) || !checked) return null;
   return (
     <Suspense fallback={null}>
-      <ConsentGate force onExit={authApi ? () => void authApi.signOut().catch(() => undefined) : undefined} exitLabel="Not now, sign me out" />
+      <ConsentGate force onExit={authApi ? () => authApi.signOut() : undefined} exitLabel="Not now, sign me out" />
     </Suspense>
   );
 }

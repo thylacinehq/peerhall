@@ -214,7 +214,8 @@ export function CodeField({ initial = '', cta, onCheck, autoFocus = false }: { i
         Found the code: <span className="font-mono text-ink">{groupCode(found)}</span>
       </FieldHelper>
       <ErrorLine id={`${uid}-err`} message={error} className="mt-2" />
-      <button type="submit" disabled={busy} className="btn btn-primary mt-3 h-11 w-full justify-center text-[14px]">
+      {/* Like "Email me a code": the dashed resting look until there is something to check. */}
+      <button type="submit" disabled={busy || !code.trim()} className="btn btn-primary mt-3 h-11 w-full justify-center text-[14px]">
         <BusyLabel state={busy ? 'busy' : 'rest'} rest={cta} busy="Checking" />
       </button>
     </form>

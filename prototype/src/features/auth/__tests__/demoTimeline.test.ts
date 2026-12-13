@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameAt, LOOP_MS, SCENES, sceneLength, STATIC_FRAME, TIMING } from '../demoTimeline';
+import { FILLED_AT, frameAt, holdAt, LOOP_MS, SCENES, sceneLength, STATIC_FRAME, TIMING } from '../demoTimeline';
 
 describe('hero demo timeline', () => {
   it('starts empty on the first query', () => {
@@ -46,5 +46,20 @@ describe('first paint', () => {
     expect(f.typed).toBe(SCENES[0].query.length);
     expect(f.shown).toBe(SCENES[0].results.length);
     expect(f.leaving).toBe(false);
+  });
+});
+
+describe('holdAt', () => {
+  it('a paused demo always shows a filled scene', () => {
+    for (let ms = 0; ms < LOOP_MS * 2; ms += 97) {
+      const f = frameAt(holdAt(ms));
+      const s = SCENES[f.scene];
+      expect(f.typed).toBe(s.query.length);
+      expect(f.shown).toBe(s.results.length);
+      expect(f.leaving).toBe(false);
+    }
+  });
+  it('leaves an already-filled moment alone', () => {
+    expect(holdAt(FILLED_AT + 10)).toBe(FILLED_AT + 10);
   });
 });

@@ -1,3 +1,4 @@
+import { isTopModal, openModal, tabStops } from './modal-stack';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
@@ -55,17 +56,18 @@ export function Sheet({
     const first = p?.querySelector<HTMLElement>('[data-autofocus]') ?? (fine ? p?.querySelector<HTMLElement>(FIELDS) : null);
     (first ?? p)?.focus();
     // The page behind cannot be reached by Tab or a screen reader while the sheet is open.
-    const root = document.getElementById('root');
-    const wasInert = root?.inert ?? false;
-    if (root) root.inert = true;
+    const modal = openModal();
     const onKey = (e: KeyboardEvent) => {
+      // A modal opened over this one owns the keyboard.
+      if (!isTopModal(modal.id) || e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        e.preventDefault();
         if (canDismiss.current) requestClose();
         return;
       }
       if (e.key !== 'Tab' || !p) return;
       // Keep Tab inside the sheet.
-      const items = [...p.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      const items = tabStops([...p.querySelectorAll<HTMLElement>(FOCUSABLE)]);
       if (items.length === 0) return e.preventDefault();
       const head = items[0], last = items[items.length - 1];
       if (e.shiftKey && (document.activeElement === head || document.activeElement === p)) (e.preventDefault(), last.focus());
@@ -74,7 +76,7 @@ export function Sheet({
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
-      if (root) root.inert = wasInert;
+      modal.close();
       before?.focus?.();
     };
   }, [requestClose]);

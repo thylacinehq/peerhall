@@ -97,3 +97,23 @@ export function frameAt(ms: number): Frame {
   }
   return STATIC_FRAME;
 }
+
+/**
+ * Where the clock should sit while the demo is paused: on the current scene's filled frame. Pausing used to
+ * freeze whatever was showing, often an empty search box with blank rows. A moment that is already filled stays.
+ */
+export function holdAt(ms: number): number {
+  const t = TIMING;
+  const base = Math.floor(ms / LOOP_MS) * LOOP_MS;
+  const at = ms - base;
+  let start = 0;
+  for (const s of SCENES) {
+    const len = sceneLength(s);
+    if (at < start + len) {
+      const filled = start + t.lead + s.query.length * t.perChar + t.beforeResults + (s.results.length - 1) * t.perResult;
+      return at < filled || at >= start + len - t.fade ? base + filled : ms;
+    }
+    start += len;
+  }
+  return ms;
+}

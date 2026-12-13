@@ -63,8 +63,8 @@ export function HelpPage() {
               <legend className="text-[13px] font-semibold">What is it about?</legend>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {KINDS.map((k) => (
-                  <label key={k.id} className={clsx('flex cursor-pointer items-start gap-2.5 rounded-card border bg-paper p-3 text-[13.5px]', kind === k.id ? 'border-verdigris' : 'border-rule')}>
-                    <input type="radio" name="kind" checked={kind === k.id} onChange={() => setKind(k.id)} className="mt-1 accent-[var(--verdigris)]" />
+                  <label key={k.id} className={clsx('flex cursor-pointer items-start gap-2.5 rounded-card border bg-paper p-3 text-[13.5px]', kind === k.id ? 'border-ink-3' : 'border-rule')}>
+                    <input type="radio" name="kind" checked={kind === k.id} onChange={() => setKind(k.id)} className="ring-radio" />
                     <span>{k.label}</span>
                   </label>
                 ))}

@@ -1,3 +1,4 @@
+import { isTopModal, openModal, tabStops } from '../../ui/modal-stack';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
@@ -22,7 +23,7 @@ const base = import.meta.env.BASE_URL;
  * title on open, Tab stays inside, the page behind is inert, and focus goes back to the opener on close.
  * It stays out of the way on the legal pages themselves so the text can be read first.
  */
-export function ConsentGate({ force = false, onExit, exitLabel = 'Not now' }: { force?: boolean; onExit?: () => void; exitLabel?: string }) {
+export function ConsentGate({ force = false, onExit, exitLabel = 'Not now' }: { force?: boolean; onExit?: () => void | Promise<unknown>; exitLabel?: string }) {
   const consent = useLegal((s) => s.consent);
   const accept = useLegal((s) => s.accept);
   const { pathname } = useLocation();
@@ -34,11 +35,23 @@ export function ConsentGate({ force = false, onExit, exitLabel = 'Not now' }: { 
   exit.current = onExit;
   const left = useRef(false);
   // Exits run the sheet's own leave first (--dur-release), then the owner's action.
-  const leave = (then: () => void) => {
+  // If the action fails (a sign-out that cannot reach the server), the sheet comes back instead of freezing faded out
+  // with the page still inert behind it.
+  const leave = (then: () => void | Promise<unknown>) => {
     if (left.current) return;
     left.current = true;
     setLeaving(true);
-    window.setTimeout(then, EXIT_MS);
+    const back = () => {
+      left.current = false;
+      setLeaving(false);
+    };
+    window.setTimeout(() => {
+      try {
+        void Promise.resolve(then()).catch(back);
+      } catch {
+        back();
+      }
+    }, EXIT_MS);
   };
   const leaveRef = useRef(leave);
   leaveRef.current = leave;
@@ -49,10 +62,9 @@ export function ConsentGate({ force = false, onExit, exitLabel = 'Not now' }: { 
     const before = document.activeElement as HTMLElement | null;
     const p = panel.current;
     p?.querySelector<HTMLElement>('#gate-title')?.focus();
-    const root = document.getElementById('root');
-    const wasInert = root?.inert ?? false;
-    if (root) root.inert = true;
+    const modal = openModal();
     const onKey = (e: KeyboardEvent) => {
+      if (!isTopModal(modal.id) || e.defaultPrevented) return;
       if (e.key === 'Escape') {
         // Nothing has been saved yet, so Escape costs nothing: it is "Not now" when there is one.
         const out = exit.current;
@@ -60,7 +72,7 @@ export function ConsentGate({ force = false, onExit, exitLabel = 'Not now' }: { 
         return;
       }
       if (e.key !== 'Tab' || !p) return;
-      const items = [...p.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      const items = tabStops([...p.querySelectorAll<HTMLElement>(FOCUSABLE)]);
       if (items.length === 0) return e.preventDefault();
       const head = items[0], last = items[items.length - 1];
       const at = document.activeElement;
@@ -70,7 +82,7 @@ export function ConsentGate({ force = false, onExit, exitLabel = 'Not now' }: { 
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
-      if (root) root.inert = wasInert;
+      modal.close();
       if (before?.isConnected) before.focus();
     };
   }, [shown]);
@@ -79,7 +91,7 @@ export function ConsentGate({ force = false, onExit, exitLabel = 'Not now' }: { 
   const ok = age === 'adult' && agreed;
   const choice = (on: boolean) =>
     clsx(
-      'press flex min-h-[52px] cursor-pointer items-start gap-3 rounded-card border bg-paper p-3 text-[14px] leading-5 [--press-scale:0.99] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-verdigris',
+      'press flex min-h-[52px] cursor-pointer items-start gap-3 rounded-card border bg-paper p-3 text-[14px] leading-5 [--press-scale:0.99] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink',
       on ? 'border-ink-3' : 'border-rule hoverable:border-ink-3',
     );
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StorageLike } from '../onboarding';
 import {
-  cardGreeting, countdownLabel, editDistance, emailLooksComplete, extractCode, lastSignIn, mailShortcut, rememberSignIn, suggestEmail, timeOfDay,
+  cardGreeting, codeIsClear, countdownLabel, editDistance, emailLooksComplete, extractCode, lastSignIn, mailShortcut, rememberSignIn, suggestEmail, timeOfDay,
 } from '../signin';
 
 const memory = (): StorageLike => {
@@ -110,5 +110,19 @@ describe('timeOfDay', () => {
   it('splits the day on the device clock, late from 23 to 4', () => {
     const at = (h: number) => timeOfDay(h);
     expect([4, 5, 11, 12, 16, 17, 22, 23, 0].map(at)).toEqual(['late', 'morning', 'morning', 'afternoon', 'afternoon', 'evening', 'evening', 'late', 'late']);
+  });
+});
+
+describe('codeIsClear', () => {
+  it('trusts a clean code and plain typing', () => {
+    expect(codeIsClear('482913')).toBe(true);
+    expect(codeIsClear('482 913')).toBe(true);
+    expect(codeIsClear('Your Peerhall code is 482913.')).toBe(true);
+    expect(codeIsClear('12')).toBe(true);
+  });
+  it('does not trust six digits that only the fallback found', () => {
+    expect(codeIsClear('Order 12345678')).toBe(false);
+    expect(codeIsClear('+91 98470 12345')).toBe(false);
+    expect(codeIsClear('1234567')).toBe(false);
   });
 });
