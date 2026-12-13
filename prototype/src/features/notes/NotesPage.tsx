@@ -20,6 +20,9 @@ import { PdfPage } from './PdfPage';
 import { warmReader } from './pdf-early';
 import { counts as reviewCounts } from '../../placement/review';
 import { isLocalId, useLocalFiles } from '../../data/local-files';
+import { LibraryViews, type LibraryView } from './LibraryViews';
+import { useLibrary } from '../../data/library-store';
+import { inMyView } from '../../data/library';
 import { matching, pagesText, useNotesBundle, whereTag, type Circle, type NotesBundle, type PageTag } from './data';
 
 /**
@@ -97,7 +100,19 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
   const { syl, notes } = b;
   const navigate = useNavigate();
   const openSheet = useApp((s) => s.openSheet);
-  const list = useMemo(() => matching(notes.files, syl, node, topic), [notes.files, syl, node, topic]);
+  const prefs = useLibrary((s) => s.prefs);
+  const [params, setParams] = useSearchParams();
+  const view: LibraryView = params.get('v') === 'mine' ? 'mine' : params.get('v') === 'saved' ? 'saved' : 'class';
+  const setView = (v: LibraryView) => {
+    const n = new URLSearchParams(params);
+    if (v === 'class') n.delete('v');
+    else n.set('v', v);
+    setParams(n, { replace: true });
+  };
+  const list = useMemo(() => {
+    const keep = new Set(inMyView(notes.files.map((nf) => ({ id: nf.file.id, at: nf.file.at })), prefs).map((x) => x.id));
+    return matching(notes.files, syl, node, topic).filter((x) => keep.has(x.f.id));
+  }, [notes.files, syl, node, topic, prefs]);
   const all = notes.files;
   const pages = all.reduce((n, nf) => n + (nf.file.pages ?? 1), 0);
   const merged = (notes.arrivals ?? []).reduce((n, a) => n + a.copies - 1, 0);
@@ -135,7 +150,20 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-3 lg:items-start">
+      <div className="mt-3">
+        <Segmented
+          value={view}
+          onChange={setView}
+          options={[
+            { id: 'class', label: 'Class' },
+            { id: 'mine', label: 'Mine' },
+            { id: 'saved', label: 'Saved' },
+          ]}
+        />
+      </div>
+
+      {view !== 'class' && <LibraryViews view={view} notes={notes} card={(nf) => <FileCard b={b} f={nf.file} tags={nf.tags} narrowed={false} />} />}
+      {view === 'class' && <div className="mt-4 grid gap-4 lg:grid-cols-3 lg:items-start">
         {notes.arrivals && <ArrivalsTile b={b} arrivals={notes.arrivals} className={clsx("lg:col-span-2", label && "order-2")} />}
         {syl.examPortion.length > 0 && <ThinTile b={b} circle={circle} className={clsx(!notes.arrivals && "lg:col-span-3", label && "order-3")} />}
 
@@ -178,7 +206,7 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
         </Tile>
 
         {topic && node && <PastQuestionsTile colleges={notes.colleges} nodeId={node} topic={topic} className="order-1 lg:col-span-3" />}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -242,6 +270,8 @@ function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags:
   const local = useLocalFiles((s) => (isLocalId(f.id) ? s.files.find((x) => x.id === f.id) : undefined));
   const c = local ? reviewCounts(local.pages) : null;
   const todo = c ? c.total - c.checked : 0;
+  const saved = useLibrary((s) => f.id in s.prefs.saved);
+  const toggleSaved = useLibrary((s) => s.toggleSaved);
   return (
     <li>
       <Link
@@ -269,11 +299,16 @@ function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags:
           </span>
         )}
       </Link>
-      {local && c && (
-        <Link to={`/notes/${f.id}/review`} className="btn btn-secondary mt-2 h-8 px-3 text-[12.5px]">
-          {todo === 0 ? 'Review placements' : `Check placements, ${todo} to go`}
-        </Link>
-      )}
+      <span className="mt-2 flex flex-wrap items-center gap-2">
+        {local && c && (
+          <Link to={`/notes/${f.id}/review`} className="btn btn-secondary h-8 px-3 text-[12.5px]">
+            {todo === 0 ? 'Review placements' : `Check placements, ${todo} to go`}
+          </Link>
+        )}
+        <button onClick={() => toggleSaved(f.id)} aria-pressed={saved} className="btn btn-tertiary h-8 px-3 text-[12.5px]">
+          {saved ? 'Saved' : 'Save'}
+        </button>
+      </span>
     </li>
   );
 }
@@ -468,6 +503,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
     const t = tags.find((x) => page >= x.from && page <= x.to);
     const subj = syl.subjectOf(t?.nodeId ?? f?.nodeId ?? '');
     if (f && subj) markRead(subj.id, f.id, page);
+    if (f) useLibrary.getState().opened([f.id, ...(t ? [`node:${t.nodeId}`] : [])]);
     // `tags` and `syl` change identity only when the data does.
   }, [f, fileId, page, markRead, tags, syl]);
 

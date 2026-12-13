@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACK_HOURS, deadlineRule, sanitizeLegal, CONSENT_VERSION, RESOLVE_DAYS, dueDates, hasCurrentConsent, nextDue, statusOf, type Takedown } from '../legal-rules';
+import { ACK_HOURS, COUNT_MIN, K_CLASS, aggregateShown, deadlineRule, sanitizeLegal, CONSENT_VERSION, RESOLVE_DAYS, dueDates, hasCurrentConsent, nextDue, statusOf, type Takedown } from '../legal-rules';
 
 const base: Takedown = {
   id: 'TD-1',
@@ -59,11 +59,25 @@ describe('consent versioning', () => {
   });
 });
 
+describe('optional consents', () => {
+  it('are off unless the stored value is exactly true', () => {
+    expect(sanitizeLegal({ optional: { personalise: 'yes', class_stats: 1 } }).optional).toEqual({ personalise: false, class_stats: false });
+    expect(sanitizeLegal({ optional: { personalise: true } }).optional).toEqual({ personalise: true, class_stats: false });
+    expect(sanitizeLegal({ optional: 'on' }).optional).toEqual({ personalise: false, class_stats: false });
+  });
+  it('a class count shows only at 5 or more, in a class of at least 8', () => {
+    expect(aggregateShown(5, 8)).toBe(true);
+    expect(aggregateShown(4, 60)).toBe(false);
+    expect(aggregateShown(6, 7)).toBe(false);
+    expect([COUNT_MIN, K_CLASS]).toEqual([5, 8]);
+  });
+});
+
 describe('sanitizeLegal (what comes back from localStorage)', () => {
   const consent = { version: CONSENT_VERSION, acceptedAt: new Date(2026, 11, 1).toISOString(), age: 'adult' };
   it('returns empty state for junk of any shape', () => {
     for (const junk of [null, undefined, 5, 'x', [], {}, { takedowns: null, shares: 'x', consent: 'yes' }]) {
-      expect(sanitizeLegal(junk)).toEqual({ consent: null, takedowns: [], shares: [] });
+      expect(sanitizeLegal(junk)).toEqual({ consent: null, takedowns: [], shares: [], optional: { personalise: false, class_stats: false } });
     }
   });
   it('drops takedown records that would crash the log and fills in missing fields', () => {

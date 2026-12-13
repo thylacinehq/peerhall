@@ -14,6 +14,7 @@ import { GroupInvites } from './GroupInvites';
 import { MessagesEntry } from '../messages/MessagesEntry';
 import { auth } from '../../data/api';
 import { ShowEverything } from '../reveal/Reveal';
+import { WhatPeerhallUses } from './WhatPeerhallUses';
 import { DeleteAccountSheet } from '../legal/DeleteAccount';
 import { LegalLinks, NOT_AFFILIATED } from '../legal/LegalDoc';
 
@@ -346,6 +347,7 @@ export function MePage() {
               </button>
             </div>
           </div>
+          <WhatPeerhallUses />
           <ShowEverything />
         </Tile>
       </div>

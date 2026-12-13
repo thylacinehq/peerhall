@@ -2,7 +2,7 @@
  * Pure mappers from database rows (supabase/migrations) to the app's types in ../types.
  * No client, no React: tested directly. Row shapes list only the columns the app reads.
  */
-import type { AgeAnswer, Consent, ReasonId, Takedown } from '../legal-rules';
+import type { AgeAnswer, Consent, OptionalConsents, ReasonId, Takedown } from '../legal-rules';
 import { REASONS } from '../legal-rules';
 import type {
   ClassTimetable,
@@ -368,4 +368,17 @@ export function consentInserts(version: string, age: AgeAnswer, userId: string) 
     { user_id: userId, kind: 'terms', terms_version: version, granted: true },
     { user_id: userId, kind: 'age_18', granted: age === 'adult' },
   ];
+}
+
+/** The latest answer per optional consent, from `my_optional_consents()`. A kind with no row is off. */
+export function toOptionalConsents(rows: { kind: string; granted: boolean }[]): OptionalConsents {
+  const on = (k: string) => rows.some((r) => r.kind === k && r.granted === true);
+  return { personalise: on('personalise'), class_stats: on('class_stats') };
+}
+
+/** `my_upload_usage()` returns bigint columns, which arrive as strings. */
+export function toUsage(r: { used_bytes: number | string; quota_bytes: number | string; files: number | string } | undefined) {
+  if (!r) return null;
+  const n = (x: number | string) => (Number.isFinite(Number(x)) ? Number(x) : 0);
+  return { usedBytes: n(r.used_bytes), quotaBytes: n(r.quota_bytes), files: n(r.files) };
 }

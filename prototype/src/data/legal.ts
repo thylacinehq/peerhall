@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { CONSENT_VERSION, sanitizeLegal, type AgeAnswer, type Consent, type ReasonId, type Takedown } from './legal-rules';
+import { CONSENT_VERSION, NO_OPTIONAL, sanitizeLegal, type AgeAnswer, type Consent, type OptionalConsent, type OptionalConsents, type ReasonId, type Takedown } from './legal-rules';
 
 /**
  * Legal state, kept in this browser (localStorage) until there is a backend.
@@ -24,6 +24,10 @@ interface LegalState {
   fileTakedown: (t: { target: string; link?: string; reason: ReasonId; details: string; contact: string }) => string;
   /** Prototype only: stands in for the grievance officer moving a report along. */
   advance: (id: string) => void;
+
+  /** Optional consents (personalise, class_stats). Off by default; this copy is what the on-device scoring reads. */
+  optional: OptionalConsents;
+  setOptional: (kind: OptionalConsent, on: boolean) => void;
 
   shares: ShareLog[];
   logShare: (name: string, ccBy: boolean) => void;
@@ -55,16 +59,19 @@ export const useLegal = create<LegalState>()(
           }),
         })),
 
+      optional: NO_OPTIONAL,
+      setOptional: (kind, on) => set((s) => ({ optional: { ...s.optional, [kind]: on } })),
+
       shares: [],
       logShare: (name, ccBy) => set((s) => ({ shares: [{ id: `sh-${Date.now()}-${++seq}`, name, ccBy, at: new Date().toISOString() }, ...s.shares] })),
 
-      wipe: () => set({ consent: null, takedowns: [], shares: [] }),
+      wipe: () => set({ consent: null, takedowns: [], shares: [], optional: NO_OPTIONAL }),
     }),
     {
       name: LEGAL_KEY,
       version: 1,
       merge: (persisted, current) => ({ ...current, ...sanitizeLegal(persisted) }),
-      partialize: (s) => ({ consent: s.consent, takedowns: s.takedowns, shares: s.shares }),
+      partialize: (s) => ({ consent: s.consent, takedowns: s.takedowns, shares: s.shares, optional: s.optional }),
     },
   ),
 );

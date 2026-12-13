@@ -7,6 +7,7 @@ import { useLegal } from '../../data/legal';
 import { api, auth } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
 import { classNotices } from '../classroom/ClassroomPage';
+import { useShelfStore } from './useShelf';
 import {
   dailySuggestion, loadRecord, markDid, markSeen, reconcile, restart, saveRecord, setShowAll, unseen, visible, visibleIds, ageDays,
   type Content, type Did, type ItemId, type RevealRecord, type TabId, type Visible,
@@ -90,6 +91,7 @@ export function useRevealContent(): Content {
   const tt = useApp((s) => s.timetable);
   const files = useQuery((report) => api.notes.list('class', report), [], ['files']);
   const fileCount = files.status === 'ready' ? files.data.files.length : 0;
+  const picks = useShelfStore((s) => s.picks);
   const age = rec ? ageDays(rec, new Date()) : 0;
   return useMemo(() => {
     const first = examPortion.series2[0];
@@ -105,8 +107,11 @@ export function useRevealContent(): Content {
       circleLive: age >= 1 ? circle.filter((c) => presence[c.id]?.state === 'studying').length : 0,
       noteModule: { id: first, label: moduleLabel(first) },
       practiceModule: { id: first, label: moduleLabel(first) },
+      shelf: picks?.length ?? 0,
+      // The shelf's best pick names the pages and the reason for today's "open notes" suggestion.
+      shelfTop: picks?.[0] ? { fileId: picks[0].candidate.fileId, label: picks[0].candidate.moduleLabel, from: picks[0].candidate.from, to: picks[0].candidate.to, reason: picks[0].reasons[0] ?? '' } : undefined,
     };
-  }, [fileCount, chat, cards, tt, age]);
+  }, [fileCount, chat, cards, tt, age, picks]);
 }
 
 /** Which tabs and tiles show now. Until the record loads, everything calm-safe (Home only) shows. */

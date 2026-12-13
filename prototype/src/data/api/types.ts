@@ -1,4 +1,4 @@
-import type { AgeAnswer, Consent, ReasonId, Takedown } from '../legal-rules';
+import type { AgeAnswer, Consent, OptionalConsent, OptionalConsents, ReasonId, Takedown } from '../legal-rules';
 import type {
   ClassTimetable,
   ID,
@@ -285,6 +285,14 @@ export interface Api {
   consent: {
     current(): Promise<Consent | null>;
     record(version: string, age: AgeAnswer): Promise<void>;
+    /** The optional consents as last recorded for this account. Absent means off. */
+    optional(): Promise<OptionalConsents | null>;
+    /** Records a choice. Withdrawing is a new row, like every consent. */
+    setOptional(kind: OptionalConsent, granted: boolean): Promise<void>;
+  };
+  storage: {
+    /** What this account has uploaded and its limit. Null where there is no server (the demo). */
+    usage(): Promise<{ usedBytes: number; quotaBytes: number; files: number } | null>;
   };
   takedowns: {
     list(): Promise<Takedown[]>;

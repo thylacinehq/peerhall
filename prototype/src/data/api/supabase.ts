@@ -6,7 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ID, StudyBlock } from '../types';
 import {
-  consentInserts, placementsToTags, studyBlockInsert, studySessionInsert, takedownInsert, timetableToRows, toConsent,
+  consentInserts, placementsToTags, toOptionalConsents, toUsage, studyBlockInsert, studySessionInsert, takedownInsert, timetableToRows, toConsent,
   toKnowledge, toMessage, toModuleRows, toNodes, toSubjectRows, toTopicRows, toPastQuestion, toResource, toStudyBlock, toStudySession, toTakedown, toTimetable,
   type ClassMessageRow, type ConsentRow, type CurriculumCourseRow, type NodeRow, type FileRow, type KeptAnswerRow, type PastQuestionRow,
   type PlacementRow, type StudyBlockRow, type StudySessionRow, type TakedownRow, type TimetableRow,
@@ -433,6 +433,23 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       async record(version, age) {
         const c = await ctx();
         must(await client.from('consents').insert(consentInserts(version, age, c.userId)));
+      },
+      async optional() {
+        const c = await ctx().catch(() => undefined);
+        if (!c) return null;
+        return toOptionalConsents(must<{ kind: string; granted: boolean }[]>(await client.rpc('my_optional_consents')));
+      },
+      async setOptional(kind, granted) {
+        const c = await ctx();
+        must(await client.from('consents').insert({ user_id: c.userId, kind, granted }));
+      },
+    },
+    storage: {
+      async usage() {
+        const c = await ctx().catch(() => undefined);
+        if (!c) return null;
+        const rows = must<{ used_bytes: number | string; quota_bytes: number | string; files: number | string }[]>(await client.rpc('my_upload_usage'));
+        return toUsage(rows[0]);
       },
     },
 

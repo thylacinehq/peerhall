@@ -5,7 +5,7 @@
  */
 import { nodes } from '../../data/seed';
 import { isStorageFull, requestPersist } from '../../data/storage-errors';
-import { LOCAL_PREFIX, dbGetBytes, type LocalFile } from '../../data/local-db';
+import { LOCAL_PREFIX, dbAddTagEvent, dbGetBytes, type LocalFile } from '../../data/local-db';
 import { useLocalFiles } from '../../data/local-files';
 import keywords from '../../../scripts/placement/keywords.json';
 import { noProvider, placePages } from '../../placement/pipeline';
@@ -68,6 +68,7 @@ export async function addPdf(
   // Loaded with the PDF reader, so the Home bundle does not carry the text rules.
   const { joinItems, judgePages, readMeta } = await import('../../ingest/pdf-text');
   const { findMatch, pageHashes, sha256Hex } = await import('../../ingest/fingerprint');
+  const { classify } = await import('../../ingest/classify');
   let doc;
   try {
     doc = await lib.openBytes(new Uint8Array(buf.slice(0)));
@@ -97,9 +98,12 @@ export async function addPdf(
 
   const tText = now();
   const joined: string[] = [];
+  const aspects: number[] = [];
   for (let p = 1; p <= doc.numPages; p++) {
     onProgress({ step: 'text', page: p, total: doc.numPages });
     const pg = await doc.getPage(p);
+    const vp = pg.getViewport({ scale: 1 });
+    aspects.push(vp.height > 0 ? vp.width / vp.height : 0);
     const tc = await pg.getTextContent();
     joined.push(joinItems(tc.items.filter((it): it is typeof it & Item => 'str' in it && 'transform' in it) as Item[]));
     pg.cleanup();
@@ -117,6 +121,11 @@ export async function addPdf(
   const placed = await placePages(raw, { subjects: syllabusFromNodes(nodes), subjectId: opts.subjectId, provider: noProvider, keywords });
   const placeMs = now() - tPlace;
   const pages = fromPlacement(raw.map((r) => r.text), placed, unreadable);
+  // What kind of file this is, from free signals only. The uploader confirms it on the next screen.
+  const tags = classify({
+    pages: pages.map((pg, i) => ({ text: pg.text, needsVision: pg.needsVision, unreadable: unreadable[i], aspect: aspects[i], module: pg.module, confidence: pg.confidence, checked: pg.checked })),
+    meta: pdfMeta,
+  });
 
   onProgress({ step: 'save' });
   const sha256 = await sha256Hex(buf);
@@ -136,6 +145,7 @@ export async function addPdf(
     timings: { text: Math.round(textMs), place: Math.round(placeMs * 10) / 10, total: Math.round(now() - t0) },
     sha256,
     pageHashes: hashes,
+    tags,
     ...(pdfMeta && Object.keys(pdfMeta).length ? { pdfMeta } : {}),
     ...(duplicateOf ? { duplicateOf } : {}),
   };
@@ -147,6 +157,12 @@ export async function addPdf(
   } catch (err) {
     if (isStorageFull(err)) throw new UploadError('There is no space left on this device for this file.', 'storage-full');
     throw new UploadError('This browser would not save the file. It may be in private mode.');
+  }
+  // The rules' first word goes in the tag log; the uploader's confirmation is appended after it.
+  const at = new Date().toISOString();
+  for (const axis of ['form', 'role', 'language', 'scheme'] as const) {
+    const value = tags[axis].value;
+    if (value) void dbAddTagEvent({ id: `${meta.id}-${axis}-rule`, fileId: meta.id, axis, old: null, new: value, source: 'rule', at }).catch(() => {});
   }
   // After the first save, ask the browser to keep our files when it clears space. Never blocks the upload.
   void requestPersist();

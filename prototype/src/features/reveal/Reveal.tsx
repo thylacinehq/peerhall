@@ -3,6 +3,7 @@ import { NEW_NOTE, unseen, type ItemId } from '../../data/reveal';
 import { useApp } from '../../data/store';
 import { Icon } from '../../ui/Icon';
 import { useDaily, useReveal, useRevealBoot } from './useReveal';
+import { useShelfSync } from './useShelf';
 
 /** The one-time note beside something that has just appeared. Gone for good once dismissed. */
 export function NewNote({ id, className = '' }: { id: ItemId; className?: string }) {
@@ -68,6 +69,7 @@ export function DailyCard({ className = '' }: { className?: string }) {
 /** Loads this account's calm-start record. Renders nothing. */
 export function RevealBoot() {
   useRevealBoot();
+  useShelfSync();
   return null;
 }
 

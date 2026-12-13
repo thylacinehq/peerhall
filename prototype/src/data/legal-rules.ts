@@ -31,6 +31,22 @@ export function hasCurrentConsent(c: Consent | null | undefined, current = CONSE
   return !!c && c.version === current && !!c.acceptedAt;
 }
 
+/**
+ * Two optional consents, both off until the student says yes (research 2026-12-14, privacy). `personalise`: use what
+ * I opened and practised to choose notes for me; the scoring runs on this device. `class_stats`: let counts from my
+ * class include me. Mirrors the `consents.kind` values in migration 20261214000501. No marks, attendance or portal
+ * data is ever one of these.
+ */
+export const OPTIONAL_CONSENTS = ['personalise', 'class_stats'] as const;
+export type OptionalConsent = (typeof OPTIONAL_CONSENTS)[number];
+export type OptionalConsents = Record<OptionalConsent, boolean>;
+export const NO_OPTIONAL: OptionalConsents = { personalise: false, class_stats: false };
+/** A class count is shown only at this many... */
+export const COUNT_MIN = 5;
+/** ...and only when the class has at least this many people, so a number cannot point at one person. */
+export const K_CLASS = 8;
+export const aggregateShown = (count: number, groupSize: number) => count >= COUNT_MIN && groupSize >= K_CLASS;
+
 export const REASONS = [
   { id: 'copyright', label: 'Copyright', hint: 'It is my work, or a publisher scan, and I did not allow it.' },
   { id: 'personal', label: 'Personal information', hint: 'It shows my name, number or photo.' },
@@ -84,7 +100,7 @@ const REASON_IDS: string[] = REASONS.map((r) => r.id);
  * Whatever came out of localStorage, reduced to something the screens can render. A hand-edited,
  * half-written or older-shape record is dropped (or defaulted) instead of crashing the takedown log.
  */
-export function sanitizeLegal(raw: unknown): { consent: Consent | null; takedowns: Takedown[]; shares: { id: string; name: string; ccBy: boolean; at: string }[] } {
+export function sanitizeLegal(raw: unknown): { consent: Consent | null; takedowns: Takedown[]; shares: { id: string; name: string; ccBy: boolean; at: string }[]; optional: OptionalConsents } {
   const r = isObj(raw) ? raw : {};
   const c = r.consent;
   const consent = isObj(c) && typeof c.version === 'string' && validIso(c.acceptedAt) && c.age === 'adult' ? (c as unknown as Consent) : null;
@@ -104,7 +120,9 @@ export function sanitizeLegal(raw: unknown): { consent: Consent | null; takedown
   const shares = (Array.isArray(r.shares) ? r.shares : [])
     .filter((s): s is Record<string, unknown> => isObj(s) && typeof s.id === 'string' && validIso(s.at))
     .map((s) => ({ id: s.id as string, name: typeof s.name === 'string' ? s.name : '', ccBy: s.ccBy === true, at: s.at as string }));
-  return { consent, takedowns, shares };
+  const o = isObj(r.optional) ? r.optional : {};
+  const optional: OptionalConsents = { personalise: o.personalise === true, class_stats: o.class_stats === true };
+  return { consent, takedowns, shares, optional };
 }
 
 /** The one line that states the deadlines, built from the constants so it cannot go stale. */

@@ -6,6 +6,7 @@
 import type { PlacedPage } from '../placement/review';
 import type { DuplicateMatch } from '../ingest/fingerprint';
 import type { PdfMeta } from '../ingest/pdf-text';
+import type { FileTags, LocalTagEvent } from './tags';
 
 export interface LocalFile {
   id: string;
@@ -28,6 +29,8 @@ export interface LocalFile {
   duplicateOf?: DuplicateMatch;
   /** Later uploads that looked like this file. Credit stays here: nothing is dropped. */
   alsoAdded?: { fileId: string; kind: DuplicateMatch['kind']; at: string }[];
+  /** What kind of file this is (form, role, language, scheme, modules, legibility). Absent before DB version 3. */
+  tags?: FileTags;
 }
 
 /** Every local file id starts with this; the seeded demo files never do. */
@@ -35,8 +38,11 @@ export const LOCAL_PREFIX = 'up-';
 export const isLocalId = (id: string) => id.startsWith(LOCAL_PREFIX);
 
 const DB = 'peerhall-local';
-/** v1: meta + bytes. v2: an index on meta.sha256. Existing records are kept as they are. */
-export const DB_VERSION = 2;
+/**
+ * v1: meta + bytes. v2: an index on meta.sha256. v3: a `tag_events` store, the on-device log of who set each tag.
+ * Existing records are kept as they are: an upgrade only adds.
+ */
+export const DB_VERSION = 3;
 
 /** The part of IDBDatabase the upgrade touches, so a test can run it without a browser. */
 export interface UpgradeDb {
@@ -56,6 +62,9 @@ export function upgradeLocalDb(d: UpgradeDb, tx: UpgradeTx, oldVersion: number):
   if (oldVersion < 2) {
     const meta = tx.objectStore('meta');
     if (!meta.indexNames.contains('sha256')) meta.createIndex('sha256', 'sha256', { unique: false });
+  }
+  if (oldVersion < 3) {
+    if (!d.objectStoreNames.contains('tag_events')) d.createObjectStore('tag_events', { keyPath: 'id' });
   }
 }
 
@@ -118,9 +127,21 @@ export async function dbDeleteFile(id: string): Promise<void> {
   });
 }
 
+/** Appends one event to the tag log. Events are never edited or removed one by one. */
+export async function dbAddTagEvent(e: LocalTagEvent): Promise<void> {
+  await run(['tag_events'], 'readwrite', (tx) => {
+    tx.objectStore('tag_events').add(e);
+  });
+}
+
+export async function dbListTagEvents(): Promise<LocalTagEvent[]> {
+  return (await run<LocalTagEvent[]>(['tag_events'], 'readonly', (tx) => tx.objectStore('tag_events').getAll())) ?? [];
+}
+
 export async function dbClear(): Promise<void> {
-  await run(['meta', 'bytes'], 'readwrite', (tx) => {
+  await run(['meta', 'bytes', 'tag_events'], 'readwrite', (tx) => {
     tx.objectStore('meta').clear();
     tx.objectStore('bytes').clear();
+    tx.objectStore('tag_events').clear();
   });
 }
