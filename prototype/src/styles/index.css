@@ -603,6 +603,19 @@ input.code-input:focus-visible {
 .anim-fade {
   animation: fade-in var(--dur-base) linear both;
 }
+/* A step's heading takes focus when the step changes, for screen readers. It is not a control, so no ring. */
+[data-step] h1:focus {
+  outline: none;
+}
+/* Wizard progress: the current segment fills left to right. */
+@keyframes fill-x {
+  from {
+    scale: 0 1;
+  }
+}
+.anim-fill {
+  animation: fill-x var(--dur-slow) var(--ease-out) both;
+}
 .morph {
   overflow: hidden;
   transition: height var(--dur-slow) var(--ease-settle);
@@ -740,6 +753,9 @@ input.code-input:focus-visible {
   .anim-modal,
   .anim-digit {
     animation: fade-in var(--dur-fast) linear both;
+  }
+  .anim-fill {
+    animation: none;
   }
   .anim-fold,
   .anim-exit,

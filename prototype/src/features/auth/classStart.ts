@@ -3,7 +3,7 @@
  * way the server does it, the stage wording from a curriculum's label pack, the invite link and its WhatsApp
  * text, and the little record that lets Today show the invite card on a new class's first days.
  */
-import type { College, DateOrder, StageInfo } from '../../data/api/classes-types';
+import type { StageInfo } from '../../data/api/classes-types';
 import type { StorageLike } from './onboarding';
 
 /**
@@ -34,13 +34,6 @@ export function matches(name: string, query: string, extra: string[] = []): bool
   const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const hay = fold([name, ...extra].join(' '));
   return fold(query).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
-}
-
-const ORDER_WORD: Record<DateOrder, string> = { dmy: 'day first', mdy: 'month first', ymd: 'year first' };
-/** One honest line about the defaults a class gets from its college. Empty when the college gave none. */
-export function regionLine(c: Pick<College, 'timezone' | 'dateOrder'>): string {
-  const parts = [c.timezone ? `times in ${c.timezone.replace(/_/g, ' ')}` : '', c.dateOrder ? `dates ${ORDER_WORD[c.dateOrder]}` : ''].filter(Boolean);
-  return parts.length ? `Your class starts with ${parts.join(' and ')}.` : '';
 }
 
 // ---------- the invite ----------

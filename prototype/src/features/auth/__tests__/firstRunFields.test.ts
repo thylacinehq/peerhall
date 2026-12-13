@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
  * first complaint about the wizard. Read from source because the fields sit behind sign-in and network state.
  */
 const sources = import.meta.glob<string>('../*.tsx', { query: '?raw', import: 'default', eager: true });
-const FILES = ['EmailCode.tsx', 'JoinFlow.tsx', 'Landing.tsx', 'StartClass.tsx', 'CollegeStep.tsx'];
+const FILES = ['EmailCode.tsx', 'JoinFlow.tsx', 'Landing.tsx', 'StartClass.tsx', 'CollegeStep.tsx', 'Doorway.tsx'];
 const NOT_TEXT = /type=["'](checkbox|radio|file|hidden)["']/;
 
 /** Every <input ...> / <textarea ...> opening tag, read to its closing '>' while skipping JSX braces. */

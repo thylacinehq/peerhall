@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { ClassesApi, CollegeHit } from '../../data/api/classes-types';
 import { explain } from '../../data/api/errors';
+import { ErrorLine } from '../../ui/Feedback';
+import { Skel } from '../../ui/Skeleton';
 import { field } from './Centered';
 import { moveActive } from './classStart';
 
 const DEBOUNCE_MS = 200;
-const optionRow = 'flex w-full min-h-[56px] items-center gap-3 rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 text-left text-[14px] transition-colors hoverable:bg-sunk';
+const optionRow = 'press press-wide flex w-full min-h-[56px] items-center gap-3 rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 text-left text-[14px] transition-colors hoverable:bg-sunk';
 
 /** A phone keeps the keyboard closed until the person taps the box, so the guess above it stays visible. */
 const canAutofocus = () => typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
@@ -17,7 +19,7 @@ const subLine = (c: CollegeHit) => [c.city, c.university.short].filter(Boolean).
  * keys and Enter), the email guess on top when the sign-in address names a college, and "My college isn't listed"
  * as the last row. The university is whatever the picked college reports to.
  */
-export function CollegeStep({ api, onPick, onNotListed }: { api: ClassesApi; onPick: (c: CollegeHit) => void; onNotListed: () => void }) {
+export function CollegeStep({ api, email, onPick, onNotListed }: { api: ClassesApi; email?: string; onPick: (c: CollegeHit) => void; onNotListed: () => void }) {
   const uid = useId();
   const listId = `${uid}-list`;
   const [q, setQ] = useState('');
@@ -87,15 +89,19 @@ export function CollegeStep({ api, onPick, onNotListed }: { api: ClassesApi; onP
   };
   const optId = (i: number) => `${uid}-opt-${i}`;
   const waiting = searching && items === null && !error;
+  const domain = email?.split('@')[1];
+  // The highlighted row: a 2px ink bar on the left, not teal (teal is only for the next thing to press).
+  const on = (i: number) => (active === i ? 'bg-sunk shadow-[inset_2px_0_0_var(--ink-2)]' : '');
 
   return (
     <div>
-      <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em]">Which college are you in?</h1>
+      <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em]">Which college are you in?</h1>
       <p className="mt-1.5 text-[13.5px] text-ink-2">Search for it by name or short name. We find the university for you.</p>
       {guess && !text && (
         <div className="mt-5 rounded-tile border border-rule bg-sheet p-4" data-testid="college-guess">
           <p className="text-[16px] font-semibold leading-snug">You're at {guess.name}?</p>
           {subLine(guess) && <p className="mt-0.5 text-[12.5px] text-ink-3">{subLine(guess)}</p>}
+          {domain && <p className="mt-1 text-[12.5px] text-ink-3">Your email ends in {domain}</p>}
           <button type="button" onClick={() => onPick(guess)} className="btn btn-primary mt-3 h-11 w-full justify-center text-[14px]">
             Yes, that's my college
           </button>
@@ -134,7 +140,7 @@ export function CollegeStep({ api, onPick, onNotListed }: { api: ClassesApi; onP
               aria-selected={active === i}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => choose(i)}
-              className={`${optionRow} cursor-pointer ${active === i ? 'border-verdigris bg-sunk' : ''}`}
+              className={`${optionRow} cursor-pointer ${on(i)}`}
             >
               <span className="min-w-0 flex-1">
                 <span className="block break-words font-medium">{c.name}</span>
@@ -150,7 +156,7 @@ export function CollegeStep({ api, onPick, onNotListed }: { api: ClassesApi; onP
             aria-selected={active === items.length}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => choose(items.length)}
-            className={`${optionRow} cursor-pointer border-dashed text-ink-2 ${active === items.length ? 'border-verdigris bg-sunk' : ''}`}
+            className={`${optionRow} cursor-pointer border-dashed text-ink-2 ${on(items.length)}`}
           >
             My college isn't listed
           </li>
@@ -162,14 +168,24 @@ export function CollegeStep({ api, onPick, onNotListed }: { api: ClassesApi; onP
           No college matches &lsquo;{text}&rsquo;. Check the spelling, or add it.
         </p>
       )}
-      {waiting && <p role="status" className="mt-3 text-[13px] text-ink-3">Searching</p>}
+      {waiting && (
+        <ul aria-hidden="true" className="mt-3 grid gap-2">
+          {[0, 1, 2].map((i) => (
+            <li key={i} className="flex min-h-[56px] flex-col justify-center gap-2 rounded-[16px] border border-rule px-3.5">
+              <Skel w="60%" h={13} />
+              <Skel w="30%" h={11} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {waiting && <span role="status" className="sr-only">Searching</span>}
       {error && (
-        <p role="alert" className="mt-3 text-[13px] font-semibold text-ink">
-          {error}{' '}
-          <button type="button" onClick={() => setTick((t) => t + 1)} className="hit underline">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3">
+          <ErrorLine id={`${uid}-err`} message={error} />
+          <button type="button" onClick={() => setTick((t) => t + 1)} className="hit text-[13px] font-semibold text-ink-2 underline">
             Try again
           </button>
-        </p>
+        </div>
       )}
     </div>
   );

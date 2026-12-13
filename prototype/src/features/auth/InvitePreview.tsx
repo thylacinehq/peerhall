@@ -4,8 +4,9 @@ import { api } from '../../data/api';
 import type { AuthApi } from '../../data/api/auth';
 import { explain } from '../../data/api/errors';
 import type { ClassPreview } from '../../data/api/types';
-import { ClassCard } from './ClassCard';
-import { Centered, NO_PORTAL, Wordmark } from './Centered';
+import { SkeletonSwap } from '../../ui/Skeleton';
+import { ClassCard, ClassCardSkeleton } from './ClassCard';
+import { AskButton, CodeField, Doorway, StepSwap } from './Doorway';
 import { SignInPanel } from './SignInPanel';
 import { clearCode, isPlausibleCode, normalizeCode, rememberCode } from './onboarding';
 
@@ -57,64 +58,60 @@ export function InvitePreview({ auth, home }: { auth: AuthApi | null; home: stri
     navigate(home);
   }, [navigate, home]);
 
+  const bad = view.s === 'bad';
   return (
-    <Centered left>
-      <Wordmark />
-      {view.s === 'loading' && (
-        // TODO(states): StateView loading
-        <p role="status" className="anim-appear mt-8 text-[14px] text-ink-2">
-          Looking up the class
-        </p>
-      )}
+    <Doorway>
+      <StepSwap k={bad ? 'bad' : view.s === 'error' ? 'error' : 'card'}>
+        {bad && (
+          <div>
+            <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em]">This link doesn't open a class</h1>
+            <p className="mt-2 text-[14px] text-ink-2">The code may have been changed, or a character got lost when it was copied. Paste a fresh one here, or ask your class to send it again.</p>
+            <div className="mt-5">
+              <CodeField cta="Check this code" onCheck={(c) => navigate(`/j/${encodeURIComponent(c)}`)} />
+            </div>
+            <div className="mt-2.5">
+              <AskButton label="Ask my class for the link" />
+            </div>
+          </div>
+        )}
 
-      {view.s === 'bad' && (
-        // TODO(states): StateView error
-        <div role="alert" className="anim-appear mt-8">
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em]">This link is not valid</h1>
-          <p className="mt-2 text-[14px] text-ink-2">The code may have been changed, or a character got lost when it was copied. Ask anyone in your class to send it again.</p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <button onClick={() => navigate(home)} className="btn btn-secondary">
-              Enter a different code
+        {view.s === 'error' && (
+          <div>
+            <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em]">Could not look up this class</h1>
+            <p role="alert" className="mt-2 text-[14px] text-ink-2">{view.message}</p>
+            <button onClick={retry} className="btn btn-secondary mt-4 h-11">
+              Try again
             </button>
           </div>
-        </div>
-      )}
+        )}
 
-      {view.s === 'error' && (
-        // TODO(states): StateView error
-        <div role="alert" className="anim-appear mt-8">
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Could not look up this class</h1>
-          <p className="mt-2 text-[14px] text-ink-2">{view.message}</p>
-          <button onClick={retry} className="btn btn-secondary mt-4">
-            Try again
-          </button>
-        </div>
-      )}
-
-      {view.s === 'ready' && (
-        <div className="mt-8">
-          <h1 className="anim-appear text-[24px] font-semibold leading-tight tracking-[-0.02em]">You are invited to join a class</h1>
-          <div className="mt-5">
-            <ClassCard c={view.c} />
+        {(view.s === 'loading' || view.s === 'ready') && (
+          <div>
+            <p className="label-caps text-ink-3">Invite to a class</p>
+            <h1 className="mt-1 text-[24px] font-semibold leading-tight tracking-[-0.02em]">Is this your class?</h1>
+            <SkeletonSwap className="mt-5" ready={view.s === 'ready'} label="Looking up the class" skeleton={<ClassCardSkeleton />}>
+              {view.s === 'ready' && <ClassCard c={view.c} code={code} />}
+            </SkeletonSwap>
+            {view.s === 'ready' &&
+              (joining && auth ? (
+                <div className="anim-fade mt-5 rounded-tile border border-rule bg-sheet p-5">
+                  <h2 className="text-[15px] font-semibold">Sign in to join</h2>
+                  <p className="mb-4 mt-1 text-[13px] text-ink-2">Your invite is saved.</p>
+                  <SignInPanel auth={auth} />
+                </div>
+              ) : (
+                <div className="anim-fade mt-5 grid gap-2.5">
+                  <button onClick={() => (auth ? setJoining(true) : navigate('/today'))} className="btn btn-primary h-11 w-full justify-center text-[14px]">
+                    {auth ? 'Join this class' : 'Open the demo class'}
+                  </button>
+                  <button onClick={notMine} className="btn btn-tertiary h-11 w-full justify-center text-[14px]">
+                    Not my class
+                  </button>
+                </div>
+              ))}
           </div>
-          {joining && auth ? (
-            <div className="anim-appear mt-5 rounded-tile border border-rule bg-sheet p-5">
-              <h2 className="text-[15px] font-semibold">Sign in to join</h2>
-              <p className="mb-4 mt-1 text-[13px] text-ink-2">Your invite is saved. {NO_PORTAL}</p>
-              <SignInPanel auth={auth} />
-            </div>
-          ) : (
-            <div className="mt-5 grid gap-2.5">
-              <button onClick={() => (auth ? setJoining(true) : navigate('/today'))} className="btn btn-primary h-11 w-full justify-center text-[14px]">
-                {auth ? 'Join this class' : 'Open the demo class'}
-              </button>
-              <button onClick={notMine} className="btn btn-tertiary h-11 w-full justify-center text-[14px]">
-                Not my class
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-    </Centered>
+        )}
+      </StepSwap>
+    </Doorway>
   );
 }

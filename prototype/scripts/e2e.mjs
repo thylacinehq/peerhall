@@ -83,7 +83,12 @@ await step('welcome page: a code leads to the class preview', async () => {
 });
 await step('invite preview: a bad code says so', async () => {
   await go('/j/NOPE9999');
-  await p.getByRole('heading', { name: 'This link is not valid' }).waitFor();
+  await p.getByRole('heading', { name: "This link doesn't open a class" }).waitFor();
+  // The bad-link screen has its own code box: a whole pasted message finds the code and opens the class.
+  await p.getByLabel('Class code or link').fill('join our class https://peerhall.app/j/DEMO1234 pls');
+  await p.getByRole('button', { name: 'Check this code' }).click();
+  await p.getByTestId('class-card').waitFor();
+  expect(/\/j\/DEMO1234$/.test(p.url()), `url: ${p.url()}`);
 });
 await step('age and terms show before sign-in and cannot be skipped', async () => {
   await go('/j/DEMO1234');
@@ -420,13 +425,13 @@ await step('start a class: no code, pick KTU, MITS (unconfirmed), CSE, Semester 
   await q.goto(BASE + '/', { waitUntil: 'networkidle' });
   await signUpQ('Asha First');
   await q.getByRole('button', { name: 'Not mine' }).click();
-  await q.getByRole('button', { name: 'I do not have a code' }).click();
+  await q.getByRole('button', { name: "I don't have a code" }).click();
   await q.getByRole('button', { name: 'Start your class' }).click();
   // College first: a labelled box with a hint, no university question, step 1 of 5
   const box = q.getByRole('combobox', { name: /search for your college/i });
   await box.waitFor();
   expect(/MITS/.test((await box.getAttribute('placeholder')) ?? ''), 'college box has no hint');
-  expect(/step 1 of 5/.test(await q.getByTestId('start-step').innerText()), 'step count is not 1 of 5');
+  expect(/step 1 of 5/i.test(await q.getByTestId('start-step').innerText()), 'step count is not 1 of 5');
   await box.fill('muthoot');
   const mits = await q.getByRole('option', { name: /Muthoot/ }).first().innerText();
   expect(/Not confirmed yet/.test(mits) && /KTU/.test(mits), `MITS row: ${mits}`);
@@ -437,7 +442,8 @@ await step('start a class: no code, pick KTU, MITS (unconfirmed), CSE, Semester 
   expect(await q.getByText('Saved as A').count(), 'division not normalised on screen');
   await q.getByRole('button', { name: 'Continue' }).click();
   await q.getByRole('heading', { name: 'Start this class?' }).waitFor();
-  expect(/day first/.test(await q.locator('main').innerText()), 'region line missing');
+  const main = await q.locator('main').innerText();
+  expect(/dates written like/i.test(main) && !/Asia\//.test(main), 'region line missing or shows the IANA id');
   await q.getByRole('button', { name: 'Start my class' }).click();
   await q.getByRole('heading', { name: 'Today', exact: true }).waitFor({ timeout: 8000 });
   await q.getByTestId('new-class-card').waitFor();
@@ -465,7 +471,7 @@ await step('start a class: an existing class says so, shows nothing about it, an
   await q.goto(BASE + '/', { waitUntil: 'networkidle' });
   await signUpQ('Cara Third');
   await q.getByRole('button', { name: 'Not mine' }).click();
-  await q.getByRole('button', { name: 'I do not have a code' }).click();
+  await q.getByRole('button', { name: "I don't have a code" }).click();
   await q.getByRole('button', { name: 'Start your class' }).click();
   await startToDivision('b', 'Semester 5', 'Computer', ['periyar', /Periyar/]);
   await q.getByRole('heading', { name: 'Your class may already be on Peerhall' }).waitFor();

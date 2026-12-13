@@ -2,184 +2,337 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AuthApi } from '../../data/api/auth';
 import type { ClassAnswers, ClassesApi, College, Programme, StageInfo, University } from '../../data/api/classes-types';
 import { explain } from '../../data/api/errors';
+import { BusyLabel, ErrorLine, FieldHelper, SuccessCheck, SUCCESS_HOLD_MS, type Busy } from '../../ui/Feedback';
+import { Skel } from '../../ui/Skeleton';
 import { CollegeStep } from './CollegeStep';
 import { field } from './Centered';
-import { MAX_DIVISION, matches, normalizeDivision, regionLine, saveNewClass, stageOptions } from './classStart';
+import { MAX_DIVISION, matches, normalizeDivision, saveNewClass, stageOptions } from './classStart';
+import { clearDraft, draftSummary, regionLine, isNightHour, lastChecked, loadDraft, progressFor, requestedBody, saveDraft, slipLine, slipRows, type SlipRow, type WizardStep as Step } from './joinSteps';
+import { Progress, StepSwap } from './Doorway';
 import { rememberCode } from './onboarding';
 
 type Mode = 'list' | 'add' | 'sent';
-type Step = 'univ' | 'addcollege' | 'college' | 'prog' | 'stage' | 'division' | 'dup' | 'review' | 'requested' | 'proposed' | 'nosyllabus';
 
 interface Props {
   auth: AuthApi;
-  /** Back to the code screen. */
+  /** The sign-in address, for the reason line under the college guess. */
+  email?: string;
+  /** Back to the "no code" screen. */
   onBack: () => void;
+  /** To the code box: someone sent the link after all. */
+  onHaveCode: () => void;
   /** The class exists (or the person is in): the gate re-reads who this is. */
   onDone: () => void;
 }
 
-/** The numbered path. The university is not on it: it comes from the college. */
-const STEPS: Step[] = ['college', 'prog', 'stage', 'division', 'review'];
+/** How far along each step is, so jumping back slides the right way. */
+const ORDER: Record<Step, number> = { college: 0, univ: 0.2, addcollege: 0.4, proposed: 0.4, prog: 1, stage: 2, nosyllabus: 2.5, division: 3, dup: 4, review: 4, requested: 5 };
 /** What the programme step needs of a university; a college carries it. */
 type Univ = Pick<University, 'id' | 'name' | 'short'>;
-const row = 'flex w-full min-h-[48px] items-center gap-3 rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 text-left text-[14px] transition-colors hoverable:bg-sunk';
+const row = 'press press-wide flex w-full min-h-[48px] items-center gap-3 rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 text-left text-[14px] transition-colors hoverable:bg-sunk';
+const h1 = 'text-[24px] font-semibold leading-tight tracking-[-0.02em]';
+const tertiary = 'btn btn-tertiary h-11 w-full justify-center text-[14px]';
 
 /**
  * Start your class: college, programme, stage, division, then a duplicate check and the class. The university
- * comes from the college; it is asked only when the college is not listed. Every list, the stage word and the region defaults come from the data (see classes-types.ts).
+ * comes from the college; it is asked only when the college is not listed. Every list, the stage word and the
+ * region defaults come from the data (see classes-types.ts). Answers build a slip beside the question (laptop) or
+ * one line above it (phone), and survive a reload in this tab.
  */
-export function StartClass({ auth, onBack, onDone }: Props) {
+export function StartClass({ auth, email, onBack, onHaveCode, onDone }: Props) {
   const api = auth.classes;
-  const [step, setStep] = useState<Step>('college');
-  const [univ, setUniv] = useState<Univ | null>(null);
-  const [college, setCollege] = useState<College | null>(null);
-  const [prog, setProg] = useState<Programme | null>(null);
-  const [info, setInfo] = useState<StageInfo | null>(null);
-  const [stage, setStage] = useState(0);
-  const [division, setDivision] = useState('');
-  // "Not listed" forms on the college and programme steps; Back closes the form before it leaves the step.
+  const [draft] = useState(() => loadDraft());
+  const [resumed, setResumed] = useState(!!draft);
+  const [step, setStepRaw] = useState<Step>(draft?.step ?? 'college');
+  const [back, setBack] = useState(false);
+  const [univ, setUniv] = useState<Univ | null>(draft?.univ ?? null);
+  const [college, setCollege] = useState<College | null>(draft?.college ?? null);
+  const [prog, setProg] = useState<Programme | null>(draft?.prog ?? null);
+  const [info, setInfo] = useState<StageInfo | null>(draft?.info ?? null);
+  const [stage, setStage] = useState(draft?.stage ?? 0);
+  const [division, setDivision] = useState(draft?.division ?? '');
+  // "Not listed" forms on the programme step; Back closes the form before it leaves the step.
   const [mode, setMode] = useState<Mode>('list');
+  const [live, setLive] = useState(false);
+  const finished = useRef(false);
+
+  const go = (s: Step) => {
+    setBack(ORDER[s] < ORDER[step]);
+    setStepRaw(s);
+  };
+
   // Arriving with a request already waiting (after a reload): show the waiting screen, not the first question.
   useEffect(() => {
-    let live = true;
+    let on = true;
     api.myRequestStatus().then(
-      (st) => live && st === 'pending' && setStep('requested'),
+      (st) => on && st === 'pending' && setStepRaw('requested'),
       () => undefined,
     );
     return () => {
-      live = false;
+      on = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!finished.current) saveDraft({ step, univ, college, prog, info, stage, division });
+  }, [step, univ, college, prog, info, stage, division]);
+
   const answers = (): ClassAnswers => ({ collegeId: college!.id, programId: prog!.id, stage, division: normalizeDivision(division) });
-  const at = STEPS.indexOf(step);
-  const back = () => {
+  const back1 = () => {
     const prev: Partial<Record<Step, Step>> = { univ: 'college', addcollege: 'univ', prog: 'college', stage: 'prog', division: 'stage', nosyllabus: 'stage', dup: 'division', review: 'division', proposed: 'univ' };
-    if (mode !== 'list') setMode('list');
-    else if (step === 'college') onBack();
-    else setStep(prev[step] ?? 'college');
+    if (mode !== 'list') {
+      setBack(true);
+      setMode('list');
+    } else if (step === 'college') onBack();
+    else go(prev[step] ?? 'college');
+  };
+  const startOver = () => {
+    clearDraft();
+    setResumed(false);
+    setUniv(null);
+    setCollege(null);
+    setProg(null);
+    setInfo(null);
+    setStage(0);
+    setDivision('');
+    setMode('list');
+    go('college');
+  };
+  const pickCollege = (c: College, u: Univ) => {
+    if (c.id !== college?.id) {
+      setProg(null);
+      setInfo(null);
+      setStage(0);
+    }
+    setUniv(u);
+    setCollege(c);
+    go('prog');
   };
 
+  const rows = slipRows({ college, prog, info, stage, division: normalizeDivision(division) });
+  // A row is a way back, never forward: only answered rows before the current step can be clicked.
+  const jumpable = (r: SlipRow) => r.v !== null && ORDER[r.step] < ORDER[step] && step !== 'requested' && !live;
+  const jump = (r: SlipRow) => {
+    setMode('list');
+    go(r.step);
+  };
+  const { at, note } = progressFor(step, step === 'prog' && mode !== 'list');
+  const onReview = step === 'review';
+
   return (
-    <div key={step} className="anim-appear">
-      {at >= 0 && (
-        <p className="label-caps text-ink-3" data-testid="start-step">
-          Start your class, step {at + 1} of {STEPS.length}
-        </p>
-      )}
-      {step === 'univ' && (
-        <Pick<University>
-          title="Which university or board?"
-          hint="Your college is not on the list, so we need the one your degree comes from."
-          searchLabel="Search universities"
-          placeholder="Type the university or board, e.g. KTU"
-          load={(q) => api.universities(q)}
-          text={(u) => u.name}
-          sub={(u) => u.short}
-          onPick={(u) => {
-            setUniv(u);
-            setStep('addcollege');
-          }}
-          notListed="My university is not listed"
-          onNotListed={() => setStep('proposed')}
-        />
-      )}
-      {step === 'proposed' && <ProposeUniversity api={api} onBack={() => setStep('univ')} />}
-      {step === 'college' && (
-        <CollegeStep
-          api={api}
-          onPick={(h) => {
-            setUniv(h.university);
-            setCollege(h);
-            setStep('prog');
-          }}
-          onNotListed={() => setStep('univ')}
-        />
-      )}
-      {step === 'addcollege' && univ && (
-        <ProposeForm
-          title="Add your college"
-          intro={`You can use it right away. We will check the name against ${univ.short} and mark it confirmed.`}
-          label="College name"
-          placeholder="Type the full name, e.g. Periyar College of Engineering"
-          extraLabel="City (optional)"
-          extraPlaceholder="e.g. Kochi"
-          cta="Use this college"
-          onSubmit={async (name, city) => {
-            const c = await api.proposeCollege({ universityId: univ.id, name, city });
-            setCollege(c);
-            setStep('prog');
-          }}
-        />
-      )}
-      {step === 'prog' && univ && (
-        <ProgrammeStep
-          api={api}
-          univ={univ}
-          mode={mode}
-          setMode={setMode}
-          onPick={async (p) => {
-            setProg(p);
-            setInfo(await api.stageInfo(p.id));
-            setStep('stage');
-          }}
-        />
-      )}
-      {step === 'stage' && info && prog && (
-        <StageStep
-          prog={prog}
-          info={info}
-          stage={stage}
-          onPick={(n) => {
-            setStage(n);
-            setStep(info.available && !info.available.includes(n) ? 'nosyllabus' : 'division');
-          }}
-        />
-      )}
-      {step === 'nosyllabus' && info && <NoSyllabus api={api} info={info} stage={stage} answers={answers()} onContinue={() => setStep('division')} />}
-      {step === 'division' && (
-        <DivisionStep
-          value={division}
-          onChange={setDivision}
-          api={api}
-          answers={answers}
-          onNext={(exists) => setStep(exists ? 'dup' : 'review')}
-        />
-      )}
-      {step === 'dup' && (
-        <Duplicate
-          api={api}
-          answers={answers()}
-          onSent={() => setStep('requested')}
-          onMissing={() => setStep('review')}
-        />
-      )}
-      {step === 'review' && college && prog && info && (
-        <Review
-          api={api}
-          college={college}
-          prog={prog}
-          info={info}
-          answers={answers()}
-          onCreated={(r) => {
-            saveNewClass({ classId: r.classId, code: r.code, at: new Date().toISOString() });
-            rememberCode(r.code);
-            onDone();
-          }}
-          onExists={() => setStep('dup')}
-        />
-      )}
-      {step === 'requested' && <Requested api={api} onIn={onDone} onStartOver={() => setStep('college')} />}
-      {step !== 'requested' && (
-        <button type="button" onClick={back} className="hit mt-5 text-[13px] font-semibold text-ink-2 hoverable:text-ink">
-          Back
-        </button>
-      )}
+    <div className="lg:grid lg:grid-cols-[minmax(0,26rem)_20rem] lg:items-start lg:gap-12 min-[1600px]:grid-cols-[minmax(0,28rem)_22rem]">
+      <div className="min-w-0">
+        {resumed && college && (
+          <p className="anim-fade mb-4 flex flex-wrap items-baseline gap-x-2 rounded-card bg-sunk px-3.5 py-2.5 text-[13px] text-ink-2">
+            <span>Picking up where you left off: {draftSummary({ college, prog })}</span>
+            <button type="button" onClick={startOver} className="hit font-semibold text-ink-2 underline underline-offset-[3px] hoverable:text-ink">
+              Start over
+            </button>
+          </p>
+        )}
+        <Progress at={at} note={note} lit={live} />
+        {!onReview && <SlipLine rows={rows} jumpable={jumpable} onJump={jump} />}
+        <div className="mt-6">
+          <StepSwap k={step === 'prog' ? `prog-${mode}` : step} back={back}>
+            {step === 'univ' && (
+              <Pick<University>
+                title="Which university or board?"
+                hint="Your college is not on the list, so we need the one your degree comes from."
+                searchLabel="Search universities"
+                placeholder="Type the university or board, e.g. KTU"
+                load={(q) => api.universities(q)}
+                text={(u) => u.name}
+                sub={(u) => u.short}
+                onPick={(u) => {
+                  setUniv(u);
+                  go('addcollege');
+                }}
+                notListed="My university is not listed"
+                onNotListed={() => go('proposed')}
+              />
+            )}
+            {step === 'proposed' && <ProposeUniversity api={api} onBack={() => go('univ')} />}
+            {step === 'college' && <CollegeStep api={api} email={email} onPick={(h) => pickCollege(h, h.university)} onNotListed={() => go('univ')} />}
+            {step === 'addcollege' && univ && (
+              <ProposeForm
+                title="Add your college"
+                intro={`You can use it right away. We will check the name against ${univ.short} and mark it confirmed.`}
+                label="College name"
+                placeholder="Type the full name, e.g. Periyar College of Engineering"
+                extraLabel="City (optional)"
+                extraPlaceholder="e.g. Kochi"
+                cta="Use this college"
+                busyCta="Adding"
+                onSubmit={async (name, city) => pickCollege(await api.proposeCollege({ universityId: univ.id, name, city }), univ)}
+              />
+            )}
+            {step === 'prog' && univ && (
+              <ProgrammeStep
+                api={api}
+                univ={univ}
+                mode={mode}
+                setMode={(m) => {
+                  setBack(m === 'list');
+                  setMode(m);
+                }}
+                onPick={async (p) => {
+                  const i = p.id === prog?.id && info ? info : await api.stageInfo(p.id);
+                  if (p.id !== prog?.id) setStage(0);
+                  setProg(p);
+                  setInfo(i);
+                  go('stage');
+                }}
+              />
+            )}
+            {step === 'stage' && info && prog && (
+              <StageStep
+                prog={prog}
+                info={info}
+                stage={stage}
+                onPick={(n) => {
+                  setStage(n);
+                  go(info.available && !info.available.includes(n) ? 'nosyllabus' : 'division');
+                }}
+              />
+            )}
+            {step === 'nosyllabus' && info && <NoSyllabus api={api} info={info} stage={stage} answers={answers()} onContinue={() => go('division')} />}
+            {step === 'division' && <DivisionStep value={division} onChange={setDivision} api={api} answers={answers} onNext={(exists) => go(exists ? 'dup' : 'review')} />}
+            {step === 'dup' && <Duplicate api={api} answers={answers()} onSent={() => go('requested')} onMissing={() => go('review')} onHaveCode={onHaveCode} />}
+            {step === 'review' && college && prog && info && (
+              <Review
+                api={api}
+                college={college}
+                rows={rows}
+                live={live}
+                answers={answers()}
+                onCreated={(r) => {
+                  finished.current = true;
+                  clearDraft();
+                  saveNewClass({ classId: r.classId, code: r.code, at: new Date().toISOString() });
+                  rememberCode(r.code);
+                  setLive(true);
+                  // The stamp lands, then the class opens.
+                  window.setTimeout(onDone, SUCCESS_HOLD_MS);
+                }}
+                onExists={() => go('dup')}
+              />
+            )}
+            {step === 'requested' && (
+              <Requested
+                api={api}
+                onIn={() => {
+                  finished.current = true;
+                  clearDraft();
+                  onDone();
+                }}
+                onStartOver={startOver}
+              />
+            )}
+          </StepSwap>
+        </div>
+        {step !== 'requested' && !live && (
+          <button type="button" onClick={back1} className="hit mt-5 text-[13px] font-semibold text-ink-2 hoverable:text-ink">
+            Back
+          </button>
+        )}
+      </div>
+      <aside aria-label="Your class so far" className="hidden lg:sticky lg:top-24 lg:block">
+        <Slip rows={rows} jumpable={jumpable} onJump={jump} outlined={onReview} live={live} />
+      </aside>
     </div>
   );
 }
 
-/** A search box over a list, with a "not listed" row at the end. */
+/** "Live": the stamp that lands when a class starts. Ink, not teal: teal stays on the button to press. */
+function LiveStamp() {
+  return (
+    <span className="anim-stamp inline-flex h-[22px] items-center rounded-[3px] border border-ink px-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink">
+      Live
+    </span>
+  );
+}
+
+/** The class slip: every answer so far, each one a way back to change it. */
+function Slip({ rows, jumpable, onJump, outlined = false, live = false }: { rows: SlipRow[]; jumpable: (r: SlipRow) => boolean; onJump: (r: SlipRow) => void; outlined?: boolean; live?: boolean }) {
+  return (
+    <div className={`anim-fade relative rounded-tile border bg-sheet p-4 transition-colors duration-200 ${outlined ? 'border-[1.5px] border-ink' : 'border-rule'} `} data-testid="class-slip">
+      <div className="flex items-center justify-between">
+        <p className="label-caps text-ink-3">Your class</p>
+        {live && <LiveStamp />}
+      </div>
+      <dl className="mt-2 grid gap-0.5 text-[14px]">
+        {rows.map((r) => {
+          const can = jumpable(r);
+          const inner = (
+            <>
+              <dt className="w-24 shrink-0 text-ink-3">{r.k}</dt>
+              <dd key={r.v ?? '-'} className={`min-w-0 flex-1 break-words ${r.v ? 'anim-appear text-ink' : 'text-ink-3'}`}>
+                {r.v ?? '-'}
+              </dd>
+              {can && <span className="shrink-0 text-[12px] text-ink-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Change</span>}
+            </>
+          );
+          return can ? (
+            <button key={r.k} type="button" onClick={() => onJump(r)} aria-label={`Change ${r.k.toLowerCase()}: ${r.v}`} className="group press press-wide -mx-2 flex min-h-11 items-center gap-3 rounded-card px-2 py-1.5 text-left hoverable:bg-sunk">
+              {inner}
+            </button>
+          ) : (
+            <div key={r.k} className="flex min-h-11 items-center gap-3 py-1.5">
+              {inner}
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  );
+}
+
+/** Phone: the slip as one line under the progress strip. Tap it to see the rows and change one. */
+function SlipLine({ rows, jumpable, onJump }: { rows: SlipRow[]; jumpable: (r: SlipRow) => boolean; onJump: (r: SlipRow) => void }) {
+  const [open, setOpen] = useState(false);
+  const line = slipLine(rows);
+  if (!line) return null;
+  return (
+    <div className="anim-fade mt-3 lg:hidden">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} title={line} className="hit block w-full truncate text-left text-[12.5px] text-ink-2">
+        {line}
+      </button>
+      <div className="reveal-rows" data-open={open} aria-hidden={!open}>
+        <div>
+          {open && (
+          <div className="pt-2">
+            <Slip
+              rows={rows}
+              jumpable={jumpable}
+              onJump={(r) => {
+                setOpen(false);
+                onJump(r);
+              }}
+            />
+          </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Three rows at the real rows' height while a list loads. */
+function SkeletonRows() {
+  return (
+    <ul aria-hidden="true" className="mt-3 grid gap-2">
+      {[0, 1, 2].map((i) => (
+        <li key={i} className="flex min-h-[56px] flex-col justify-center gap-2 rounded-[16px] border border-rule px-3.5">
+          <Skel w="60%" h={13} />
+          <Skel w="30%" h={11} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A search box over a list, with a "not listed" link under it. */
 function Pick<T extends { id: string }>({ title, hint, searchLabel, placeholder, load, text, sub, tag, onPick, notListed, onNotListed, local }: {
   title: string;
   hint?: string;
@@ -201,24 +354,24 @@ function Pick<T extends { id: string }>({ title, hint, searchLabel, placeholder,
   const [tick, setTick] = useState(0);
   const loaded = useRef<T[] | null>(null);
   useEffect(() => {
-    let live = true;
+    let on = true;
     const run = async () => {
       try {
         if (local) {
           loaded.current ??= await load('');
-          if (live) setItems(loaded.current.filter((x) => matches(text(x), q, [sub?.(x) ?? ''])));
+          if (on) setItems(loaded.current.filter((x) => matches(text(x), q, [sub?.(x) ?? ''])));
         } else {
           const r = await load(q);
-          if (live) setItems(r);
+          if (on) setItems(r);
         }
-        if (live) setError('');
+        if (on) setError('');
       } catch (e) {
-        if (live) setError(explain(e));
+        if (on) setError(explain(e));
       }
     };
     const t = setTimeout(() => void run(), local ? 0 : 180);
     return () => {
-      live = false;
+      on = false;
       clearTimeout(t);
     };
     // load/text/sub change identity every render; the query and the retry counter are what matter.
@@ -226,46 +379,47 @@ function Pick<T extends { id: string }>({ title, hint, searchLabel, placeholder,
   }, [q, tick, local]);
   return (
     <div>
-      <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
+      <h1 className={h1}>{title}</h1>
       {hint && <p className="mt-1.5 text-[13.5px] text-ink-2">{hint}</p>}
       <label htmlFor="sc-search" className="label-caps mt-5 block text-ink-3">
         {searchLabel}
       </label>
-      <input id="sc-search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={80} placeholder={placeholder} className={`${field} mt-2`} />
-      <ul className="mt-3 grid gap-2" aria-label="Results">
-        {items?.map((x) => (
-          <li key={x.id}>
-            <button type="button" onClick={() => onPick(x)} className={row}>
-              <span className="min-w-0 flex-1">
-                <span className="block break-words font-medium">{text(x)}</span>
-                {sub?.(x) && <span className="block break-words text-[12.5px] text-ink-3">{sub(x)}</span>}
-              </span>
-              {tag?.(x)}
-            </button>
-          </li>
-        ))}
-        <li>
-          <button type="button" onClick={onNotListed} className={`${row} border-dashed text-ink-2`}>
-            {notListed}
-          </button>
-        </li>
-      </ul>
-      {items === null && !error && <p role="status" className="mt-3 text-[13px] text-ink-3">Loading</p>}
+      <input id="sc-search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" maxLength={80} placeholder={placeholder} className={`${field} mt-2`} />
+      {items === null && !error ? (
+        <SkeletonRows />
+      ) : (
+        <ul className="mt-3 grid gap-2" aria-label="Results">
+          {items?.map((x) => (
+            <li key={x.id}>
+              <button type="button" onClick={() => onPick(x)} className={`${row} min-h-[56px]`}>
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words font-medium">{text(x)}</span>
+                  {sub?.(x) && <span className="block break-words text-[12.5px] text-ink-3">{sub(x)}</span>}
+                </span>
+                {tag?.(x)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {items?.length === 0 && <p role="status" className="mt-3 text-[13px] text-ink-3">Nothing matches. Check the spelling, or say it is not listed.</p>}
       {error && (
-        <p role="alert" className="mt-3 text-[13px] font-semibold text-ink">
-          {error}{' '}
-          <button type="button" onClick={() => setTick((t) => t + 1)} className="hit underline">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3">
+          <ErrorLine id="sc-search-err" message={error} />
+          <button type="button" onClick={() => setTick((t) => t + 1)} className="hit text-[13px] font-semibold text-ink-2 underline">
             Try again
           </button>
-        </p>
+        </div>
       )}
+      <button type="button" onClick={onNotListed} className={`${tertiary} mt-2`}>
+        {notListed}
+      </button>
     </div>
   );
 }
 
 /** Not-listed form: a name (and optionally a second line), sent as a proposal. */
-function ProposeForm({ title, intro, label, placeholder, extraLabel, extraPlaceholder, cta, onSubmit }: {
+function ProposeForm({ title, intro, label, placeholder, extraLabel, extraPlaceholder, cta, busyCta = 'Sending', onSubmit }: {
   title: string;
   intro: string;
   label: string;
@@ -273,16 +427,23 @@ function ProposeForm({ title, intro, label, placeholder, extraLabel, extraPlaceh
   extraLabel?: string;
   extraPlaceholder?: string;
   cta: string;
+  busyCta?: string;
   onSubmit: (name: string, extra: string) => Promise<void>;
 }) {
   const [name, setName] = useState('');
   const [extra, setExtra] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [tried, setTried] = useState(false);
+  const short = tried && name.trim().length < 3 ? 'Type the full name, at least 3 letters.' : null;
+  const shown = short ?? (error || null);
   return (
     <form
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
+        setTried(true);
+        if (name.trim().length < 3) return;
         setBusy(true);
         setError('');
         onSubmit(name.trim(), extra.trim()).catch((err) => {
@@ -291,12 +452,25 @@ function ProposeForm({ title, intro, label, placeholder, extraLabel, extraPlaceh
         });
       }}
     >
-      <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
+      <h1 className={h1}>{title}</h1>
       <p className="mt-1.5 text-[13.5px] text-ink-2">{intro}</p>
       <label htmlFor="sc-name" className="label-caps mt-5 block text-ink-3">
         {label}
       </label>
-      <input id="sc-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={120} placeholder={placeholder} className={`${field} mt-2`} />
+      <input
+        id="sc-name"
+        value={name}
+        onChange={(e) => {
+          setName(e.target.value);
+          setError('');
+        }}
+        autoFocus
+        maxLength={120}
+        aria-invalid={!!short || undefined}
+        aria-describedby="sc-name-err"
+        placeholder={placeholder}
+        className={`${field} mt-2 ${short ? 'border-bad' : ''}`}
+      />
       {extraLabel && (
         <>
           <label htmlFor="sc-extra" className="label-caps mt-4 block text-ink-3">
@@ -305,14 +479,10 @@ function ProposeForm({ title, intro, label, placeholder, extraLabel, extraPlaceh
           <input id="sc-extra" value={extra} onChange={(e) => setExtra(e.target.value)} maxLength={80} placeholder={extraPlaceholder} className={`${field} mt-2`} />
         </>
       )}
-      <button type="submit" disabled={busy || name.trim().length < 3} className="btn btn-primary mt-4 h-11 w-full justify-center text-[14px]">
-        {busy ? 'Sending' : cta}
+      <ErrorLine id="sc-name-err" message={shown} className="mt-2" />
+      <button type="submit" disabled={busy} className="btn btn-primary mt-4 h-11 w-full justify-center text-[14px]">
+        <BusyLabel state={busy ? 'busy' : 'rest'} rest={cta} busy={busyCta} />
       </button>
-      {error && (
-        <p role="alert" className="mt-3 text-[13px] font-semibold text-ink">
-          {error}
-        </p>
-      )}
     </form>
   );
 }
@@ -327,7 +497,7 @@ function ProposeUniversity({ api, onBack }: { api: ClassesApi; onBack: () => voi
       label="University or board name"
       placeholder="Type the full name of the university or board"
       extraLabel="Country (optional)"
-      extraPlaceholder="e.g. India"
+      extraPlaceholder="The country it is in"
       cta="Send to Peerhall"
       onSubmit={async (name, country) => {
         await api.proposeUniversity({ name, country });
@@ -340,7 +510,7 @@ function ProposeUniversity({ api, onBack }: { api: ClassesApi; onBack: () => voi
 function Sent({ what, onBack }: { what: string; onBack: () => void }) {
   return (
     <div role="status">
-      <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em]">Thanks, we have it</h1>
+      <h1 className={h1}>Thanks, we have it</h1>
       <p className="mt-1.5 text-[13.5px] text-ink-2">
         We will add your {what} and you can start your class then. Come back to this page later, or ask a classmate for an invite link in the meantime.
       </p>
@@ -384,33 +554,56 @@ function ProgrammeStep({ api, univ, mode, setMode, onPick }: { api: ClassesApi; 
 
 /**
  * Only the stages that have a syllabus loaded are offered up front (the data says which). The rest sit behind
- * "not here", so nobody lands in a class with no subjects without being told.
+ * "not here", so nobody lands in a class with no subjects without being told. A tapped tile shows its check for
+ * 150ms before the step moves on.
  */
 function StageStep({ prog, info, stage, onPick }: { prog: Programme; info: StageInfo; stage: number; onPick: (n: number) => void }) {
   const [more, setMore] = useState(false);
+  const [picked, setPicked] = useState(0);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   const all = stageOptions(info);
   const loaded = info.available ? all.filter((o) => info.available!.includes(o.n)) : all;
   const rest = all.filter((o) => !loaded.includes(o));
   const shown = more ? all : loaded;
   const word = info.label.toLowerCase();
+  const chosen = picked || stage;
   return (
     <div>
-      <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em]">Where are you now?</h1>
+      <h1 className={h1}>Where are you now?</h1>
       <p className="mt-1.5 text-[13.5px] text-ink-2">{prog.name}</p>
       {loaded.length === 0 && !more && (
         <p role="status" className="mt-3 rounded-card bg-sunk p-3 text-[13.5px] leading-relaxed text-ink-2">
           No {word} of this programme has its syllabus on Peerhall yet. You can still start your class, and we will load the syllabus when we have it.
         </p>
       )}
-      <div role="group" aria-label={info.label} className="mt-5 grid grid-cols-2 gap-2.5">
-        {shown.map((o) => (
-          <button key={o.n} type="button" aria-pressed={stage === o.n} onClick={() => onPick(o.n)} className={`${row} justify-center font-semibold ${stage === o.n ? 'border-verdigris' : ''} ${loaded.includes(o) ? '' : 'text-ink-2'}`}>
-            {o.label}
-          </button>
-        ))}
+      <div role="group" aria-label={info.label} className={`anim-fade mt-5 grid grid-cols-2 gap-2.5 ${shown.length >= 6 ? 'lg:grid-cols-3' : ''}`}>
+        {shown.map((o) => {
+          const on = chosen === o.n;
+          const has = loaded.includes(o);
+          return (
+            <button
+              key={o.n}
+              type="button"
+              aria-pressed={on}
+              onClick={() => {
+                if (picked) return;
+                setPicked(o.n);
+                timer.current = window.setTimeout(() => onPick(o.n), 150);
+              }}
+              className={`press flex min-h-[48px] flex-col items-center justify-center rounded-[16px] border px-3 py-2 text-[14px] font-semibold transition-colors ${on ? 'border-[1.5px] border-ink bg-sheet' : 'border-rule bg-paper hoverable:bg-sunk'} ${has ? '' : 'text-ink-2'}`}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                {on && <SuccessCheck size={16} />}
+                {o.label}
+              </span>
+              {!has && <span className="text-[12px] font-normal text-ink-3">No syllabus yet</span>}
+            </button>
+          );
+        })}
       </div>
       {!more && (rest.length > 0 || loaded.length === 0) && (
-        <button type="button" onClick={() => setMore(true)} className={`${row} mt-2.5 justify-center border-dashed text-ink-2`}>
+        <button type="button" onClick={() => setMore(true)} className={`${tertiary} mt-2`}>
           {loaded.length === 0 ? `Choose my ${word}` : `My ${word} is not here`}
         </button>
       )}
@@ -418,11 +611,11 @@ function StageStep({ prog, info, stage, onPick }: { prog: Programme; info: Stage
   );
 }
 
-/** A stage with no syllabus yet: say so calmly, offer to tell the team, and still let the class start. */
+/** A stage with no syllabus yet: say so calmly, still let the class start, and offer to tell the team. */
 function NoSyllabus({ api, info, stage, answers, onContinue }: { api: ClassesApi; info: StageInfo; stage: number; answers: ClassAnswers; onContinue: () => void }) {
   const [state, setState] = useState<'idle' | 'busy' | 'sent'>('idle');
   const [error, setError] = useState('');
-  const word = info.label.toLowerCase();
+  const name = `${info.label} ${stage}`;
   const tell = async () => {
     setState('busy');
     setError('');
@@ -436,19 +629,26 @@ function NoSyllabus({ api, info, stage, answers, onContinue }: { api: ClassesApi
   };
   return (
     <div>
-      <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em]">Your {word}'s syllabus isn't on Peerhall yet</h1>
+      <h1 className={h1}>{name} has no syllabus on Peerhall yet</h1>
       <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-2">
-        You can still start or join your class for {info.label} {stage}. Subjects, notes and notices for it appear once the syllabus is loaded. Telling us helps it come sooner.
+        You can still start or join your class for {name}. Subjects, notes and notices for it appear once the syllabus is loaded. Telling us helps it come sooner.
       </p>
       <div className="mt-5 grid gap-2.5">
-        <button type="button" onClick={() => void tell()} disabled={state !== 'idle'} className="btn btn-secondary h-11 w-full justify-center text-[14px]">
-          {state === 'sent' ? 'Thanks, we have your request' : state === 'busy' ? 'Sending' : `Tell Peerhall I need this ${word}`}
-        </button>
         <button type="button" onClick={onContinue} className="btn btn-primary h-11 w-full justify-center text-[14px]">
-          Continue with {info.label} {stage}
+          Continue with {name}
         </button>
+        {state === 'sent' ? (
+          <p role="status" className="anim-fade flex min-h-11 items-center gap-2 text-[13.5px] text-ink-2">
+            <SuccessCheck size={12} />
+            Thanks, we have your request. We'll load {name} as soon as we can.
+          </p>
+        ) : (
+          <button type="button" onClick={() => void tell()} disabled={state === 'busy'} className="btn btn-secondary h-11 w-full justify-center text-[14px]">
+            <BusyLabel state={state === 'busy' ? 'busy' : 'rest'} rest="Tell Peerhall I need it" busy="Sending" />
+          </button>
+        )}
       </div>
-      {error && <p role="alert" className="mt-3 text-[13px] font-semibold text-ink">{error}</p>}
+      <ErrorLine id="sc-nosyl-err" message={error} className="mt-3" />
     </div>
   );
 }
@@ -458,8 +658,10 @@ function DivisionStep({ value, onChange, api, answers, onNext }: { value: string
   const [error, setError] = useState('');
   const clean = normalizeDivision(value);
   const tooLong = clean.length > MAX_DIVISION;
+  const shown = tooLong ? `Keep it to ${MAX_DIVISION} characters or fewer.` : error || null;
   return (
     <form
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         if (tooLong) return;
@@ -471,28 +673,40 @@ function DivisionStep({ value, onChange, api, answers, onNext }: { value: string
         });
       }}
     >
-      <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em]">Division or section</h1>
+      <h1 className={h1}>Division or section</h1>
       <p className="mt-1.5 text-[13.5px] text-ink-2">If your class has one, such as B. Leave it empty if not.</p>
       <label htmlFor="sc-div" className="label-caps mt-5 block text-ink-3">
         Division (optional)
       </label>
-      <input id="sc-div" value={value} onChange={(e) => onChange(e.target.value)} autoFocus autoComplete="off" maxLength={24} placeholder="e.g. B. Leave it empty if there is none" className={`${field} mt-2`} />
-      {clean && !tooLong && <p className="mt-2 text-[12.5px] text-ink-3">Saved as {clean}</p>}
-      {tooLong && <p role="alert" className="mt-2 text-[13px] font-semibold text-ink">Keep it to {MAX_DIVISION} characters or fewer.</p>}
-      <button type="submit" disabled={busy || tooLong} className="btn btn-primary mt-4 h-11 w-full justify-center text-[14px]">
-        {busy ? 'Checking' : 'Continue'}
+      <input
+        id="sc-div"
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setError('');
+        }}
+        autoFocus
+        autoComplete="off"
+        enterKeyHint="next"
+        maxLength={24}
+        aria-invalid={tooLong || undefined}
+        aria-describedby="sc-div-err sc-div-saved"
+        placeholder="e.g. B. Leave it empty if there is none"
+        className={`${field} mt-2 ${tooLong ? 'border-bad' : ''}`}
+      />
+      <FieldHelper id="sc-div-saved" open={!!clean && !tooLong}>
+        Saved as {clean}
+      </FieldHelper>
+      <ErrorLine id="sc-div-err" message={shown} className="mt-2" />
+      <button type="submit" disabled={busy} className="btn btn-primary mt-4 h-11 w-full justify-center text-[14px]">
+        <BusyLabel state={busy ? 'busy' : 'rest'} rest="Continue" busy="Checking" />
       </button>
-      {error && (
-        <p role="alert" className="mt-3 text-[13px] font-semibold text-ink">
-          {error}
-        </p>
-      )}
     </form>
   );
 }
 
 /** The class is already there. Says so and shows nothing about it: no code, no members, no name. */
-function Duplicate({ api, answers, onSent, onMissing }: { api: ClassesApi; answers: ClassAnswers; onSent: () => void; onMissing: () => void }) {
+function Duplicate({ api, answers, onSent, onMissing, onHaveCode }: { api: ClassesApi; answers: ClassAnswers; onSent: () => void; onMissing: () => void; onHaveCode: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const ask = async () => {
@@ -508,27 +722,26 @@ function Duplicate({ api, answers, onSent, onMissing }: { api: ClassesApi; answe
   };
   return (
     <div>
-      <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em]">Your class may already be on Peerhall</h1>
-      <p className="mt-1.5 text-[13.5px] text-ink-2">
-        Ask a classmate for the invite link. Or ask to join here, and anyone already in the class can let you in.
-      </p>
-      <button type="button" onClick={() => void ask()} disabled={busy} className="btn btn-primary mt-5 h-11 w-full justify-center text-[14px]">
-        {busy ? 'Asking' : 'Ask to join'}
-      </button>
-      {error && (
-        <p role="alert" className="mt-3 text-[13px] font-semibold text-ink">
-          {error}
-        </p>
-      )}
+      <h1 className={h1}>Your class may already be on Peerhall</h1>
+      <p className="mt-1.5 text-[13.5px] text-ink-2">Ask a classmate for the invite link. Or ask to join here, and anyone already in the class can let you in.</p>
+      <div className="mt-5 grid gap-2.5">
+        <button type="button" onClick={() => void ask()} disabled={busy} className="btn btn-primary h-11 w-full justify-center text-[14px]">
+          <BusyLabel state={busy ? 'busy' : 'rest'} rest="Ask to join" busy="Asking" />
+        </button>
+        <button type="button" onClick={onHaveCode} className="btn btn-secondary h-11 w-full justify-center text-[14px]">
+          Paste an invite link
+        </button>
+      </div>
+      <ErrorLine id="sc-dup-err" message={error} className="mt-3" />
     </div>
   );
 }
 
-function Review({ api, college, prog, info, answers, onCreated, onExists }: {
+function Review({ api, college, rows, live, answers, onCreated, onExists }: {
   api: ClassesApi;
   college: College;
-  prog: Programme;
-  info: StageInfo;
+  rows: SlipRow[];
+  live: boolean;
   answers: ClassAnswers;
   onCreated: (r: { classId: string; code: string }) => void;
   onExists: () => void;
@@ -547,80 +760,98 @@ function Review({ api, college, prog, info, answers, onCreated, onExists }: {
       setBusy(false);
     }
   };
-  const rows: [string, string][] = [
-    ['College', college.name],
-    ['Programme', prog.name],
-    [info.label, String(answers.stage)],
-    ...(answers.division ? ([['Division', answers.division]] as [string, string][]) : []),
-  ];
+  const state: Busy = live ? 'done' : busy ? 'busy' : 'rest';
   const region = regionLine(college);
   return (
     <div>
-      <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em]">Start this class?</h1>
-      <dl className="mt-4 grid gap-1.5 rounded-tile border border-rule bg-sheet p-4 text-[14px]">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex gap-3">
-            <dt className="w-24 shrink-0 text-ink-3">{k}</dt>
-            <dd className="min-w-0 break-words">{v}</dd>
-          </div>
-        ))}
-      </dl>
+      <h1 className={h1}>Start this class?</h1>
+      {/* Phone: the answers as a card here. Laptop: the slip beside this column is outlined instead. */}
+      <div className={`mt-4 rounded-tile border border-rule bg-sheet p-4 transition-opacity duration-200 lg:hidden ${busy && !live ? 'opacity-60' : ''}`}>
+        <div className="flex items-center justify-between">
+          <p className="label-caps text-ink-3">Your class</p>
+          {live && <LiveStamp />}
+        </div>
+        <dl className="mt-2 grid gap-1.5 text-[14px]">
+          {rows
+            .filter((r) => r.v)
+            .map((r) => (
+              <div key={r.k} className="flex gap-3">
+                <dt className="w-24 shrink-0 text-ink-3">{r.k}</dt>
+                <dd className="min-w-0 break-words">{r.v}</dd>
+              </div>
+            ))}
+        </dl>
+      </div>
       {!college.confirmed && <p className="mt-3 text-[13px] text-ink-2">Your college is new to Peerhall, so it shows as not confirmed until we have checked the name.</p>}
       {region && <p className="mt-3 text-[13px] text-ink-3">{region}</p>}
       <button type="button" onClick={() => void create()} disabled={busy} className="btn btn-primary mt-5 h-11 w-full justify-center text-[14px]">
-        {busy ? 'Starting' : 'Start my class'}
+        <BusyLabel state={state} rest="Start my class" busy={live ? 'Started' : 'Starting'} />
       </button>
-      {error && (
-        <p role="alert" className="mt-3 text-[13px] font-semibold text-ink">
-          {error}
-        </p>
-      )}
+      <ErrorLine id="sc-review-err" message={error} className="mt-3" />
     </div>
   );
 }
 
-/** After "Ask to join": waits, checks every few seconds, and lets the gate in once someone approves. */
+/**
+ * After "Ask to join": waits, checks every 10 seconds, and lets the gate in once someone approves. Says when it
+ * last checked, so a pending screen never looks frozen, and is honest about the night.
+ */
 function Requested({ api, onIn, onStartOver }: { api: ClassesApi; onIn: () => void; onStartOver: () => void }) {
   const [status, setStatus] = useState<'pending' | 'denied'>('pending');
   const [error, setError] = useState('');
-  const check = async () => {
+  const [checkedAt, setCheckedAt] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  const [polling, setPolling] = useState(false);
+  const [manual, setManual] = useState(false);
+  const check = async (byHand = false) => {
+    setPolling(true);
+    if (byHand) setManual(true);
     try {
       const s = await api.myRequestStatus();
-      if (s === 'approved') onIn();
-      else setStatus(s === 'denied' ? 'denied' : 'pending');
+      if (s === 'approved') return onIn();
+      setStatus(s === 'denied' ? 'denied' : 'pending');
       setError('');
     } catch (e) {
       setError(explain(e));
+    } finally {
+      setCheckedAt(Date.now());
+      setPolling(false);
+      setManual(false);
     }
   };
   useEffect(() => {
-    const t = setInterval(() => void check(), 10_000);
-    return () => clearInterval(t);
+    const poll = setInterval(() => void check(), 10_000);
+    const clock = setInterval(() => setNow(Date.now()), 1000);
+    return () => {
+      clearInterval(poll);
+      clearInterval(clock);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const night = isNightHour(new Date(now));
   return (
-    <div role="status">
-      <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em]">{status === 'denied' ? 'Not this time' : 'Asked your class'}</h1>
-      <p className="mt-1.5 text-[13.5px] text-ink-2">
-        {status === 'denied'
-          ? 'Someone in the class said no. If that was a mistake, ask them in your group for the invite link.'
-          : 'Anyone already in the class can let you in, and one yes is enough. This page checks for you. You can also ask them for the invite link and paste it on the first screen.'}
+    <div>
+      <h1 className={h1}>{status === 'denied' ? 'Not this time' : 'Asked your class'}</h1>
+      <p role="status" className="mt-1.5 text-[13.5px] text-ink-2">
+        {status === 'denied' ? 'Someone in the class said no. If that was a mistake, ask them in your group for the invite link.' : requestedBody(night)}
       </p>
+      {status === 'pending' && (
+        <p aria-live="off" className="mt-3 flex items-center gap-2 text-[12.5px] text-ink-3">
+          <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full bg-ink-3 ${polling ? 'anim-cell-wait' : ''}`} />
+          {lastChecked(checkedAt, Math.max(now, checkedAt))}
+        </p>
+      )}
       <div className="mt-5 grid gap-2.5">
         {status === 'pending' && (
-          <button type="button" onClick={() => void check()} className="btn btn-secondary h-11 w-full justify-center text-[14px]">
-            Check now
+          <button type="button" onClick={() => void check(true)} disabled={manual} className="btn btn-secondary h-11 w-full justify-center text-[14px]">
+            <BusyLabel state={manual ? 'busy' : 'rest'} rest="Check now" busy="Checking" />
           </button>
         )}
-        <button type="button" onClick={onStartOver} className="btn btn-tertiary h-11 w-full justify-center text-[14px]">
+        <button type="button" onClick={onStartOver} className={tertiary}>
           Start over
         </button>
       </div>
-      {error && (
-        <p role="alert" className="mt-3 text-[13px] font-semibold text-ink">
-          {error}
-        </p>
-      )}
+      <ErrorLine id="sc-req-err" message={error} className="mt-3" />
     </div>
   );
 }

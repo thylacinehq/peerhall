@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  inviteLink, inviteText, loadNewClass, matches, normalizeDivision, regionLine, rolloutFirst, saveNewClass, stageName, stageOptions, stageWord, whatsappShare,
+  inviteLink, inviteText, loadNewClass, matches, normalizeDivision, rolloutFirst, saveNewClass, stageName, stageOptions, stageWord, whatsappShare,
 } from '../classStart';
+import { dateSample, regionLine, zoneName } from '../joinSteps';
 import type { StorageLike } from '../onboarding';
 
 const mem = (): StorageLike => {
@@ -48,10 +49,23 @@ describe('matches', () => {
 });
 
 describe('regionLine', () => {
-  it('names what the college gave, and only that', () => {
-    expect(regionLine({ timezone: 'Asia/Kolkata', dateOrder: 'dmy' })).toBe('Your class starts with times in Asia/Kolkata and dates day first.');
-    expect(regionLine({ dateOrder: 'mdy' })).toBe('Your class starts with dates month first.');
-    expect(regionLine({})).toBe('');
+  const at = new Date('2026-12-14T09:00:00Z');
+  it('names the zone and shows a sample date, never the IANA id', () => {
+    const line = regionLine({ timezone: 'Asia/Kolkata', dateOrder: 'dmy' }, at, 'en');
+    expect(line).toBe('Times in India Standard Time, dates written like 14/12/2026.');
+    expect(line).not.toMatch(/Asia|Kolkata|_/);
+  });
+  it('follows the college date order and says only what the college gave', () => {
+    expect(regionLine({ dateOrder: 'mdy' }, at, 'en')).toBe('Dates written like 12/14/2026.');
+    expect(regionLine({ dateOrder: 'ymd' }, at, 'en')).toBe('Dates written like 2026-12-14.');
+    expect(regionLine({}, at, 'en')).toBe('');
+  });
+  it('drops a zone it cannot name instead of printing it', () => {
+    expect(regionLine({ timezone: 'Not/AZone', dateOrder: 'dmy' }, at, 'en')).toBe('Dates written like 14/12/2026.');
+  });
+  it('writes the sample date in the reader language digits', () => {
+    expect(dateSample('dmy', at, 'ar-EG')).not.toMatch(/[0-9]/);
+    expect(zoneName('America/New_York', at, 'en')).toBe('Eastern Standard Time');
   });
 });
 
