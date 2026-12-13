@@ -471,14 +471,19 @@ export function createSupabaseApi(client: SupabaseClient): Api {
     },
 
     consent: {
+      // Consent comes BEFORE joining a class (join_class and create_class refuse without it), so these need only a
+      // session, never ctx(): ctx() requires class membership and made a new student's consent silently vanish.
       async current() {
-        const c = await ctx().catch(() => undefined);
-        if (!c) return null;
-        return toConsent(must<ConsentRow[]>(await client.from('consents').select('kind,terms_version,granted,created_at').eq('user_id', c.userId)));
+        const { data } = await client.auth.getSession();
+        const userId = data.session?.user.id;
+        if (!userId) return null;
+        return toConsent(must<ConsentRow[]>(await client.from('consents').select('kind,terms_version,granted,created_at').eq('user_id', userId)));
       },
       async record(version, age) {
-        const c = await ctx();
-        must(await client.from('consents').insert(consentInserts(version, age, c.userId)));
+        const { data } = await client.auth.getSession();
+        const userId = data.session?.user.id;
+        if (!userId) throw new NotSignedIn();
+        must(await client.from('consents').insert(consentInserts(version, age, userId)));
       },
       async optional() {
         const c = await ctx().catch(() => undefined);
