@@ -40,3 +40,13 @@ Status: `fixed` (founder checked) · `fixed, awaiting check` · `in progress` ·
 - Invite wording polish, leftover Home sidebar copy (minor).
 - Load the official college list and other semesters' syllabi.
 - Layout checker occasionally crashes on a navigation race (passes on rerun): make it retry.
+
+## Batch 1: first run, Apple specs (2026-12-14)
+Branch `feat/batch1-first-run` (not merged to proto/web). Real preview: https://staging.peerhall.pages.dev (deploy 10971e2f).
+- Awaiting check: reader layout E (Notes list folds while reading, chip strip on phones).
+- Awaiting check: foundation (press states everywhere, 44px buttons, toast with undo, sheet focus, reduced motion), phone tab bar keeps Notebook on Messages/Help and hides in a chat.
+- Awaiting check: consent sheet holds focus, Escape = Not now; sign-in card top-aligned, "You're in" beat, paste-anything code, welcome back, resend countdown.
+- Awaiting check: start/join class top-anchored, live class slip, WhatsApp paste, no raw timezone id, draft survives reload, sign-out clears drafts.
+- Awaiting check: Home one hero, 2-column grid, first-run empty Today, 404 page, offline bar.
+- Later: 26 buttons drawn under 44px (tap area OK), Notes undo onto shared toast (Batch 3), group-hover pointer:fine guard, CSS at 14.5/15 KB, FirstRunToday not reachable in demo, DOM tests need jsdom.
+Gate: npm run ready READY, 1069 tests, e2e 40, layout 0, JS 112/125 KB.
