@@ -12,6 +12,7 @@ import { QueryView } from '../../ui/QueryView';
 import { StateView } from '../../ui/StateView';
 import { PageHeader, Pill } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
+import { MessageButton } from '../messages/MessageButton';
 import { SourceTag } from '../../ui/SourceTag';
 import { Tick } from '../../ui/ModuleTicks';
 import { Segmented, Tile } from '../home/HomePage';
@@ -521,6 +522,9 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
           >
             Report this
           </Link>
+        )}
+        {!local && f.uploaderId && (
+          <MessageButton personId={f.uploaderId} name={by ?? 'the person who shared it'} label="Ask about this" topic={{ kind: 'file', ref: f.id, label: f.title.slice(0, 120) }} />
         )}
       </div>
 

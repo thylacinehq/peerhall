@@ -151,6 +151,58 @@ await step('heatmap: month view and a tapped cell', async () => {
   return await p.locator('#activity [aria-live]').innerText();
 });
 
+// ---------- Messages ----------
+await step('messages: open a classmate chat, send a normal message, get a reply', async () => {
+  await go('/messages');
+  await p.getByRole('link', { name: /Fathima Rasheed/ }).click();
+  await p.getByRole('log', { name: /Messages with Fathima/ }).waitFor();
+  const box = p.getByLabel(/^Message Fathima/);
+  await box.fill('Which page of the greedy notes covers Dijkstra?');
+  await p.getByRole('button', { name: 'Send', exact: true }).click();
+  const log = p.getByRole('log');
+  await log.getByText('Which page of the greedy notes covers Dijkstra?').waitFor();
+  await log.getByText(/matches how I understood|greedy notes\.|recurrence/).first().waitFor({ timeout: 5000 });
+});
+await step('messages: a phone number is blocked with a plain reason, and is not delivered', async () => {
+  await p.getByLabel(/^Message Fathima/).fill('call me on 98765 43210');
+  await p.getByRole('button', { name: 'Send', exact: true }).click();
+  await p.getByText(/Contact details are not allowed/).waitFor({ timeout: 3000 });
+  expect(await p.getByText('Not sent.').count() === 1, 'no "Not sent" marker');
+});
+await step('messages: the seeded held message says it is held', async () => {
+  expect(await p.getByText(/Held for review/).count() >= 1, 'no held note');
+});
+await step('messages: report a message through the sheet', async () => {
+  await p.getByRole('button', { name: /Report this message from Fathima/ }).first().click();
+  const sheet = p.getByRole('dialog');
+  await sheet.getByRole('radio', { name: 'Not about studies' }).check();
+  await sheet.getByRole('button', { name: 'Send report' }).click();
+  await sheet.getByText(/Thank you\. A moderator/).waitFor();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+});
+await step('messages: accept the request from another college and land in the chat', async () => {
+  await p.getByRole('link', { name: 'Back to messages' }).click();
+  await p.getByRole('tab', { name: /Requests/ }).click();
+  await p.getByRole('link', { name: /Ameen K/ }).click();
+  await p.locator('article').getByText('Dijkstra, Module 3').waitFor();
+  expect(/not in your class/.test(await p.locator('article').innerText()), 'no class note');
+  await p.getByRole('button', { name: 'Accept' }).click();
+  await p.waitForURL(/\/messages\/chat-/);
+  await p.getByRole('log').getByText(/About: Dijkstra, Module 3/).waitFor();
+});
+await step('messages: a request cannot carry contact details', async () => {
+  await go('/notes/r-daa-qp24?page=1');
+  await p.getByRole('button', { name: /Ask about this/ }).first().click();
+  const dlg = p.getByRole('dialog');
+  await dlg.getByLabel('First message').fill('please whatsapp me 98765 43210');
+  await dlg.getByRole('button', { name: 'Send request' }).click();
+  await dlg.getByText(/Contact details are not allowed/).waitFor();
+  await dlg.getByLabel('First message').fill('Could you explain the DP outline for question 3?');
+  await dlg.getByRole('button', { name: 'Send request' }).click();
+  await dlg.getByText(/Your request is waiting/).waitFor();
+  await p.keyboard.press('Escape');
+});
+
 // ---------- Add a real PDF ----------
 await step('add a PDF: place every page', async () => {
   await go('/notes');

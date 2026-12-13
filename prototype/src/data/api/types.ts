@@ -20,7 +20,7 @@ import type {
  */
 
 export type Circle = 'class' | 'college' | 'ktu';
-export type Topic = 'timetable' | 'blocks' | 'sessions' | 'files';
+export type Topic = 'timetable' | 'blocks' | 'sessions' | 'files' | 'chat';
 
 /** Called by a slow read as each part lands, so the screen can show how far along it is. */
 export type Report = (done: number, total: number, label: string) => void;
@@ -116,6 +116,9 @@ export interface ClassPreview {
 /** One classmate who has seen a notice. The server sends names and counts, never user ids. */
 export interface Confirmer {
   name: string;
+  /** Present only where the person can be messaged straight from the list (a classmate). The server never sends ids here. */
+  id?: ID;
+
   /** False while this person joined under 72 hours ago: shown as "new, not counted yet". */
   counts: boolean;
   newMember: boolean;
@@ -135,6 +138,73 @@ export interface Classmate {
   id: ID;
   name: string;
 }
+
+/** What a message request is about. Picked from the syllabus, or the file or question the person came from. */
+export interface RequestTopic {
+  kind: 'node' | 'file' | 'question';
+  ref: ID;
+  /** Shown to the other person: "Dijkstra, Module 3". */
+  label: string;
+}
+
+export type ChatMessageState = 'sending' | 'delivered' | 'held' | 'blocked';
+
+export interface ChatMessage {
+  id: ID;
+  mine: boolean;
+  author: string;
+  body: string;
+  at: string;
+  state: ChatMessageState;
+  /** For a blocked message: the gentle reason shown to its sender. */
+  reason?: string;
+  /** Hidden from everyone but the moderators until reviewed (three reports). Only ever true for others' messages. */
+  reported?: boolean;
+}
+
+export interface ChatSummary {
+  id: ID;
+  kind: 'dm' | 'group';
+  title: string;
+  /** "Fathima Rasheed" has a college; a group has none. */
+  college?: string;
+  /** Same class: a direct chat. Everyone else came in through a request. */
+  classmate: boolean;
+  last?: string;
+  at: string;
+}
+
+export interface ChatThread extends ChatSummary {
+  messages: ChatMessage[];
+  /** Pictures and files open once both people have replied. */
+  mediaOpen: boolean;
+  /** The person on the other end, when it is a DM; what report and block act on. */
+  peerId?: ID;
+}
+
+export interface MessageRequest {
+  id: ID;
+  from: string;
+  college: string;
+  topic: RequestTopic;
+  firstMessage: string;
+  at: string;
+}
+
+export interface SentRequest {
+  id: ID;
+  to: string;
+  topicLabel: string;
+  at: string;
+  /** The sender is only ever told "waiting" or "accepted". Decline and block look like waiting. */
+  status: 'waiting' | 'accepted';
+  chatId?: ID;
+}
+
+/** How this person can be reached. */
+export type Reach = { mode: 'direct' } | { mode: 'request' } | { mode: 'none' };
+
+export type ReportReasonId = 'harassment' | 'sexual' | 'contact_details' | 'spam' | 'hate' | 'off_topic' | 'other';
 
 export interface Api {
   backend: 'demo' | 'supabase';
@@ -188,6 +258,28 @@ export interface Api {
     classmates(conversationId?: ID): Promise<Classmate[]>;
     /** 'added' when they share a class with you; 'invited' otherwise (they must accept). Creator only. */
     add(conversationId: ID, userId: ID): Promise<'added' | 'invited'>;
+  };
+
+  chat: {
+    /** Chats first, then counts for the badge. */
+    list(): Promise<ChatSummary[]>;
+    thread(id: ID): Promise<ChatThread | undefined>;
+    /** Sends one message. Returns it with its state: delivered, 'sending' (AI check running), 'held' or 'blocked'. */
+    send(id: ID, body: string): Promise<ChatMessage>;
+    /** How to reach a person from where the student is. Classmates are direct; everyone else is a request. */
+    reach(personId: ID): Promise<Reach>;
+    /** The direct chat with a classmate, created if it does not exist. */
+    open(personId: ID): Promise<ID>;
+    requests(): Promise<MessageRequest[]>;
+    sent(): Promise<SentRequest[]>;
+    /** Accept opens the chat and returns its id. Decline and block return null; the sender is not told which. */
+    respond(requestId: ID, action: 'accept' | 'decline' | 'block'): Promise<ID | null>;
+    /** Throws a message in plain words when the first message is not allowed or the daily limit (5) is used. */
+    request(personId: ID, topic: RequestTopic, body: string): Promise<void>;
+    report(chatId: ID, messageId: ID, reason: ReportReasonId, details?: string): Promise<void>;
+    /** Blocks the person on the other end of a DM. The chat leaves the inbox. */
+    block(chatId: ID): Promise<void>;
+    counts(): Promise<{ chats: number; requests: number }>;
   };
 
   consent: {

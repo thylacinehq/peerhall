@@ -1,6 +1,7 @@
 import type { Api, Classmate, GroupInvite } from './types';
 import { settled } from './types';
 import type { NoticeCard } from '../../ingest/notice';
+import { ME, people } from '../seed';
 
 /**
  * Demo versions of the group and notice-confirmation reads. Nothing here leaves the browser; the invite
@@ -18,7 +19,14 @@ export function confirmersOf(card: NoticeCard | undefined, classmates: string[] 
   const pool = classmates.filter((n) => !known.some((k) => k.toLowerCase() === n.toLowerCase()));
   const rest = Math.max(0, (card.seenVia ?? 1) - known.length);
   const names = [...known, ...Array.from({ length: rest }, (_, i) => pool[i] ?? 'A classmate')];
-  return names.map((name) => ({ name, counts: true, newMember: false }));
+  // A classmate who can be messaged straight from the list carries their id (the real server never sends one here).
+  const byName = new Map(people.map((p) => [p.name.toLowerCase(), p]));
+  const myCohort = people.find((p) => p.id === ME)?.cohort;
+  return names.map((name) => {
+    const p = byName.get(name.toLowerCase());
+    const id = p && p.id !== ME && p.cohort && p.cohort === myCohort ? p.id : undefined;
+    return { name, id, counts: true, newMember: false };
+  });
 }
 
 export function createDemoGroups(

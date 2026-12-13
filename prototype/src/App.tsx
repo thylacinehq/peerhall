@@ -17,6 +17,7 @@ const TimetablePage = page(() => import('./features/classroom/TimetablePage'), '
 const MePage = page(() => import('./features/me/MePage'), 'MePage');
 const PracticePage = page(() => import('./features/practice/PracticePage'), 'PracticePage');
 const NotesPage = page(() => import('./features/notes/NotesPage'), 'NotesPage');
+const MessagesPage = page(() => import('./features/messages/MessagesPage'), 'MessagesPage');
 const ReviewPage = page(() => import('./features/notes/ReviewPage'), 'ReviewPage');
 
 // Legal pages are read once, so they load when opened. The consent sheet is fetched only while consent is missing.
@@ -53,6 +54,9 @@ export default function App() {
         <Route path="/classroom/timetable" element={<TimetablePage />} />
         <Route path="/classroom/:subjectId" element={<SubjectPage />} />
         <Route path="/me" element={<MePage />} />
+        <Route path="/messages" element={<MessagesPage />} />
+        <Route path="/messages/requests/:rid" element={<MessagesPage />} />
+        <Route path="/messages/:id" element={<MessagesPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/takedown" element={<TakedownPage />} />
