@@ -9,7 +9,7 @@ import { PageHeader } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
 import { StateView } from '../../ui/StateView';
 import { Sheet } from '../../ui/Sheet';
-import { Segmented, Tile } from '../home/HomePage';
+import { Segmented, Tile } from '../../ui/Tile';
 import { Thumb } from './Thumb';
 
 /**

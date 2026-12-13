@@ -9,7 +9,7 @@ import type { ID } from '../../data/types';
 import { HatchBars, PageHeader, Pill } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
 import { StateView } from '../../ui/StateView';
-import { Tile } from '../home/HomePage';
+import { Tile } from '../../ui/Tile';
 import { Notch } from '../../ui/Notch';
 import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';
 import { LayerTabs, MarginBody, keptAt, marginCounts, type Scope } from '../margin/Margin';

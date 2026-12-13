@@ -15,7 +15,7 @@ import { Icon } from '../../ui/Icon';
 import { MessageButton } from '../messages/MessageButton';
 import { SourceTag } from '../../ui/SourceTag';
 import { Tick } from '../../ui/ModuleTicks';
-import { Segmented, Tile } from '../home/HomePage';
+import { Segmented, Tile } from '../../ui/Tile';
 import { PdfReader } from './PdfReader';
 import { RIcon } from './reader-icons';
 import { warmReader } from './pdf-early';

@@ -30,7 +30,7 @@ export function OfflineBanner() {
     <div role="status" aria-live="polite" data-state={online ? 'back-online' : 'offline-banner'} className="flex shrink-0 items-center gap-2 border-b border-rule bg-sunk px-4 py-2 text-[13px] text-ink">
       <Icon name={online ? 'check' : 'offline'} size={16} className="shrink-0 text-ink-2" />
       <span className="min-w-0 flex-1">
-        {online ? 'Back online.' : still ? 'Still offline. Showing saved notes.' : 'Offline. Showing saved notes.'}
+        {online ? 'Back online.' : still ? 'Still offline. Notes on this device still open.' : 'You are offline. Notes on this device still open.'}
       </span>
       {!online && (
         <button

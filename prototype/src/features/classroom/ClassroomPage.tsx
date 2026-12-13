@@ -8,7 +8,7 @@ import { daysUntil, marginOf, markFor, modulesOf, nextExam, nodesById, peopleByI
 import { notesOf } from '../../data/notes-of';
 import { format } from '../../ui/datefmt';
 import { HatchBars, PageHeader, Pill } from '../../ui/Bento';
-import { Tile } from '../home/HomePage';
+import { Tile } from '../../ui/Tile';
 import type { Message } from '../../data/types';
 import type { ChatNotice } from '../../data/store';
 import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';

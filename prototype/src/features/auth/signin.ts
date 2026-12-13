@@ -1,3 +1,4 @@
+import { timeOfDay, type TimeOfDay } from '../../ui/intl';
 /**
  * Small pure helpers behind the sign-in card (docs/specs/apple/landing-signin.md section c): reading a code out of
  * whatever was pasted, the inbox shortcut for the student's provider, the domain typo check, the countdown label,
@@ -119,15 +120,8 @@ export function cardGreeting(last: LastSignIn | null, part: TimeOfDay): string {
 
 // ---------- time of day ----------
 
-export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'late';
-
-/** Device clock, hours only, no timezone: 5-11 morning, 12-16 afternoon, 17-22 evening, 23-4 late. */
-export function timeOfDay(hour: number): TimeOfDay {
-  if (hour >= 5 && hour < 12) return 'morning';
-  if (hour >= 12 && hour < 17) return 'afternoon';
-  if (hour >= 17 && hour < 23) return 'evening';
-  return 'late';
-}
+// One helper for landing, Home and Me (00-system conflict 11). It lives in ui/intl so Home does not load sign-in code.
+export { timeOfDay, type TimeOfDay };
 
 export const GREETING: Record<TimeOfDay, string> = {
   morning: 'Good morning.',

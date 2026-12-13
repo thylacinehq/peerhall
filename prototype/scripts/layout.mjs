@@ -285,7 +285,7 @@ for (const from of ['/classroom', '/notes', '/messages', '/today']) {
 }
 await setupCtx.close();
 const note = found.note;
-const SIGNED_IN = ['/today', '/classroom', '/classroom/timetable', found.subject, '/me', '/messages', found.thread, found.req, '/terms', '/privacy', '/takedown', '/takedown/log', '/notes', note, note && `${note}/review`, '/search', '/search?q=dynamic+programming', '/search?q=zzzqqx', '/mod', found.practice].filter(Boolean);
+const SIGNED_IN = ['/today', '/classroom', '/classroom/timetable', found.subject, '/me', '/messages', found.thread, found.req, '/terms', '/privacy', '/takedown', '/takedown/log', '/notes', note, note && `${note}/review`, '/search', '/search?q=dynamic+programming', '/search?q=zzzqqx', '/mod', found.practice, '/no-such-page'].filter(Boolean);
 console.log(`signed-in routes: ${SIGNED_IN.join(' ')}`);
 console.log(`routes: ${SIGNED_IN.length} signed in, 3 signed out; viewports: ${VIEWPORTS.length}; output: ${OUT}`);
 

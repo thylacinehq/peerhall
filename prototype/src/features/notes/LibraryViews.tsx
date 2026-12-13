@@ -9,7 +9,7 @@ import { cleanupList, reclaimable } from '../../data/library-cleanup';
 import { useLibrary } from '../../data/library-store';
 import { isLocalId, useLocalFiles } from '../../data/local-files';
 import { describeTags } from '../../data/tags';
-import { Tile } from '../home/HomePage';
+import { Tile } from '../../ui/Tile';
 import { plural } from '../../ui/plural';
 import { StateView } from '../../ui/StateView';
 import { pageHashes } from '../../ingest/fingerprint';

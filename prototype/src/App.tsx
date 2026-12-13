@@ -2,7 +2,7 @@ import { REAL } from './data/mode';
 import { Suspense, lazy, type ComponentType } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { Shell } from './shell/Shell';
-import { HomePage } from './features/home/HomePage';
+import { HomeSkeleton } from './features/home/HomeSkeleton';
 import { AuthGate } from './features/auth/AuthGate';
 import { ConsentWhenNeeded } from './features/legal/ConsentWhenNeeded';
 import { RevealBoot } from './features/reveal/Reveal';
@@ -11,7 +11,9 @@ import { RealDataGate } from './ui/RealDataGate';
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })));
 
-// Each screen but Today loads as its own chunk, so a first visit downloads only what it opens.
+// Every screen loads as its own chunk, so a first visit downloads only what it opens. Today's fallback is its own
+// skeleton, so the page does not jump when the chunk lands.
+const HomePage = page(() => import('./features/home/HomePage'), 'HomePage');
 const ClassroomPage = page(() => import('./features/classroom/ClassroomPage'), 'ClassroomPage');
 const SubjectPage = page(() => import('./features/classroom/SubjectPage'), 'SubjectPage');
 const TimetablePage = page(() => import('./features/classroom/TimetablePage'), 'TimetablePage');
@@ -33,6 +35,9 @@ const TakedownLogPage = page(() => import('./features/legal/TakedownPage'), 'Tak
 
 const SearchPage = lazy(() => import('./features/search/SearchPage').then((m) => ({ default: m.SearchPage })));
 
+// An unknown link gets a page that says so, with a way home, instead of a silent jump to Today.
+const NotFoundPage = page(() => import('./features/notfound/NotFoundPage'), 'NotFoundPage');
+
 const ErrorsPage = lazy(() => import('./features/dev/ErrorsPage').then((m) => ({ default: m.ErrorsPage })));
 const ModConsole = lazy(() => import('./features/mod/ModConsole').then((m) => ({ default: m.ModConsole })));
 const StatesGallery = lazy(() => import('./features/dev/StatesGallery').then((m) => ({ default: m.StatesGallery })));
@@ -46,7 +51,7 @@ export default function App() {
     <Suspense fallback={null}>
     <Routes>
       <Route element={<Shell />}>
-        <Route path="/today" element={<HomePage />} />
+        <Route path="/today" element={<Suspense fallback={<HomeSkeleton />}><HomePage /></Suspense>} />
         <Route path="/classroom" element={<ClassroomPage />} />
         <Route path="/classroom/timetable" element={<TimetablePage />} />
         <Route path="/classroom/:subjectId" element={<SubjectPage />} />
@@ -70,7 +75,8 @@ export default function App() {
             </Suspense>
           }
         />
-        <Route path="*" element={<Navigate to="/today" replace />} />
+        <Route path="/" element={<Navigate to="/today" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
       {/* Welcome and invite pages are full screen, no chrome. Signed in, there is nothing for them to do. */}
       <Route path="/welcome" element={<Navigate to="/today" replace />} />

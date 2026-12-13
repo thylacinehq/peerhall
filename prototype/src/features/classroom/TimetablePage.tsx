@@ -12,7 +12,7 @@ import { DAY_NAMES, DAY_SHORT, blocksOn, endOf, fmtTime, timetableStamp, toMin }
 import { Crumbs } from '../../ui/Crumbs';
 import { Icon } from '../../ui/Icon';
 import { QueryView } from '../../ui/QueryView';
-import { Segmented, Tile } from '../home/HomePage';
+import { Segmented, Tile } from '../../ui/Tile';
 
 /**
  * The class week. Anyone in the class can set it for everyone; anyone can also change their own copy

@@ -6,7 +6,7 @@ import { QueryView } from '../../ui/QueryView';
 import type { StudySession } from '../../data/types';
 import type { Weekday } from '../../data/types';
 import { BUCKETS, DAY_NAMES, DAY_SHORT, WEEK_ORDER, heat, heatInsight, step, type HeatRange } from '../../data/week';
-import { Segmented, Tile } from '../home/HomePage';
+import { Segmented, Tile } from '../../ui/Tile';
 
 /**
  * When the student studies: days across, four parts of the day down, shaded by minutes.

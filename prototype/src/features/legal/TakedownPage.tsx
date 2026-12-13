@@ -11,7 +11,7 @@ import { PageHeader } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
 import { QueryView } from '../../ui/QueryView';
 import { StateView } from '../../ui/StateView';
-import { Tile } from '../home/HomePage';
+import { Tile } from '../../ui/Tile';
 import { Fact, LegalLinks } from './LegalDoc';
 
 const field =

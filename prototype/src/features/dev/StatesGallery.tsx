@@ -70,7 +70,7 @@ export function StatesGallery() {
       <ul className="mt-6 flex flex-wrap items-start gap-5">
         <li className="w-[390px] max-w-full overflow-hidden rounded-tile border border-rule bg-sheet" data-state-id="N1-bar">
           <Card id="N1" name="Offline bar">
-            <Banner text="Offline. Showing saved notes." again />
+            <Banner text="You are offline. Notes on this device still open." again />
           </Card>
         </li>
         <li className="w-[390px] max-w-full overflow-hidden rounded-tile border border-rule bg-sheet" data-state-id="N6">

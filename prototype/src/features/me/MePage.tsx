@@ -7,7 +7,7 @@ import type { Tone } from '../../data/store';
 import type { GuideNote } from '../../data/types';
 import { PencilNote } from '../../ui/PencilNote';
 import { Icon } from '../../ui/Icon';
-import { Segmented, Tile } from '../home/HomePage';
+import { Segmented, Tile } from '../../ui/Tile';
 import { HatchBars } from '../../ui/Bento';
 import { ActivityHeat } from './ActivityHeat';
 import { GroupInvites } from './GroupInvites';

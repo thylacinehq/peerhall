@@ -5,7 +5,7 @@ import { auth } from '../../data/api';
 import { isDemoAuth } from '../../data/api/demo-auth';
 import { explain } from '../../data/api/errors';
 import { PageHeader } from '../../ui/Bento';
-import { Tile } from '../home/HomePage';
+import { Tile } from '../../ui/Tile';
 import { Fact, LegalLinks } from './LegalDoc';
 
 const field =
