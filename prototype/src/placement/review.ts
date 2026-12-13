@@ -8,6 +8,8 @@ export interface PlacedPage {
   text: string;
   /** No text layer: a photo or scan. Never guessed. */
   needsVision: boolean;
+  /** The text layer is there but unreadable (legacy font junk). Placed from the neighbouring pages, low confidence. */
+  textUnreadable?: boolean;
   /** "M1".."M4", or null when the page is not on the syllabus. */
   module: string | null;
   topic: string | null;
@@ -24,16 +26,23 @@ interface Placement { page: number; needs_vision: boolean; module: string | null
  * Pages as stored after placing. A page with no text layer is left unplaced: the smoother may lend
  * it its neighbours' topic, but nothing was read on it, so that would be a guess.
  */
-export function fromPlacement(texts: string[], placed: Placement[]): PlacedPage[] {
-  return placed.map((r, i) => ({
-    page: r.page,
-    text: texts[i] ?? '',
-    needsVision: r.needs_vision,
-    module: r.needs_vision ? null : r.module,
-    topic: r.needs_vision ? null : r.topic,
-    confidence: r.confidence,
-    checked: false,
-  }));
+export function fromPlacement(texts: string[], placed: Placement[], unreadable: boolean[] = []): PlacedPage[] {
+  return placed.map((r, i) => {
+    if (unreadable[i]) {
+      // Text exists but is junk: the smoother has already lent this page its neighbours' place. Keep it, but never
+      // above low confidence, and keep the junk out of search.
+      return { page: r.page, text: '', needsVision: false, textUnreadable: true, module: r.module, topic: r.topic, confidence: 'low', checked: false };
+    }
+    return {
+      page: r.page,
+      text: texts[i] ?? '',
+      needsVision: r.needs_vision,
+      module: r.needs_vision ? null : r.module,
+      topic: r.needs_vision ? null : r.topic,
+      confidence: r.confidence,
+      checked: false,
+    };
+  });
 }
 
 export type Fix = { module: string; topic: string | null } | 'off';

@@ -198,6 +198,9 @@ function Review({ f }: { f: LocalFile }) {
                           {LEVEL[p.confidence]}
                         </span>
                       )}
+                      {p.textUnreadable && !p.checked && (
+                        <span className="rounded-full border border-dashed border-copper px-2 py-0.5 text-[11.5px] text-copper-ink">Text unreadable</span>
+                      )}
                     </span>
                     <span className="mt-1 block text-[13.5px] leading-snug">
                       {p.needsVision && !p.checked ? (

@@ -340,7 +340,7 @@ describe('storage policies', () => {
   });
   it('buckets are private and limited by type and size', async () => {
     const r = await db.query(`select id, public, file_size_limit::int as lim, allowed_mime_types from storage.buckets order by id`);
-    expect(r.rows[0]).toMatchObject({ id: 'notes', public: false, lim: 52428800, allowed_mime_types: ['application/pdf'] });
+    expect(r.rows[0]).toMatchObject({ id: 'notes', public: false, lim: 157286400, allowed_mime_types: ['application/pdf'] });
     expect(r.rows[1]).toMatchObject({ id: 'previews', public: false });
   });
 });

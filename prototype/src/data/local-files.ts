@@ -17,6 +17,8 @@ interface LocalState {
   ready: boolean;
   load: () => Promise<void>;
   add: (file: LocalFile, bytes: ArrayBuffer) => Promise<void>;
+  /** Saves changed details of a file (credit for a later copy, say). Not its bytes. */
+  update: (file: LocalFile) => Promise<void>;
   setPages: (id: string, pages: PlacedPage[]) => Promise<void>;
   remove: (id: string) => Promise<void>;
   clearAll: () => Promise<void>;
@@ -36,6 +38,10 @@ export const useLocalFiles = create<LocalState>((set, get) => ({
   add: async (file, bytes) => {
     await dbSaveFile(file, bytes);
     set((s) => ({ files: [file, ...s.files] }));
+  },
+  update: async (file) => {
+    set((s) => ({ files: s.files.map((f) => (f.id === file.id ? file : f)) }));
+    await dbSaveMeta(file);
   },
   setPages: async (id, pages) => {
     const cur = get().files.find((f) => f.id === id);
