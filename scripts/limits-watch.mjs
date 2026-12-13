@@ -12,8 +12,8 @@ const LIMITS = [
   { name: 'Supabase database size', key: 'db_bytes', limit: 500 * MB, fmt: bytes },
   { name: 'Supabase monthly active users', key: 'mau_30d', limit: 50000, fmt: num },
   { name: 'R2 storage (estimate from files)', key: 'r2_bytes', limit: 10 * GB, fmt: bytes },
-  { name: 'Resend emails this month', key: 'emails_month', limit: 3000, fmt: num },
-  { name: 'Resend emails today', key: 'emails_today', limit: 100, fmt: num },
+  { name: 'Resend emails this month (lower bound)', key: 'emails_month', limit: 3000, fmt: num },
+  { name: 'Resend emails today (lower bound)', key: 'emails_today', limit: 100, fmt: num },
 ];
 
 function bytes(n) { return n >= GB ? `${(n / GB).toFixed(2)} GB` : `${(n / MB).toFixed(1)} MB`; }
