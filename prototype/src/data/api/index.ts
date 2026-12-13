@@ -49,5 +49,11 @@ if (client) {
   window.addEventListener('online', catchUp);
 }
 
+// A delete the student confirmed but closed the tab before it ran is done now, even if they never open Notes.
+try {
+  if (localStorage.getItem('peerhall-pending-delete')) void import('../pending-delete-run');
+} catch {
+  /* storage blocked: nothing was written down */
+}
 
 export type { Api } from './types';

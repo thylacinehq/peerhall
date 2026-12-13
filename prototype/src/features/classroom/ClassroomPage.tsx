@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { plural } from '../../ui/plural';
 import { Link } from 'react-router';
 import clsx from 'clsx';
 import { channels, otherCourses } from '../../data/seed';
@@ -98,7 +99,7 @@ export function ClassroomPage() {
                   ))}
                 </span>
                 <span className="w-[6.5rem] text-right font-mono text-[12px] text-ink-2">
-                  {n.files.length} file{n.files.length === 1 ? "" : "s"} · {n.pages}p
+                  {plural(n.files.length, "file")} · {n.pages}p
                 </span>
               </li>
             ))}

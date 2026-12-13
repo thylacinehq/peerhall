@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { features, isRealBuild } from '../../data/features';
-import { api, auth } from '../../data/api';
+import { api } from '../../data/api';
+import { useMyId } from './my-id';
+import { ExitBox, usePendingIds } from './FileActions';
 import { useQuery } from '../../data/api/hooks';
-import { ME } from '../../data/seed';
 import { formatBytes, inMyView, isArchived, isHidden, meter, type LibraryPrefs } from '../../data/library';
 import { cleanupList, reclaimable } from '../../data/library-cleanup';
 import { useLibrary } from '../../data/library-store';
 import { isLocalId, useLocalFiles } from '../../data/local-files';
 import { describeTags } from '../../data/tags';
 import { Tile } from '../home/HomePage';
+import { plural } from '../../ui/plural';
 import { StateView } from '../../ui/StateView';
 import { pageHashes } from '../../ingest/fingerprint';
 import type { NoteFile, NotesData } from '../../data/api/types';
@@ -17,22 +19,6 @@ export type LibraryView = 'class' | 'mine' | 'saved';
 
 /** The device meter's budget. A browser may allow far more; this is what Peerhall asks of a phone. */
 export const DEVICE_BUDGET = 2 * 1024 ** 3;
-
-/** The signed-in person's id: the demo's fixed one, or the account's. */
-function useMyId(): string {
-  const [id, setId] = useState(ME);
-  useEffect(() => {
-    let live = true;
-    void (auth ? auth.getSession().then((s) => s?.user.id) : Promise.resolve(undefined)).then(
-      (v) => live && v && setId(v),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-  return id;
-}
 
 /** What this browser says it is holding for Peerhall, and the most it may hold. Null when it will not say. */
 function useDeviceUsage(): { used: number; quota: number } | null {
@@ -76,7 +62,7 @@ function Meters() {
           {m && c ? (
             <>
               <p className="mt-0.5 text-[13px] text-ink-2">
-                <span className="font-mono">{formatBytes(m.used)}</span> of {formatBytes(m.total)} · {c.files} file{c.files === 1 ? '' : 's'}
+                <span className="font-mono">{formatBytes(m.used)}</span> of {formatBytes(m.total)} · {plural(c.files, 'file')}
               </p>
               <div className="mt-2"><Bar frac={m.frac} warn={m.warn} label="Cloud storage used" /></div>
               {m.warn && <p className="mt-1.5 text-[12.5px] text-copper-ink">Nearly full. Only new uploads stop; your files stay.</p>}
@@ -181,7 +167,7 @@ function Term({ prefs, count }: { prefs: LibraryPrefs; count: number }) {
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <p className="max-w-read text-[13.5px] leading-snug text-ink-2">
           {prefs.archivedBefore
-            ? `Archived: ${count} file${count === 1 ? '' : 's'} added before ${new Date(prefs.archivedBefore).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} are out of your Notes and your Read next list. Your class can still use everything you shared.`
+            ? `Archived: ${plural(count, 'file')} added before ${new Date(prefs.archivedBefore).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} are out of your Notes and your Read next list. Your class can still use everything you shared.`
             : 'Tidies your own Notes and Read next list: everything added until now is archived. Your class can still use everything you shared, and you can bring it back.'}
         </p>
         {prefs.archivedBefore ? (
@@ -210,6 +196,8 @@ export function LibraryViews({ view, notes, card }: { view: Exclude<LibraryView,
   const archivedCount = base.filter((nf) => isArchived(prefs, item(nf)) && !isHidden(prefs, nf.file.id)).length;
   const missing = view === 'saved' ? Object.keys(prefs.saved).filter((id) => !notes.files.some((nf) => nf.file.id === id)).length : 0;
   const local = useLocalFiles((s) => s.files);
+  const gone = usePendingIds();
+  const count = shown.filter((nf) => !gone.has(nf.file.id)).length;
 
   return (
     <div className="mt-4 grid gap-4 lg:grid-cols-3 lg:items-start">
@@ -222,7 +210,7 @@ export function LibraryViews({ view, notes, card }: { view: Exclude<LibraryView,
       )}
       <Tile
         className="lg:col-span-3"
-        title={<>{view === 'mine' ? 'Files I added' : 'Saved'} <span className="font-mono text-[12px] font-medium text-ink-3">{shown.length}</span></>}
+        title={<>{view === 'mine' ? 'Files I added' : 'Saved'} <span className="font-mono text-[12px] font-medium text-ink-3">{count}</span></>}
         action={
           archivedCount > 0 || archived ? (
             <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-ink-2">
@@ -232,7 +220,7 @@ export function LibraryViews({ view, notes, card }: { view: Exclude<LibraryView,
           ) : undefined
         }
       >
-        {shown.length === 0 ? (
+        {count === 0 ? (
           <div className="mt-3 rounded-[18px] border border-rule bg-sunk/40">
             <StateView
               kind="empty"
@@ -246,10 +234,10 @@ export function LibraryViews({ view, notes, card }: { view: Exclude<LibraryView,
             {shown.map((nf) => {
               const l = local.find((x) => x.id === nf.file.id);
               return (
-                <div key={nf.file.id} className="min-w-0">
+                <ExitBox key={nf.file.id} gone={gone.has(nf.file.id)} className="min-w-0">
                   <ul>{card(nf)}</ul>
                   {l?.tags && <p className="mt-1.5 truncate px-1 text-[12.5px] text-ink-2">{describeTags(l.tags)}</p>}
-                </div>
+                </ExitBox>
               );
             })}
           </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { plural } from '../../ui/plural';
 import { Link, useLocation, useParams } from 'react-router';
 import clsx from 'clsx';
 import { examPortion, practiceCards } from '../../data/seed-student';
@@ -252,7 +253,7 @@ export function SubjectPage() {
             <Link to={`/notes?node=${subj.id}`} className="hit mt-4 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-[20px] border border-rule bg-paper px-3.5 py-2 hover:border-ink-3">
               <span className="shrink-0 text-[12px] text-ink-2">Notes</span>
               <span className="flex-1 whitespace-nowrap font-mono text-[12px] text-ink">
-                {notes.files.length} file{notes.files.length === 1 ? '' : 's'} · {notes.pages} pages
+                {plural(notes.files.length, 'file')} · {plural(notes.pages, 'page')}
               </span>
               <span className="whitespace-nowrap text-[12px] text-ink-2">{notes.covered.size}/{mods.length} modules</span>
             </Link>
@@ -260,7 +261,7 @@ export function SubjectPage() {
             <Link to={`/notes?in=ktu&node=${subj.id}`} className="mt-4 block rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 hover:border-ink-3">
               <span className="block text-[12.5px] text-ink">No notes from your class yet</span>
               <span className="block text-[12px] text-verdigris-ink">
-                {elsewhere > 0 ? `${elsewhere} file${elsewhere === 1 ? '' : 's'} from other KTU colleges` : 'See what other KTU colleges shared'}
+                {elsewhere > 0 ? `${plural(elsewhere, 'file')} from other KTU colleges` : 'See what other KTU colleges shared'}
               </span>
             </Link>
           )}
