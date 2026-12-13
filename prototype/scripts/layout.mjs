@@ -118,6 +118,71 @@ function inPage() {
     if (el.clientWidth <= 1) continue;
     add('text-cut', el, `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`);
   }
+  // f. a page-level scroller (the app shell's <main> is overflow-y auto, so overflow-x computes to auto too)
+  // that scrolls sideways: documentElement never overflows, but the user still pans the page. Checks every
+  // big overflow container, since a short horizontal carousel is fine but a screen-sized one is not.
+  for (const el of all) {
+    const cs = getComputedStyle(el);
+    if (!/auto|scroll|hidden|clip/.test(cs.overflowX) || el.scrollWidth <= el.clientWidth + TOL || !visible(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width >= iw * 0.6 && r.height >= ih * 0.5) add('scroller-scrolls-sideways', el, `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`);
+  }
+
+  // g. an interactive element or text leaf sliced by an overflow hidden/clip ancestor (scroll containers are
+  // reachable, so they stop the walk; ellipsis and line-clamp are deliberate cuts).
+  const INTERACTIVE = 'button,a,input,select,textarea,label,[role=button]';
+  const ownText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+  const sliced = new Set();
+  for (const el of all) {
+    if (!el.matches(INTERACTIVE) && !(ownText(el) && el.children.length === 0)) continue;
+    if (el.closest('[aria-hidden=true],svg') || !visible(el) || hiddenBySize(el)) continue;
+    const r = el.getBoundingClientRect();
+    let cut = false;
+    for (let a = el, par = el.parentElement; par && par !== document.documentElement; a = par, par = par.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.textOverflow === 'ellipsis' || cs.webkitLineClamp !== 'none') break;
+      const pcs = getComputedStyle(par);
+      if (pcs.textOverflow === 'ellipsis' || pcs.webkitLineClamp !== 'none') break;
+      const hx = /hidden|clip/.test(pcs.overflowX), hy = /hidden|clip/.test(pcs.overflowY);
+      if (/auto|scroll/.test(pcs.overflowX) && /auto|scroll/.test(pcs.overflowY)) break;
+      const pr = par.getBoundingClientRect();
+      if (pr.width <= 1 || pr.height <= 1) continue;
+      if ((hx && (r.right > pr.right + 2 || r.left < pr.left - 2)) || (hy && (r.bottom > pr.bottom + 2 || r.top < pr.top - 2))) {
+        // Only a cut if the visible part is smaller than the element (a fully clipped one is hidden on purpose).
+        const vw = Math.min(r.right, pr.right) - Math.max(r.left, pr.left);
+        const vh = Math.min(r.bottom, pr.bottom) - Math.max(r.top, pr.top);
+        if (vw > 0 && vh > 0) { cut = true; break; }
+      }
+    }
+    if (cut) sliced.add(el);
+  }
+  for (const el of sliced) {
+    if (el.parentElement && el.parentElement.closest('*') && [...sliced].some((o) => o !== el && o.contains(el))) continue;
+    add('clipped-by-parent', el, fmt(el.getBoundingClientRect()));
+  }
+
+  // h. cramped: a pill, button or card whose text is stacked 3+ lines tall in under 120px. Lines are counted from
+  // the text's own client rects, so a box stretched tall around one line (or a zoomed page) does not count.
+  const lineCount = (el) => {
+    const rg = document.createRange();
+    rg.selectNodeContents(el);
+    const tops = [...rg.getClientRects()].filter((x) => x.width > 0 && x.height > 0).map((x) => ({ t: x.top, h: x.height })).sort((x, y) => x.t - y.t);
+    let n = 0, last = -1e9;
+    for (const x of tops) { if (x.t - last > x.h * 0.6) { n++; last = x.t; } }
+    return n;
+  };
+  for (const el of all) {
+    if (el.children.length || !ownText(el) || !visible(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width >= 120 || r.width < 8) continue;
+    const lines = lineCount(el);
+    if (lines < 3) continue;
+    let pill = false;
+    for (let a = el, n = 0; a && n < 3; a = a.parentElement, n++) {
+      if (a.matches(INTERACTIVE) || parseFloat(getComputedStyle(a).borderTopLeftRadius) >= 12) { pill = true; break; }
+    }
+    if (pill) add('cramped', el, `${Math.round(r.width)}px wide, ${lines} lines`);
+  }
   return out;
 }
 
@@ -137,7 +202,7 @@ async function audit(p, route, vp, what) {
   if (DEBUG) console.log(`[${Math.round((Date.now() - T0) / 1000)}s] ${vp} ${route}${what}`);
   await settle(p);
   const tq = Date.now();
-  const res = await p.evaluate(inPage).catch((e) => [{ kind: 'checker-error', sel: '', text: String(e.message).slice(0, 80), detail: '' }]);
+  const res = await p.evaluate(inPage).catch(async () => { await p.waitForTimeout(500); await settle(p); return p.evaluate(inPage); }).catch((e) => [{ kind: 'checker-error', sel: '', text: String(e.message).slice(0, 80), detail: '' }]);
   checks++;
   if (DEBUG) console.log(`   inPage ${Date.now() - tq}ms`);
   if (!res.length) return;
@@ -217,7 +282,8 @@ for (const from of ['/classroom', '/notes', '/messages', '/today']) {
 }
 await setupCtx.close();
 const note = found.note;
-const SIGNED_IN = ['/today', '/classroom', '/classroom/timetable', found.subject, '/me', '/messages', found.thread, found.req, '/terms', '/privacy', '/takedown', '/takedown/log', '/notes', note, note && `${note}/review`, '/search', '/mod', found.practice].filter(Boolean);
+const SIGNED_IN = ['/today', '/classroom', '/classroom/timetable', found.subject, '/me', '/messages', found.thread, found.req, '/terms', '/privacy', '/takedown', '/takedown/log', '/notes', note, note && `${note}/review`, '/search', '/search?q=dynamic+programming', '/search?q=zzzqqx', '/mod', found.practice].filter(Boolean);
+console.log(`signed-in routes: ${SIGNED_IN.join(' ')}`);
 console.log(`routes: ${SIGNED_IN.length} signed in, 3 signed out; viewports: ${VIEWPORTS.length}; output: ${OUT}`);
 
 async function runViewport([w, h, dpr]) {
