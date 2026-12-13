@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
-import { GrievanceOfficer, LegalDoc, NOT_AFFILIATED } from './LegalDoc';
+import { features, isRealBuild } from '../../data/features';
+import { Fact, GrievanceOfficer, LegalDoc, NOT_AFFILIATED } from './LegalDoc';
 
 export function PrivacyPage() {
   const { hash } = useLocation();
@@ -11,11 +12,17 @@ export function PrivacyPage() {
     <LegalDoc title="Privacy notice">
       <h2>Who we are</h2>
       <p>Peerhall is the data fiduciary for the details below. {NOT_AFFILIATED}</p>
+      <ul>
+        <li>Run by: <Fact of="companyName" /></li>
+        <li>Address: <Fact of="companyAddress" /></li>
+        <li>Contact email: <Fact of="contactEmail" /></li>
+      </ul>
+      <p>To report a problem from inside the app, use <Link to="/help">Report a problem</Link>.</p>
       <p>This notice follows India's Digital Personal Data Protection Act, 2023 and the DPDP Rules, 2025. The main duties under the Rules start on about 13 May 2027. We are following them from the start.</p>
 
       <h2>What we collect, and why</h2>
       <ul>
-        <li>Account: your name, college, class and a way to sign in. To know who you are and which class you are in.</li>
+        <li>Account: your name, college, class and an email address to sign in with. If you use Google, Google tells us your name and email address; we get nothing else from your Google account. To know who you are and which class you are in.</li>
         <li>Uploads: the files you add and what you write about them. To show them to your class and to place them on your syllabus.</li>
         <li>Class messages: questions and answers you post in your class. To keep the answers that help.</li>
         <li>Chat messages: what you send and receive in direct chats and message requests. To deliver them, and to keep chats academic and safe.</li>
@@ -23,13 +30,17 @@ export function PrivacyPage() {
       </ul>
       <p>We do not sell your data. We do not use it for ads. We do not collect your college login or password.</p>
 
-      <h2>Crash reports (draft)</h2>
-      <p>When the app breaks, it can send a short report so we can fix it. A report holds: a message with emails, numbers, web addresses and long codes removed; the names and line numbers of the app's own files; the kind of page you were on (like "a note", never which one); the app version; your browser family (like Chrome); and the time. It holds no name, account, class, file name or text you wrote. We use your network address for a moment to stop one device from flooding us, and we do not keep it with the report. Reports are deleted after 30 days. In the prototype they stay in your browser.</p>
+      <h2>Crash reports</h2>
+      <p>When the app breaks, it can send a short report so we can fix it. A report holds: a message with emails, numbers, web addresses and long codes removed; the names and line numbers of the app's own files; the kind of page you were on (like "a note", never which one); the app version; your browser family (like Chrome); and the time. It holds no name, account, class, file name or text you wrote. We use your network address for a moment to stop one device from flooding us, and we do not keep it with the report. Reports are deleted after 30 days. {isRealBuild ? 'They are sent to our database.' : 'In this demo they stay in your browser.'}</p>
 
       <h2 id="chat" className="scroll-mt-5">Chat messages</h2>
       <p>Chats are not end-to-end encrypted. We store your messages on our server, encrypted at rest, and we hold the keys. We do it on purpose: it lets us check messages, act on reports and show your chats on every device you sign in on.</p>
       <ul>
-        <li>Every message is checked by a program before it is delivered. Some are also checked by an AI model (Anthropic's Claude). That check sees only the message text, not your name or college, and the AI provider is not meant to keep it.</li>
+        {features.moderation ? (
+          <li>Every message is checked by a program before it is delivered. Some are also checked by an AI model (Anthropic's Claude). That check sees only the message text, not your name or college, and the AI provider is not meant to keep it.</li>
+        ) : (
+          <li>Every message is checked by a program before it is delivered. Messages that need a second look, and first messages to people outside your class, are meant to be checked by an AI model (Anthropic's Claude), which sees only the message text. That check is not switched on yet, so those messages wait and are not delivered until it is.</li>
+        )}
         <li>A message that is reported, or that our checks hold back, can be read by a Peerhall moderator. Nobody else reads your chats.</li>
         <li>Classmates can message each other. Anyone else has to send a request first, about a topic, and you can accept, decline or block it. The sender is not told which.</li>
         <li>Phone numbers, e-mail addresses, social handles, links, pictures and files are not allowed until both people have replied, and contact details are never allowed. Chats are for studying.</li>
@@ -37,7 +48,20 @@ export function PrivacyPage() {
       </ul>
 
       <h2>Where it is stored</h2>
-      <p>We store it with Supabase, in the Mumbai region (India). Uploaded files may be kept with Cloudflare R2. The demo on this site has no server: everything you try in it stays in your own browser.</p>
+      {isRealBuild ? (
+        <>
+          <p>Your account, class, messages and study activity are stored with Supabase, in the Mumbai region (India). Uploaded files are kept with Cloudflare R2. This site is served by Cloudflare Pages.</p>
+          <p>Other services handle some of it for us:</p>
+          <ul>
+            <li>Resend sends the sign-in code email, from mail.thylacine.site. It sees your email address and the code.</li>
+            <li>Google, if you choose "Continue with Google". It learns that you signed in to Peerhall.</li>
+            <li>Anthropic, only for the AI message check described above, and only once that check is switched on.</li>
+          </ul>
+          <p>Some of these services may handle data outside India. Files you add on this device stay on this device until sharing with your class is switched on.</p>
+        </>
+      ) : (
+        <p>We store it with Supabase, in the Mumbai region (India). Uploaded files may be kept with Cloudflare R2. The demo on this site has no server: everything you try in it stays in your own browser.</p>
+      )}
 
       <h2>How long we keep it</h2>
       <ul>
@@ -54,7 +78,9 @@ export function PrivacyPage() {
       <ul>
         <li>Ask for a summary of what we hold about you, and see it. The Notebook page has "Download everything".</li>
         <li>Correct what is wrong, and complete what is missing.</li>
-        <li>Ask us to erase it. The Notebook page has "Delete my account".</li>
+        <li>
+          Ask us to erase it. {features.accountDelete ? 'The Notebook page has "Delete my account".' : 'Deleting from the app is not switched on yet. Until it is, write to the grievance officer below and we will delete it by hand.'}
+        </li>
         <li>Complain to our grievance officer, below. If we do not fix it, you can complain to the Data Protection Board of India.</li>
         <li>Name a nominee, a person who can use these rights for you if you die or cannot act. Until the setting exists, write to the grievance officer with the person's name and contact.</li>
       </ul>

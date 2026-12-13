@@ -110,7 +110,7 @@ export function EmailCode({ auth, onBack }: { auth: AuthApi; onBack: () => void 
           <>This is the demo, so no email is sent. Type any 6 digits.</>
         ) : (
           <>
-            We sent a 6-digit code to <b className="break-all font-semibold text-ink">{email.trim()}</b>. It works for an hour. If it is not there, look in spam.
+            We sent a 6-digit code to <b className="break-all font-semibold text-ink">{email.trim()}</b>. It works for 10 minutes. If it is not there, look in spam.
           </>
         )}
       </p>

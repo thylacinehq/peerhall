@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import clsx from 'clsx';
 import { api } from '../../data/api';
+import { features } from '../../data/features';
 import { useLegal } from '../../data/legal';
 import type { LocalFile } from '../../data/local-db';
 import { subjects } from '../../data/store';
@@ -217,7 +218,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
             </div>
           )}
           <p className="text-[12.5px] text-ink-3">
-            {api.backend === 'supabase' ? 'The file is sent to your class, and a copy stays in this browser.' : 'The file stays in this browser.'} If something here should not be shared, anyone can <Link to="/takedown" onClick={onClose} className="underline">report it</Link>.
+            {api.backend === 'supabase' && features.fileSharing ? 'The file is sent to your class, and a copy stays in this browser.' : api.backend === 'supabase' ? 'Sharing files with your class is coming soon. For now the file stays in this browser and only you can see it.' : 'The file stays in this browser.'} If something here should not be shared, anyone can <Link to="/takedown" onClick={onClose} className="underline">report it</Link>.
           </p>
         </form>
       )}

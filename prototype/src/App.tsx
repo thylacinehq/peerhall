@@ -23,6 +23,7 @@ const ReviewPage = page(() => import('./features/notes/ReviewPage'), 'ReviewPage
 // Legal pages are read once, so they load when opened. The consent sheet is fetched only while consent is missing.
 const TermsPage = page(() => import('./features/legal/TermsPage'), 'TermsPage');
 const PrivacyPage = page(() => import('./features/legal/PrivacyPage'), 'PrivacyPage');
+const HelpPage = page(() => import('./features/legal/HelpPage'), 'HelpPage');
 const TakedownPage = page(() => import('./features/legal/TakedownPage'), 'TakedownPage');
 const TakedownLogPage = page(() => import('./features/legal/TakedownPage'), 'TakedownLogPage');
 const ConsentGate = lazy(() => import('./features/legal/ConsentGate').then((m) => ({ default: m.ConsentGate })));
@@ -60,6 +61,7 @@ export default function App() {
         <Route path="/messages/:id" element={<MessagesPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/help" element={<HelpPage />} />
         <Route path="/takedown" element={<TakedownPage />} />
         <Route path="/takedown/log" element={<TakedownLogPage />} />
         <Route path="/notes" element={<NotesPage />} />

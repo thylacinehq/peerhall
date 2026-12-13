@@ -6,7 +6,7 @@ import { useLegal } from '../../data/legal';
 import { hasCurrentConsent, type AgeAnswer } from '../../data/legal-rules';
 import { NOT_AFFILIATED } from './LegalDoc';
 
-const LEGAL_PATHS = ['/terms', '/privacy', '/takedown'];
+const LEGAL_PATHS = ['/terms', '/privacy', '/help', '/takedown'];
 /** The welcome and invite pages are readable before the gate: it asks when someone taps to sign in or join. */
 const PREVIEW_PATHS = ['/welcome', '/j/'];
 const base = import.meta.env.BASE_URL;

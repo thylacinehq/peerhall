@@ -1,5 +1,6 @@
-import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Suspense, lazy, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { SignedInContext } from '../features/auth/signedIn';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { OfflineBanner } from '../ui/OfflineBanner';
 import clsx from 'clsx';
@@ -374,6 +375,7 @@ export function Shell() {
   const navigate = useNavigate();
   const v = useVisible(tabOf(pathname));
   const markDid = useReveal((r) => r.did);
+  const signedIn = useContext(SignedInContext);
 
   // Going somewhere counts as doing it: it settles that day's suggestion and opens what follows.
   useEffect(() => {
@@ -441,6 +443,24 @@ export function Shell() {
       window.removeEventListener('keydown', onKey);
     };
   }, [navigate, pathname]);
+
+  if (!signedIn) {
+    return (
+      <div className="flex h-full flex-col bg-paper">
+        <header className="flex shrink-0 items-center justify-between border-b border-rule px-4 py-3 lg:px-7">
+          <Link to="/" className="hit font-mono text-[13px] font-medium tracking-[0.04em] text-ink-2 hover:text-ink">PEERHALL</Link>
+          <Link to="/" className="btn btn-secondary h-9">Open Peerhall</Link>
+        </header>
+        <main className="min-h-0 flex-1 overflow-y-auto" id="main">
+          <ErrorBoundary resetKey={pathname}>
+            <Suspense fallback={<p className="p-8 text-[13px] text-ink-2">Opening…</p>}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full bg-paper">

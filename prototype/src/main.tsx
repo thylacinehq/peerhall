@@ -4,8 +4,12 @@ import { BrowserRouter } from 'react-router';
 import App from './App';
 import './styles/index.css';
 import { installTelemetry } from './data/telemetry';
+import { isRealBuild } from './data/features';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 
 installTelemetry();
+// The page title in index.html says prototype; only the demo is one.
+if (isRealBuild) document.title = 'Peerhall';
 
 // The font stylesheet is preloaded so it does not block the first paint; turn it on here rather than
 // with an inline onload, which the Content-Security-Policy (no inline scripts) would block.
@@ -24,8 +28,10 @@ if (deep) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <App />
-    </BrowserRouter>
+    <ErrorBoundary scope="app">
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
+        <App />
+      </BrowserRouter>
+    </ErrorBoundary>
   </StrictMode>,
 );

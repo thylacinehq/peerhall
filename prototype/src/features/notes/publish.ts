@@ -7,6 +7,7 @@ import { dbGetBytes, type LocalFile } from '../../data/local-db';
 import { useLocalFiles } from '../../data/local-files';
 import { subjectCodeOf } from '../../data/api/subject-code';
 import { explain } from '../../data/api/errors';
+import { features } from '../../data/features';
 
 const inFlight = new Set<string>();
 
@@ -18,6 +19,8 @@ type Step = 'reserve' | 'send' | 'confirm' | 'pages';
  */
 export async function publishLocal(file: LocalFile, onStep?: (s: Step) => void): Promise<LocalFile> {
   // Loaded on use: the upload sheet is a lazy chunk and the data layer already sits in the first load.
+  // Until the file store is switched on, nothing is sent and nothing is marked as failed: the file is simply on this device.
+  if (!features.fileSharing) return file;
   const { api } = await import('../../data/api');
   if (api.backend !== 'supabase' || file.serverId || inFlight.has(file.id)) return file;
   inFlight.add(file.id);

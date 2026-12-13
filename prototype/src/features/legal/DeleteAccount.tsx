@@ -4,7 +4,7 @@ import { wipeThisDevice } from '../../data/wipe';
 import { markAccountGone } from '../auth/onboarding';
 import { Sheet } from '../../ui/Sheet';
 
-/** Confirm step for deleting the account. In the prototype it clears what this browser holds, then restarts. */
+/** Confirm step for deleting the account. On a real account it asks the server first and, only if that works, clears this device too. If the server cannot do it, nothing is deleted and the message says so. */
 export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
   const [deleteShared, setDeleteShared] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -33,11 +33,11 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       footer={
         <div className="flex gap-2">
-          <button onClick={onClose} className="btn btn-secondary flex-1">
+          <button onClick={onClose} disabled={busy} className="btn btn-secondary flex-1">
             Keep my account
           </button>
           <button onClick={() => void go()} disabled={busy} className="btn btn-primary flex-1">
-            Delete everything
+            {busy ? 'Deleting' : 'Delete everything'}
           </button>
         </div>
       }
@@ -59,7 +59,7 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
             <li>Your marks and practice history.</li>
             <li>Files you uploaded that you did not share.</li>
             {deleteShared && <li>Files you shared with your class.</li>}
-            <li>In this prototype: everything saved on this device.</li>
+            <li>Everything Peerhall saved on this device.</li>
           </ul>
         </div>
         <div>

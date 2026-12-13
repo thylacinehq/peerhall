@@ -12,6 +12,9 @@ const isSettled = <T,>(p: Promise<T>): p is Settled<T> => 'value' in p;
 
 const NONE = Symbol('none');
 
+/** A read that reports no progress for this long is treated as unreachable, so a screen shows a message and a retry, never a spinner for ever. */
+export const READ_STALL_MS = 25_000;
+
 /**
  * Runs an async read and tracks it. A demo read is already settled, so it is returned from the same
  * render with no loading frame and no stale frame when `deps` change. `topics` re-run the read when
@@ -42,15 +45,28 @@ export function useQuery<T>(load: (report: Report) => Promise<T>, deps: unknown[
   useEffect(() => {
     if (peeked !== NONE) return;
     let live = true;
+    let timer = 0;
+    const retry = () => setAttempt((n) => n + 1);
+    // Only a first load can stall into an error; a screen that already has data keeps showing it.
+    const arm = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (live) setState((s) => (s.status === 'loading' ? { status: 'error', error: new Error('Could not reach the server. Check your connection and try again.'), retry } : s));
+      }, READ_STALL_MS);
+    };
     setState((s) => (s.status === 'ready' ? s : { status: 'loading', done: 0, total: 0, label: '' }));
+    arm();
     loadRef.current((done, total, label) => {
-      if (live) setState((s) => (s.status === 'loading' ? { status: 'loading', done, total, label } : s));
+      if (!live) return;
+      arm();
+      setState((s) => (s.status === 'loading' ? { status: 'loading', done, total, label } : s));
     }).then(
-      (data) => live && setState({ status: 'ready', data }),
-      (error: Error) => live && setState({ status: 'error', error, retry: () => setAttempt((n) => n + 1) }),
+      (data) => live && (window.clearTimeout(timer), setState({ status: 'ready', data })),
+      (error: Error) => live && (window.clearTimeout(timer), setState({ status: 'error', error, retry })),
     );
     return () => {
       live = false;
+      window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, bump, attempt, peeked === NONE]);

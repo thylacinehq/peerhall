@@ -9,6 +9,7 @@ import { Icon } from '../../ui/Icon';
 import { QueryView } from '../../ui/QueryView';
 import { Sheet } from '../../ui/Sheet';
 import { ago, clock } from '../../ui/time';
+import { features } from '../../data/features';
 import { HELD_NOTE, REPORT_REASONS } from '../../chat/moderation-rules';
 
 /**
@@ -427,7 +428,7 @@ function Bubble({ m, onReport }: { m: ChatMessage; onReport: () => void }) {
       </div>
       <div className="mt-1 flex max-w-[82%] flex-wrap items-center gap-x-2 px-1 text-[11.5px] text-ink-3">
         {m.state === 'delivered' && <time dateTime={m.at}>{clock(m.at)}</time>}
-        {m.state === 'sending' && <span>Sending...</span>}
+        {m.state === 'sending' && <span>{features.moderation ? 'Sending...' : 'Waiting for a check that is not switched on yet. Not delivered.'}</span>}
         {m.state === 'held' && <span className="font-semibold text-copper-ink">{HELD_NOTE}</span>}
         {m.state === 'blocked' && (
           <span role="alert" className="flex items-center gap-1 font-semibold text-ink">

@@ -12,7 +12,9 @@ import { HatchBars } from '../../ui/Bento';
 import { ActivityHeat } from './ActivityHeat';
 import { GroupInvites } from './GroupInvites';
 import { MessagesEntry } from '../messages/MessagesEntry';
-import { auth } from '../../data/api';
+import { api, auth } from '../../data/api';
+import { isDemoAuth } from '../../data/api/demo-auth';
+import { explain } from '../../data/api/errors';
 import { ShowEverything } from '../reveal/Reveal';
 import { WhatPeerhallUses } from './WhatPeerhallUses';
 import { DeleteAccountSheet } from '../legal/DeleteAccount';
@@ -153,14 +155,33 @@ export function MePage() {
   const [extra, setExtra] = useState<{ subjectId: string; got: number }[]>([]);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [exporting, setExporting] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const [exportNote, setExportNote] = useState('');
+  const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState('');
   const [subjectId, setSubjectId] = useState(subjects()[0].id);
   const [got, setGot] = useState('');
 
   const next = pencilNote({ progress, notes, notToday, tone });
   const subs = subjects();
 
-  const download = () => {
-    const data = { notes, marks: [...marks, ...extra.map((x) => ({ examName: 'Series 2', subjectId: x.subjectId, got: x.got, max: 50 }))], progress };
+  const download = async () => {
+    // A real account downloads what the server holds about it. Only the demo downloads the sample notebook.
+    let data: unknown = { notes, marks: [...marks, ...extra.map((x) => ({ examName: 'Series 2', subjectId: x.subjectId, got: x.got, max: 50 }))], progress };
+    if (auth && !isDemoAuth(auth)) {
+      setExporting('busy');
+      setExportNote('');
+      try {
+        const out = await auth.exportMyData();
+        data = out;
+        setExportNote(out.missing.length ? `Saved, but the server would not read: ${out.missing.join(', ')}. Try again later for a whole copy.` : 'Saved to your downloads as peerhall-my-data.json.');
+        setExporting(out.missing.length ? 'error' : 'done');
+      } catch (e) {
+        setExporting('error');
+        setExportNote(`Nothing was downloaded. ${explain(e)}`);
+        return;
+      }
+    }
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -320,12 +341,18 @@ export function MePage() {
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[12.5px] text-ink-3">Nothing here is shared unless you share it.</span>
             <button
-              onClick={download}
+              onClick={() => void download()}
+              disabled={exporting === 'busy'}
               className="btn btn-secondary"
             >
-              Download everything
+              {exporting === 'busy' ? 'Gathering your data' : 'Download everything'}
             </button>
           </div>
+          {exportNote && (
+            <p role={exporting === 'error' ? 'alert' : 'status'} className="mt-3 text-[13px] font-semibold text-ink">
+              {exportNote}
+            </p>
+          )}
         </Tile>
 
         <MessagesEntry className="lg:col-span-3" />
@@ -338,8 +365,19 @@ export function MePage() {
             </p>
             <div className="flex flex-wrap gap-2 self-start">
               {auth && (
-                <button onClick={() => void auth?.signOut()} className="btn btn-secondary">
-                  Sign out
+                <button
+                  disabled={leaving}
+                  onClick={() => {
+                    setLeaving(true);
+                    setLeaveError('');
+                    auth.signOut().catch((e) => {
+                      setLeaveError(`You are still signed in. ${explain(e)}`);
+                      setLeaving(false);
+                    });
+                  }}
+                  className="btn btn-secondary"
+                >
+                  {leaving ? 'Signing out' : 'Sign out'}
                 </button>
               )}
               <button onClick={() => setDeleting(true)} className="btn btn-secondary">
@@ -347,6 +385,7 @@ export function MePage() {
               </button>
             </div>
           </div>
+          {leaveError && <p role="alert" className="mt-3 text-[13px] font-semibold text-ink">{leaveError}</p>}
           <WhatPeerhallUses />
           <ShowEverything />
         </Tile>
@@ -355,7 +394,7 @@ export function MePage() {
       <footer className="mt-8 text-center">
         <p className="text-[12.5px] text-ink-3">{NOT_AFFILIATED}</p>
         <LegalLinks className="justify-center" />
-        <p className="mt-4 font-mono text-[11px] text-ink-3">Peerhall prototype v{__APP_VERSION__}</p>
+        <p className="mt-4 font-mono text-[11px] text-ink-3">{api.backend === 'demo' ? 'Peerhall demo' : 'Peerhall'} v{__APP_VERSION__}</p>
       </footer>
     </div>
   );

@@ -22,12 +22,15 @@ export function usePeek(code: string): { view: View; retry: () => void } {
       setView({ s: 'bad' });
       return;
     }
+    // No answer in 20 seconds is an error with a retry, not a line of text that never changes.
+    const timer = window.setTimeout(() => live && setView((v) => (v.s === 'loading' ? { s: 'error', message: 'Could not reach the server. Check your connection and try again.' } : v)), 20_000);
     api.peekClass(code).then(
       (c) => live && setView(c ? { s: 'ready', c } : { s: 'bad' }),
       (e) => live && setView({ s: 'error', message: explain(e) }),
-    );
+    ).finally(() => window.clearTimeout(timer));
     return () => {
       live = false;
+      window.clearTimeout(timer);
     };
   }, [code, n]);
   return { view, retry: () => setN((x) => x + 1) };
