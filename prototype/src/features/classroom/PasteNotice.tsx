@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { SeenVia } from './SeenVia';
 import clsx from 'clsx';
 import { useApp } from '../../data/store';
 import { classCtx, dateOptions, needsSubject } from './noticeCtx';
@@ -159,7 +160,7 @@ function Preview({
         <span className="inline-flex h-6 items-center rounded-full bg-sunk px-2.5 text-[12px] font-semibold text-ink">{KIND_LABEL[card.kind]}</span>
         {subject && <Chip title={subject.name}>{subject.code}</Chip>}
         {moduleNums && moduleNums.length > 0 && <Chip title="Modules">{moduleNums.map((n) => `M${n}`).join(' ')}</Chip>}
-        {card.seenVia > 1 && <span className="text-[12px] text-ink-3">seen via {card.seenVia} people</span>}
+        <SeenVia itemId={card.id} count={card.seenVia} title={card.title} />
       </p>
       <p className="mt-2.5 text-[16px] font-semibold leading-snug tracking-[-0.01em] text-ink">{card.title}</p>
       <p className="mt-2 text-[14px] text-ink-2">

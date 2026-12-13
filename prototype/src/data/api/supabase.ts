@@ -13,7 +13,12 @@ import {
 } from './mappers';
 import { normalizeCode } from '../../features/auth/onboarding';
 import { peekMissing, toClassPreview } from './peek';
-import type { Api, NoteFile, NotesData, Report, SlotInfo, Syllabus, Topic } from './types';
+import type { Api, Classmate, Confirmer, GroupInvite, NoteFile, NotesData, Report, SlotInfo, Syllabus, Topic } from './types';
+
+interface ConfirmerRow { display_name: string; counts: boolean; new_member: boolean }
+interface InviteRow { conversation_id: string; group_name: string; invited_by_name: string; created_at: string }
+export const toConfirmer = (r: ConfirmerRow): Confirmer => ({ name: r.display_name, counts: r.counts, newMember: r.new_member });
+export const toInvite = (r: InviteRow): GroupInvite => ({ id: r.conversation_id, groupName: r.group_name, invitedBy: r.invited_by_name, at: r.created_at });
 
 export class NotSignedIn extends Error {
   constructor() {
@@ -269,6 +274,46 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         const subject = q?.nodeId ? l.subjectOfNode.get(q.nodeId) : undefined;
         if (subject) query = query.eq('subject_id', subject);
         return must<KeptAnswerRow[]>(await query.order('created_at', { ascending: false })).map(toKnowledge);
+      },
+    },
+
+    notices: {
+      async confirmers(itemId) {
+        const { data, error } = await client.rpc('item_confirmers', { p_item: itemId });
+        if (error) throw Object.assign(new Error(error.message), { code: error.code });
+        return ((data ?? []) as ConfirmerRow[]).map(toConfirmer);
+      },
+    },
+
+    groups: {
+      async invites() {
+        const { data, error } = await client.rpc('my_group_invites');
+        if (error) throw Object.assign(new Error(error.message), { code: error.code });
+        return ((data ?? []) as InviteRow[]).map(toInvite);
+      },
+      async accept(id) {
+        const { error } = await client.rpc('accept_group_invite', { p_conversation: id });
+        if (error) throw Object.assign(new Error(error.message), { code: error.code });
+      },
+      async decline(id) {
+        const c = await ctx();
+        must(await client.from('conversation_invites').delete().eq('conversation_id', id).eq('invitee_id', c.userId));
+      },
+      async classmates() {
+        const c = await ctx();
+        const members = must<{ user_id: string }[]>(await client.from('class_members').select('user_id').eq('class_id', c.classId));
+        const ids = members.map((m) => m.user_id).filter((u) => u !== c.userId);
+        const out: Classmate[] = [];
+        for (const part of chunks(ids)) {
+          const rows = must<{ id: string; display_name: string }[]>(await client.from('profiles').select('id,display_name').in('id', part));
+          for (const r of rows) out.push({ id: r.id, name: r.display_name?.trim() || 'A classmate' });
+        }
+        return out.sort((a, b) => a.name.localeCompare(b.name));
+      },
+      async add(id, userId) {
+        const { data, error } = await client.rpc('add_to_group', { p_conversation: id, p_user: userId });
+        if (error) throw Object.assign(new Error(error.message), { code: error.code });
+        return data === 'added' ? 'added' : 'invited';
       },
     },
 

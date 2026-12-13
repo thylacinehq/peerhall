@@ -113,6 +113,29 @@ export interface ClassPreview {
   memberCount: number;
 }
 
+/** One classmate who has seen a notice. The server sends names and counts, never user ids. */
+export interface Confirmer {
+  name: string;
+  /** False while this person joined under 72 hours ago: shown as "new, not counted yet". */
+  counts: boolean;
+  newMember: boolean;
+}
+
+/** A group someone invited this person to. They join only by accepting. */
+export interface GroupInvite {
+  /** The conversation id; what accept and decline take. */
+  id: ID;
+  groupName: string;
+  invitedBy: string;
+  at: string;
+}
+
+/** A person who shares a class with the student, offered in "Add people". */
+export interface Classmate {
+  id: ID;
+  name: string;
+}
+
 export interface Api {
   backend: 'demo' | 'supabase';
   /** Subscribe to local changes in one topic; returns the unsubscribe. */
@@ -151,6 +174,21 @@ export interface Api {
     record(s: StudySession): Promise<void>;
   };
   progress: { list(): Promise<Progress[]> };
+
+  notices: {
+    /** Who has seen this class notice. Demo: derived from the card's own `seenBy`. */
+    confirmers(itemId: ID): Promise<Confirmer[]>;
+  };
+  groups: {
+    /** Invites waiting for this person. */
+    invites(): Promise<GroupInvite[]>;
+    accept(conversationId: ID): Promise<void>;
+    decline(conversationId: ID): Promise<void>;
+    /** Classmates the creator can add straight in. People outside the class cannot be searched for yet. */
+    classmates(conversationId?: ID): Promise<Classmate[]>;
+    /** 'added' when they share a class with you; 'invited' otherwise (they must accept). Creator only. */
+    add(conversationId: ID, userId: ID): Promise<'added' | 'invited'>;
+  };
 
   consent: {
     current(): Promise<Consent | null>;

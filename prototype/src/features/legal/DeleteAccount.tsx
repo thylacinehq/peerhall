@@ -6,6 +6,7 @@ import { Sheet } from '../../ui/Sheet';
 
 /** Confirm step for deleting the account. In the prototype it clears what this browser holds, then restarts. */
 export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
+  const [deleteShared, setDeleteShared] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const go = async () => {
@@ -13,7 +14,7 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
     setError(null);
     try {
       // Server first: if it refuses, keep the local copy so nothing is half-deleted.
-      if (auth) await auth.deleteAccount();
+      if (auth) await auth.deleteAccount({ deleteShared });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The account could not be deleted. Try again.');
       setBusy(false);
@@ -21,7 +22,7 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
     }
     const restart = () => {
       // Signed-in accounts see the goodbye page next; the flag is set after the wipe because the wipe clears our own keys.
-      if (auth) markAccountGone();
+      if (auth) markAccountGone(undefined, deleteShared);
       window.location.assign(import.meta.env.BASE_URL);
     };
     wipeThisDevice().then(restart, restart);
@@ -44,12 +45,20 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
       <div className="space-y-4 px-5 py-4 text-[14px] leading-snug">
         <p>This cannot be undone. You will be signed out.</p>
         {error && <p role="alert" className="text-[13px] font-semibold text-ink">{error}</p>}
+        <label className="flex items-start gap-3 rounded-[14px] border border-rule bg-paper p-3.5">
+          <input type="checkbox" checked={deleteShared} onChange={(e) => setDeleteShared(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-[var(--verdigris)]" />
+          <span>
+            <span className="block font-semibold text-ink">Also delete the files I shared with my class</span>
+            <span className="mt-0.5 block text-[13px] text-ink-2">If you leave this off, files you shared stay for your class, shown as from a former member.</span>
+          </span>
+        </label>
         <div>
           <h3 className="text-[13px] font-semibold">Deleted</h3>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-ink-2">
             <li>Your name, sign-in and notebook.</li>
             <li>Your marks and practice history.</li>
             <li>Files you uploaded that you did not share.</li>
+            {deleteShared && <li>Files you shared with your class.</li>}
             <li>In this prototype: everything saved on this device.</li>
           </ul>
         </div>
@@ -57,6 +66,7 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
           <h3 className="text-[13px] font-semibold">Stays</h3>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-ink-2">
             <li>Answers your class kept. Your name is removed from them.</li>
+            {!deleteShared && <li>Files you shared with your class, shown as from a former member.</li>}
             <li>Takedown reports, for 3 years.</li>
             <li>Anything the law says we must keep.</li>
           </ul>

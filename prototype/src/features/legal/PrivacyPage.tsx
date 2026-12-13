@@ -54,6 +54,7 @@ export function PrivacyPage() {
         <li>Stays for 3 years: takedown reports you filed or that named you.</li>
         <li>Stays if the law says we must keep it.</li>
       </ul>
+      <p>Files you shared with your class are your choice. By default they stay for the class, shown as from a former member, with your name removed. If you tick "Also delete the files I shared with my class", they are deleted with your account.</p>
 
       <GrievanceOfficer />
 

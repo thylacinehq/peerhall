@@ -93,9 +93,13 @@ export function createDemoAuth(st: StorageLike | null = local()) {
       const s = read();
       if (s) write({ ...s, name: name.trim() });
     },
-    async deleteAccount() {
+    /** `deleteShared` is the deletion screen's choice; the demo holds no shared files, so it only accepts it. */
+    async deleteAccount(opts: { deleteShared?: boolean } = {}) {
+      demo.lastDeleteShared = opts.deleteShared === true;
       write(null);
     },
+    /** What the last deleteAccount call asked for. Demo only; lets a test see the choice arrive. */
+    lastDeleteShared: undefined as boolean | undefined,
     hasClass: async (_userId?: string) => read()?.joined ?? false,
     async joinClass(code: string) {
       if (normalizeCode(code).toUpperCase() !== DEMO_CODE) throw new Error(`That code does not match a class. In the demo, use ${DEMO_CODE}.`);

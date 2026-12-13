@@ -11,6 +11,7 @@ import type { Message } from '../../data/types';
 import type { ChatNotice } from '../../data/store';
 import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';
 import { SourceTag } from '../../ui/SourceTag';
+import { SeenVia } from './SeenVia';
 import { Icon } from '../../ui/Icon';
 import { ago } from '../../ui/time';
 import { ImportChatSheet } from './ImportChat';
@@ -281,7 +282,7 @@ function Stream({ onImport }: { onImport: () => void }) {
                   {nodesById.get(c.subjectId)?.code}
                 </Link>
               )}
-              {c.seenVia > 1 && <span>seen via {c.seenVia} people</span>}
+              <SeenVia itemId={c.id} count={c.seenVia} title={c.title} />
             </p>
             <p className="mt-1.5 text-[14px] font-medium leading-snug text-ink">{c.title}</p>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[12.5px] text-ink-2">

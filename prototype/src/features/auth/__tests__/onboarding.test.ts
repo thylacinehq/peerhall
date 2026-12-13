@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  accountWasDeleted, clearAccountGone, clearCode, digitsOnly, isPlausibleCode, markAccountGone, markSignedIn, markSignedOutByUser,
+  accountWasDeleted, clearAccountGone, clearCode, digitsOnly, isPlausibleCode, markAccountGone, sharedFilesWereDeleted, markSignedIn, markSignedOutByUser,
   normalizeCode, oauthReturnError, otpFailure, pendingCode, remaining, rememberCode, rememberReturn, takeReturn, userGone, wasDropped, whatsappLink,
   type StorageLike,
 } from '../onboarding';
@@ -104,6 +104,14 @@ describe('dropped session versus chosen sign-out', () => {
     expect(accountWasDeleted(st)).toBe(true);
     clearAccountGone(st);
     expect(accountWasDeleted(st)).toBe(false);
+  });
+  it('remembers whether the shared files went too', () => {
+    const st = memory();
+    markAccountGone(st);
+    expect(sharedFilesWereDeleted(st)).toBe(false);
+    markAccountGone(st, true);
+    expect(accountWasDeleted(st)).toBe(true);
+    expect(sharedFilesWereDeleted(st)).toBe(true);
   });
 });
 

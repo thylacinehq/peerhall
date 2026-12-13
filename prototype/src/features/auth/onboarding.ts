@@ -132,8 +132,11 @@ export function takeReturn(st: StorageLike | null = session()): string | null {
   return v && v.startsWith('/') && !v.startsWith('//') ? v : null;
 }
 
-export const markAccountGone = (st: StorageLike | null = session()) => st && safe(() => st.setItem(GONE_KEY, '1'), undefined);
-export const accountWasDeleted = (st: StorageLike | null = session()): boolean => (st ? safe(() => st.getItem(GONE_KEY) === '1', false) : false);
+/** `deletedShared` records the deletion choice, so the goodbye page can say what happened to shared files. */
+export const markAccountGone = (st: StorageLike | null = session(), deletedShared = false) =>
+  st && safe(() => st.setItem(GONE_KEY, deletedShared ? 'shared' : '1'), undefined);
+export const accountWasDeleted = (st: StorageLike | null = session()): boolean => (st ? safe(() => ['1', 'shared'].includes(st.getItem(GONE_KEY) ?? ''), false) : false);
+export const sharedFilesWereDeleted = (st: StorageLike | null = session()): boolean => (st ? safe(() => st.getItem(GONE_KEY) === 'shared', false) : false);
 export const clearAccountGone = (st: StorageLike | null = session()) => st && safe(() => st.removeItem(GONE_KEY), undefined);
 
 // ---------- "I don't have a code" ----------
