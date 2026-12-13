@@ -1,0 +1,39 @@
+# Flow log: fixing Peerhall step by step
+
+Source of the flow: the "Peerhall: every screen, and where its data comes from" board
+(claude.ai artifact 5daad349-7dab-4325-9b7d-4b7a83103502), section 1 "First run".
+We walk it in order, on the REAL build (production settings), one feature at a time.
+
+## How every feature is done (founder's rule, 2026-12-14)
+1. **Plan team** writes what each step must do: the happy path, every state (loading, empty, error,
+   offline, not allowed), edge cases, and what other apps do. Output: a spec per step.
+2. **Flow team** walks the real build step by step like a student, on phone and laptop sizes,
+   and records every defect with a screenshot. Output: a defect list per step.
+3. **Debug team** fixes the defects, with tests, on a branch.
+4. Coordinator merges to **staging**, runs the gate, and shows the founder the flow.
+5. **Founder checks the flow.** Only then: promote to production.
+6. Every step gets a status below. Anything not fixed is marked **Later** with the reason, never dropped.
+
+Status: `fixed` (founder checked) · `fixed, awaiting check` · `in progress` · `open` · `later (reason)`
+
+## Feature 1: First run (landing to first action)
+
+| # | Step (board) | What it must do | Status | Notes / defects |
+|---|---|---|---|---|
+| 1.1 | Landing | Syllabus tree, search, sign in | open | |
+| 1.2 | Invite preview | A classmate's link (/j/CODE) shows the class first | open | |
+| 1.3 | Age and terms | 18+ and terms, once, before any account | in progress | Founder 2026-12-14: asked again and again after Google, could not continue |
+| 1.4 | Sign in | Google, or a 6-digit email code | in progress | Founder 2026-12-14: Google screen shows supabase.co address; Back from Google freezes the page; no Back on "Use email" |
+| 1.4a | Sign-in problems | Cancelled, wrong code, expired code, college blocks Google | open | |
+| 1.4b | Under 18 | Refused kindly, nothing stored | open | |
+| 1.5 | Your name | Shown to your class | open | |
+| 1.6 | Join class | Code, then confirm it's yours | open | |
+| 1.6a | No code | Ask anyone in the class, or start the class yourself | open | College picker needs the official college list + typo-tolerant search |
+| 1.7 | Home, first run | One action: add a PDF or a notice | open | |
+| 1.8 | Second device | Same account, no repeated questions, same class and data | open | Consent was stored per device only |
+
+## Fixed and checked
+(none yet)
+
+## Later
+(none yet)
