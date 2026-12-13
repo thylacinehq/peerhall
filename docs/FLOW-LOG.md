@@ -22,15 +22,15 @@ Status: `fixed` (founder checked) · `fixed, awaiting check` · `in progress` ·
 |---|---|---|---|---|
 | 1.1 | Landing | Syllabus tree, search, sign in | open | |
 | 1.2 | Invite preview | A classmate's link (/j/CODE) shows the class first | open | |
-| 1.3 | Age and terms | 18+ and terms, once, before any account | in progress | Founder 2026-12-14: asked again and again after Google, could not continue |
-| 1.4 | Sign in | Google, or a 6-digit email code | in progress | Founder 2026-12-14: Google screen shows supabase.co address; Back from Google freezes the page; no Back on "Use email" |
+| 1.3 | Age and terms | 18+ and terms, once, before any account | fixed, awaiting check | Founder 2026-12-14: asked again and again after Google, could not continue. Cause: consent saved only on the device; the server save needed a class, so it silently failed and joining was refused. Fixed (consent-sync + session-only consent API). Verified live 2026-12-14 with a real email code on 2 devices. Gap (later): a new device still shows the box once before sign-in, because we cannot know who you are yet. Unit test for 'no class yet' still owed. |
+| 1.4 | Sign in | Google, or a 6-digit email code | fixed, awaiting check | Founder 2026-12-14: Google screen showed supabase.co; Back from Google froze the page; no Back on "Use email". Fixed: Google popup on our own site (falls back to the old redirect if Google's script fails), page recovers on Back, Back + Esc on both email steps. Verified: email code live; Google only simulated (needs the founder's real login). |
 | 1.4a | Sign-in problems | Cancelled, wrong code, expired code, college blocks Google | open | |
 | 1.4b | Under 18 | Refused kindly, nothing stored | open | |
 | 1.5 | Your name | Shown to your class | open | |
 | 1.6 | Join class | Code, then confirm it's yours | open | |
 | 1.6a | No code | Ask anyone in the class, or start the class yourself | open | College picker needs the official college list + typo-tolerant search |
 | 1.7 | Home, first run | One action: add a PDF or a notice | open | |
-| 1.8 | Second device | Same account, no repeated questions, same class and data | open | Consent was stored per device only |
+| 1.8 | Second device | Same account, no repeated questions, same class and data | in progress | Consent now from the server (verified live). Same class on device 2 not yet tested with a joined class. |
 
 ## Fixed and checked
 (none yet)
