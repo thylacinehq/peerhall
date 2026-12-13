@@ -75,7 +75,7 @@ export function asResource(f: LocalFile): Resource {
   return {
     id: f.id,
     title: f.name.replace(/\.pdf$/i, ''),
-    kind: 'notes',
+    kind: f.tags?.role?.value === 'paper' || f.tags?.role?.value === 'solutions' ? 'question-paper' : f.tags?.form?.value === 'slides' ? 'slides' : f.tags?.role?.value === 'lab' ? 'lab-manual' : 'notes',
     nodeId: mainNodeId(f),
     institutionId: 'pce',
     uploaderId: 'u-me',

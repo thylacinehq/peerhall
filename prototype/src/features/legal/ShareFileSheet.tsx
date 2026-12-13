@@ -8,6 +8,7 @@ import { counts } from '../../placement/review';
 import { MAX_BYTES, UploadError, addPdf, checkFile, duplicateNotice, type Progress } from '../notes/upload';
 import { useLocalFiles } from '../../data/local-files';
 import { Sheet } from '../../ui/Sheet';
+import { TagChips } from '../notes/TagChips';
 import { StateView } from '../../ui/StateView';
 
 /** The upload warning, in one place so every share flow says the same thing. */
@@ -129,6 +130,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
             {c.noText ? `, ${c.noText} need${c.noText === 1 ? 's' : ''} a photo reader` : ''}.
             {unreadableCount ? ` ${unreadableCount} page${unreadableCount === 1 ? ' has' : 's have'} text this app cannot read, so ${unreadableCount === 1 ? 'it was' : 'they were'} placed from the pages around.` : ''}
           </p>
+          <TagChips fileId={done.id} />
           {same && <p className="rounded-card border border-rule bg-sunk/40 px-3 py-2 text-[14px] leading-relaxed">{same}</p>}
           <p className="text-[13px] text-ink-2">
             Read in {(done.timings.total / 1000).toFixed(1)} s. The file is only on this device.{cc ? ' It is marked CC BY 4.0.' : ''} Check the pages that are not sure, and fix any that are wrong.

@@ -1,5 +1,5 @@
 import { useMyName } from '../auth/useMyName';
-import { useState, type ReactNode } from 'react';
+import { Suspense, lazy, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import clsx from 'clsx';
 import { format } from '../../ui/datefmt';
@@ -34,6 +34,8 @@ import { STATE_LABEL } from '../../ui/ModuleTicks';
 import { formatWhen } from '../../ingest/dates';
 import { NewChip, NewNote, DailyCard } from '../reveal/Reveal';
 import { useVisible } from '../reveal/useReveal';
+
+const ShelfTile = lazy(() => import('./ShelfTile'));
 import type { ItemId } from '../../data/reveal';
 
 
@@ -74,6 +76,11 @@ export function HomePage() {
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
         {/* phone order: what to do first, then how you stand, then the rest */}
         {calmGuide && <DailyCard className="order-1 lg:order-none lg:col-span-3" />}
+        {t.shelf && (
+          <Suspense fallback={null}>
+            <ShelfTile className="order-2 lg:order-none lg:col-span-3" />
+          </Suspense>
+        )}
         {t.subjects && <SubjectsTile className={clsx('order-2 lg:order-none', t.comingUp ? 'lg:col-span-2' : 'lg:col-span-3')} />}
         {t.ready && <ReadinessTile className="order-3 lg:order-none lg:col-span-2" />}
         {t.today && <TodayTile className="order-2 lg:order-none" />}

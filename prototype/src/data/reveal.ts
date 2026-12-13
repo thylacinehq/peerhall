@@ -21,7 +21,8 @@ export type TileId =
   | 'focus'
   | 'goal'
   | 'circle'
-  | 'asked';
+  | 'asked'
+  | 'shelf';
 export type ItemId = `tab:${TabId}` | `tile:${TileId}`;
 
 /** Things a student can do that unlock or settle something. */
@@ -58,6 +59,10 @@ export interface Content {
   noteModule?: { id: string; label: string };
   /** A module worth practising. */
   practiceModule?: { id: string; label: string };
+  /** How many picks the shelf has (data/shelf.ts). The shelf tile shows when there is at least one. */
+  shelf?: number;
+  /** The shelf's top pick. When present, "open notes" names the pages and the reason, not just a module. */
+  shelfTop?: { fileId: string; label: string; from: number; to: number; reason: string };
 }
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -91,7 +96,7 @@ export interface Visible {
 }
 
 const TABS: TabId[] = ['today', 'notes', 'search', 'classroom', 'me'];
-const TILES: TileId[] = ['subjects', 'comingUp', 'today', 'statExam', 'statDue', 'statReady', 'statStudied', 'ready', 'guide', 'focus', 'goal', 'circle', 'asked'];
+const TILES: TileId[] = ['subjects', 'comingUp', 'today', 'statExam', 'statDue', 'statReady', 'statStudied', 'ready', 'guide', 'focus', 'goal', 'circle', 'asked', 'shelf'];
 
 /**
  * @param current the tab the student is on; it never hides under them.
@@ -132,6 +137,8 @@ export function visible(rec: RevealRecord, c: Content, now: Date, current?: TabI
     goal: practiced,
     circle: c.circleLive > 0,
     asked: c.askedYou > 0,
+    // Picked for the student from the second day on, or once they have practised: it needs something to pick from.
+    shelf: (c.shelf ?? 0) > 0 && (practiced || age >= 2),
   };
   return { calm: true, day, tabs, tiles };
 }
@@ -193,6 +200,7 @@ export const NEW_NOTE: Record<ItemId, string> = {
   'tile:goal': 'New: Today\'s goal. Fifteen minutes of practice.',
   'tile:circle': 'New: Your circle. See who is studying right now.',
   'tile:asked': 'New: Someone in your class asked you something.',
+  'tile:shelf': 'New: Read next. Up to three page ranges for your next exam, with the reason for each.',
 };
 
 // ---------- one suggested next action a day, for the first week ----------
@@ -213,6 +221,10 @@ const ORDER: SuggestionId[] = ['openNotes', 'exam', 'practice', 'timetable', 'as
 function candidate(id: SuggestionId, c: Content): Suggestion | null {
   switch (id) {
     case 'openNotes':
+      if (c.shelfTop && c.files > 0) {
+        const t = c.shelfTop;
+        return { id, title: `Read ${t.label}, ${t.from === t.to ? `page ${t.from}` : `pages ${t.from}-${t.to}`}`, body: t.reason || 'Picked from the notes your class already added.', to: `/notes/${t.fileId}?page=${t.from}`, cta: 'Open notes' };
+      }
       return c.noteModule && c.files > 0
         ? { id, title: `Open ${c.noteModule.label} notes`, body: 'Start with the notes your class already added.', to: `/notes?node=${c.noteModule.id}`, cta: 'Open notes' }
         : null;

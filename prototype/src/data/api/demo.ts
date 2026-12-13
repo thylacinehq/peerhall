@@ -121,7 +121,10 @@ export const demoApi: Api = {
   consent: {
     current: () => settled(useLegal.getState().consent),
     record: (_v, age) => (useLegal.getState().accept(age), settled(undefined)),
+    optional: () => settled(useLegal.getState().optional),
+    setOptional: (kind, on) => (useLegal.getState().setOptional(kind, on), settled(undefined)),
   },
+  storage: { usage: () => settled(null) },
   takedowns: {
     list: () => settled(useLegal.getState().takedowns),
     file: (t) => settled(useLegal.getState().fileTakedown(t)),

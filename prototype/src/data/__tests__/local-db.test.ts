@@ -28,12 +28,12 @@ function fake(existing: { stores: Record<string, unknown[]>; indexes: string[] }
 }
 
 describe('IndexedDB upgrade', () => {
-  it('is version 2', () => expect(DB_VERSION).toBe(2));
+  it('is version 3', () => expect(DB_VERSION).toBe(3));
 
   it('a fresh install gets both stores and the sha256 index', () => {
     const f = fake(null);
     upgradeLocalDb(f.db, f.tx, 0);
-    expect(Object.keys(f.stores).sort()).toEqual(['bytes', 'meta']);
+    expect(Object.keys(f.stores).sort()).toEqual(['bytes', 'meta', 'tag_events']);
     expect(f.indexes.has('meta.sha256')).toBe(true);
   });
 
@@ -48,8 +48,29 @@ describe('IndexedDB upgrade', () => {
     expect((old as { sha256?: string }).sha256).toBeUndefined();
   });
 
-  it('running it again on v2 does nothing and does not throw', () => {
-    const f = fake({ stores: { meta: [], bytes: [] }, indexes: ['meta.sha256'] });
-    expect(() => upgradeLocalDb(f.db, f.tx, 2)).not.toThrow();
+  it('v2 to v3 adds the tag_events store and keeps every record, with and without a sha256', () => {
+    const a = { id: 'up-1', name: 'a.pdf', sha256: 'ab', pages: [] };
+    const b = { id: 'up-2', name: 'b.pdf', pages: [] };
+    const bytes = [new ArrayBuffer(4), new ArrayBuffer(8)];
+    const f = fake({ stores: { meta: [a, b], bytes }, indexes: ['meta.sha256'] });
+    upgradeLocalDb(f.db, f.tx, 2);
+    expect(f.stores.tag_events).toEqual([]);
+    expect(f.stores.meta).toEqual([a, b]);
+    expect(f.stores.bytes).toBe(bytes);
+    expect((b as { tags?: unknown }).tags).toBeUndefined(); // old records have no tags and still load
+  });
+
+  it('v1 straight to v3 gets all three additions', () => {
+    const f = fake({ stores: { meta: [{ id: 'up-1' }], bytes: [] }, indexes: [] });
+    upgradeLocalDb(f.db, f.tx, 1);
+    expect(f.indexes.has('meta.sha256')).toBe(true);
+    expect(Object.keys(f.stores).sort()).toEqual(['bytes', 'meta', 'tag_events']);
+    expect(f.stores.meta).toEqual([{ id: 'up-1' }]);
+  });
+
+  it('running it again on v3 does nothing and does not throw', () => {
+    const f = fake({ stores: { meta: [], bytes: [], tag_events: [] }, indexes: ['meta.sha256'] });
+    expect(() => upgradeLocalDb(f.db, f.tx, 3)).not.toThrow();
+    expect(() => upgradeLocalDb(f.db, f.tx, 2)).not.toThrow(); // the store already exists: no ConstraintError
   });
 });
