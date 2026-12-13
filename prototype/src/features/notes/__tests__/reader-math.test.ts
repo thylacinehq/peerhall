@@ -8,6 +8,7 @@ import {
   buildLayout,
   clampZoom,
   fitScale,
+  frameHeight,
   needsRedraw,
   pageAt,
   pagePixelBudget,
@@ -179,5 +180,31 @@ describe('rotation', () => {
     expect(turned(960, 540, 1)).toEqual([540, 960]);
     expect(turned(960, 540, 2)).toEqual([960, 540]);
     expect(turned(960, 540, 3)).toEqual([540, 960]);
+  });
+});
+
+describe('frame height and placeholders', () => {
+  it('keeps the natural height even when a lone page is centred in a taller box', () => {
+    const l = buildLayout([[400, 300]], 800, 700, true);
+    expect(l.contentH).toBe(700);
+    expect(l.naturalH).toBe(300 + PAD * 2);
+  });
+  it('shrinks the frame to a short page but never past the room or the floor', () => {
+    expect(frameHeight(620, 400)).toBe(402);
+    expect(frameHeight(620, 5000)).toBe(620);
+    expect(frameHeight(620, 50)).toBe(240);
+    expect(frameHeight(620, 0)).toBe(620);
+  });
+  it('a page-fitted frame does not shrink again (no feedback loop)', () => {
+    const room = 700;
+    const s = fitScale('page', 1400, room, 960, 540);
+    const l = buildLayout([[Math.floor(960 * s), Math.floor(540 * s)]], 1400, room, true);
+    expect(frameHeight(room, l.naturalH)).toBeGreaterThanOrEqual(room - 2);
+  });
+  it('lists a page-sized slot for every page in a wide window of small pages', () => {
+    const small = buildLayout(Array.from({ length: 60 }, () => [300, 170] as const), 390, 620, false);
+    const [a, b] = visibleRange(small, 3000, 620, 930, 930, 40);
+    expect(b - a + 1).toBeGreaterThanOrEqual(10);
+    expect(small.heights[a]).toBe(170);
   });
 });

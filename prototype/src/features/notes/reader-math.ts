@@ -73,6 +73,8 @@ export interface Layout {
   widths: number[];
   contentW: number;
   contentH: number;
+  /** Height the pages need, never padded out to fill the box. */
+  naturalH: number;
 }
 
 /** Stacks pages top to bottom. `sizes` are on-screen sizes. Pages narrower than the box are centred by the caller. */
@@ -91,6 +93,7 @@ export function buildLayout(sizes: ReadonlyArray<readonly [number, number]>, box
   }
   const contentW = Math.max(boxW, maxW + PAD * 2);
   let contentH = y - GAP + PAD;
+  const naturalH = Math.max(contentH, 0);
   if (single && sizes.length === 1) {
     // One page alone is centred up and down when it is smaller than the box.
     const free = boxH - heights[0];
@@ -99,7 +102,7 @@ export function buildLayout(sizes: ReadonlyArray<readonly [number, number]>, box
       contentH = boxH;
     }
   }
-  return { tops, heights, widths, contentW, contentH: Math.max(contentH, 0) };
+  return { tops, heights, widths, contentW, contentH: Math.max(contentH, 0), naturalH };
 }
 
 /** Index of the page that covers y, or the nearest one when y falls in a gap. */
@@ -169,4 +172,10 @@ export function needsRedraw(have: number, want: number): boolean {
 /** Page size in points after a quarter-turn count (0-3). */
 export function turned(w: number, h: number, quarter: number): [number, number] {
   return quarter % 2 === 0 ? [w, h] : [h, w];
+}
+
+/** Height of the reader frame: the room there is, or less when the pages need less (no dead space under a short page). */
+export function frameHeight(room: number, naturalH: number, minH = 240): number {
+  if (naturalH <= 0) return room;
+  return Math.round(Math.min(room, Math.max(minH, naturalH + 2)));
 }

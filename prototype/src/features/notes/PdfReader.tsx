@@ -7,7 +7,7 @@ import { PageViewport, type ViewportApi } from './PageViewport';
 import { ReaderToolbar } from './ReaderToolbar';
 import { ThumbRail } from './ThumbRail';
 import { RIcon } from './reader-icons';
-import { clamp, clampZoom, type FitMode, type View, type ZoomPref } from './reader-math';
+import { clamp, clampZoom, frameHeight, type FitMode, type View, type ZoomPref } from './reader-math';
 import { loadPrefs, savePrefs, type ReaderPrefs } from './reader-prefs';
 
 /**
@@ -53,6 +53,7 @@ export function PdfReader({
   const [present, setPresent] = useState(false);
   const [scale, setScale] = useState(1);
   const [fit, setFit] = useState<FitMode | null>(null);
+  const [natural, setNatural] = useState(0);
   const [drawn, setDrawn] = useState(false);
   const [preview, setPreview] = useState<'loading' | 'shown' | 'none'>('loading');
   const [drawError, setDrawError] = useState(false);
@@ -189,7 +190,7 @@ export function PdfReader({
         {chip}
       </ReaderToolbar>
       {strip}
-      <div style={{ height: stageH }} className="relative mt-3 flex overflow-hidden rounded-[18px] bg-paper">
+      <div style={{ height: frameHeight(stageH, natural) }} className="relative mt-3 flex overflow-hidden rounded-[18px] bg-paper">
         {thumbs && (
           <ThumbRail
             fileId={f.id}
@@ -216,6 +217,7 @@ export function PdfReader({
             previewOn={!drawn}
             aspectGuess={aspect}
             onScale={onScale}
+            onNatural={setNatural}
             onDrawn={onDrawn}
             onPreview={setPreview}
             onError={onError}

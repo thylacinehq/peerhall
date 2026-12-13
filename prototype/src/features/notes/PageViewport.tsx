@@ -56,6 +56,8 @@ interface Props {
   present?: boolean;
   aspectGuess: number;
   onScale: (scale: number, fit: FitMode | null) => void;
+  /** Height the pages need; the frame may shrink to it. */
+  onNatural?: (h: number) => void;
   onDrawn: () => void;
   onPreview: (s: 'shown' | 'none') => void;
   onError: () => void;
@@ -68,6 +70,7 @@ export const PageViewport = forwardRef<ViewportApi, Props>(function PageViewport
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [sizes, setSizes] = useState<Array<[number, number]> | null>(null);
   const [win, setWin] = useState<[number, number]>([0, 0]);
+  const [near, setNear] = useState<[number, number]>([0, 0]);
   const single = view === 'single';
 
   const guess = useMemo<[number, number]>(() => (props.aspectGuess >= 1 ? [540 * props.aspectGuess, 540] : [842 * props.aspectGuess, 842]), [props.aspectGuess]);
@@ -153,8 +156,11 @@ export const PageViewport = forwardRef<ViewportApi, Props>(function PageViewport
     const { single: one } = viewRef.current;
     const l = layoutRef.current;
     const b = boxRef.current;
-    const w: [number, number] = one ? [0, 0] : visibleRange(l, scrollRef.current.y, b.h, b.h * 0.5, b.h * 0.5, 4);
+    // `win` gets a page-shaped card (no canvas) well ahead of the screen; `near` is what is drawn.
+    const w: [number, number] = one ? [0, 0] : visibleRange(l, scrollRef.current.y, b.h, b.h * 1.5, b.h * 1.5, 40);
+    const n: [number, number] = one ? [0, 0] : visibleRange(l, scrollRef.current.y, b.h, b.h * 0.5, b.h * 0.5, 4);
     setWin((o) => (o[0] === w[0] && o[1] === w[1] ? o : w));
+    setNear((o) => (o[0] === n[0] && o[1] === n[1] ? o : n));
   }, []);
 
   const scrollToPage = useCallback((p: number) => {
@@ -198,6 +204,7 @@ export const PageViewport = forwardRef<ViewportApi, Props>(function PageViewport
     anchorRef.current = null;
     prev.current = { scale, view, quarter, fit, w: box.w, h: box.h, layout };
     props.onScale(scale, fit);
+    props.onNatural?.(layout.naturalH);
     reportWin();
     // `props.onScale` is stable enough for a report; it is called when these change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -307,7 +314,7 @@ export const PageViewport = forwardRef<ViewportApi, Props>(function PageViewport
   const fitRef = useRef(fit);
   fitRef.current = fit;
 
-  const budget = pagePixelBudget(win[1] - win[0] + 1);
+  const budget = pagePixelBudget(near[1] - near[0] + 1);
   const firstPage = useRef(page);
   useEffect(() => {
     firstPage.current = page;
@@ -333,6 +340,7 @@ export const PageViewport = forwardRef<ViewportApi, Props>(function PageViewport
           left={Math.round((layout.contentW - layout.widths[i]) / 2)}
           top={layout.tops[i]}
           budget={budget}
+          draw={single || (i >= near[0] && i <= near[1])}
           previewOk={props.previewOn !== false && pageNo === firstPage.current && !isLocalId(f.id)}
           onPreview={props.onPreview}
           onDrawn={props.onDrawn}
@@ -369,6 +377,8 @@ interface SlotProps {
   left: number;
   top: number;
   budget: number;
+  /** False for a card waiting off screen: no canvas is held for it. */
+  draw: boolean;
   previewOk: boolean;
   onPreview: (s: 'shown' | 'none') => void;
   onDrawn: () => void;
@@ -384,7 +394,19 @@ const PageSlot = memo(function PageSlot(p: SlotProps) {
   const { doc, pageNo, quarter, onDrawn, onError } = p;
 
   useEffect(() => {
-    if (!doc) return;
+    if (p.draw) return;
+    // Off screen: give the bitmap back, keep the card.
+    host.current?.querySelectorAll('canvas').forEach((c) => {
+      c.width = 0;
+      c.height = 0;
+    });
+    host.current?.replaceChildren();
+    have.current = { w: 0, quarter: -1, page: -1 };
+    setDrawn(false);
+  }, [p.draw]);
+
+  useEffect(() => {
+    if (!doc || !p.draw) return;
     const had = have.current;
     const samePage = had.page === pageNo && had.quarter === quarter;
     if (samePage && !needsRedraw(had.w, plan.w)) return;
@@ -429,7 +451,7 @@ const PageSlot = memo(function PageSlot(p: SlotProps) {
     };
     // `plan.w` stands for the size; `p.title` only labels.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, pageNo, quarter, plan.w, plan.h, onDrawn, onError]);
+  }, [doc, pageNo, quarter, plan.w, plan.h, onDrawn, onError, p.draw]);
 
   // A page that scrolls away gives its bitmap back at once; some browsers keep canvas memory until collected.
   useEffect(() => {
@@ -458,6 +480,11 @@ const PageSlot = memo(function PageSlot(p: SlotProps) {
           onError={() => p.onPreview('none')}
           className="absolute inset-0 h-full w-full"
         />
+      )}
+      {!drawn && !(p.previewOk && p.draw) && (
+        <span className="absolute inset-0 grid place-items-center font-mono text-[13px] text-neutral-400" aria-hidden="true">
+          {pageNo}
+        </span>
       )}
       <div ref={host} className="absolute inset-0" />
     </div>
