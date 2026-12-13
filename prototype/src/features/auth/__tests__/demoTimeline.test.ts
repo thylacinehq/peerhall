@@ -37,3 +37,14 @@ describe('hero demo timeline', () => {
     expect(STATIC_FRAME.typed).toBe(SCENES[0].query.length);
   });
 });
+
+describe('first paint', () => {
+  it('starts on a filled frame: the first scene typed and all its results shown', async () => {
+    const { FILLED_AT, frameAt, SCENES } = await import('../demoTimeline');
+    const f = frameAt(FILLED_AT);
+    expect(f.scene).toBe(0);
+    expect(f.typed).toBe(SCENES[0].query.length);
+    expect(f.shown).toBe(SCENES[0].results.length);
+    expect(f.leaving).toBe(false);
+  });
+});

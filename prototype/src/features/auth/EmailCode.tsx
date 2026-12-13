@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { AuthApi } from '../../data/api/auth';
 import { isDemoAuth } from '../../data/api/demo-auth';
 import { explain } from '../../data/api/errors';
-import { digitsOnly, otpFailure, otpMessage, remaining, RESEND_SECONDS, sendRateMessage } from './onboarding';
+import { BusyLabel, ErrorLine } from '../../ui/Feedback';
+import { otpFailure, otpMessage, remaining, RESEND_SECONDS, sendRateMessage } from './onboarding';
+import { CODE_TITLE, countdownLabel, emailLooksComplete, extractCode, mailShortcut, suggestEmail } from './signin';
 import { field } from './Centered';
 
 /** Seconds left on a countdown that ends at `until` (ms). Ticks once a second and stops at 0. */
@@ -20,21 +22,61 @@ export function useCountdown(until: number): number {
   return left;
 }
 
-/** Email address, then the six digits from the email. No password, no link to open on another device. */
-export function EmailCode({ auth, onBack, email: initial = '', onEmail }: { auth: AuthApi; onBack: () => void; email?: string; onEmail?: (e: string) => void }) {
+/** The sending state stays up at least this long, so a fast API still shows that something happened. */
+const MIN_SEND_MS = 400;
+const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+
+export type EmailStep = 'address' | 'code';
+
+/**
+ * Email address, then the six digits from the email. No password, no link to open on another device.
+ * The card around it owns the title and subtitle for each step (`onStep`); `enter` is the step's entry animation.
+ */
+export function EmailCode({
+  auth,
+  onBack,
+  email: initial = '',
+  onEmail,
+  onStep,
+  onDone,
+  enter = 'anim-step',
+  headed = false,
+}: {
+  auth: AuthApi;
+  onBack: () => void;
+  email?: string;
+  onEmail?: (e: string) => void;
+  onStep?: (s: EmailStep) => void;
+  onDone?: (email: string) => void;
+  enter?: string;
+  /** The card around it already says "Check your inbox" and the address, so the step leaves them out. */
+  headed?: boolean;
+}) {
   const [email, setEmailState] = useState(initial);
   const setEmail = (v: string) => {
     setEmailState(v);
     onEmail?.(v);
   };
-  const [step, setStep] = useState<'address' | 'code'>('address');
+  const [step, setStepState] = useState<EmailStep>('address');
+  const [back, setBack] = useState(false);
+  const setStep = (s: EmailStep) => {
+    setBack(s === 'address');
+    setStepState(s);
+  };
   const [code, setCode] = useState('');
   const [until, setUntil] = useState(0);
   const [busy, setBusy] = useState<'send' | 'verify' | null>(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const [suggest, setSuggest] = useState<string | null>(null);
+  const asked = useRef('');
+  const [failed, setFailed] = useState(false);
   const left = useCountdown(until);
   const codeRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const errId = useId();
+
+  useEffect(() => onStep?.(step), [step, onStep]);
 
   // Escape steps back: the code step to the address, the address step to the choice of Google or email.
   useEffect(() => {
@@ -50,11 +92,47 @@ export function EmailCode({ auth, onBack, email: initial = '', onEmail }: { auth
     setStep('address');
     setError('');
     setNote('');
+    setFailed(false);
   };
 
+  // The code step: the tab says the code is on its way, coming back from the mail app lands in the code field,
+  // and a paste anywhere on the page fills it.
   useEffect(() => {
-    if (step === 'code') codeRef.current?.focus();
+    if (step !== 'code') return;
+    codeRef.current?.focus();
+    const title = document.title;
+    document.title = CODE_TITLE;
+    const refocus = () => {
+      if (document.visibilityState === 'visible' && document.activeElement !== codeRef.current) codeRef.current?.focus();
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t === codeRef.current || (t && /^(INPUT|TEXTAREA)$/.test(t.tagName))) return;
+      const v = extractCode(e.clipboardData?.getData('text') ?? '');
+      if (!v) return;
+      e.preventDefault();
+      codeRef.current?.focus();
+      take(v);
+    };
+    document.addEventListener('visibilitychange', refocus);
+    window.addEventListener('focus', refocus);
+    document.addEventListener('paste', onPaste);
+    return () => {
+      document.title = title;
+      document.removeEventListener('visibilitychange', refocus);
+      window.removeEventListener('focus', refocus);
+      document.removeEventListener('paste', onPaste);
+    };
+    // take() reads busy through state at call time; re-running on every render would reset the title.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
+
+  // "New code sent" goes away on its own after 6s.
+  useEffect(() => {
+    if (!note) return;
+    const t = window.setTimeout(() => setNote(''), 6000);
+    return () => window.clearTimeout(t);
+  }, [note]);
 
   const send = async () => {
     setBusy('send');
@@ -62,8 +140,9 @@ export function EmailCode({ auth, onBack, email: initial = '', onEmail }: { auth
     setNote('');
     try {
       const resend = step === 'code';
-      await auth.sendEmailCode(email);
+      await Promise.all([auth.sendEmailCode(email.trim()), wait(MIN_SEND_MS)]);
       setCode('');
+      setFailed(false);
       if (resend) setNote('New code sent. Use the newest email.');
       setUntil(Date.now() + RESEND_SECONDS * 1000);
       setStep('code');
@@ -76,102 +155,178 @@ export function EmailCode({ auth, onBack, email: initial = '', onEmail }: { auth
     }
   };
 
+  const submitAddress = () => {
+    const t = email.trim();
+    if (!emailLooksComplete(t)) {
+      setError('That email looks incomplete. Check for the @ and the part after it.');
+      emailRef.current?.focus();
+      return;
+    }
+    // A likely typo stops the first send once: a wrong address costs a full minute's wait.
+    const s = suggestEmail(t);
+    if (s && asked.current !== t) {
+      asked.current = t;
+      setSuggest(s);
+      return;
+    }
+    void send();
+  };
+
   const verify = async (token: string) => {
     setBusy('verify');
     setError('');
     try {
-      await auth.verifyEmailCode(email, token);
-      // The session arrives through onChange and the gate moves on; keep the button busy until it does.
+      await auth.verifyEmailCode(email.trim(), token);
+      onDone?.(email.trim());
+      // The session arrives through onChange and the gate moves on; the card shows "You're in." meanwhile.
     } catch (e) {
-      setError(otpMessage[otpFailure(e as Error)]);
+      const kind = otpFailure(e as Error);
+      setError(kind === 'wrong' ? 'That code did not match. Check the newest email.' : otpMessage[kind]);
       // A wrong code is cleared, so the next try starts empty instead of making the student delete six digits.
-      if (otpFailure(e as Error) === 'wrong') {
+      if (kind === 'wrong') {
         setCode('');
         codeRef.current?.focus();
-      }
+      } else setFailed(true);
       setBusy(null);
     }
+  };
+
+  const take = (raw: string) => {
+    const v = extractCode(raw);
+    setCode(v);
+    setError('');
+    if (v.length === 6) void verify(v);
   };
 
   if (step === 'address') {
     return (
       <form
-        className="anim-appear"
+        key="address"
+        noValidate
+        className={back ? 'anim-step-back' : enter}
         onSubmit={(e) => {
           e.preventDefault();
-          void send();
+          if (!busy) submitAddress();
         }}
       >
-        <button type="button" onClick={onBack} className="hit -ml-1 mb-2 flex min-h-11 w-fit items-center gap-1 rounded-card px-2 text-[14px] font-semibold text-ink-2 hoverable:text-ink">
-          <span aria-hidden="true">&lsaquo;</span> Back
-        </button>
+        <BackButton onClick={onBack}>Back</BackButton>
         <label htmlFor="ec-email" className="label-caps text-ink-3">
           Email
         </label>
-        <input id="ec-email" type="email" required autoFocus autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={`${field} mt-2`} />
-        <p className="mt-2 text-[12.5px] text-ink-3">Any email you read works. We send a 6-digit code.</p>
-        <button type="submit" disabled={busy !== null || !email.trim()} className="btn btn-primary mt-3 w-full justify-center">
-          {busy === 'send' ? 'Sending the code' : 'Email me a code'}
+        <input
+          id="ec-email"
+          ref={emailRef}
+          type="email"
+          autoFocus
+          autoComplete="email"
+          enterKeyHint="send"
+          readOnly={busy === 'send'}
+          aria-invalid={!!error || undefined}
+          aria-describedby={errId}
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setError('');
+            setSuggest(null);
+          }}
+          onBlur={() => setSuggest(suggestEmail(email))}
+          placeholder="you@example.com"
+          className={`${field} mt-2 ${busy === 'send' ? 'opacity-70' : ''}`}
+        />
+        {suggest && (
+          <p className="anim-appear mt-1 text-[13px] text-ink-2">
+            Did you mean{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setEmail(suggest);
+                setSuggest(null);
+                emailRef.current?.focus();
+              }}
+              className="hit min-h-11 font-semibold text-ink underline"
+            >
+              {suggest}
+            </button>
+            ?
+          </p>
+        )}
+        <ErrorLine id={errId} message={error} className="mt-2" />
+        <p className="mt-2 text-[12.5px] text-ink-3">Any email you read works.</p>
+        <button type="submit" disabled={!email.trim()} aria-disabled={busy !== null || undefined} className="btn btn-primary mt-3 w-full justify-center">
+          <BusyLabel state={busy === 'send' ? 'busy' : 'rest'} rest="Email me a code" busy="Sending the code" />
         </button>
-        {error && <Problem>{error}</Problem>}
       </form>
     );
   }
 
-  const gmail = /@(gmail|googlemail)\.com$/i.test(email.trim());
+  const mail = mailShortcut(email);
+  const demo = isDemoAuth(auth);
   return (
     <form
-      className="anim-appear"
+      key="code"
+      className={enter}
       onSubmit={(e) => {
         e.preventDefault();
         if (code.length === 6 && !busy) void verify(code);
       }}
     >
-      <button type="button" onClick={toAddress} className="hit -ml-1 mb-2 flex min-h-11 w-fit items-center gap-1 rounded-card px-2 text-[14px] font-semibold text-ink-2 hoverable:text-ink">
-        <span aria-hidden="true">&lsaquo;</span> Back to email
-      </button>
-      <p className="text-[14px] font-semibold">Check your inbox</p>
-      <p className="mt-1 text-[13px] text-ink-2">
-        {isDemoAuth(auth) ? (
-          <>This is the demo, so no email is sent. Type any 6 digits.</>
-        ) : (
+      <BackButton onClick={toAddress}>Back to email</BackButton>
+      {headed ? null : demo ? (
+        <p className="text-[13px] text-ink-2">This is the demo, so no email is sent. Type any 6 digits.</p>
+      ) : (
+        (
           <>
-            We sent a 6-digit code to <b className="break-all font-semibold text-ink">{email.trim()}</b>. It works for 10 minutes. If it is not there, look in spam.
+            <p className="text-[14px] font-semibold">Check your inbox</p>
+            <p className="mt-1 text-[13px] text-ink-2">
+              We sent a 6-digit code to <b className="break-all font-semibold text-ink">{email.trim()}</b>. It works for 10 minutes. If it is not there, look in spam.
+            </p>
           </>
-        )}
-      </p>
-      <label htmlFor="ec-code" className="label-caps mt-4 block text-ink-3">
-        Code
-      </label>
-      <input
-        id="ec-code"
-        ref={codeRef}
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        pattern="[0-9]*"
+        )
+      )}
+      <CodeSlots
+        inputRef={codeRef}
         value={code}
-        onChange={(e) => {
-          const v = digitsOnly(e.target.value);
-          setCode(v);
-          setError('');
-          if (v.length === 6 && !busy) void verify(v);
-        }}
-        placeholder="000000"
-        aria-label="6-digit code"
-        className={`${field} mt-2 text-center font-mono text-[20px] tracking-[0.4em]`}
+        busy={busy === 'verify'}
+        describedBy={errId}
+        invalid={!!error}
+        onChange={take}
       />
-      <button type="submit" disabled={busy !== null || code.length !== 6} className="btn btn-primary mt-3 w-full justify-center">
-        {busy === 'verify' ? 'Checking' : 'Sign in'}
-      </button>
-      {note && <p role="status" className="mt-3 text-[13px] text-ink-2">{note}</p>}
-      {error && <Problem>{error}</Problem>}
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
-        <button type="button" onClick={() => void send()} disabled={left > 0 || busy !== null} className="hit font-semibold text-ink-2 hoverable:text-ink disabled:cursor-not-allowed disabled:text-ink-3 disabled:hoverable:text-ink-3">
-          {left > 0 ? `Send a new code in ${left}s` : 'Send a new code'}
+      {failed && code.length === 6 ? (
+        <button type="submit" aria-disabled={busy !== null || undefined} className="btn btn-primary mt-3 w-full justify-center">
+          <BusyLabel state={busy === 'verify' ? 'busy' : 'rest'} rest="Try again" busy="Checking" />
         </button>
-        {gmail && (
-          <a href="https://mail.google.com/" target="_blank" rel="noreferrer" className="hit font-semibold text-ink-2 underline hoverable:text-ink">
-            Open Gmail
+      ) : (
+        // Enter still submits; the code signs in by itself at the sixth digit.
+        <button type="submit" tabIndex={-1} aria-hidden="true" className="sr-only">
+          Sign in
+        </button>
+      )}
+      <ErrorLine id={errId} message={error} className="mt-3" />
+      {note && (
+        <p role="status" className="anim-appear mt-3 text-[13px] text-ink-2">
+          {note}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 text-[13px]">
+        <button
+          type="button"
+          onClick={() => void send()}
+          disabled={left > 0 || busy !== null}
+          className="hit relative min-h-11 font-semibold text-ink-2 hoverable:text-ink disabled:cursor-not-allowed disabled:text-ink-3"
+        >
+          {busy === 'send' ? 'Sending' : left > 0 ? `New code in ${countdownLabel(left)}` : 'Send a new code'}
+          {left > 0 && (
+            <span
+              key={until}
+              aria-hidden="true"
+              className="resend-drain absolute inset-x-0 bottom-2 h-[2px] rounded-full bg-ink-3"
+              style={{ animationDelay: `${(until - RESEND_SECONDS * 1000 - Date.now()) / 1000}s` }}
+            />
+          )}
+        </button>
+        {mail && !demo && (
+          <a href={mail.href} target="_blank" rel="noreferrer" className="hit inline-flex min-h-11 items-center font-semibold text-ink-2 underline decoration-1 hoverable:text-ink hoverable:decoration-2">
+            {mail.label}
           </a>
         )}
       </div>
@@ -179,10 +334,81 @@ export function EmailCode({ auth, onBack, email: initial = '', onEmail }: { auth
   );
 }
 
-function Problem({ children }: { children: string }) {
+function BackButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <p role="alert" className="anim-appear mt-3 text-[13px] font-semibold text-ink">
+    <button type="button" onClick={onClick} className="hit group -ml-1 mb-2 flex min-h-11 w-fit items-center gap-1 rounded-card px-2 text-[14px] font-semibold text-ink-2 hoverable:text-ink">
+      <span aria-hidden="true" className="transition-[translate] duration-[var(--dur-fast)] group-hover:-translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0">
+        &lsaquo;
+      </span>{' '}
       {children}
-    </p>
+    </button>
+  );
+}
+
+/**
+ * One real input (what OTP autofill needs) laid transparently over six slot boxes. Paste anything: the digits are
+ * read out of it. The slot at the caret is lit while the field has focus.
+ */
+function CodeSlots({
+  inputRef,
+  value,
+  busy,
+  invalid,
+  describedBy,
+  onChange,
+}: {
+  inputRef: RefObject<HTMLInputElement>;
+  value: string;
+  busy: boolean;
+  invalid: boolean;
+  describedBy: string;
+  onChange: (v: string) => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <div className="relative mt-3 w-fit">
+      <div aria-hidden="true" className="flex gap-2 lg:gap-2.5">
+        {Array.from({ length: 6 }, (_, i) => {
+          const d = value[i];
+          const at = focused && !busy && i === Math.min(value.length, 5);
+          return (
+            <span
+              key={i}
+              style={busy ? { animationDelay: `${i * 30}ms` } : undefined}
+              className={`relative grid h-[52px] w-11 place-items-center rounded-card border bg-sunk font-mono text-[22px] font-medium text-ink transition-colors duration-[var(--dur-fast)] lg:w-[52px] ${
+                busy ? 'slot-sweep border-rule opacity-70' : at ? 'border-verdigris' : 'border-rule'
+              }`}
+            >
+              {d && <span key={`${i}${d}`} className="anim-digit">{d}</span>}
+              {at && !d && <span className="hero-caret h-6 w-[2px] bg-ink" />}
+            </span>
+          );
+        })}
+      </div>
+      <input
+        id="ec-code"
+        ref={inputRef}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        aria-label="6-digit code"
+        // Read by screen readers as a hint; drawn transparent, the empty slots are the visible hint.
+        placeholder="6 digits"
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        readOnly={busy}
+        value={value}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onChange={(e) => onChange(e.target.value)}
+        onPaste={(e) => {
+          const v = extractCode(e.clipboardData.getData('text'));
+          if (!v) return;
+          e.preventDefault();
+          onChange(v);
+        }}
+        // Transparent text and caret: the slots draw the digits. 16px stops iOS zooming in.
+        className="code-input absolute inset-0 h-full w-full cursor-text rounded-card border-0 bg-transparent text-[16px] text-transparent caret-transparent outline-none placeholder:text-transparent selection:bg-transparent"
+      />
+    </div>
   );
 }

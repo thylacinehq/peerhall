@@ -82,10 +82,22 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
     if (back && back !== pathname + search) navigate(back, { replace: true });
   }, [state.status, pathname, search, navigate]);
 
+  // "You're in.": a sign-in made on this screen holds the signed-out screen 400ms (250 under reduced motion) so its
+  // check mark is seen. Derived during render, so the next screen never flashes in first.
+  const [beat, setBeat] = useState({ from: state.status, on: false });
+  const signedIn = state.status === 'needsClass' || state.status === 'ready';
+  if (beat.from !== state.status) setBeat({ from: state.status, on: beat.from === 'signedOut' && signedIn });
+  useEffect(() => {
+    if (!beat.on) return;
+    const t = window.setTimeout(() => setBeat((b) => ({ ...b, on: false })), matchMedia('(prefers-reduced-motion: reduce)').matches ? 250 : 400);
+    return () => window.clearTimeout(t);
+  }, [beat.on]);
+
   if (OPEN.includes(pathname)) return <SignedInContext.Provider value={state.status === 'ready'}>{children}</SignedInContext.Provider>;
   return <Suspense fallback={null}>{screen()}</Suspense>;
 
   function screen(): ReactNode {
+  if (beat.on) return signedOut();
   switch (state.status) {
     case 'ready':
       return <>{children}</>;
@@ -116,7 +128,10 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
     case 'deleted':
       return <AccountDeleted />;
     default:
-      return matchPath('/j/:code', pathname) ? <InvitePreview auth={auth} home="/" /> : <Landing auth={auth} />;
+      return signedOut();
   }
+  }
+  function signedOut(): ReactNode {
+    return matchPath('/j/:code', pathname) ? <InvitePreview auth={auth} home="/" /> : <Landing auth={auth} />;
   }
 }

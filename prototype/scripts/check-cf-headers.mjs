@@ -25,7 +25,7 @@ const origins = new Set();
 for (const f of files) for (const m of readFileSync(f, 'utf8').matchAll(/\b(?:https|wss):\/\/[a-z0-9.-]+\.[a-z]{2,}/gi)) origins.add(m[0].toLowerCase());
 
 // Hosts that appear only as links, namespaces or comments in bundled libraries are never fetched, so need no CSP entry.
-const NOT_FETCHED = /^https:\/\/(?:mail\.google\.com|wa\.me|www\.w3\.org|github\.com|reactjs\.org|reactrouter\.com|foo\.bar|react\.dev|developer\.mozilla\.org|mozilla\.github\.io|(?:www\.)?(?:adobe|ietf|unicode|whatwg|iso|spdx|json-schema|schema|npmjs|supabase)\.(?:com|org|io))$/;
+const NOT_FETCHED = /^https:\/\/(?:mail\.google\.com|outlook\.live\.com|mail\.yahoo\.com|www\.icloud\.com|wa\.me|www\.w3\.org|github\.com|reactjs\.org|reactrouter\.com|foo\.bar|react\.dev|developer\.mozilla\.org|mozilla\.github\.io|(?:www\.)?(?:adobe|ietf|unicode|whatwg|iso|spdx|json-schema|schema|npmjs|supabase)\.(?:com|org|io))$/;
 const covers = (src, o) => src === o || (src.startsWith('https://*.') && o.endsWith(src.slice(9)));
 const allowed = [...directive('connect-src'), ...directive('style-src'), ...directive('font-src'), ...directive('img-src')];
 const missing = [...origins].filter((o) => !NOT_FETCHED.test(o) && !allowed.some((s) => covers(s, o)));

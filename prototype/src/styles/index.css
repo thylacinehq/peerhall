@@ -183,6 +183,10 @@ body {
 .field-wrap :is(input, textarea):focus-visible {
   box-shadow: none;
 }
+/* The code field is transparent over its six slots; the lit slot is its focus. */
+input.code-input:focus-visible {
+  box-shadow: none;
+}
 :is(input, textarea, select)[aria-invalid='true'] {
   border-color: var(--bad);
 }
@@ -577,6 +581,139 @@ body {
   animation: hero-caret 1s steps(1) infinite;
 }
 
+/* Sign-in card (landing-signin.md). Steps slide 12px in the direction of travel; the viewport morphs height. */
+@keyframes step-in {
+  from {
+    translate: 12px 0;
+    opacity: 0;
+  }
+}
+@keyframes step-back {
+  from {
+    translate: -12px 0;
+    opacity: 0;
+  }
+}
+.anim-step {
+  animation: step-in var(--dur-step) var(--ease-out) both;
+}
+.anim-step-back {
+  animation: step-back var(--dur-step) var(--ease-out) both;
+}
+.anim-fade {
+  animation: fade-in var(--dur-base) linear both;
+}
+.morph {
+  overflow: hidden;
+  transition: height var(--dur-slow) var(--ease-settle);
+}
+/* Consent: a bottom sheet on phone, a modal that scales in on laptop. */
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+.anim-modal {
+  animation: sheet-up var(--dur-step) var(--ease-out) both;
+}
+.anim-modal-out {
+  animation: sheet-down var(--dur-release) var(--ease-in) both;
+}
+@media (min-width: 1024px) {
+  .anim-modal {
+    animation-name: modal-in;
+  }
+  .anim-modal-out {
+    animation-name: modal-out;
+  }
+}
+/* Resend: a 2px line drains over the 60s wait, so the wait reads as progress, not a penalty. */
+@keyframes drain {
+  to {
+    scale: 0 1;
+  }
+}
+.resend-drain {
+  transform-origin: left;
+  animation: drain 60s linear both;
+}
+/* Code slots: the digit settles in; after the sixth, the borders light left to right while it checks. */
+@keyframes digit-in {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+.anim-digit {
+  animation: digit-in var(--dur-fast) var(--ease-out) both;
+}
+@keyframes slot-lit {
+  to {
+    border-color: var(--verdigris);
+  }
+}
+.slot-sweep {
+  animation: slot-lit var(--dur-fast) linear both;
+}
+/* Custom radio and checkbox, 20px, centred on the first text line. */
+.ring-radio,
+.tick-box {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border: 1.5px solid var(--ink-3);
+  transition: border-color var(--dur-fast) linear, background-color var(--dur-fast) linear;
+}
+.ring-radio {
+  border-radius: 9999px;
+}
+.ring-radio::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: var(--verdigris);
+  scale: 0;
+  transition: scale var(--dur-release) var(--ease-settle);
+}
+.ring-radio:checked {
+  border-color: var(--verdigris);
+}
+.ring-radio:checked::after {
+  scale: 1;
+}
+.tick-box {
+  border-radius: 5px;
+}
+.tick-box:checked {
+  border-color: var(--verdigris);
+  background: var(--verdigris);
+}
+.tick-box::after {
+  content: '';
+  width: 6px;
+  height: 11px;
+  margin-top: -2px;
+  border: solid var(--paper);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  opacity: 0;
+  transition: opacity var(--dur-fast) linear;
+}
+.tick-box:checked::after {
+  opacity: 1;
+}
+
 /* Reduced motion: one block. Movement (translate, scale, height, stagger) becomes a plain opacity change of at
    most --dur-fast; press gives a darker step instead of a scale. Real progress and waiting keep moving: the
    spinner turns into an opacity pulse, and cell-wait keeps going on purpose
@@ -596,13 +733,33 @@ body {
   .anim-slide,
   .anim-sheet,
   .anim-stamp,
-  .anim-error {
+  .anim-error,
+  .anim-step,
+  .anim-step-back,
+  .anim-fade,
+  .anim-modal,
+  .anim-digit {
     animation: fade-in var(--dur-fast) linear both;
   }
   .anim-fold,
   .anim-exit,
-  .anim-sheet-out {
+  .anim-sheet-out,
+  .anim-modal-out {
     animation: fade-out var(--dur-fast) linear both;
+  }
+  .morph {
+    transition: none;
+  }
+  /* The resend wait still counts down, as text only. */
+  .resend-drain {
+    display: none;
+  }
+  .slot-sweep {
+    animation: none;
+    border-color: var(--verdigris);
+  }
+  .ring-radio::after {
+    transition: none;
   }
   .pencil-line,
   .check-draw {

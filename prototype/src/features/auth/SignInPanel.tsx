@@ -1,16 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import type { AuthApi } from '../../data/api/auth';
 import { explain } from '../../data/api/errors';
 import { useLegal } from '../../data/legal';
 import { hasCurrentConsent } from '../../data/legal-rules';
 import { ConsentGate } from '../legal/ConsentGate';
-import { EmailCode } from './EmailCode';
+import { BusyLabel, SuccessCheck } from '../../ui/Feedback';
+import { Icon } from '../../ui/Icon';
+import { EmailCode, type EmailStep } from './EmailCode';
 import { NO_PORTAL } from './Centered';
+import { lastSignIn, rememberSignIn, type LastSignIn } from './signin';
 import { oauthReturnError } from './onboarding';
 import { beginGoogle, loadGis, type GoogleSession } from './google-identity';
 
 type Want = 'google' | 'email' | null;
+/** Where the card is: the choice, the address, the code, or the "You're in." beat. */
+export type Step = 'choose' | 'email' | 'code' | 'done';
+const ORDER: Step[] = ['choose', 'email', 'code', 'done'];
 
 /** Instagram, Facebook, Snapchat and similar in-app browsers: Google refuses to sign in from inside them. */
 export const inAppBrowser = (ua: string) => /Instagram|FBAN|FBAV|FB_IAB|Snapchat|Line\/|MicroMessenger|; wv\)/i.test(ua);
@@ -19,10 +25,22 @@ export const inAppBrowser = (ua: string) => /Instagram|FBAN|FBAV|FB_IAB|Snapchat
  * Google first, email code second. Age and terms are asked here, on the first tap, before any provider
  * is opened: so the order is preview, age and terms, sign in.
  */
-export function SignInPanel({ auth }: { auth: AuthApi }) {
+export function SignInPanel({
+  auth,
+  onStep,
+  last: lastProp,
+}: {
+  auth: AuthApi;
+  /** The card's title follows the step. Given only by a card that shows its own per-step heading. */
+  onStep?: (s: Step, email: string) => void;
+  last?: LastSignIn | null;
+}) {
   const consented = hasCurrentConsent(useLegal((s) => s.consent));
   const { search, hash } = useLocation();
   const [mode, setMode] = useState<'choose' | 'email'>('choose');
+  const [emailStep, setEmailStep] = useState<EmailStep>('address');
+  const [done, setDone] = useState(false);
+  const [last] = useState(() => (lastProp === undefined ? lastSignIn() : lastProp));
   const [want, setWant] = useState<Want>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -30,7 +48,7 @@ export function SignInPanel({ auth }: { auth: AuthApi }) {
   const real = !(auth as { demo?: boolean }).demo;
   const session = useRef<GoogleSession | null>(null);
   const slot = useRef<HTMLDivElement>(null);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => (last?.method === 'email' ? last.email ?? '' : ''));
   const exchanging = useRef(false);
   const busyRef = useRef(false);
   busyRef.current = busy;
@@ -73,8 +91,9 @@ export function SignInPanel({ auth }: { auth: AuthApi }) {
           onCredential: () => {
             exchanging.current = true;
             setBusy(true);
+            rememberSignIn({ method: 'google' });
           },
-          onSignedIn: () => undefined,
+          onSignedIn: () => setDone(true),
           onError: (e) => {
             exchanging.current = false;
             setBusy(false);
@@ -124,11 +143,17 @@ export function SignInPanel({ auth }: { auth: AuthApi }) {
     setBusy(true);
     exchanging.current = false;
     setError('');
-    const redirect = () =>
-      auth.signInWithGoogle().catch((e) => {
-        setError(explain(e));
-        setBusy(false);
-      });
+    const redirect = () => {
+      rememberSignIn({ method: 'google' });
+      // The demo signs in on the spot; a real build leaves for Google's page, so no beat there.
+      return auth.signInWithGoogle().then(
+        () => !real && setDone(true),
+        (e) => {
+          setError(explain(e));
+          setBusy(false);
+        },
+      );
+    };
     // Real builds: Google's own button (rendered above once consent is in) does the sign-in. Only a script that
     // never loaded falls back to the redirect.
     if (!real || gis === 'failed') return void redirect();
@@ -136,37 +161,114 @@ export function SignInPanel({ auth }: { auth: AuthApi }) {
     // On success the session arrives through onChange (or the page leaves for Google), so `busy` is only cleared on failure.
   }, [want, consented, auth, real, gis]);
 
+  const step: Step = done ? 'done' : mode === 'email' ? (emailStep === 'code' ? 'code' : 'email') : 'choose';
+  const prev = useRef(step);
+  const backward = ORDER.indexOf(step) < ORDER.indexOf(prev.current);
+  useEffect(() => {
+    prev.current = step;
+  }, [step]);
+  useEffect(() => onStep?.(step, email), [step, email, onStep]);
+  const enter = backward ? 'anim-step-back' : 'anim-step';
+  const onEmailStep = useCallback((s: EmailStep) => setEmailStep(s), []);
+  const ring = 'ring-1 ring-ink-3 ring-offset-2 ring-offset-sheet';
+
   return (
     <div>
       {want && !consented && <ConsentGate force onExit={() => setWant(null)} />}
-      {mode === 'email' ? (
-        <EmailCode auth={auth} email={email} onEmail={setEmail} onBack={() => setMode('choose')} />
-      ) : (
-        <div className="grid gap-2.5">
-          {real && consented && gis === 'ready' ? (
-            <div className="grid justify-items-center">
-              <div ref={slot} aria-busy={busy} className="flex min-h-11 w-full max-w-[400px] justify-center [color-scheme:light]" />
-              {busy && <p role="status" className="mt-1.5 text-[12.5px] text-ink-3">Signing you in</p>}
-            </div>
-          ) : (
-            <button onClick={() => setWant('google')} disabled={busy || (real && consented && gis === 'idle')} className="btn btn-primary h-11 w-full justify-center text-[14px]">
-              {busy ? 'Opening Google' : real && consented && gis === 'idle' ? 'Loading Google' : 'Continue with Google'}
+      <Morph>
+        {done ? (
+          <div key="done" role="status" className="anim-fade flex min-h-[92px] items-center gap-3 text-ink">
+            <SuccessCheck size={28} />
+            <p className="anim-appear text-[15px] font-semibold [animation-delay:120ms]">You&rsquo;re in.</p>
+          </div>
+        ) : mode === 'email' ? (
+          <EmailCode
+            auth={auth}
+            email={email}
+            onEmail={setEmail}
+            onStep={onEmailStep}
+            enter={enter}
+            headed={!!onStep}
+            onBack={() => {
+              setEmailStep('address');
+              setMode('choose');
+            }}
+            onDone={(address) => {
+              rememberSignIn({ method: 'email', email: address });
+              setDone(true);
+            }}
+          />
+        ) : (
+          <div key="choose" className={`grid gap-2.5 ${prev.current === 'choose' ? '' : enter}`}>
+            {real && consented && gis === 'ready' ? (
+              <div className="grid justify-items-center">
+                <div ref={slot} aria-busy={busy} className="flex min-h-11 w-full max-w-[400px] justify-center [color-scheme:light]" />
+                {busy && (
+                  <p role="status" className="mt-1.5 flex items-center gap-1.5 text-[12.5px] text-ink-3">
+                    <span aria-hidden="true" className="spinner" />
+                    Signing you in
+                  </p>
+                )}
+              </div>
+            ) : (
+              <button
+                onClick={() => !busy && setWant('google')}
+                disabled={real && consented && gis === 'idle'}
+                aria-disabled={busy || undefined}
+                className={`btn btn-primary h-11 w-full justify-center text-[14px] ${last?.method === 'google' ? ring : ''}`}
+              >
+                {real && consented && gis === 'idle' && !busy ? 'Loading Google' : <BusyLabel state={busy ? 'busy' : 'rest'} rest="Continue with Google" busy="Opening Google" />}
+              </button>
+            )}
+            <button
+              onClick={() => !busy && setWant('email')}
+              aria-disabled={busy || undefined}
+              className={`btn btn-secondary h-11 w-full justify-center gap-2 text-[14px] ${last?.method === 'email' ? ring : ''}`}
+            >
+              <Icon name="at" size={16} aria-hidden="true" />
+              Use email
             </button>
-          )}
-          <button onClick={() => setWant('email')} disabled={busy} className="btn btn-secondary h-11 w-full justify-center text-[14px]">
-            Use email
-          </button>
-          {real && inAppBrowser(navigator.userAgent) && (
-            <p role="note" className="text-[12.5px] text-ink-2">You seem to be inside another app. Google may refuse to sign in here. Use email, or open this page in your browser.</p>
-          )}
-          {error && (
-            <p role="alert" className="anim-appear text-[13px] font-semibold text-ink">
-              {error}
-            </p>
-          )}
-          <p className="text-[12.5px] text-ink-3">{NO_PORTAL}</p>
-        </div>
-      )}
+            {real && inAppBrowser(navigator.userAgent) && (
+              <p role="note" className="flex gap-1.5 text-[12.5px] text-ink-2">
+                <Icon name="alert" size={14} aria-hidden="true" className="mt-[2px] flex-none" />
+                You seem to be inside another app. Google may refuse to sign in here. Use email, or open this page in your browser.
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="anim-error flex items-start gap-1.5 text-[13px] font-medium text-bad-ink">
+                <Icon name="alert" size={14} aria-hidden="true" className="mt-[2px] flex-none" />
+                {error}
+              </p>
+            )}
+          </div>
+        )}
+      </Morph>
+      {/* Shown on every step, most of all while the student is typing their details. */}
+      <p className="mt-4 flex items-center gap-1.5 text-[12.5px] text-ink-3">
+        <Icon name="lock" size={13} aria-hidden="true" className="flex-none" />
+        {NO_PORTAL}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The step viewport: its height follows the step inside (--dur-slow), so the card grows and shrinks instead of
+ * jumping. The 6px of padding inside the clip keeps focus rings and field halos visible.
+ */
+function Morph({ children }: { children: ReactNode }) {
+  const inner = useRef<HTMLDivElement>(null);
+  const [h, setH] = useState<number | undefined>();
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setH(el.offsetHeight + 12));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div className="morph -m-1.5 p-1.5" style={{ height: h }}>
+      <div ref={inner}>{children}</div>
     </div>
   );
 }

@@ -72,6 +72,9 @@ export const STATIC_FRAME: Frame = {
   leaving: false,
 };
 
+/** The moment scene 0 is fully on screen. The demo starts its clock here, so the first paint is a filled frame. */
+export const FILLED_AT = TIMING.lead + SCENES[0].query.length * TIMING.perChar + TIMING.beforeResults + (SCENES[0].results.length - 1) * TIMING.perResult;
+
 export function rungIndex(r: Rung): number {
   return RUNGS.findIndex((x) => x.id === r);
 }

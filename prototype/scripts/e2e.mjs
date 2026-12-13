@@ -63,15 +63,17 @@ async function signUp(name = 'Test Student') {
 await step('a first visit shows the welcome page, not the app', async () => {
   await go('/today');
   expect(await p.getByRole('heading', { level: 1 }).innerText().then((t) => /students know/i.test(t)), 'no one-line pitch');
-  expect(await p.getByRole('search').count(), 'no search box');
-  expect(await p.getByLabel('Have an invite code?').count(), 'no invite field');
+  // Signed out with accounts, a search box could only say "sign in first": it is gone.
+  expect(!(await p.getByRole('search').count()), 'a dead search box is shown signed out');
+  expect(await p.getByRole('button', { name: 'Have an invite code?' }).count(), 'no invite disclosure');
   expect(await p.getByText('We never ask for your college portal password.').first().count(), 'no portal line');
   expect(!(await p.getByRole('heading', { name: 'Today', exact: true }).count()), 'app opened without sign-in');
   const wide = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(!wide, 'sideways scroll');
 });
 await step('welcome page: a code leads to the class preview', async () => {
-  await p.getByLabel('Have an invite code?').fill('DEMO1234');
+  await p.getByRole('button', { name: 'Have an invite code?' }).click();
+  await p.getByLabel('Invite code or link').fill('DEMO1234');
   await p.getByRole('button', { name: 'Look up' }).click();
   await p.waitForURL(/\/j\/DEMO1234/);
   await p.getByTestId('class-card').waitFor();
@@ -88,10 +90,16 @@ await step('age and terms show before sign-in and cannot be skipped', async () =
   await p.getByRole('button', { name: 'Join this class' }).click();
   await p.getByRole('button', { name: 'Use email' }).first().click();
   expect(await p.getByRole('dialog').count(), 'no consent dialog');
+  // Focus moves into the sheet and Tab stays there.
+  expect(await p.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')), 'focus did not move into the consent sheet');
+  for (let i = 0; i < 12; i++) await p.keyboard.press('Tab');
+  expect(await p.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')), 'Tab walked out of the consent sheet');
+  // Escape is "Not now": nothing was saved, so it costs nothing.
   await p.keyboard.press('Escape');
-  expect(await p.getByRole('dialog').count(), 'Escape closed it');
+  await p.getByRole('dialog').waitFor({ state: 'detached', timeout: 2000 });
 });
 await step('sign up: email code, name, confirm the class, land on Today', async () => {
+  await p.getByRole('button', { name: 'Use email' }).first().click();
   await p.getByLabel('I am 18 or older.').check();
   await p.getByLabel(/I accept the terms/).check();
   await p.getByRole('button', { name: 'Accept and continue' }).click();

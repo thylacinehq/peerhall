@@ -1,23 +1,27 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '../../ui/Icon';
-import { frameAt, RUNGS, SCENES, STATIC_FRAME, type Frame } from './demoTimeline';
+import { FILLED_AT, frameAt, RUNGS, SCENES, STATIC_FRAME, type Frame } from './demoTimeline';
 
 const TICK = 50;
 
-/** Drives the timeline off a clock that stops while the tab is hidden and never starts under reduced motion. */
+/**
+ * Drives the timeline off a clock that starts on a filled frame, stops while the tab is hidden or while the student
+ * is typing in the sign-in card (motion beside a field is a distraction), and never starts under reduced motion.
+ */
 function useFrame(): Frame {
-  const [frame, setFrame] = useState<Frame>(() => (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? STATIC_FRAME : frameAt(0)));
+  const [frame, setFrame] = useState<Frame>(() => (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? STATIC_FRAME : frameAt(FILLED_AT)));
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     if (!mq || mq.matches) {
       setFrame(STATIC_FRAME);
       return;
     }
-    let elapsed = 0;
+    let elapsed = FILLED_AT;
     let last = performance.now();
     const id = window.setInterval(() => {
       const now = performance.now();
-      if (!document.hidden) elapsed += Math.min(now - last, 250);
+      const typing = !!document.activeElement?.closest('[data-hold-demo]');
+      if (!document.hidden && !typing) elapsed += Math.min(now - last, 250);
       last = now;
       const next = frameAt(elapsed);
       setFrame((p) => (p.scene === next.scene && p.typed === next.typed && p.shown === next.shown && p.rung === next.rung && p.leaving === next.leaving ? p : next));
