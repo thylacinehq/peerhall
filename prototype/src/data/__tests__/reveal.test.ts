@@ -33,6 +33,11 @@ describe('visible', () => {
     const v = visible(r, full, T0);
     expect([v.tiles.ready, v.tiles.guide, v.tiles.focus, v.tiles.goal, v.tiles.statReady, v.tabs.me, v.tiles.subjects]).toEqual([true, true, true, true, true, true, false]);
   });
+  it('once the Notebook (or Messages, or Help) has been opened, its tab stays before day 4', () => {
+    const r = markDid(freshRecord(T0), 'openedNotebook', T0);
+    expect(visible(freshRecord(T0), full, at(1)).tabs.me).toBe(false);
+    expect(visible(r, full, at(1)).tabs.me).toBe(true);
+  });
   it('time opens Search on day 3 and Notebook on day 4', () => {
     const r = freshRecord(T0);
     expect(visible(r, full, at(1)).tabs.search).toBe(false);

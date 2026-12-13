@@ -19,6 +19,7 @@ import { Dot } from '../features/home/HomePage';
 import { ago } from '../ui/time';
 import { useReveal, useVisible } from '../features/reveal/useReveal';
 import { NEW_NOTE, type TabId } from '../data/reveal';
+import { inChatThread, tabOf, under } from './tabs';
 import { api } from '../data/api';
 import { realClass, useRealData } from '../data/real-boot';
 import { REAL } from '../data/mode';
@@ -45,10 +46,6 @@ const TABS: { id: TabId; to: string; label: string; icon: IconName }[] = [
 ];
 const GRID: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5' };
 
-/** Which tab the path belongs to, so that tab never hides while the student is on it. */
-/** A whole path segment, so /me does not claim /messages. */
-const under = (path: string, to: string) => path === to || path.startsWith(`${to}/`);
-const tabOf = (path: string): TabId | undefined => TABS.find((t) => under(path, t.to))?.id;
 
 function EdgeBar({ on }: { on: boolean }) {
   return (
@@ -165,7 +162,7 @@ function Row({
       className={clsx(
         'mx-2 flex items-center gap-2 rounded-ctl pr-2 transition-colors',
         depth === 0 ? 'h-8 pl-2 text-[14px]' : 'h-7 pl-7 text-[13px]',
-        active ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hover:bg-paper hover:text-ink',
+        active ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hoverable:bg-paper hoverable:text-ink',
       )}
     >
       {children}
@@ -180,7 +177,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       <button
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="label-caps flex w-full items-center gap-1 px-3 py-1 text-ink-3 hover:text-ink-2"
+        className="label-caps flex w-full items-center gap-1 px-3 py-1 text-ink-3 hoverable:text-ink-2"
       >
         <Icon name="down" size={13} className={clsx('transition-transform duration-150', !open && '-rotate-90')} />
         {title}
@@ -236,7 +233,7 @@ function Sidebar() {
                     onClick={() => setOpen({ ...open, [s.id]: !expanded })}
                     aria-expanded={expanded}
                     aria-label={`${expanded ? 'Hide' : 'Show'} ${s.code} modules`}
-                    className="hit absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-ink-3 hover:bg-sheet hover:text-ink"
+                    className="hit absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-ink-3 hoverable:bg-sheet hoverable:text-ink"
                   >
                     <Icon name="down" size={13} className={clsx('transition-transform duration-150', !expanded && '-rotate-90')} />
                   </button>
@@ -275,7 +272,7 @@ function Sidebar() {
         to="/me"
         className={clsx(
           'hidden items-center gap-2.5 border-t border-rule px-4 py-2.5 transition-colors',
-          'hover:bg-paper',
+          'hoverable:bg-paper',
         )}
       >
         <Avatar id={ME} name={myName} size={30} />
@@ -326,7 +323,7 @@ function HomeSidebar() {
                   <div
                     key={c.id}
                     title={c.why}
-                    className="mx-2 flex items-center gap-2.5 rounded-ctl px-2 py-1.5 hover:bg-paper"
+                    className="mx-2 flex items-center gap-2.5 rounded-ctl px-2 py-1.5 hoverable:bg-paper"
                   >
                     <span className="relative">
                       <Avatar id={c.id} size={32} />
@@ -402,6 +399,8 @@ export function Shell() {
     else if (pathname === '/classroom/timetable') markDid('openedTimetable');
     else if (pathname.startsWith('/classroom')) markDid('openedClassroom');
     const here = tabOf(pathname);
+    // Once the student has been in the Notebook (Messages and Help included), its tab stays so they can get back.
+    if (here === 'me') markDid('openedNotebook');
     if (here) useReveal.getState().seen(`tab:${here}`);
   }, [pathname, markDid]);
 
@@ -466,7 +465,7 @@ export function Shell() {
     return (
       <div className="flex h-full flex-col bg-paper">
         <header className="flex shrink-0 items-center justify-between border-b border-rule px-4 py-3 lg:px-7">
-          <Link to="/" className="hit font-mono text-[13px] font-medium tracking-[0.04em] text-ink-2 hover:text-ink">PEERHALL</Link>
+          <Link to="/" className="hit font-mono text-[13px] font-medium tracking-[0.04em] text-ink-2 hoverable:text-ink">PEERHALL</Link>
           <Link to="/" className="btn btn-secondary h-9">Open Peerhall</Link>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto" id="main">
@@ -501,10 +500,10 @@ export function Shell() {
         <p className="sr-only" role="status" aria-live="polite">{newTab ? NEW_NOTE[newTab] : ''}</p>
         <nav
           aria-label="Main"
-          className={clsx('grid shrink-0 border-t border-rule bg-sheet pb-[env(safe-area-inset-bottom)] lg:hidden', GRID[TABS.filter((t) => v.tabs[t.id]).length])}
+          className={clsx('shrink-0 border-t border-rule bg-sheet pb-[env(safe-area-inset-bottom)] lg:hidden', inChatThread(pathname) ? 'hidden' : 'grid', GRID[TABS.filter((t) => v.tabs[t.id]).length])}
         >
           {TABS.filter((t) => v.tabs[t.id]).map((t) => {
-            const active = under(pathname, t.to);
+            const active = tabOf(pathname) === t.id;
             return (
               <NavLink
                 key={t.to}
@@ -535,7 +534,7 @@ export function Shell() {
 function FoldedNotes({ onOpen }: { onOpen: () => void }) {
   return (
     <aside className="flex h-full w-12 shrink-0 flex-col items-center border-r border-rule bg-sunk pt-4">
-      <button onClick={onOpen} aria-label="Show the Notes list" title="Show the Notes list" className="hit grid h-9 w-9 place-items-center rounded-[10px] text-ink-2 transition-colors hover:bg-paper hover:text-ink">
+      <button onClick={onOpen} aria-label="Show the Notes list" title="Show the Notes list" className="hit grid h-9 w-9 place-items-center rounded-[10px] text-ink-2 transition-colors hoverable:bg-paper hoverable:text-ink">
         <Icon name="chevron" size={16} />
       </button>
       <span aria-hidden className="mt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3 [writing-mode:vertical-rl]">Notes</span>
@@ -547,7 +546,7 @@ function FoldedNotes({ onOpen }: { onOpen: () => void }) {
 function FoldNotes({ onFold }: { onFold: () => void }) {
   return (
     <div className="relative w-0">
-      <button onClick={onFold} aria-label="Hide the Notes list" title="Hide the Notes list" className="hit absolute -left-11 top-4 z-10 grid h-8 w-8 place-items-center rounded-[10px] text-ink-2 transition-colors hover:bg-paper hover:text-ink">
+      <button onClick={onFold} aria-label="Hide the Notes list" title="Hide the Notes list" className="hit absolute -left-11 top-4 z-10 grid h-8 w-8 place-items-center rounded-[10px] text-ink-2 transition-colors hoverable:bg-paper hoverable:text-ink">
         <Icon name="chevron" size={16} className="rotate-180" />
       </button>
     </div>

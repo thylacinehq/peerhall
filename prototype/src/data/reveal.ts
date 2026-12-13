@@ -26,7 +26,7 @@ export type TileId =
 export type ItemId = `tab:${TabId}` | `tile:${TileId}`;
 
 /** Things a student can do that unlock or settle something. */
-export type Did = 'practiced' | 'openedNotes' | 'searched' | 'openedClassroom' | 'openedTimetable' | 'asked';
+export type Did = 'practiced' | 'openedNotes' | 'searched' | 'openedClassroom' | 'openedTimetable' | 'asked' | 'openedNotebook';
 
 export interface RevealRecord {
   v: 1;
@@ -121,7 +121,8 @@ export function visible(rec: RevealRecord, c: Content, now: Date, current?: TabI
     notes: c.files > 0 || !!rec.did.openedNotes,
     search: c.files > 0 && (!!rec.did.openedNotes || !!rec.did.searched || age >= 2),
     classroom: c.notices + c.deadlines > 0 || !!rec.did.openedClassroom,
-    me: practiced || age >= 3,
+    // Reachable from Home's links before day 3; once visited, the tab stays so there is always a way back.
+    me: practiced || age >= 3 || !!rec.did.openedNotebook,
   };
   if (current) tabs[current] = true;
   const ready = practiced;
