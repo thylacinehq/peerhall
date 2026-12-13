@@ -1,0 +1,65 @@
+name: limits-watch
+
+on:
+  schedule:
+    - cron: '30 2 * * *' # 08:00 IST
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: limits-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SB_URL: ${{ secrets.SB_URL }}
+      SB_SECRET: ${{ secrets.SB_SECRET }}
+      GH_TOKEN: ${{ github.token }}
+      TITLE: Usage near free limit
+    steps:
+      - name: Check out scripts
+        if: env.SB_SECRET != ''
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        if: env.SB_SECRET != ''
+        with:
+          node-version: 22
+
+      - name: Skip notice
+        if: env.SB_SECRET == ''
+        run: echo "SB_SECRET is not set, skipping the usage check."
+
+      - name: Run usage check
+        id: watch
+        if: env.SB_SECRET != ''
+        run: node scripts/limits-watch.mjs
+
+      - name: Open, update or close the issue
+        if: steps.watch.outputs.status == 'ok'
+        env:
+          MAX_PCT: ${{ steps.watch.outputs.max_pct }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          num=$(gh issue list --state open --label limits --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if awk "BEGIN{exit !($MAX_PCT >= 70)}"; then
+            if [ -z "$num" ]; then
+              gh label create limits --description "Free-tier usage watchdog" --color FBCA04 2>/dev/null || true
+              gh issue create --title "$TITLE" --label limits --body-file limits-report.md
+            else
+              gh issue comment "$num" --body-file limits-report.md
+            fi
+          elif [ -n "$num" ] && awk "BEGIN{exit !($MAX_PCT < 60)}"; then
+            { echo "Back under 60% on every metric. Closing."; echo; cat limits-report.md; } > close.md
+            gh issue comment "$num" --body-file close.md
+            gh issue close "$num"
+          fi
