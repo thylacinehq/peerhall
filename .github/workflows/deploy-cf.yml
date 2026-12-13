@@ -31,6 +31,8 @@ jobs:
     steps:
       - name: Check secrets
         id: gate
+        # Runs before checkout, so it cannot use the prototype/ default directory.
+        working-directory: .
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "Cloudflare secrets not set; skipping deploy."; fi
       - uses: actions/checkout@v7
