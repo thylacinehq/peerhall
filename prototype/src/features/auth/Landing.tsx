@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import type { AuthApi } from '../../data/api/auth';
 import { Icon } from '../../ui/Icon';
 import { field, NO_PORTAL, Wordmark } from './Centered';
+import { HeroDemo } from './HeroDemo';
 import { SignInPanel } from './SignInPanel';
 import { isPlausibleCode, normalizeCode } from './onboarding';
 
@@ -32,16 +33,17 @@ export function Landing({ auth }: { auth: AuthApi | null }) {
 
   return (
     <main className="min-h-dvh bg-paper text-ink">
-      <div className="mx-auto grid min-h-dvh w-full max-w-[1120px] items-center gap-10 px-5 py-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:px-8">
+      <div className="mx-auto grid min-h-dvh w-full grid-cols-[minmax(0,1fr)] max-w-[1120px] items-center gap-10 px-5 py-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:px-8">
         <section className="anim-appear">
           <Wordmark />
           <h1 className="mt-5 max-w-[16ch] text-[clamp(2.1rem,6vw,3.6rem)] font-semibold leading-[1.04] tracking-[-0.03em]">Everything students know, one search away.</h1>
           <p className="mt-4 max-w-[44ch] text-[15px] leading-relaxed text-ink-2">
             Notes, notices and past papers from your class, your college and everyone studying the same syllabus, each page placed on the topic it covers. The night before the exam, open a topic and it is all there.
           </p>
+          <HeroDemo />
           <form
             role="search"
-            className="mt-7 flex max-w-[30rem] gap-2"
+            className="mt-5 flex max-w-[30rem] gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               search();

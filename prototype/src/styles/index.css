@@ -363,3 +363,18 @@ body {
     transform: translate(-50%, -50%);
   }
 }
+
+/* Welcome demo: the typing caret blinks once typing is done. Steps, not a fade, like a terminal. */
+@keyframes hero-caret {
+  50% {
+    opacity: 0;
+  }
+}
+.hero-caret {
+  animation: hero-caret 1s steps(1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-caret {
+    animation: none;
+  }
+}
