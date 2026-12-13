@@ -16,7 +16,8 @@ import { MessageButton } from '../messages/MessageButton';
 import { SourceTag } from '../../ui/SourceTag';
 import { Tick } from '../../ui/ModuleTicks';
 import { Segmented, Tile } from '../home/HomePage';
-import { PdfPage } from './PdfPage';
+import { PdfReader } from './PdfReader';
+import { RIcon } from './reader-icons';
 import { warmReader } from './pdf-early';
 import { counts as reviewCounts } from '../../placement/review';
 import { isLocalId, useLocalFiles } from '../../data/local-files';
@@ -454,7 +455,7 @@ function ThinTile({ b, circle, className }: { b: NotesBundle; circle: Circle; cl
 
 // ---------- Viewer ----------
 
-const VIEWER_BOX = 'mx-auto max-w-[84rem] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6';
+const VIEWER_BOX = 'mx-auto max-w-[100rem] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6';
 
 function Viewer({ fileId }: { fileId: string }) {
   const navigate = useNavigate();
@@ -507,18 +508,6 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
     // `tags` and `syl` change identity only when the data does.
   }, [f, fileId, page, markRead, tags, syl]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
-      if (e.key === 'ArrowRight') go(page + 1);
-      if (e.key === 'ArrowLeft') go(page - 1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  });
-
   if (!f) {
     return (
       <StateView
@@ -566,62 +555,57 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_20rem]">
         <section className="flex min-w-0 flex-col rounded-tile border border-rule bg-sheet p-4 sm:p-5">
-          <div className="flex items-center gap-2">
-            <button onClick={() => go(page - 1)} disabled={page <= 1} aria-label="Previous page" className="hit grid h-9 w-9 place-items-center rounded-full border border-rule disabled:opacity-40">
-              <Icon name="chevron" size={16} className="rotate-180" />
-            </button>
-            <span className="shrink-0 whitespace-nowrap font-mono text-[13px]">
-              {page} <span className="text-ink-2">/ {total}</span>
-            </span>
-            <button onClick={() => go(page + 1)} disabled={page >= total} aria-label="Next page" className="hit grid h-9 w-9 place-items-center rounded-full border border-rule disabled:opacity-40">
-              <Icon name="chevron" size={16} />
-            </button>
-            {here && (
-              <span className="ml-2 inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full border border-rule bg-paper px-3 text-[12px]">
-                <Tick state={progress[here.nodeId]?.state ?? 'untouched'} size="sm" />
-                <span className="shrink-0 whitespace-nowrap font-mono">{where(here)}</span>
-                <span className="min-w-0 truncate">· {fixed[here.from] ?? here.topic}</span>
-              </span>
-            )}
-          </div>
-
-          {/* page strip: each block is a page, tinted by the range it belongs to. The bar is 12px;
-              each button is 44px tall so a thumb can land on it. */}
-          <div className="-mb-3 flex h-11" role="group" aria-label="Pages">
-            {Array.from({ length: total }, (_, i) => {
-              const p = i + 1;
-              const t = tags.find((x) => p >= x.from && p <= x.to);
-              const ti = t ? tags.indexOf(t) : -1;
-              return (
-                <button
-                  key={p}
-                  onClick={() => go(p)}
-                  aria-label={`Page ${p}`}
-                  aria-current={p === page ? 'page' : undefined}
-                  className="group flex h-full min-w-0 flex-1 items-center px-[1px]"
-                >
-                  <span
-                    className={clsx(
-                      'h-3 w-full rounded-[2px] transition-colors',
-                      p === page ? 'bg-ink' : t?.conf !== undefined && t.conf < 0.7 ? 'bg-copper/70 group-hover:bg-copper' : ti % 2 ? 'bg-[oklch(0.5_0.004_70)] group-hover:bg-ink-3' : 'bg-[oklch(0.4_0.004_70)] group-hover:bg-ink-3',
-                    )}
-                  />
-                </button>
-              );
-            })}
-          </div>
-
-          <PdfPage f={f} page={page} />
-          {scanned && (
-            <div className="mt-3 rounded-card border border-rule bg-sunk/40">
-              <StateView
-                kind="empty"
-                compact
-                title="Looks scanned"
-                body="You can read this page, but search cannot see inside it yet."
-              />
-            </div>
-          )}
+          <PdfReader
+            key={f.id}
+            f={f}
+            page={page}
+            total={total}
+            onPage={go}
+            chip={
+              here && (
+                <span className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full border border-rule bg-paper px-3 text-[12px]">
+                  <Tick state={progress[here.nodeId]?.state ?? 'untouched'} size="sm" />
+                  <span className="shrink-0 whitespace-nowrap font-mono">{where(here)}</span>
+                  <span className="min-w-0 truncate">· {fixed[here.from] ?? here.topic}</span>
+                </span>
+              )
+            }
+            strip={
+              /* page strip: each block is a page, tinted by the range it belongs to. The bar is 12px;
+                 each button is 44px tall so a thumb can land on it. */
+              <div className="-mb-3 flex h-11" role="group" aria-label="Pages">
+                {Array.from({ length: total }, (_, i) => {
+                  const p = i + 1;
+                  const t = tags.find((x) => p >= x.from && p <= x.to);
+                  const ti = t ? tags.indexOf(t) : -1;
+                  return (
+                    <button
+                      key={p}
+                      onClick={() => go(p)}
+                      aria-label={`Page ${p}`}
+                      aria-current={p === page ? 'page' : undefined}
+                      className="group flex h-full min-w-0 flex-1 items-center px-[1px]"
+                    >
+                      <span
+                        className={clsx(
+                          'h-3 w-full rounded-[2px] transition-colors',
+                          p === page ? 'bg-ink' : t?.conf !== undefined && t.conf < 0.7 ? 'bg-copper/70 group-hover:bg-copper' : ti % 2 ? 'bg-[oklch(0.5_0.004_70)] group-hover:bg-ink-3' : 'bg-[oklch(0.4_0.004_70)] group-hover:bg-ink-3',
+                        )}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            }
+            note={
+              scanned && (
+                <p className="mt-2.5 flex items-center gap-2 text-[12.5px] text-ink-2">
+                  <RIcon name="note" size={14} className="shrink-0" />
+                  Looks scanned. You can read this page, but search cannot see inside it yet.
+                </p>
+              )
+            }
+          />
         </section>
 
         <aside className="flex flex-col gap-4">
