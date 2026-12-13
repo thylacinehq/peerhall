@@ -9,6 +9,7 @@ import { PrivacyPage } from './features/legal/PrivacyPage';
 import { TakedownLogPage, TakedownPage } from './features/legal/TakedownPage';
 import { ConsentGate } from './features/legal/ConsentGate';
 import { AuthGate } from './features/auth/AuthGate';
+import { RevealBoot } from './features/reveal/Reveal';
 
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })));
@@ -33,6 +34,7 @@ export default function App() {
     <>
     <AuthGate>
     <ConsentGate />
+    <RevealBoot />
     <Suspense fallback={null}>
     <Routes>
       <Route element={<Shell />}>

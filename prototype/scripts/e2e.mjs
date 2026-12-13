@@ -110,8 +110,22 @@ await step('sign up: email code, name, confirm the class, land on Today', async 
 });
 
 // ---------- Home, timetable, heatmap ----------
-await step('home shows Today and the week total', async () => {
+await step('day one is calm: three tabs, one suggestion, no empty tiles', async () => {
   await go('/today');
+  const tabs = await p.getByRole('navigation', { name: 'Main' }).getByRole('link').allInnerTexts();
+  expect(tabs.length === 3, `tabs: ${tabs.join(', ')}`);
+  expect(await p.getByRole('heading', { name: 'For today' }).count() || (await p.locator('#daily-h').count()), 'no daily suggestion');
+  expect(await p.getByRole('heading', { name: 'Your subjects' }).count(), 'no subjects tile');
+  expect(!(await p.getByRole('heading', { name: 'Your guide' }).count()), 'guide shown on day one');
+  expect(!(await p.getByRole('heading', { name: "Today's goal" }).count()), 'goal shown on day one');
+  return tabs.map((t) => t.replace(/\s+/g, ' ')).join(' / ');
+});
+await step('Show everything in Me brings back every tab and tile', async () => {
+  await go('/me');
+  await p.getByRole('switch', { name: 'Show everything' }).click();
+  await go('/today');
+  expect((await p.getByRole('navigation', { name: 'Main' }).getByRole('link').count()) === 5, 'not five tabs');
+  expect(await p.getByRole('heading', { name: 'Your guide' }).count(), 'no guide with everything on');
   expect(await p.getByRole('heading', { name: 'Today', exact: true }).count(), 'no Today tile');
   return `Studied ${await p.getByText(/^\d+h \d+m$/).first().innerText()}`;
 });
