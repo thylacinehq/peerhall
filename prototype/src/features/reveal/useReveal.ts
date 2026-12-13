@@ -8,6 +8,7 @@ import { api, auth } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
 import { classNotices } from '../classroom/classNotices';
 import { useShelfStore } from './useShelf';
+import { REAL } from '../../data/mode';
 import {
   dailySuggestion, loadRecord, markDid, markSeen, reconcile, restart, saveRecord, setShowAll, unseen, visible, visibleIds, ageDays,
   type Content, type Did, type ItemId, type RevealRecord, type TabId, type Visible,
@@ -98,6 +99,7 @@ export function useRevealContent(): Content {
     const due = deadlines.filter((d) => d.id !== 'd4' && daysUntil(d.due) >= -1).length + cards.filter((c) => c.due && daysUntil(c.due.start) >= -1).length;
     return {
       files: fileCount,
+      noAsk: REAL,
       notices: classNotices().length + chat + cards.length,
       deadlines: due,
       exam: !!nextExam(),
@@ -105,8 +107,8 @@ export function useRevealContent(): Content {
       // The seed stands in for classmates. Nobody knows a new student on day one, so these arrive from day two.
       askedYou: age >= 1 ? askedYou.length : 0,
       circleLive: age >= 1 ? circle.filter((c) => presence[c.id]?.state === 'studying').length : 0,
-      noteModule: { id: first, label: moduleLabel(first) },
-      practiceModule: { id: first, label: moduleLabel(first) },
+      noteModule: first ? { id: first, label: moduleLabel(first) } : undefined,
+      practiceModule: first ? { id: first, label: moduleLabel(first) } : undefined,
       shelf: picks?.length ?? 0,
       // The shelf's best pick names the pages and the reason for today's "open notes" suggestion.
       shelfTop: picks?.[0] ? { fileId: picks[0].candidate.fileId, label: picks[0].candidate.moduleLabel, from: picks[0].candidate.from, to: picks[0].candidate.to, reason: picks[0].reasons[0] ?? '' } : undefined,
@@ -114,12 +116,25 @@ export function useRevealContent(): Content {
   }, [fileCount, chat, cards, tt, age, picks]);
 }
 
+/**
+ * Production: only the Home tiles that read the student's own class (subjects, coming up, today, the shelf). The rest
+ * (readiness, the guide, the focus module, the circle, the goal, the figures above) have no real source yet and stay
+ * out, whatever the account's history, so nothing on Home is a stand-in.
+ */
+function realTiles(v: Visible): Visible {
+  const t = v.tiles;
+  return { ...v, tiles: { subjects: true, comingUp: t.comingUp, today: t.today, shelf: t.shelf, statExam: false, statDue: false, statReady: false, statStudied: false, ready: false, guide: false, focus: false, goal: false, circle: false, asked: false } };
+}
+
 /** Which tabs and tiles show now. Until the record loads, everything calm-safe (Home only) shows. */
 export function useVisible(current?: TabId): Visible & { newIds: ItemId[]; ready: boolean } {
   const rec = useReveal((s) => s.rec);
   const content = useRevealContent();
   const now = new Date();
-  const v = useMemo(() => (rec ? visible(rec, content, now, current) : visible({ ...restart(now), seen: {} }, content, now, current)), [rec, content, current]); // eslint-disable-line react-hooks/exhaustive-deps
+  const v = useMemo(() => {
+    const raw = rec ? visible(rec, content, now, current) : visible({ ...restart(now), seen: {} }, content, now, current);
+    return REAL ? realTiles(raw) : raw;
+  }, [rec, content, current]); // eslint-disable-line react-hooks/exhaustive-deps
   const ids = useMemo(() => visibleIds(v), [v]);
   useEffect(() => {
     if (rec) useReveal.getState().patch((r) => reconcile(r, ids));

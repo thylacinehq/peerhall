@@ -6,6 +6,7 @@ import { AuthGate } from './features/auth/AuthGate';
 import { useLegal } from './data/legal';
 import { hasCurrentConsent } from './data/legal-rules';
 import { RevealBoot } from './features/reveal/Reveal';
+import { RealDataGate } from './ui/RealDataGate';
 
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })));
@@ -79,7 +80,7 @@ export default function App() {
       <Route path="/welcome" element={<Navigate to="/today" replace />} />
       <Route path="/j/:code" element={<Navigate to="/today" replace />} />
       {/* Practice is full screen, no chrome. */}
-      <Route path="/practice/:nodeId" element={<PracticePage />} />
+      <Route path="/practice/:nodeId" element={<RealDataGate><PracticePage /></RealDataGate>} />
       {/* Review page for every state; not in any menu. */}
       <Route path="/dev/states" element={<div className="h-full overflow-y-auto"><StatesGallery /></div>} />
       {/* Moderator console: its own chunk, full screen. The page checks the role; the server checks it again. */}

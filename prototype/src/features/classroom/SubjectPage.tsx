@@ -16,6 +16,8 @@ import { ScopeSwitch } from '../sheets/MarginSheets';
 import { TEACHER } from './classNotices';
 import { askedIn, timesAsked } from '../../data/seed-pyq';
 import { files, HOME_COLLEGE } from '../../data/seed-notes';
+import { REAL } from '../../data/mode';
+import { realClass } from '../../data/real-boot';
 
 const LG = '(min-width: 1024px)';
 const useWide = () => {
@@ -154,7 +156,7 @@ export function SubjectPage() {
         title={subj.name}
         sub={
           <>
-            <Link to="/classroom" className="hit hover:text-ink">PCE / S5 CSE B</Link> / {subj.code}
+            <Link to="/classroom" className="hit hover:text-ink">{REAL ? [realClass.college, realClass.label].filter(Boolean).join(' / ') || 'Your class' : 'PCE / S5 CSE B'}</Link> / {subj.code}
             {subj.course && (
               <>
                 {' '}
@@ -166,9 +168,11 @@ export function SubjectPage() {
           </>
         }
         pill={
-          <Pill tone={exam ? 'copper' : 'none'}>
-            {exam ? `Series 2 in ${daysUntil(exam.starts)} days` : 'No exam scheduled'}
-          </Pill>
+          exam || !REAL ? (
+            <Pill tone={exam ? 'copper' : 'none'}>
+              {exam ? `Series 2 in ${daysUntil(exam.starts)} days` : 'No exam scheduled'}
+            </Pill>
+          ) : undefined
         }
       />
 
@@ -237,11 +241,13 @@ export function SubjectPage() {
             />
           </div>
         </Tile>
-        <Tile title="Series 1">
+        <Tile title={mark || !REAL ? 'Series 1' : 'Notes'}>
+          {(mark || !REAL) && (
           <div className="mt-2 flex items-end gap-3">
             <span className="text-[44px] font-semibold leading-none tracking-[-0.03em]">{mark ? mark.got : '-'}</span>
             <span className="pb-1 text-[13px] text-ink-2">out of {mark?.max ?? 50}</span>
           </div>
+          )}
           {notes.files.length > 0 ? (
             <Link to={`/notes?node=${subj.id}`} className="hit mt-4 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-[20px] border border-rule bg-paper px-3.5 py-2 hover:border-ink-3">
               <span className="shrink-0 text-[12px] text-ink-2">Notes</span>
@@ -371,12 +377,14 @@ export function SubjectPage() {
                         Practise · {cards} cards
                       </Link>
                     )}
+                    {!REAL && (
                     <button
                       onClick={() => openSheet({ kind: 'ask', nodeId: mod.id })}
                       className="btn btn-secondary"
                     >
                       {empty ? 'Ask the first question' : 'Ask'}
                     </button>
+                    )}
                     </span>
                   </div>
                 </li>

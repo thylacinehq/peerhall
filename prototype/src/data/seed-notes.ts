@@ -1,5 +1,6 @@
 import type { ID, Resource } from './types';
 import { resources } from './seed';
+import { REAL } from './mode';
 
 /**
  * Notes: every file is read on arrival and each page range is placed on the syllabus tree
@@ -20,7 +21,7 @@ const extra: Resource[] = [
     source: { kind: 'classroom', label: 'DAA, S5 CSE B' }, excerpt: 'Big O, Omega, Theta with limits. Substitution, recursion tree and master theorem with three cases. AVL rotations.' },
 ];
 
-export const files: Resource[] = [...resources, ...extra];
+export const files: Resource[] = REAL ? [] : [...resources, ...extra];
 
 export interface PageTag {
   from: number;
@@ -31,7 +32,7 @@ export interface PageTag {
   conf: number;
 }
 
-export const pageTags: Record<ID, PageTag[]> = {
+const demo_pageTags: Record<ID, PageTag[]> = {
   'r-daa-greedy': [
     { from: 1, to: 3, nodeId: 'daa-m3', topic: 'Fractional knapsack', conf: 0.94 },
     { from: 4, to: 9, nodeId: 'daa-m3', topic: 'Dijkstra', conf: 0.97 },
@@ -87,6 +88,7 @@ export const pageTags: Record<ID, PageTag[]> = {
     { from: 21, to: 30, nodeId: 'mc-m3', topic: 'CAN', conf: 0.9 },
   ],
 };
+export const pageTags = REAL ? ({} as typeof demo_pageTags) : demo_pageTags;
 
 /** What happened when each file arrived, newest first. */
 export interface Arrival {
@@ -101,16 +103,21 @@ export interface Arrival {
   read?: number;
 }
 
-export const arrivals: Arrival[] = [
+const demo_arrivals: Arrival[] = [
   { fileId: 'r-daa-dp-photos', arrivedAs: 'IMG-20261205-WA0031.jpg + 8 more', at: ago(0.05), copies: 4, state: 'reading', read: 6 },
   { fileId: 'r-cn-m2-notes', arrivedAs: 'Module 2.pdf', at: ago(28), copies: 2, state: 'placed' },
   { fileId: 'r-daa-greedy', arrivedAs: 'Presentation1++++.pdf', at: ago(50), copies: 11, state: 'placed' },
   { fileId: 'r-cn-m3', arrivedAs: 'MODULE 2 -Autosaved- -Autosaved-.pptx.pdf', at: ago(96), copies: 1, state: 'placed' },
 ];
+export const arrivals = REAL ? ([] as typeof demo_arrivals) : demo_arrivals;
 
 /** Which files each circle can see. Teacher files never leave their college. */
 export type Circle = 'class' | 'college' | 'ktu';
-export const HOME_COLLEGE = 'pce';
+/** The student's own college: the demo's fixed one, or (production) the one the server says, set once at start-up. */
+export let HOME_COLLEGE = 'pce';
+export const setHomeCollege = (id: string) => {
+  HOME_COLLEGE = id;
+};
 export function inCircle(f: Resource, c: Circle) {
   if (f.institutionId === HOME_COLLEGE) return true;
   return c === 'ktu' && f.scope === 'global';

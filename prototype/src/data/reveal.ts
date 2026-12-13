@@ -57,6 +57,8 @@ export interface Content {
   circleLive: number;
   /** A module with notes to open, and its short name, e.g. "DAA Module 3". */
   noteModule?: { id: string; label: string };
+  /** Asking has nowhere to go yet (questions stay on the device), so the production build does not suggest it. */
+  noAsk?: boolean;
   /** A module worth practising. */
   practiceModule?: { id: string; label: string };
   /** How many picks the shelf has (data/shelf.ts). The shelf tile shows when there is at least one. */
@@ -237,7 +239,7 @@ function candidate(id: SuggestionId, c: Content): Suggestion | null {
     case 'timetable':
       return c.timetable ? { id, title: 'Look over your week', body: 'Your class timetable is set. Plan study in the free periods.', to: '/classroom/timetable', cta: 'See the week' } : null;
     case 'ask':
-      return { id, title: 'Ask your class one thing you are stuck on', body: 'Pick a module. Classmates who know it can answer.', action: 'ask', cta: 'Ask' };
+      return c.noAsk ? null : { id, title: 'Ask your class one thing you are stuck on', body: 'Pick a module. Classmates who know it can answer.', action: 'ask', cta: 'Ask' };
     case 'search':
       return c.files > 0 ? { id, title: 'Search for a word in your notes', body: 'Try a term from your last class.', to: '/search', cta: 'Search' } : null;
   }

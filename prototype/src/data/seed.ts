@@ -18,6 +18,7 @@ import type {
   Resource,
   Workspace,
 } from './types';
+import { REAL } from './mode';
 
 /** ISO time `days` from today (negative = past) at hh:mm local. */
 function at(days: number, hh: number, mm = 0): string {
@@ -96,23 +97,26 @@ const TOPICS: Record<string, string[]> = {
 };
 
 /** The rest of S5: courses with no modules to study here. */
-export const otherCourses: OtherCourse[] = [
+const demo_otherCourses: OtherCourse[] = [
   { code: 'PCCSL507', name: 'Networks lab', credits: 2, how: 'Lab' },
   { code: 'PCCSL508', name: 'Machine learning lab', credits: 2, how: 'Lab' },
   { name: 'Constitution of India', credits: 0, how: 'MOOC, no grade points' },
 ];
+export const otherCourses = REAL ? ([] as typeof demo_otherCourses) : demo_otherCourses;
 
-export const nodes: KNode[] = rawNodes.map((n) => (TOPICS[n.id] ? { ...n, topics: TOPICS[n.id] } : n));
+const demo_nodes: KNode[] = rawNodes.map((n) => (TOPICS[n.id] ? { ...n, topics: TOPICS[n.id] } : n));
+export const nodes = REAL ? ([] as typeof demo_nodes) : demo_nodes;
 
 // ---------- Institutions (fictional) ----------
-export const institutions: Institution[] = [
+const demo_institutions: Institution[] = [
   { id: 'pce', name: 'Periyar College of Engineering', short: 'PCE', city: 'Kochi', boardId: 'ktu' },
   { id: 'mit', name: 'Malabar Institute of Technology', short: 'MIT-K', city: 'Kozhikode', boardId: 'ktu' },
   { id: 'wgec', name: 'Western Ghats Engineering College', short: 'WGEC', city: 'Thrissur', boardId: 'ktu' },
 ];
+export const institutions = REAL ? ([] as typeof demo_institutions) : demo_institutions;
 
 // ---------- People (fictional) ----------
-export const people: Person[] = [
+const demo_people: Person[] = [
   { id: ME, name: 'Aditi Nair', role: 'student', institutionId: 'pce', cohort: 'S5 CSE B' },
   { id: 'u-rahul', name: 'Rahul Menon', role: 'rep', institutionId: 'pce', cohort: 'S5 CSE B' },
   { id: 'u-fathima', name: 'Fathima Rasheed', role: 'student', institutionId: 'pce', cohort: 'S5 CSE B' },
@@ -130,14 +134,16 @@ export const people: Person[] = [
   { id: 'u-devika', name: 'Devika S', role: 'rep', institutionId: 'wgec', cohort: 'S5 CSE' },
   { id: 'u-sanjay', name: 'Sanjay George', role: 'mentor', institutionId: 'wgec' },
 ];
+export const people = REAL ? ([] as typeof demo_people) : demo_people;
 
 // ---------- Workspaces and channels ----------
-export const workspaces: Workspace[] = [
+const demo_workspaces: Workspace[] = [
   { id: 'ws-pce', name: 'Periyar College of Engineering', short: 'PCE', kind: 'college', institutionId: 'pce' },
   { id: 'ws-commons', name: 'KTU CSE Commons', short: 'KC', kind: 'community', institutionId: null },
 ];
+export const workspaces = REAL ? ([] as typeof demo_workspaces) : demo_workspaces;
 
-export const channels: Channel[] = [
+const demo_channels: Channel[] = [
   { id: 'c-ann', workspaceId: 'ws-pce', name: 'announcements', kind: 'announcements', visibility: 'public', topic: 'Official notices from the college, exam cell and department.' },
   { id: 'c-s5b', workspaceId: 'ws-pce', name: 's5-cse-b', kind: 'class', visibility: 'public', topic: 'Class channel. Notices from the class WhatsApp group, posted by anyone in the class.', nodeId: 's5' },
   { id: 'c-cn', workspaceId: 'ws-pce', name: 'computer-networks', kind: 'subject', visibility: 'public', topic: 'CN with Prof. Meera Krishnan.', nodeId: 'cn' },
@@ -153,9 +159,10 @@ export const channels: Channel[] = [
   { id: 'c-kc-daa', workspaceId: 'ws-commons', name: 'daa-help', kind: 'qa', visibility: 'public', topic: 'Algorithms help across KTU colleges.', nodeId: 'daa' },
   { id: 'c-kc-intro', workspaceId: 'ws-commons', name: 'introductions', kind: 'class', visibility: 'public', topic: 'Say which college and semester you are in.' },
 ];
+export const channels = REAL ? ([] as typeof demo_channels) : demo_channels;
 
 // ---------- Messages ----------
-export const messages: Message[] = [
+const demo_messages: Message[] = [
   // announcements
   { id: 'm1', channelId: 'c-ann', authorId: 'u-examcell', at: at(-3, 10, 5), source: { kind: 'email', label: 'examcell@pce (demo)' },
     body: 'Second series examination for S5 starts next Wednesday. Timetable attached. Students with attendance below 75% must meet their tutor before Monday.', resourceIds: ['r-series-tt'] },
@@ -232,9 +239,10 @@ export const messages: Message[] = [
   { id: 'm93', channelId: 'c-kc-intro', authorId: 'u-devika', at: at(-8, 10, 0), source: { kind: 'native' }, body: 'Devika, S5 CSE rep at WGEC Thrissur. Happy to share our notes.' },
   { id: 'm94', channelId: 'c-kc-intro', authorId: 'u-ameen', at: at(-7, 12, 0), source: { kind: 'native' }, body: 'Ameen, S5 CSE A at MIT-K Kozhikode.' },
 ];
+export const messages = REAL ? ([] as typeof demo_messages) : demo_messages;
 
 // ---------- Resources ----------
-export const resources: Resource[] = [
+const demo_resources: Resource[] = [
   { id: 'r-series-tt', title: 'Series exam 2 timetable, S5', kind: 'notice', nodeId: 's5', institutionId: 'pce', uploaderId: 'u-examcell', at: at(-3, 10, 5), scope: 'college', pages: 1,
     source: { kind: 'email', label: 'examcell@pce (demo)' }, excerpt: 'Series exam 2 for S5 from Wednesday. Every subject covers Modules 3 and 4. One paper per day, 9:30 am.' },
   { id: 'r-cn-m3', title: 'CN Module 2 slides: addressing and routing', kind: 'slides', nodeId: 'cn-m2', institutionId: 'pce', uploaderId: 'u-meera', at: at(-4, 11, 0), scope: 'college', pages: 48,
@@ -254,9 +262,10 @@ export const resources: Resource[] = [
   { id: 'r-mc-m3', title: 'MC Module 3: USART, I2C, SPI and CAN', kind: 'slides', nodeId: 'mc-m3', institutionId: 'pce', uploaderId: 'u-binu', at: at(-9, 10, 0), scope: 'college', pages: 30,
     source: { kind: 'classroom', label: 'MC, S5 CSE B' }, excerpt: 'Serial frames and baud rate, I2C start and stop conditions, SPI modes, CAN arbitration between STM32 boards, a USB HID keyboard.' },
 ];
+export const resources = REAL ? ([] as typeof demo_resources) : demo_resources;
 
 // ---------- Questions ----------
-export const questions: Question[] = [
+const demo_questions: Question[] = [
   { id: 'q1', messageId: 'm31', status: 'resolved', acceptedMessageId: 'm32', nodeId: 'daa-m3' },
   { id: 'q2', messageId: 'm21', status: 'answered', nodeId: 'cn-m2' },
   { id: 'q3', messageId: 'm50', status: 'answered', nodeId: 'cn' },
@@ -264,9 +273,10 @@ export const questions: Question[] = [
   { id: 'q5', messageId: 'm90', status: 'answered', nodeId: 'cn-m2' },
   { id: 'q6', messageId: 'm34', status: 'open', nodeId: 'daa-m3' },
 ];
+export const questions = REAL ? ([] as typeof demo_questions) : demo_questions;
 
 // ---------- Knowledge entries (kept answers) ----------
-export const knowledge: KnowledgeEntry[] = [
+const demo_knowledge: KnowledgeEntry[] = [
   { id: 'k1', title: 'Why Dijkstra gives wrong answers with negative edges', nodeId: 'daa-m3', institutionId: 'pce', authorId: 'u-fathima', fromQuestionId: 'q1', scope: 'college', at: at(-2, 22, 41),
     usedBy: 212, checkedBy: 'u-joseph', licence: 'CC BY 4.0',
     body: 'Dijkstra finalises the closest unvisited vertex and never revisits it. That is safe only when no later path can be shorter, which holds when all edges are non-negative. A negative edge discovered later can lower the cost of a vertex that is already final, and Dijkstra will not update it. Use Bellman-Ford when negative edges are possible.',
@@ -292,11 +302,13 @@ export const knowledge: KnowledgeEntry[] = [
     body: 'An SVM places the boundary to make the margin as wide as possible, and the margin is set by the closest points of each class. Only those closest points, the support vectors, get non-zero weight in the solution. Move any other point without crossing the margin and the boundary does not change.',
     citations: [{ kind: 'resource', id: 'r-ml-svm' }] },
 ];
+export const knowledge = REAL ? ([] as typeof demo_knowledge) : demo_knowledge;
 
 // ---------- Deadlines ----------
-export const deadlines: Deadline[] = [
+const demo_deadlines: Deadline[] = [
   { id: 'd1', title: 'CN Assignment 2 (Module 3, handwritten)', due: at(2, 9, 0), nodeId: 'cn-m3', institutionId: 'pce', sourceMessageId: 'm10' },
   { id: 'd2', title: 'Semester fee payment', due: at(2, 17, 0), nodeId: 's5', institutionId: 'pce', sourceMessageId: 'm2' },
   { id: 'd3', title: 'CN lab record, programs 1 to 6 signed', due: at(4, 9, 0), nodeId: 'cn', institutionId: 'pce', sourceMessageId: 'm13' },
   { id: 'd4', title: 'Series exam 2 begins', due: at(6, 9, 30), nodeId: 's5', institutionId: 'pce', sourceMessageId: 'm1' },
 ];
+export const deadlines = REAL ? ([] as typeof demo_deadlines) : demo_deadlines;

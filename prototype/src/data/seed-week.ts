@@ -6,8 +6,9 @@
  * lunch after the fourth period), not a KTU rule. The class rep sets the real ones.
  */
 import type { ClassTimetable, StudyBlock, StudySession } from './types';
+import { REAL } from './mode';
 
-export const timetable: ClassTimetable = {
+const demo_timetable: ClassTimetable = {
   classLabel: 'S5 CSE B',
   setBy: 'u-rahul',
   updated: daysAgo(9, 19),
@@ -30,19 +31,23 @@ export const timetable: ClassTimetable = {
   },
 };
 
+export const timetable: ClassTimetable = REAL ? { classLabel: '', setBy: '', updated: '', days: [1, 2, 3, 4, 5], periods: [], grid: {} } : demo_timetable;
+
 /** Slots that are not one of the five subjects. */
-export const otherSlots: Record<string, { code: string; name: string; lab?: boolean }> = {
+const demo_otherSlots: Record<string, { code: string; name: string; lab?: boolean }> = {
   'lab-nw': { code: 'NW lab', name: 'Networks lab', lab: true },
   'lab-ml': { code: 'ML lab', name: 'Machine learning lab', lab: true },
   coi: { code: 'COI', name: 'Constitution of India' },
 };
+export const otherSlots = REAL ? ({} as typeof demo_otherSlots) : demo_otherSlots;
 
 /** The student's own plan on top of the class week. Only they see it. */
-export const studyBlocks: StudyBlock[] = [
+const demo_studyBlocks: StudyBlock[] = [
   { id: 'b1', day: 2, start: '21:00', minutes: 30, nodeId: 'daa-m3' },
   { id: 'b2', day: 4, start: '21:00', minutes: 30, nodeId: 'cn-m3' },
   { id: 'b3', day: 6, start: '07:30', minutes: 45, nodeId: 'ml-m3' },
 ];
+export const studyBlocks = REAL ? ([] as typeof demo_studyBlocks) : demo_studyBlocks;
 
 function daysAgo(d: number, hh: number, mm = 0) {
   const t = new Date();
@@ -57,6 +62,7 @@ function daysAgo(d: number, hh: number, mm = 0) {
  * guide's habit notes say. Sessions in the future (later today) are dropped.
  */
 export function makeSessions(now = new Date(), weeks = 4): StudySession[] {
+  if (REAL) return [];
   let s = 20261211;
   const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
   const nodes = ['daa-m3', 'cn-m3', 'ml-m3', 'daa-m4', 'ai-m4', 'mc-m3', 'cn-m4'];

@@ -1,3 +1,4 @@
+import { REAL } from '../../data/mode';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { CIRCLE_LABEL, useSearchState } from './state';
@@ -477,7 +478,8 @@ function Start({ onPick }: { onPick: (q: string) => void }) {
     });
     return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 6);
   }, []);
-  const tries = [
+  // Example searches name sample subjects; they are only for the demo.
+  const tries = REAL ? [] : [
     { q: 'congestion window', why: 'A few words' },
     { q: 'Why does Dijkstra fail with negative edge weights?', why: 'A whole question, pasted' },
   ];
@@ -499,7 +501,7 @@ function Start({ onPick }: { onPick: (q: string) => void }) {
         ) : (
           <p className="mt-2 text-[13px] text-ink-2">Searches you run show up here.</p>
         )}
-        <h2 className="mt-5 text-[15px] font-semibold">Try</h2>
+        {tries.length > 0 && <h2 className="mt-5 text-[15px] font-semibold">Try</h2>}
         <ul className="mt-2 space-y-1.5">
           {tries.map((t) => (
             <li key={t.q}>
@@ -515,6 +517,7 @@ function Start({ onPick }: { onPick: (q: string) => void }) {
       <section className="rounded-tile border border-rule bg-sheet p-5">
         <h2 className="text-[15px] font-semibold">Asked most in past papers</h2>
         <p className="mt-0.5 text-[12.5px] text-ink-2">Across the papers your college and others have shared</p>
+        {top.length === 0 && <p className="mt-3 text-[13px] text-ink-2">Nothing yet. When someone shares an old question paper, the topics it asks most show up here.</p>}
         <ol className="mt-3 space-y-1">
           {top.map((t) => (
             <li key={t.nodeId + t.topic}>
