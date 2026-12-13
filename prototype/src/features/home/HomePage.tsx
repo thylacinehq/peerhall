@@ -26,6 +26,7 @@ import { Icon } from '../../ui/Icon';
 import { QueryView } from '../../ui/QueryView';
 import { StateView } from '../../ui/StateView';
 import { SourceTag } from '../../ui/SourceTag';
+import { SeenVia } from '../classroom/SeenVia';
 import { STATE_LABEL } from '../../ui/ModuleTicks';
 import { formatWhen } from '../../ingest/dates';
 
@@ -396,11 +397,11 @@ function ComingUpTile({ className }: { className?: string }) {
   const rows = [
     ...deadlines
       .filter((d) => d.id !== 'd4' && daysUntil(d.due) >= -1)
-      .map((d) => ({ id: d.id, title: d.title, due: d.due, when: format(new Date(d.due), 'EEE d MMM'), src: messagesById.get(d.sourceMessageId)?.source })),
+      .map((d) => ({ id: d.id, title: d.title, due: d.due, when: format(new Date(d.due), 'EEE d MMM'), src: messagesById.get(d.sourceMessageId)?.source, seenVia: 0, cardId: undefined as string | undefined })),
     // Notices the student pasted and confirmed. Shown in IST, the way the card was read.
     ...cards
       .filter((c) => c.due && daysUntil(c.due.start) >= -1)
-      .map((c) => ({ id: `n-${c.id}`, title: c.title, due: c.due!.start, when: formatWhen(c.due!, new Date().getFullYear()), src: undefined })),
+      .map((c) => ({ id: `n-${c.id}`, title: c.title, due: c.due!.start, when: formatWhen(c.due!, new Date().getFullYear()), src: undefined, seenVia: c.seenVia, cardId: c.id })),
   ].sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
 
   return (
@@ -422,6 +423,7 @@ function ComingUpTile({ className }: { className?: string }) {
                 <span className="mt-0.5 flex items-center gap-2 text-[12px] text-ink-3">
                   {d.when}
                   {src && src.kind !== 'native' && <SourceTag kind={src.kind} />}
+                  {d.cardId && <SeenVia itemId={d.cardId} count={d.seenVia} title={d.title} />}
                 </span>
               </span>
               <button

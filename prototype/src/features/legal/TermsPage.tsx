@@ -37,6 +37,7 @@ export function TermsPage() {
 
       <h2>Deleting your account</h2>
       <p>You can delete your account from the Notebook page. What is deleted and what stays is explained in the <Link to="/privacy#deletion">privacy notice</Link>.</p>
+      <p>When you delete your account you choose what happens to files you shared with your class. By default they stay for the class, shown as from a former member. You can choose to delete them too.</p>
 
       <h2>Changes</h2>
       <p>If these terms change in a way that matters, we will ask you to accept them again.</p>

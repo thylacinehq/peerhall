@@ -235,3 +235,37 @@ describe('past questions, kept answers, messages, legal', () => {
     expect(await createSupabaseApi(client).progress.list()).toEqual([]);
   });
 });
+
+describe('notice confirmers and group invites', () => {
+  it('item_confirmers maps names and the not-counted flag, and passes only the item id', async () => {
+    const { client, rpcCalls } = fakeClient(base, {
+      rpc: () => ({ data: [{ display_name: 'Anu', kind: 'post', at: 'x', counts: true, new_member: false }, { display_name: 'Ravi', kind: 'confirm', at: 'y', counts: false, new_member: true }], error: null }),
+    });
+    const r = await createSupabaseApi(client).notices.confirmers('item-1');
+    expect(rpcCalls).toEqual([{ fn: 'item_confirmers', args: { p_item: 'item-1' } }]);
+    expect(r).toEqual([{ name: 'Anu', counts: true, newMember: false }, { name: 'Ravi', counts: false, newMember: true }]);
+  });
+  it('lists invites from my_group_invites', async () => {
+    const { client, rpcCalls } = fakeClient(base, { rpc: () => ({ data: [{ conversation_id: 'g1', group_name: 'Exam week', invited_by_name: 'Ana', created_at: 't' }], error: null }) });
+    expect(await createSupabaseApi(client).groups.invites()).toEqual([{ id: 'g1', groupName: 'Exam week', invitedBy: 'Ana', at: 't' }]);
+    expect(rpcCalls[0].fn).toBe('my_group_invites');
+  });
+  it('accept and add call the server functions; decline deletes only my own invite', async () => {
+    const { client, rpcCalls, calls } = fakeClient(base, { rpc: (fn) => ({ data: fn === 'add_to_group' ? 'invited' : null, error: null }) });
+    const api = createSupabaseApi(client);
+    await api.groups.accept('g1');
+    expect(await api.groups.add('g1', 'u2')).toBe('invited');
+    expect(rpcCalls).toEqual([{ fn: 'accept_group_invite', args: { p_conversation: 'g1' } }, { fn: 'add_to_group', args: { p_conversation: 'g1', p_user: 'u2' } }]);
+    await api.groups.decline('g1');
+    const del = callsTo(calls, 'conversation_invites')[0];
+    expect(ops(del)).toEqual(['delete()', 'eq("conversation_id","g1")', 'eq("invitee_id","u1")']);
+  });
+  it('lists classmates without me', async () => {
+    const { client } = fakeClient({ ...base, class_members: [member, { user_id: 'u1' }, { user_id: 'u2' }] });
+    expect(await createSupabaseApi(client).groups.classmates()).toEqual([{ id: 'u2', name: 'Arjun' }]);
+  });
+  it('turns a server refusal into an error', async () => {
+    const { client } = fakeClient(base, { rpc: () => ({ data: null, error: { message: 'only the creator of a group can add people', code: '42501' } }) });
+    await expect(createSupabaseApi(client).groups.add('g1', 'u2')).rejects.toThrow(/creator/);
+  });
+});

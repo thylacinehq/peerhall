@@ -10,6 +10,7 @@ import { Icon } from '../../ui/Icon';
 import { Segmented, Tile } from '../home/HomePage';
 import { HatchBars } from '../../ui/Bento';
 import { ActivityHeat } from './ActivityHeat';
+import { GroupInvites } from './GroupInvites';
 import { auth } from '../../data/api';
 import { DeleteAccountSheet } from '../legal/DeleteAccount';
 import { LegalLinks, NOT_AFFILIATED } from '../legal/LegalDoc';
@@ -323,6 +324,8 @@ export function MePage() {
             </button>
           </div>
         </Tile>
+
+        <GroupInvites className="lg:col-span-3" />
 
         <Tile id="account" className="lg:col-span-3" title="Your account and data">
           <div className="mt-3 grid gap-4 lg:grid-cols-[1fr_auto] lg:items-center">

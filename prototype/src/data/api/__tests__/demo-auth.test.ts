@@ -33,6 +33,13 @@ describe('demo sign-in', () => {
     await a.deleteAccount();
     expect(await a.getSession()).toBeNull();
   });
+  it('takes the "also delete shared files" choice, off by default', async () => {
+    const a = createDemoAuth(mem());
+    await a.deleteAccount();
+    expect(a.lastDeleteShared).toBe(false);
+    await a.deleteAccount({ deleteShared: true });
+    expect(a.lastDeleteShared).toBe(true);
+  });
   it('previews only the demo code', async () => {
     const a = createDemoAuth(mem());
     expect((await a.peekClass(DEMO_CODE))?.members).toBe(58);
