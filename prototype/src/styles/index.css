@@ -117,6 +117,18 @@ body,
   height: 100%;
 }
 
+/* Big screens (QHD+ and 4K TVs): type is in px, so without this the app is a small island. Scale the whole page. */
+@media (min-width: 2200px) {
+  html {
+    zoom: 1.4;
+  }
+}
+@media (min-width: 3000px) {
+  html {
+    zoom: 2;
+  }
+}
+
 body {
   margin: 0;
   background: var(--paper);

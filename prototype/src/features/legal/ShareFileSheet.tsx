@@ -199,7 +199,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           </fieldset>
-          <label className="flex cursor-pointer items-start gap-2.5 text-[14px]">
+          <label className="flex min-h-11 cursor-pointer items-start gap-2.5 py-1 text-[14px]">
             <input type="checkbox" checked={own} disabled={!!work} onChange={(e) => setOwn(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--verdigris)]" />
             <span>I made this, or I have permission to share it.</span>
           </label>

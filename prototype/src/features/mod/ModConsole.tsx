@@ -159,7 +159,7 @@ function Console() {
                 type="button"
                 aria-pressed={filter === f}
                 onClick={() => setFilter(f)}
-                className={clsx('flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors', filter === f ? 'bg-ink text-paper' : 'text-ink-2 hover:bg-sunk hover:text-ink')}
+                className={clsx('flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] lg:h-8 font-semibold transition-colors', filter === f ? 'bg-ink text-paper' : 'text-ink-2 hover:bg-sunk hover:text-ink')}
               >
                 {f === 'all' ? 'All' : KIND_PLURAL[f]}
                 <span className={clsx('font-mono text-[11.5px]', filter === f ? 'text-paper/80' : 'text-ink-3')}>{n}</span>

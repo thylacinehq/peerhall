@@ -97,7 +97,7 @@ function Inbox({ tab, activeId, activeRequest }: { tab: 'chats' | 'requests'; ac
               tabIndex={tab === t.id ? 0 : -1}
               to={t.id === 'chats' ? '/messages' : '/messages?tab=requests'}
               className={clsx(
-                'relative flex h-8 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors',
+                'hit relative flex h-8 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors',
                 tab === t.id ? 'bg-sheet text-ink shadow-[0_0_0_1px_var(--rule)]' : 'text-ink-3 hover:text-ink',
               )}
             >
@@ -367,7 +367,7 @@ function ThreadBody({ t }: { t: ChatThread }) {
               disabled
               aria-label={t.mediaOpen ? 'Pictures and files are not available in this version' : 'Pictures and files open once you have both replied'}
               title={t.mediaOpen ? 'Pictures and files are coming' : 'Pictures and files open once you have both replied'}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-rule text-ink-3 opacity-60"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-rule text-ink-3 opacity-60"
             >
               <Icon name={t.mediaOpen ? 'clip' : 'lock'} size={17} />
             </button>
@@ -391,10 +391,10 @@ function ThreadBody({ t }: { t: ChatThread }) {
                   }
                 }}
                 placeholder="Write about your studies"
-                className="block max-h-[140px] min-h-10 w-full resize-none rounded-[20px] border border-rule bg-sheet px-4 py-2.5 text-[14.5px] leading-snug"
+                className="block max-h-[140px] min-h-11 w-full resize-none rounded-[20px] border border-rule bg-sheet px-4 py-2.5 text-[14.5px] leading-snug"
               />
             </div>
-            <button type="submit" disabled={!text.trim()} aria-label="Send" className="btn btn-primary h-10 w-10 !px-0">
+            <button type="submit" disabled={!text.trim()} aria-label="Send" className="btn btn-primary h-11 w-11 !px-0">
               <Icon name="send" size={17} />
             </button>
           </div>
