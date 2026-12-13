@@ -6,7 +6,7 @@ import { daysUntil, nextExam, nodesById, subjectOf, useApp } from '../../data/st
 import { useLegal } from '../../data/legal';
 import { api, auth } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
-import { classNotices } from '../classroom/ClassroomPage';
+import { classNotices } from '../classroom/classNotices';
 import { useShelfStore } from './useShelf';
 import {
   dailySuggestion, loadRecord, markDid, markSeen, reconcile, restart, saveRecord, setShowAll, unseen, visible, visibleIds, ageDays,
