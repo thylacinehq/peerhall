@@ -286,9 +286,12 @@ function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags:
   const gone = usePendingIds().has(f.id);
   return (
     <ExitBox as="li" gone={gone}>
+      {/* One bordered card: the link and the action row both live inside it (founder: buttons floating under the card
+          looked detached). The link is not stretched over the row, so no interactive element nests in another. */}
+      <div className="flex h-full flex-col rounded-[18px] border border-rule bg-paper transition-colors hover:border-ink-3">
       <Link
         to={`/notes/${f.id}${first ? `?page=${first.from}` : ''}`}
-        className="flex h-full flex-col rounded-[18px] border border-rule bg-paper p-4 transition-colors hover:border-ink-3"
+        className="flex flex-1 flex-col rounded-t-[18px] p-4 pb-3"
       >
         <span className="flex items-center gap-2">
           <SourceTag kind={f.source.kind} />
@@ -311,7 +314,7 @@ function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags:
           </span>
         )}
       </Link>
-      <span className="mt-2 flex flex-wrap items-center gap-2">
+      <span className="flex flex-wrap items-center gap-2 border-t border-rule px-3 py-2">
         {local && c && (
           <Link to={`/notes/${f.id}/review`} className="btn btn-secondary h-8 px-3 text-[12.5px]">
             {todo === 0 ? 'Review placements' : `Check placements, ${todo} to go`}
@@ -322,6 +325,7 @@ function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags:
         </button>
         <span className="ml-auto"><FileMenu f={f} /></span>
       </span>
+      </div>
     </ExitBox>
   );
 }
