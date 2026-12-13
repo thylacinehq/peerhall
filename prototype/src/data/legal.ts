@@ -19,6 +19,11 @@ export interface ShareLog {
 interface LegalState {
   consent: Consent | null;
   accept: (age: AgeAnswer) => void;
+  /** Takes a consent the server already holds (new device). Not persisted differently: it is the same record. */
+  adopt: (c: Consent) => void;
+  /** True once the server was asked about this person's consent after sign-in (not persisted). The gate waits for it. */
+  serverChecked: boolean;
+  setServerChecked: (v: boolean) => void;
 
   takedowns: Takedown[];
   fileTakedown: (t: { target: string; link?: string; reason: ReasonId; details: string; contact: string }) => string;
@@ -43,6 +48,10 @@ export const useLegal = create<LegalState>()(
     (set) => ({
       consent: null,
       accept: (age) => set({ consent: { version: CONSENT_VERSION, acceptedAt: new Date().toISOString(), age } }),
+
+      adopt: (c) => set({ consent: c }),
+      serverChecked: false,
+      setServerChecked: (v) => set({ serverChecked: v }),
 
       takedowns: [],
       fileTakedown: (t) => {

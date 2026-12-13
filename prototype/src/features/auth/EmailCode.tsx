@@ -21,8 +21,12 @@ export function useCountdown(until: number): number {
 }
 
 /** Email address, then the six digits from the email. No password, no link to open on another device. */
-export function EmailCode({ auth, onBack }: { auth: AuthApi; onBack: () => void }) {
-  const [email, setEmail] = useState('');
+export function EmailCode({ auth, onBack, email: initial = '', onEmail }: { auth: AuthApi; onBack: () => void; email?: string; onEmail?: (e: string) => void }) {
+  const [email, setEmailState] = useState(initial);
+  const setEmail = (v: string) => {
+    setEmailState(v);
+    onEmail?.(v);
+  };
   const [step, setStep] = useState<'address' | 'code'>('address');
   const [code, setCode] = useState('');
   const [until, setUntil] = useState(0);
@@ -31,6 +35,22 @@ export function EmailCode({ auth, onBack }: { auth: AuthApi; onBack: () => void 
   const [note, setNote] = useState('');
   const left = useCountdown(until);
   const codeRef = useRef<HTMLInputElement>(null);
+
+  // Escape steps back: the code step to the address, the address step to the choice of Google or email.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (step === 'code') toAddress();
+      else onBack();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  const toAddress = () => {
+    setStep('address');
+    setError('');
+    setNote('');
+  };
 
   useEffect(() => {
     if (step === 'code') codeRef.current?.focus();
@@ -79,6 +99,9 @@ export function EmailCode({ auth, onBack }: { auth: AuthApi; onBack: () => void 
           void send();
         }}
       >
+        <button type="button" onClick={onBack} className="hit -ml-1 mb-3 flex w-fit items-center gap-1 rounded-card px-1 text-[13.5px] font-semibold text-ink-2 hover:text-ink">
+          <span aria-hidden="true">&lsaquo;</span> Back
+        </button>
         <label htmlFor="ec-email" className="label-caps text-ink-3">
           Email
         </label>
@@ -88,9 +111,6 @@ export function EmailCode({ auth, onBack }: { auth: AuthApi; onBack: () => void 
           {busy === 'send' ? 'Sending the code' : 'Email me a code'}
         </button>
         {error && <Problem>{error}</Problem>}
-        <button type="button" onClick={onBack} className="hit mt-3 text-[13px] font-semibold text-ink-2 hover:text-ink">
-          Back
-        </button>
       </form>
     );
   }
@@ -104,6 +124,9 @@ export function EmailCode({ auth, onBack }: { auth: AuthApi; onBack: () => void 
         if (code.length === 6 && !busy) void verify(code);
       }}
     >
+      <button type="button" onClick={toAddress} className="hit -ml-1 mb-3 flex w-fit items-center gap-1 rounded-card px-1 text-[13.5px] font-semibold text-ink-2 hover:text-ink">
+        <span aria-hidden="true">&lsaquo;</span> Back to email
+      </button>
       <p className="text-[14px] font-semibold">Check your inbox</p>
       <p className="mt-1 text-[13px] text-ink-2">
         {isDemoAuth(auth) ? (
@@ -142,9 +165,6 @@ export function EmailCode({ auth, onBack }: { auth: AuthApi; onBack: () => void 
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
         <button type="button" onClick={() => void send()} disabled={left > 0 || busy !== null} className="hit font-semibold text-ink-2 hover:text-ink disabled:cursor-not-allowed disabled:text-ink-3 disabled:hover:text-ink-3">
           {left > 0 ? `Send a new code in ${left}s` : 'Send a new code'}
-        </button>
-        <button type="button" onClick={() => { setStep('address'); setError(''); setNote(''); }} className="hit font-semibold text-ink-2 hover:text-ink">
-          Wrong email?
         </button>
         {gmail && (
           <a href="https://mail.google.com/" target="_blank" rel="noreferrer" className="hit font-semibold text-ink-2 underline hover:text-ink">

@@ -9,14 +9,19 @@ import type { Plugin } from 'vite';
  *  - style-src 'unsafe-inline': React inline style attributes and Tailwind arbitrary values need it.
  *  - worker-src 'self' blob:: the pdf.js worker is a same-origin file.
  *  - img-src data: blob:: the inline favicon and rendered PDF pages.
+ *  - Google Identity Services (real builds only): the one script file /gsi/client, its /gsi/style sheet, the /gsi/ button frame, and connect-src.
+ *    COOP is same-origin-allow-popups so Google's sign-in popup can hand the token back.
  *  - connect-src: this origin, plus the Supabase project and Cloudflare R2 (file bytes, by signed URL) when one is configured.
  */
 export const DEFAULT_SUPABASE_URL = 'https://hizpyulfrzhnzxitdscl.supabase.co';
 /** The R2 S3 endpoint that presigned GET/PUT URLs point at. Only the Cloudflare build allows it. */
+/** Google Identity Services: the sign-in script, its button frame, its stylesheet and its token calls. Only with a backend. */
+export const GOOGLE_ORIGIN = 'https://accounts.google.com';
 export const R2_ORIGIN = 'https://b03be6ad2818a62c16d9cbd01ca58d88.r2.cloudflarestorage.com';
 
 export function buildCsp(supabaseUrl?: string, extra: { connect?: string[]; frameAncestors?: boolean } = {}): string {
   const connect = ["'self'", 'blob:', 'data:'];
+  let google = false;
   if (supabaseUrl) {
     try {
       const u = new URL(supabaseUrl);
@@ -24,15 +29,18 @@ export function buildCsp(supabaseUrl?: string, extra: { connect?: string[]; fram
       // never a wildcard, which would let injected code send data to any R2 account in the world.
       const secure = u.protocol === 'https:';
       connect.push(`${u.protocol}//${u.host}`, `${secure ? 'wss' : 'ws'}://${u.host}`, R2_ORIGIN);
+      google = true;
     } catch {
       /* a bad URL means no Supabase; the app falls back to demo data */
     }
   }
   connect.push(...(extra.connect ?? []));
+  if (google) connect.push(GOOGLE_ORIGIN);
   return [
     "default-src 'self'",
-    "script-src 'self' 'wasm-unsafe-eval'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    `script-src 'self' 'wasm-unsafe-eval'${google ? ` ${GOOGLE_ORIGIN}/gsi/client` : ''}`,
+    `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com${google ? ` ${GOOGLE_ORIGIN}/gsi/style` : ''}`,
+    ...(google ? [`frame-src ${GOOGLE_ORIGIN}/gsi/`] : []),
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob:",
     "worker-src 'self' blob:",
@@ -64,7 +72,7 @@ export function buildHeadersFile(supabaseUrl: string = DEFAULT_SUPABASE_URL): st
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

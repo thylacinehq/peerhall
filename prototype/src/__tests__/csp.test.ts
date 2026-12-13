@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCsp, R2_ORIGIN } from '../../vite-csp';
+import { buildCsp, buildHeadersFile, R2_ORIGIN } from '../../vite-csp';
 
 describe('buildCsp', () => {
   it('allows scripts only from this origin and never eval', () => {
@@ -25,5 +25,18 @@ describe('buildCsp', () => {
     const local = buildCsp('http://127.0.0.1:54321');
     expect(local).toContain('http://127.0.0.1:54321');
     expect(local).toContain('ws://127.0.0.1:54321');
+  });
+  it('allows Google Identity Services only with a backend, and only its sign-in paths', () => {
+    expect(buildCsp()).not.toContain('accounts.google.com');
+    const csp = buildCsp('https://abc.supabase.co');
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client");
+    expect(csp).toContain('frame-src https://accounts.google.com/gsi/');
+    expect(csp).toMatch(/style-src [^;]*https:\/\/accounts\.google\.com\/gsi\/style/);
+    expect(csp).toMatch(/connect-src [^;]*https:\/\/accounts\.google\.com(;|$| )/);
+    expect(csp).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
+    expect(csp).toContain("default-src 'self'");
+  });
+  it("lets Google's popup hand the token back (COOP allows popups)", () => {
+    expect(buildHeadersFile()).toContain('Cross-Origin-Opener-Policy: same-origin-allow-popups');
   });
 });
