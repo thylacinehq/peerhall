@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { format } from '../../ui/datefmt';
 import type { ID, KnowledgeEntry } from '../../data/types';
 import { daysUntil, marginOf, nextExam, nodesById, peopleById, subjectOf, useApp } from '../../data/store';
@@ -90,6 +90,13 @@ export function AskSheet({ nodeId, draft, onClose }: { nodeId: ID; draft?: strin
   const [onExam, setOnExam] = useState(examSoon);
   const [posted, setPosted] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
+  // A prefilled question (or a resize) needs the box sized to its text, not only after typing.
+  useLayoutEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
+  }, [text]);
 
   useEffect(() => {
     area.current?.focus();
@@ -279,7 +286,7 @@ export function AskSheet({ nodeId, draft, onClose }: { nodeId: ID; draft?: strin
               key={t}
               onClick={() => setTopic(topic === t ? null : t)}
               aria-pressed={topic === t}
-              className={`h-7 rounded-full border px-2.5 text-[12px] font-medium transition-colors ${
+              className={`hit h-7 rounded-full border px-2.5 text-[12px] font-medium transition-colors ${
                 topic === t ? 'border-verdigris bg-verdigris-soft text-verdigris-ink' : 'border-rule text-ink-2 hover:border-ink-3 hover:text-ink'
               }`}
             >
@@ -290,7 +297,7 @@ export function AskSheet({ nodeId, draft, onClose }: { nodeId: ID; draft?: strin
             <button
               onClick={() => setOnExam(!onExam)}
               aria-pressed={onExam}
-              className={`h-7 rounded-full border px-2.5 text-[12px] font-medium transition-colors ${
+              className={`hit h-7 rounded-full border px-2.5 text-[12px] font-medium transition-colors ${
                 onExam ? 'border-ink-2 bg-sunk text-ink' : 'border-rule text-ink-2'
               }`}
             >

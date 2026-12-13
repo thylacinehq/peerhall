@@ -204,7 +204,7 @@ export function MePage() {
         </span>
       </header>
 
-      <div className="mt-5 grid gap-3.5 lg:grid-cols-3 lg:items-start">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3.5 lg:grid-cols-3 lg:items-start">
         <Tile
           id="noted"
           className="lg:col-span-2"
@@ -215,7 +215,7 @@ export function MePage() {
           }
           action={<span className="text-[12px] text-ink-3">Tap "Not right" and it is forgotten</span>}
         >
-          <ul className="mt-3 grid gap-2.5 md:grid-cols-2">
+          <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2.5 md:grid-cols-2">
             {notes.map((n) => (
               <Slip key={n.id} note={n} onForgotten={() => setForgotten((c) => c + 1)} />
             ))}
@@ -332,7 +332,7 @@ export function MePage() {
         <GroupInvites className="lg:col-span-3" />
 
         <Tile id="account" className="lg:col-span-3" title="Your account and data">
-          <div className="mt-3 grid gap-4 lg:grid-cols-[1fr_auto] lg:items-center">
+          <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1fr_auto] lg:items-center">
             <p className="max-w-read text-[14px] leading-snug text-ink-2">
               You can download everything we hold, or delete your account. Deleting removes your notebook, marks and practice. Answers your class kept stay, with your name removed.
             </p>
