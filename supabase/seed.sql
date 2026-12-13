@@ -1,6 +1,18 @@
 -- Fictional demo data. No real people, colleges or files. Safe to load into a local database only.
 -- Fixed ids so tests can refer to them.
 
+-- Migration 20261214000610 loads the real KTU reference data (same KTU, CSE, S5 names) under generated ids. These
+-- fixtures need their own fixed ids, so clear that data first. Local and test databases only; never run on production.
+delete from public.curricula;
+delete from public.courses;
+delete from public.concepts;
+delete from public.orgs where kind = 'college';
+delete from public.orgs;
+delete from public.colleges;
+delete from public.programs;
+delete from public.topic_keys;
+delete from public.universities;
+
 insert into public.universities (id, name, short) values
   ('10000000-0000-4000-8000-000000000001', 'Kerala Technological University', 'KTU'),
   ('10000000-0000-4000-8000-000000000002', 'Example State University (fictional)', 'ESU');

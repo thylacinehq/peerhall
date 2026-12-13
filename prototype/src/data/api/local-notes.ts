@@ -10,7 +10,8 @@ import { settled } from './types';
 const isSettled = <T,>(p: Promise<T>): p is Promise<T> & { value: T } => 'value' in p;
 
 function localNotes(home: string, known: Set<string>): NoteFile[] {
-  return useLocalFiles.getState().files.map((l) => ({
+  // A file that has reached the server comes back in the server's list; showing the device copy too would double it.
+  return useLocalFiles.getState().files.filter((l) => !l.serverId).map((l) => ({
     // Same shape as any other file; it belongs to the student's own college so it is never "from" elsewhere.
     file: { ...asResource(l), institutionId: home },
     // A page range on a module this backend's syllabus does not have cannot be shown, so it is dropped.
@@ -48,6 +49,9 @@ export function withLocalFiles(base: Api): Api {
       list: (circle, report) => both(base.notes.list(circle, report), base.syllabus(), merge),
       get: (id) => {
         if (!isLocalId(id)) return base.notes.get(id);
+        // An old link to a device file that has since been sent: the server's copy answers.
+        const sent = useLocalFiles.getState().files.find((f) => f.id === id)?.serverId;
+        if (sent) return base.notes.get(sent);
         // A device file needs no server read, only the syllabus its page ranges are checked against.
         return both(base.syllabus(), settled(0), (syl) => {
           const nf = localNotes('', new Set(syl.nodes.map((n) => n.id))).find((x) => x.file.id === id);

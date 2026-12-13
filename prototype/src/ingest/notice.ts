@@ -104,6 +104,8 @@ export interface NoticeCard {
   manyDates: boolean;
   /** The student looked at the date and confirmed it. */
   dueConfirmed?: boolean;
+  /** On a server: this person already posted or confirmed it, so "Looks right" is not offered again. */
+  seenByMe?: boolean;
   /** Where it came from when it was not pasted: a message in a chat export. */
   from?: { kind: 'whatsapp'; author: string; group?: string; sentAt: string };
 }

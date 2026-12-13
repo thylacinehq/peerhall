@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { createSupabaseApi } from '../supabase';
+import { callsTo, fakeClient, ops } from './fake-client';
+
+const member = {
+  role: 'student',
+  class: { id: 'class-1', college_id: 'col-1', program_id: 'prog-1', semester: 5, division: 'A', program: { code: 'CSE' }, college: { short: 'MITS' } },
+};
+const item = { id: 'i-1', class_id: 'class-1', kind: 'series-test', title: 'DAA test', subject_id: 's-daa', due: '2026-12-16T04:00:00Z', all_day: false, date_state: 'inferred', seen_via: 2, flag_count: 0, created_at: '2026-12-10T00:00:00Z' };
+
+describe('notes list hides unfinished uploads', () => {
+  it('asks only for uploaded and ready files', async () => {
+    const { client, calls } = fakeClient({ class_members: [member], files: [], colleges: [] });
+    await createSupabaseApi(client).notes.list('class');
+    expect(ops(callsTo(calls, 'files')[0])).toContain('in("status",["uploaded","ready"])');
+  });
+});
+
+describe('notices on the server', () => {
+  it('lists the class items newest first with the server ids', async () => {
+    const { client, calls } = fakeClient({ class_members: [member], class_items: [item, { ...item, id: 'i-2' }], item_sightings: [{ item_id: 'i-2' }] });
+    const out = await createSupabaseApi(client).notices.list();
+    expect(out?.[0]).toEqual({ id: 'i-1', kind: 'series-test', title: 'DAA test', subjectId: 's-daa', due: { start: '2026-12-16T04:00:00Z', allDay: false }, dateState: 'inferred', seenVia: 2, createdAt: '2026-12-10T00:00:00Z', seenByMe: false });
+    // Only the person's own sightings decide whether "Looks right" is still offered.
+    expect(out?.map((i) => i.seenByMe)).toEqual([false, true]);
+    expect(ops(callsTo(calls, 'class_items')[0])).toContain('eq("class_id","class-1")');
+    expect(ops(callsTo(calls, 'item_sightings')[0])).toContain('eq("user_id","u1")');
+  });
+
+  it('posts a card through post_or_merge with its source, and returns the merged item', async () => {
+    const { client, rpcCalls } = fakeClient({ class_members: [member] }, { rpc: () => ({ data: item, error: null }) });
+    const card = { id: 'h', kind: 'series-test', title: 'DAA test', sourceText: 'DAA test 16/12', due: { start: '2026-12-16T04:00:00Z', allDay: false }, dueConfirmed: true, subjectId: 's-daa', from: { kind: 'whatsapp', author: 'A', sentAt: '' } };
+    const out = await createSupabaseApi(client).notices.post(card as never);
+    expect(out?.id).toBe('i-1');
+    expect(rpcCalls[0].fn).toBe('post_or_merge');
+    expect(rpcCalls[0].args).toMatchObject({ p_class: 'class-1', p_due_checked: true, p_subject: 's-daa', p_source_kind: 'chat' });
+  });
+
+  it('confirms and retracts by the server id', async () => {
+    const { client, rpcCalls } = fakeClient({ class_members: [member] }, { rpc: () => ({ data: { ...item, date_state: 'checked' }, error: null }) });
+    const api = createSupabaseApi(client);
+    const confirmed = await api.notices.confirm('i-1');
+    expect(confirmed).toMatchObject({ dateState: 'checked', seenByMe: true });
+    await api.notices.retract('i-1');
+    expect(rpcCalls.map((c) => c.fn)).toEqual(['confirm_item', 'retract_item']);
+    expect(rpcCalls[0].args).toEqual({ p_item: 'i-1' });
+  });
+});
+
+describe('progress on the server', () => {
+  it('reads own rows into the app shape', async () => {
+    const { client } = fakeClient({ class_members: [member], module_progress: [{ node_id: 'm-3', state: 'shaky', right_count: 2, wrong_count: 1, last_practised: '2026-12-12T00:00:00Z' }] }, { userId: 'u1' });
+    expect(await createSupabaseApi(client).progress.list()).toEqual([{ nodeId: 'm-3', state: 'shaky', right: 2, wrong: 1, lastPractised: '2026-12-12T00:00:00Z' }]);
+  });
+  it('upserts one module for the signed-in person', async () => {
+    const { client, calls } = fakeClient({ class_members: [member] });
+    await createSupabaseApi(client).progress.save({ nodeId: 'm-3', state: 'solid', right: 5, wrong: 1 });
+    const op = callsTo(calls, 'module_progress')[0].ops[0];
+    expect(op[0]).toBe('upsert');
+    expect(op[1]).toMatchObject({ user_id: 'u1', node_id: 'm-3', state: 'solid', right_count: 5, wrong_count: 1, last_practised: null });
+    expect(op[2]).toEqual({ onConflict: 'user_id,node_id' });
+  });
+});
+
+describe('page search on the server', () => {
+  it('calls search_all and maps the hits; an empty query asks nothing', async () => {
+    const { client, rpcCalls } = fakeClient({}, { rpc: () => ({ data: [{ kind: 'page', ref_id: 'f-1', page_no: 4, ring: 0, rank: 0.5, snippet: 'a <b>dijkstra</b>' }], error: null }) });
+    const api = createSupabaseApi(client);
+    expect(await api.search.pages('  ')).toEqual([]);
+    expect(rpcCalls).toHaveLength(0);
+    expect(await api.search.pages('dijkstra', 10)).toEqual([{ kind: 'page', refId: 'f-1', page: 4, ring: 0, rank: 0.5, snippet: 'a <b>dijkstra</b>' }]);
+    expect(rpcCalls[0]).toEqual({ fn: 'search_all', args: { p_query: 'dijkstra', p_limit: 10 } });
+  });
+});

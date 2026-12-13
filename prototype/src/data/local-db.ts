@@ -31,6 +31,10 @@ export interface LocalFile {
   alsoAdded?: { fileId: string; kind: DuplicateMatch['kind']; at: string }[];
   /** What kind of file this is (form, role, language, scheme, modules, legibility). Absent before DB version 3. */
   tags?: FileTags;
+  /** Set once the file is on the server. The server's copy is the one other people see; this one is the offline cache. */
+  serverId?: string;
+  /** Why the last try to send it failed, in plain words. Cleared when it goes through. */
+  syncError?: string;
 }
 
 /** Every local file id starts with this; the seeded demo files never do. */

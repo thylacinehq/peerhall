@@ -116,11 +116,23 @@ export const demoApi: Api = {
     // The demo's sessions are generated; recording one is a no-op until there is a store for them.
     record: () => settled(undefined),
   },
-  progress: { list: () => settled(Object.values(useApp.getState().progress)) },
+  progress: { list: () => settled(Object.values(useApp.getState().progress)), save: () => settled(undefined) },
 
   notices: {
     confirmers: (id) => settled(confirmersOf(useApp.getState().noticeCards.find((c) => c.id === id), classmateNames)),
+    // Cards live in the local store in the demo; there is no class to merge them with.
+    list: () => settled(null),
+    post: () => settled(null),
+    confirm: () => settled(null),
+    retract: () => settled(undefined),
   },
+  files: {
+    publish: () => settled(null),
+    url: () => settled(null),
+    setPlacements: () => settled(undefined),
+    remove: () => settled(undefined),
+  },
+  search: { pages: () => settled(null) },
   ...demoGroups,
   chat,
 

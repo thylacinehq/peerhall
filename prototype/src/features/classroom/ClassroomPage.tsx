@@ -13,6 +13,7 @@ import type { ChatNotice } from '../../data/store';
 import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';
 import { SourceTag } from '../../ui/SourceTag';
 import { SeenVia } from './SeenVia';
+import { confirmCard, isServerId } from './notice-sync';
 import { ME } from '../../data/seed';
 import { MessageButton } from '../messages/MessageButton';
 import { Icon } from '../../ui/Icon';
@@ -266,6 +267,11 @@ function Stream({ onImport }: { onImport: () => void }) {
                 </Link>
               )}
               <SeenVia itemId={c.id} count={c.seenVia} title={c.title} />
+              {isServerId(c.id) && !c.seenByMe && (
+                <button type="button" onClick={() => void confirmCard(c.id).catch(() => {})} className="hit text-[12px] font-semibold text-verdigris-ink hover:underline">
+                  Looks right
+                </button>
+              )}
             </p>
             <p className="mt-1.5 text-[14px] font-medium leading-snug text-ink">{c.title}</p>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[12.5px] text-ink-2">

@@ -4,3 +4,4 @@ dist
 .env
 shots
 e2e-out/
+real-e2e-out/

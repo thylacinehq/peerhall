@@ -4,7 +4,7 @@
 //   1. Verify the caller's JWT (the platform does it too: verify_jwt = true in config.toml).
 //   2. erase_account_data(uid, delete_shared): wipes the person's data in SQL. Files that are deleted queue their
 //      Storage objects (trigger). Shared files are kept and detached unless delete_shared is true.
-//   3. Remove every queued Storage object through the Storage API, and anything left under notes/{uid}/ that was
+//   3. Remove every queued object: from R2 for bucket 'r2' (file bytes), through the Storage API for the rest, and anything left under notes/{uid}/ that was
 //      never in a files row. Kept shared files had their Storage ownership released in step 2 and stay.
 //   4. Only if the queue is empty and the folder is clean: auth.admin.deleteUser. Supabase refuses to delete a user
 //      who still owns Storage objects, so a failure in step 3 stops here and the person can simply try again.
@@ -12,6 +12,7 @@
 // Uses only SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, which the platform injects. No secret lives in the repo.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { drainQueue, listFolder, type QueueRow, type StorageLike } from './drain.ts';
+import { r2Config, r2Delete } from '../_shared/r2.ts';
 
 const cors = {
   'access-control-allow-origin': '*',
@@ -47,6 +48,16 @@ Deno.serve(async (req) => {
       return { names: (data ?? []).filter((o) => o.id !== null).map((o) => o.name), error: error?.message };
     },
     async remove(bucket, paths) {
+      // File bytes live in R2 now (bucket 'r2' in the queue, path = object key). Old rows still name Supabase Storage.
+      if (bucket === 'r2') {
+        try {
+          const cfg = r2Config(Deno.env);
+          for (const p of paths) await r2Delete(cfg, p);
+          return {};
+        } catch (e) {
+          return { error: e instanceof Error ? e.message : String(e) };
+        }
+      }
       const { error } = await admin.storage.from(bucket).remove(paths);
       return { error: error?.message };
     },

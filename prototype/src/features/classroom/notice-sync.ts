@@ -1,0 +1,128 @@
+/**
+ * Class notices on the server. The store's `noticeCards` stays what the screens read; with a server behind it,
+ *   - pull: the class's merged notices replace the cards that came from the server (their ids are the server's uuids,
+ *     which is what SeenVia's "who has seen this" needs);
+ *   - push: a card added here (pasted, or ticked from a chat export) goes to post_or_merge, and the card is replaced
+ *     by what the server answers, so a notice the class already had merges into it instead of doubling.
+ * A failed post leaves the card on the device and is tried again at the next sign-in or when the phone is back online.
+ */
+import { api } from '../../data/api';
+import { buildIdMap, type IdMap } from '../../data/api/idmap';
+import { nodes } from '../../data/seed';
+import { useApp } from '../../data/store';
+import type { ServerNotice } from '../../data/api/types';
+import type { NoticeCard } from '../../ingest/notice';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isServerId = (id: string) => UUID.test(id);
+
+let map: Promise<IdMap> | undefined;
+const idMap = () => (map ??= api.syllabus().then((s) => buildIdMap(s.nodes, nodes)).catch((e) => ((map = undefined), Promise.reject(e))));
+
+/** A server notice as the card the screens already know how to show. */
+export function toCard(n: ServerNotice, ids: IdMap): NoticeCard {
+  const subjectId = ids.toSeed(n.subjectId);
+  return {
+    id: n.id,
+    kind: n.kind,
+    title: n.title,
+    subjectId,
+    subjectIds: subjectId ? [subjectId] : [],
+    due: n.due ? { start: n.due.start, allDay: n.due.allDay, phrase: '', ambiguous: null, basis: 'explicit', pos: 0 } : undefined,
+    dateCandidates: [],
+    confidence: 'sure',
+    reasons: [],
+    doubts: [],
+    sourceText: '',
+    receivedAt: n.createdAt,
+    seenVia: n.seenVia,
+    manyDates: false,
+    // Only a date a person has looked at counts as confirmed; an inferred one stays "not sure".
+    dueConfirmed: n.dateState === 'checked' ? true : undefined,
+    seenByMe: n.seenByMe,
+  };
+}
+
+/** The server owns identity, count, date and its confirmation; the device keeps what only it knows (the text and the doubts). */
+const withServer = (device: NoticeCard, server: NoticeCard): NoticeCard => ({
+  ...device,
+  id: server.id,
+  kind: server.kind,
+  title: server.title,
+  due: server.due ?? device.due,
+  seenVia: server.seenVia,
+  dueConfirmed: server.dueConfirmed,
+  seenByMe: server.seenByMe ?? device.seenByMe,
+  subjectId: device.subjectId ?? server.subjectId,
+});
+
+let applying = false;
+const failed = new Set<string>();
+const posting = new Set<string>();
+
+/** Replaces the cards that came from the server with the class's current notices. Device-only cards stay. */
+export async function pullNotices(): Promise<void> {
+  const items = await api.notices.list();
+  if (!items) return;
+  const ids = await idMap();
+  applying = true;
+  try {
+    useApp.setState((s) => ({ noticeCards: [...items.map((i) => toCard(i, ids)), ...s.noticeCards.filter((c) => !isServerId(c.id))] }));
+  } finally {
+    applying = false;
+  }
+}
+
+/** Posts one device card and swaps it for the server's answer. */
+export async function pushCard(card: NoticeCard): Promise<void> {
+  if (isServerId(card.id) || posting.has(card.id)) return;
+  posting.add(card.id);
+  try {
+    const ids = await idMap();
+    // The server wants its own subject id; a card about a subject it does not know goes without one.
+    const sent = { ...card, subjectId: ids.toServer(card.subjectId) };
+    const item = await api.notices.post(sent);
+    if (!item) return;
+    const next = toCard(item, ids);
+    applying = true;
+    try {
+      useApp.setState((s) => ({
+        noticeCards: [withServer(card, next), ...s.noticeCards.filter((c) => c.id !== card.id && c.id !== item.id)],
+      }));
+    } finally {
+      applying = false;
+    }
+    failed.delete(card.id);
+  } catch {
+    failed.add(card.id);
+  } finally {
+    posting.delete(card.id);
+  }
+}
+
+/** "I looked at this and it is right." */
+export async function confirmCard(id: string): Promise<void> {
+  const item = await api.notices.confirm(id);
+  if (!item) return;
+  const next = toCard(item, await idMap());
+  useApp.setState((s) => ({ noticeCards: s.noticeCards.map((c) => (c.id === id ? withServer(c, next) : c)) }));
+}
+
+let started = false;
+/** Watches the store: new device cards are posted, removed server cards are taken back. Safe to call again. */
+export function startNoticeSync(): void {
+  if (started || api.backend !== 'supabase') return;
+  started = true;
+  useApp.subscribe((s, prev) => {
+    if (applying || s.noticeCards === prev.noticeCards) return;
+    const have = new Set(s.noticeCards.map((c) => c.id));
+    for (const c of s.noticeCards) if (!isServerId(c.id) && !failed.has(c.id)) void pushCard(c);
+    for (const c of prev.noticeCards) if (isServerId(c.id) && !have.has(c.id)) void api.notices.retract(c.id).catch(() => {});
+  });
+}
+
+/** Posts every device card again, for after the phone has been offline. */
+export async function retryCards(): Promise<void> {
+  failed.clear();
+  for (const c of useApp.getState().noticeCards) if (!isServerId(c.id)) await pushCard(c);
+}

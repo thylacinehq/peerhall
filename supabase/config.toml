@@ -71,6 +71,9 @@ otp_expiry = 600
 [functions.delete-account]
 verify_jwt = true
 
+[functions.r2-sign]
+verify_jwt = true
+
 # Production project. Values here override the local ones above on `supabase config push`.
 [remotes.production]
 project_id = "hizpyulfrzhnzxitdscl"
