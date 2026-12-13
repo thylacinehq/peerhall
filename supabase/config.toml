@@ -61,11 +61,11 @@ otp_expiry = 600
 # Edge Function: the platform verifies the caller's JWT before the code runs.
 # Code emails: the app asks for a 6-digit code, so every template must show {{ .Token }}.
 [auth.email.template.magic_link]
-subject = "Your Peerhall code"
+subject = "Your Peerhall sign-in code"
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.confirmation]
-subject = "Your Peerhall code"
+subject = "Your Peerhall sign-in code"
 content_path = "./supabase/templates/confirmation.html"
 
 [functions.delete-account]
