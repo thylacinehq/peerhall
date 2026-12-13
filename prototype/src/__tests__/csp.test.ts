@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCsp } from '../../vite-csp';
+import { buildCsp, R2_ORIGIN } from '../../vite-csp';
 
 describe('buildCsp', () => {
   it('allows scripts only from this origin and never eval', () => {
@@ -19,7 +19,9 @@ describe('buildCsp', () => {
   });
   it('lets the app read and write file bytes at R2 only when a backend is configured, and follows a local http stack', () => {
     expect(buildCsp()).not.toContain('r2.cloudflarestorage.com');
-    expect(buildCsp('https://abc.supabase.co')).toContain('https://*.r2.cloudflarestorage.com');
+    expect(buildCsp('https://abc.supabase.co')).toContain(R2_ORIGIN);
+    // Never a wildcard: that would let injected code send data to any R2 account.
+    expect(buildCsp('https://abc.supabase.co')).not.toContain('*.r2.cloudflarestorage.com');
     const local = buildCsp('http://127.0.0.1:54321');
     expect(local).toContain('http://127.0.0.1:54321');
     expect(local).toContain('ws://127.0.0.1:54321');
