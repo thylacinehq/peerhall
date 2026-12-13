@@ -5,6 +5,18 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.13.0 (2026-12-14)
+A calmer first week, smarter PDF handling, and a lighter app.
+
+- **Calm first week.** A new student starts with three tabs, one suggestion for today and their subjects. Tabs and tiles appear as they get something in them (the timetable once someone sets it, practice stats after the first practice), each with a one-time "New" note. "Show everything" in Me turns on the full app at once. Every page still opens by its link.
+- **Same notes, spotted.** Adding a PDF you already have, or someone's notes with a few extra pages, says so ("This looks like Arjun's notes with 3 extra pages") and still adds it, crediting both people.
+- **Unreadable text caught.** Pages from old-font Malayalam PDFs that come out as junk are marked "Text unreadable" and placed by the pages around them instead of by the junk. Repeated footers and watermarks no longer hide a scanned page. Text is joined by where it sits on the page, so words stop running together.
+- **Bigger files, fair limits.** Files up to 150 MB. On the server: 2 GB per person and 50 uploads a day.
+- **Who has seen a notice.** Tap "seen via N classmates" to see the names; people who joined in the last 3 days are listed but not counted yet.
+- **Delete account choice.** You can also delete the files you shared with your class; otherwise they stay for the class, shown as from a former member.
+- **Group invites** appear in Me with Accept and Decline.
+- **Lighter.** The first download is about 20% smaller (153 KB to 122 KB gzipped). Every sheet now opens above the page with the page dimmed behind it.
+
 ## 0.12.6 (2026-12-14)
 - The welcome page now shows the product working: "dijkstra" types itself into a search box and the matching pages, past paper and exam notice appear one by one. A second search, "routing table", shows results widening from your class to your college to everyone on the same syllabus. With reduced motion on, it shows the finished results without animating.
 

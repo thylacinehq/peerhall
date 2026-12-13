@@ -57,13 +57,14 @@ describe('findActiveContent (file syntax)', () => {
     expect(await findActiveContent(file)).toEqual([]);
   });
   it('a decompression bomb in an object stream is not inflated past the cap and does not hang', async () => {
-    const bomb = await deflate(new Uint8Array(80 * 1024 * 1024).fill(32));
+    // Same shape as a real bomb at a scale that stays fast under a parallel run: 4 MB against a 1 MB cap.
+    const bomb = await deflate(new Uint8Array(4 * 1024 * 1024).fill(32));
     const file = cat([
       enc('%PDF-1.7\n5 0 obj\n<< /Type /ObjStm /Filter /FlateDecode /Length ' + bomb.length + ' >>\nstream\n'),
       bomb,
       enc('\nendstream\nendobj\n%%EOF'),
     ]);
-    expect(await findActiveContent(file)).toEqual([]);
+    expect(await findActiveContent(file, 1024 * 1024)).toEqual([]);
   });
 });
 

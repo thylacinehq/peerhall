@@ -48,7 +48,8 @@ async function inflate(data: Uint8Array, room: number): Promise<Uint8Array | nul
 }
 
 /** The names of active-content keys the file's own syntax uses, sorted. */
-export async function findActiveContent(bytes: Uint8Array): Promise<string[]> {
+/** `maxInflated` is the total bytes object streams may inflate to; tests pass a small one. */
+export async function findActiveContent(bytes: Uint8Array, maxInflated = MAX_INFLATED): Promise<string[]> {
   const found = new Set<string>();
   const text = latin1.decode(bytes);
 
@@ -56,7 +57,7 @@ export async function findActiveContent(bytes: Uint8Array): Promise<string[]> {
   namesIn(text.replace(/\bstream\r?\n[\s\S]*?\bendstream/g, 'stream endstream'), found);
 
   // Layer 1b: object streams carry ordinary objects, compressed. Inflate each (bounded) and read the names.
-  let budget = MAX_INFLATED;
+  let budget = maxInflated;
   let seen = 0;
   for (const m of text.matchAll(/<<([^>]|>(?!>))*\/ObjStm([^>]|>(?!>))*>>\s*stream\r?\n/g)) {
     if (++seen > MAX_OBJSTM || budget <= 0) break;
