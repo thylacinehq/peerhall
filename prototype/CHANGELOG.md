@@ -5,6 +5,13 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.13.1 (2026-12-14)
+- **Real database connected.** The Peerhall Supabase project (Mumbai) now has every table, access rule and function. A live check with two test students confirmed neither can read or change the other's data. The public site still runs the demo.
+- **Checks on every push.** GitHub now runs the tests, the size budget, the full walk-through, an accessibility audit of 28 screens, and scans for leaked secrets and vulnerable packages.
+- **Easier to read.** Dimmed modules and tiles are clearer, and screen readers now name more buttons correctly.
+- **Crash reports with no personal data.** Errors are cleaned of emails and numbers, capped at 20 a day, and kept for 30 days.
+- **Dates for any country.** Each class has its own time zone and date order, so 05/06 means 6 May in Kerala and May 6 in New York.
+
 ## 0.13.0 (2026-12-14)
 A calmer first week, smarter PDF handling, and a lighter app.
 
