@@ -80,7 +80,7 @@ project_id = "hizpyulfrzhnzxitdscl"
 
 [remotes.production.auth]
 site_url = "https://peerhall.pages.dev/"
-additional_redirect_urls = ["https://peerhall.pages.dev/", "https://staging.peerhall.pages.dev/", "https://thylacinehq.github.io/peerhall/", "http://localhost:5173"]
+additional_redirect_urls = ["https://peerhall.pages.dev/**", "https://staging.peerhall.pages.dev/**", "http://localhost:5173/**"]
 
 [remotes.production.api]
 schemas = ["public", "graphql_public"]

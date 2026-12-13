@@ -550,7 +550,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
           <h1 className="line-clamp-2 [overflow-wrap:anywhere] text-[18px] sm:truncate sm:text-[20px] font-semibold tracking-[-0.015em]">{f.title}</h1>
         </span>
         <span className="order-last basis-full text-[12.5px] text-ink-2 sm:order-none sm:ml-0 sm:basis-auto">
-          {local ? 'Only on this device' : `${by ? `Shared by ${by}` : ''} · ${f.source.label}`}
+          {local ? 'Only on this device' : [by && `Shared by ${by}`, f.source.label].filter(Boolean).join(' · ')}
         </span>
         {local && (
           <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-secondary h-8 px-3 text-[12.5px]">
@@ -563,7 +563,9 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
         <FileMenu f={f} reading />
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_20rem]">
+      {/* items-start: the reader card is as tall as the reader, never stretched to the height of the placements list
+          (founder 2026-12-13: big empty space under the slide). The list scrolls on its own beside it. */}
+      <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_20rem] xl:items-start">
         <section className="flex min-w-0 flex-col rounded-tile border border-rule bg-sheet p-4 sm:p-5">
           <PdfReader
             key={f.id}
@@ -618,15 +620,16 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
           />
         </section>
 
-        <aside className="flex flex-col gap-4">
-          <section className="rounded-tile border border-rule bg-sheet p-5">
+        <aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh/var(--zoom)-2rem)] xl:overflow-y-auto">
+          <section className="min-w-0 overflow-hidden rounded-tile border border-rule bg-sheet p-5">
             <p className="label-caps text-ink-3">Where these pages go</p>
-            <ol className="mt-3 space-y-1.5">
+            {/* Narrow screens: a strip you swipe sideways under the slide. Wide screens: the list beside it. */}
+            <ol className="-mx-5 mt-3 flex snap-x gap-2 overflow-x-auto px-5 pb-1 xl:mx-0 xl:block xl:space-y-1.5 xl:overflow-visible xl:px-0 xl:pb-0">
               {tags.map((t) => {
                 const on = here === t;
                 const st = progress[t.nodeId]?.state ?? 'untouched';
                 return (
-                  <li key={t.from}>
+                  <li key={t.from} className="w-[15rem] shrink-0 snap-start xl:w-auto">
                     <button
                       onClick={() => go(t.from)}
                       className={clsx(

@@ -64,9 +64,13 @@ export function PdfReader({
   // Tall enough to fill the screen under the controls. Measured in JS because `dvh` ignores the page zoom
   // that big screens get (styles/index.css), which pushed the reader off the bottom of a 4K display.
   const [stageH, setStageH] = useState(560);
+  // Wide screens: the reader always fills the room under the controls and the page sits centred in it (like Drive).
+  // Narrow screens: the frame shrinks to the pages so a phone shows no dead space under a short slide.
+  const [wide, setWide] = useState(false);
   useEffect(() => {
     const fit = () => {
       const z = parseFloat(getComputedStyle(document.documentElement).zoom || '1') || 1;
+      setWide(window.innerWidth / z >= 1024);
       setStageH(Math.round(clamp(window.innerHeight / z - 224, 352, 1120)));
     };
     fit();
@@ -190,7 +194,7 @@ export function PdfReader({
         {chip}
       </ReaderToolbar>
       {strip}
-      <div style={{ height: frameHeight(stageH, natural) }} className="relative mt-3 flex overflow-hidden rounded-[18px] bg-paper">
+      <div style={{ height: wide ? stageH : frameHeight(stageH, natural) }} className="relative mt-3 flex overflow-hidden rounded-[18px] bg-paper">
         {thumbs && (
           <ThumbRail
             fileId={f.id}

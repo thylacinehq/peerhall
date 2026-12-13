@@ -389,6 +389,11 @@ export function Shell() {
   const data = useRealData();
   const ownsNoData = ['/terms', '/privacy', '/takedown'].some((p) => pathname.startsWith(p));
   const signedIn = useContext(SignedInContext);
+  // Reading a file folds the Notes sidebar to a thin strip so the page gets the room (founder's pick, layout E,
+  // 2026-12-13). Each newly opened file starts folded; leaving the reader brings the full sidebar back.
+  const readingFile = /^\/notes\/[^/]+$/.test(pathname) ? pathname : null;
+  const [notesOpen, setNotesOpen] = useState(false);
+  useEffect(() => setNotesOpen(false), [readingFile]);
 
   // Going somewhere counts as doing it: it settles that day's suggestion and opens what follows.
   useEffect(() => {
@@ -479,7 +484,7 @@ export function Shell() {
     <div className="flex h-full bg-paper">
       <div className="hidden h-full lg:flex">
         <Rail show={v.tabs} inbox={inbox} />
-        {pathname.startsWith('/messages') ? null : pathname.startsWith('/today') ? <HomeSidebar /> : under(pathname, '/me') ? <MeSidebar /> : pathname.startsWith('/notes') ? <Suspense fallback={<div className="w-[272px] shrink-0 border-r border-rule bg-sunk" />}><NotesSidebar /></Suspense> : pathname.startsWith('/search') ? <SearchSidebar /> : <Sidebar />}
+        {pathname.startsWith('/messages') ? null : pathname.startsWith('/today') ? <HomeSidebar /> : under(pathname, '/me') ? <MeSidebar /> : pathname.startsWith('/notes') ? (readingFile && !notesOpen ? <FoldedNotes onOpen={() => setNotesOpen(true)} /> : <><Suspense fallback={<div className="w-[272px] shrink-0 border-r border-rule bg-sunk" />}><NotesSidebar /></Suspense>{readingFile && <FoldNotes onFold={() => setNotesOpen(false)} />}</>) : pathname.startsWith('/search') ? <SearchSidebar /> : <Sidebar />}
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -522,6 +527,29 @@ export function Shell() {
       </div>
 
       {sheet && <SheetHost />}
+    </div>
+  );
+}
+
+/** The Notes sidebar folded while a file is open: one strip, one button that brings the list back. */
+function FoldedNotes({ onOpen }: { onOpen: () => void }) {
+  return (
+    <aside className="flex h-full w-12 shrink-0 flex-col items-center border-r border-rule bg-sunk pt-4">
+      <button onClick={onOpen} aria-label="Show the Notes list" title="Show the Notes list" className="hit grid h-9 w-9 place-items-center rounded-[10px] text-ink-2 transition-colors hover:bg-paper hover:text-ink">
+        <Icon name="chevron" size={16} />
+      </button>
+      <span aria-hidden className="mt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3 [writing-mode:vertical-rl]">Notes</span>
+    </aside>
+  );
+}
+
+/** While reading with the list open: a small button on the list's edge that folds it away again. */
+function FoldNotes({ onFold }: { onFold: () => void }) {
+  return (
+    <div className="relative w-0">
+      <button onClick={onFold} aria-label="Hide the Notes list" title="Hide the Notes list" className="hit absolute -left-11 top-4 z-10 grid h-8 w-8 place-items-center rounded-[10px] text-ink-2 transition-colors hover:bg-paper hover:text-ink">
+        <Icon name="chevron" size={16} className="rotate-180" />
+      </button>
     </div>
   );
 }
