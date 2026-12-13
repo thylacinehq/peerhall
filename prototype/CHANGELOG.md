@@ -5,6 +5,15 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.14.0 (2026-12-14)
+Messages, and a library that understands its files.
+
+- **Messages.** Message a classmate from their name. Anyone else sends a request about a topic ("About: Dijkstra, Module 3"), and you accept, decline or block it; the sender is not told which. Every message is checked before it is delivered: phone numbers, emails, social handles and flirting are stopped with a short reason, and anything unclear is held for review. Report and block are on every chat. Messages live in Me, or on the side rail on a laptop.
+- **Files understand themselves.** When you add a PDF, Peerhall guesses what it is ("Looks like: Handwritten notes, Module 3") and you fix it with one tap.
+- **A study shelf on Home.** Up to three picks, each with its reason, such as "Series 2 covers Module 3 in 6 days". Using your practice results for it is off until you turn on "Personalise" in Me.
+- **Your library.** Notes has Mine, Saved and Class views, a storage meter, and a cleanup list of duplicates, older versions and last term's files. Cleaning up changes only your view, never your classmates'.
+- **Privacy page** now explains how chats are stored and checked, and how long they are kept.
+
 ## 0.13.1 (2026-12-14)
 - **Real database connected.** The Peerhall Supabase project (Mumbai) now has every table, access rule and function. A live check with two test students confirmed neither can read or change the other's data. The public site still runs the demo.
 - **Checks on every push.** GitHub now runs the tests, the size budget, the full walk-through, an accessibility audit of 28 screens, and scans for leaked secrets and vulnerable packages.
