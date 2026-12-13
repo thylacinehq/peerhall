@@ -4,6 +4,7 @@
 // 1. types     tsc passes
 // 2. tests     vitest passes
 // 3. build     the Pages build succeeds
+// 3b. cf-headers  the Cloudflare build's _headers CSP covers every origin the bundle names
 // 4. budget    first-load JS and CSS stay under the gzip budget below
 // 5. e2e       the click-through passes against the built site, phone width, no errors
 //              (uses CHROME, else the Windows Playwright download, else Playwright's own Chromium; see scripts/browser.mjs)
@@ -47,6 +48,14 @@ record('tests', r.status === 0, r.status === 0 ? `${tests} passed` : tail(r));
 r = run(`npx vite build --outDir "${out}" --emptyOutDir`, { PAGES: '1' });
 const built = r.status === 0;
 record('build', built, built ? '' : tail(r));
+
+// The Cloudflare build is checked here too: its _headers CSP must allow every origin the bundle names.
+{
+  const cfOut = join(tmpdir(), `peerhall-ready-cf-${process.pid}`);
+  const cf = run(`npx vite build --outDir "${cfOut}" --emptyOutDir`, { CF: '1' });
+  const chk = cf.status === 0 ? run(`node scripts/check-cf-headers.mjs "${cfOut}"`) : cf;
+  record('cf-headers', chk.status === 0, chk.status === 0 ? '' : tail(chk));
+}
 
 if (built) {
   // First load = the entry script, everything it preloads, and the CSS linked from index.html.
