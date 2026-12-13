@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import type { AuthApi, ClassPreview } from './auth';
+import { createDemoClasses } from './demo-classes';
 import { markSignedIn, markSignedOutByUser, normalizeCode, pendingCode, rememberCode, type StorageLike } from '../../features/auth/onboarding';
 
 /**
@@ -59,6 +60,11 @@ export function createDemoAuth(st: StorageLike | null = local()) {
     // Let the calling screen finish its own state update before the gate moves on.
     setTimeout(emit, 0);
   };
+  const markJoined = () => {
+    const s = read();
+    if (s) write({ ...s, joined: true });
+  };
+  const classes = createDemoClasses(st, markJoined);
   const preview: ClassPreview = { institution: 'Periyar College of Engineering', programme: 'Computer Science and Engineering', termLabel: 'Semester 5', group: 'Division B', members: 58 };
 
   const demo = {
@@ -102,15 +108,17 @@ export function createDemoAuth(st: StorageLike | null = local()) {
     lastDeleteShared: undefined as boolean | undefined,
     hasClass: async (_userId?: string) => read()?.joined ?? false,
     async joinClass(code: string) {
-      if (normalizeCode(code).toUpperCase() !== DEMO_CODE) throw new Error(`That code does not match a class. In the demo, use ${DEMO_CODE}.`);
-      const s = read();
-      if (s) write({ ...s, joined: true });
-      return 'demo-class';
+      const made = classes.classIdForCode(normalizeCode(code));
+      if (!made && normalizeCode(code).toUpperCase() !== DEMO_CODE) throw new Error(`That code does not match a class. In the demo, use ${DEMO_CODE}.`);
+      markJoined();
+      return made ?? 'demo-class';
     },
     peekClass: async (code: string) => (normalizeCode(code).toUpperCase() === DEMO_CODE ? preview : null),
-    async createClass(): Promise<string> {
-      throw new Error('Starting a class is coming soon.');
+    async createClass(a: { collegeId: string; programId: string; semester: number; division?: string }): Promise<string> {
+      return (await classes.createClass({ collegeId: a.collegeId, programId: a.programId, stage: a.semester, division: a.division ?? '' })).classId;
     },
+    /** Start your class: lists, duplicate check, create, ask to join. */
+    classes,
     async rotateInviteCode(): Promise<string> {
       return DEMO_CODE;
     },

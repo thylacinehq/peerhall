@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { explain } from './errors';
+import { createSupabaseClasses } from './supabase-classes';
 import { accountWasDeleted, markAccountGone, markSignedIn, markSignedOutByUser, normalizeCode, userGone, wasDropped } from '../../features/auth/onboarding';
 
 /** Sign-in, sign-out and the class join step, over a Supabase client. */
@@ -87,7 +88,7 @@ export function createAuthApi(client: SupabaseClient) {
       const r = (data as PeekRow[] | null)?.[0];
       return r ? { institution: r.institution, programme: r.programme, termLabel: r.term_label, group: r.group_name, members: Number(r.member_count) } : null;
     },
-    /** create_class: any signed-in adult starts a class. Returns the class id. */
+    /** create_class: any signed-in adult starts a class. Returns the class id. (The Start your class screens use `classes`.) */
     async createClass(a: { collegeId: string; programId: string; semester: number; division?: string }): Promise<string> {
       const { data, error } = await client.rpc('create_class', {
         p_college: a.collegeId, p_program: a.programId, p_semester: a.semester, p_division: a.division ?? '',
@@ -95,6 +96,8 @@ export function createAuthApi(client: SupabaseClient) {
       if (error) throw new Error(joinMessage(error));
       return data as string;
     },
+    /** Start your class: the lists, the duplicate check, create_class, request_to_join and approving. */
+    classes: createSupabaseClasses(client),
     /** rotate_invite_code: any member. Returns the new code; the old one stops working. */
     async rotateInviteCode(classId: string): Promise<string> {
       const { data, error } = await client.rpc('rotate_invite_code', { p_class: classId });

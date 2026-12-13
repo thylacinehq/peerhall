@@ -16,6 +16,8 @@ delete from public.universities;
 insert into public.universities (id, name, short) values
   ('10000000-0000-4000-8000-000000000001', 'Kerala Technological University', 'KTU'),
   ('10000000-0000-4000-8000-000000000002', 'Example State University (fictional)', 'ESU');
+-- Region defaults are data (migration 20261214000800 sets them on a real database where country = 'IN').
+update public.universities set timezone = 'Asia/Kolkata', date_order = 'dmy' where short = 'KTU';
 
 insert into public.colleges (id, university_id, name, short, city) values
   ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Lakeview Institute of Technology (fictional)', 'LIT', 'Lakeview'),
