@@ -6,6 +6,7 @@ import { format } from '../../ui/datefmt';
 import type { ID, KnowledgeEntry } from '../../data/types';
 import { daysUntil, marginOf, nextExam, nodesById, peopleById, subjectOf, useApp } from '../../data/store';
 import { ME } from '../../data/seed';
+import { features } from '../../data/features';
 import { Sheet } from '../../ui/Sheet';
 import { Stamp } from '../../ui/Stamp';
 import { Avatar } from '../../ui/Avatar';
@@ -142,7 +143,8 @@ function AskForm({ nodeId, draft, onClose }: { nodeId: ID; draft?: string; onClo
   const answered = text.trim().length >= 8 && (ranked[0]?.s ?? 0) >= STRONG;
 
   const route = useMemo(() => routeTo(nodeId, subject?.id), [nodeId, subject?.id]);
-  const ready = text.trim().length >= 8;
+  // Until questions are stored on the server, a post would only live in this browser while saying it was shared.
+  const ready = text.trim().length >= 8 && features.ask;
   const modNo = node?.code?.replace('M', '') ?? '';
 
   const post = () => {
@@ -332,7 +334,11 @@ function AskForm({ nodeId, draft, onClose }: { nodeId: ID; draft?: string; onClo
             </button>
           )}
         </div>
-        <p className="mt-4 text-[12px] text-ink-3">Ctrl + Enter to post.</p>
+        {features.ask ? (
+          <p className="mt-4 text-[12px] text-ink-3">Ctrl + Enter to post.</p>
+        ) : (
+          <p role="status" className="mt-4 text-[13px] text-ink-2">Asking your class from here is coming soon. Nothing you type is sent. You can read what has already been kept above.</p>
+        )}
       </div>
     </Sheet>
   );

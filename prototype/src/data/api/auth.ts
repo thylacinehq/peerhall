@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { explain } from './errors';
+import { exportMyData } from './export-data';
 import { createSupabaseClasses } from './supabase-classes';
 import { accountWasDeleted, markAccountGone, markSignedIn, markSignedOutByUser, normalizeCode, userGone, wasDropped } from '../../features/auth/onboarding';
 
@@ -33,7 +34,9 @@ export function createAuthApi(client: SupabaseClient) {
     async signOut() {
       markSignedOutByUser();
       const { error } = await client.auth.signOut();
-      if (error) throw error;
+      // The server could not be told (offline, or it is down): the person still asked to leave, so end the session
+      // on this device. The token may live on at the server until it expires; it cannot be used from here.
+      if (error) await client.auth.signOut({ scope: 'local' });
     },
     /** Asks the server whether this person still exists. A live token can outlast a deleted account by up to an hour. */
     async userStatus(): Promise<'ok' | 'gone' | 'unknown'> {
@@ -63,9 +66,31 @@ export function createAuthApi(client: SupabaseClient) {
      * Throws before touching the session if the server refused, so nothing is half-deleted.
      */
     async deleteAccount(opts: { deleteShared?: boolean } = {}) {
-      const { error } = await client.functions.invoke('delete-account', { body: { deleteShared: opts.deleteShared === true } });
-      if (error) throw new Error(explain(new Error(await deleteFailure(error))));
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const slow = new Promise<never>((_, no) => {
+        timer = setTimeout(() => no(new Error(DELETE_SLOW)), DELETE_WAIT_MS);
+      });
+      try {
+        const { error } = await Promise.race([client.functions.invoke('delete-account', { body: { deleteShared: opts.deleteShared === true } }), slow]);
+        if (error) throw new Error(await deleteFailure(error));
+      } finally {
+        clearTimeout(timer);
+      }
       await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    },
+    /** Everything the server holds about the signed-in person, as one object for a download. */
+    async exportMyData() {
+      const { data, error } = await client.auth.getUser();
+      if (error || !data.user) throw new Error(error ? explain(error) : 'Your sign-in has expired. Sign in again.');
+      return exportMyData(client, { id: data.user.id, email: data.user.email });
+    },
+    /** Sends a problem or complaint to the people who run Peerhall (the grievances table). Needs a signed-in account. */
+    async fileGrievance(g: { category: 'content' | 'privacy' | 'account' | 'other'; body: string; contact?: string }): Promise<void> {
+      const { data } = await client.auth.getSession();
+      const userId = data.session?.user.id;
+      if (!userId) throw new Error('Sign in to send this.');
+      const { error } = await client.from('grievances').insert({ user_id: userId, category: g.category, body: g.body.trim(), contact_email: g.contact?.trim() || null });
+      if (error) throw new Error(explain(new Error(error.message)));
     },
     /** True when the signed-in person already belongs to a class. */
     async hasClass(userId: string): Promise<boolean> {
@@ -106,14 +131,21 @@ export function createAuthApi(client: SupabaseClient) {
     },
   };
 }
-/** The function answers { error } in its body; the client library only says "non-2xx". */
-async function deleteFailure(e: { message: string; context?: unknown }): Promise<string> {
-  const res = e.context as { json?: () => Promise<{ error?: string }> } | undefined;
+export const DELETE_WAIT_MS = 25_000;
+export const DELETE_SLOW = 'Deleting is taking too long, so it was stopped. Nothing was deleted and you are still signed in. Check your connection and try again.';
+export const DELETE_UNAVAILABLE =
+  'Deleting an account from the app is not switched on yet. Nothing was deleted and you are still signed in. To have it deleted now, write to the grievance officer (the address is on the privacy page).';
+/** The function answers { error } in its body; the client library only says "non-2xx". A function that is not deployed answers 404. */
+export async function deleteFailure(e: { name?: string; message: string; context?: unknown }): Promise<string> {
+  const res = e.context as { status?: number; json?: () => Promise<{ error?: string }> } | undefined;
+  if (e.name === 'FunctionsFetchError' || /failed to fetch|networkerror|load failed/i.test(e.message)) return 'Could not reach the server. Nothing was deleted and you are still signed in. Check your connection and try again.';
+  if (res?.status === 404) return DELETE_UNAVAILABLE;
   try {
     const body = await res?.json?.();
     if (body?.error) return body.error;
   } catch { /* fall through */ }
-  return e.message;
+  if (res?.status && res.status >= 500) return 'The server could not finish deleting your account. Nothing was deleted and you are still signed in. Try again in a few minutes.';
+  return e.message === 'Edge Function returned a non-2xx status code' ? 'The account could not be deleted. Nothing was deleted and you are still signed in. Try again later.' : explain(new Error(e.message));
 }
 interface PeekRow { institution: string; programme: string; term_label: string; group_name: string; member_count: number | string }
 export interface ClassPreview { institution: string; programme: string; termLabel: string; group: string; members: number }
@@ -125,7 +157,7 @@ export function joinMessage(e: { code?: string; message?: string }): string {
   if (e.code === '42501') return 'That class is at a different college from the one on your account.';
   if (e.code === '28000') return 'Your sign-in has expired. Sign in again.';
   if (e.code === 'PH001') return 'Confirm you are 18 or older and accept the terms first.';
-  if (e.code === 'PH002') return 'This account is suspended. You can send us a grievance from the sign-in screen.';
+  if (e.code === 'PH002') return 'This account is suspended. To ask about it, write to the grievance officer (the address is on the privacy page).';
   if (e.code === '54000') return 'Too many tries. Wait a little and try again.';
   if (e.code === '23505') return 'This class already exists. Ask a classmate for the link.';
   return explain(e.message ? new Error(e.message) : undefined);

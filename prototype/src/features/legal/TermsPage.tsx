@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
-import { GrievanceOfficer, LegalDoc, NOT_AFFILIATED } from './LegalDoc';
+import { features } from '../../data/features';
+import { Fact, GrievanceOfficer, LegalDoc, NOT_AFFILIATED } from './LegalDoc';
 
 export function TermsPage() {
   return (
@@ -7,6 +8,13 @@ export function TermsPage() {
       <h2>What Peerhall is</h2>
       <p>Peerhall is a study app for engineering students. It holds your class notes, questions and practice in one place.</p>
       <p>{NOT_AFFILIATED} It is not run, checked or endorsed by the university or by any college.</p>
+
+      <h2>Who runs it</h2>
+      <ul>
+        <li>Run by: <Fact of="companyName" /></li>
+        <li>Address: <Fact of="companyAddress" /></li>
+        <li>Contact email: <Fact of="contactEmail" /></li>
+      </ul>
 
       <h2>Who can use it</h2>
       <p>You must be 18 or older to use Peerhall.</p>
@@ -36,7 +44,9 @@ export function TermsPage() {
       </p>
 
       <h2>Deleting your account</h2>
-      <p>You can delete your account from the Notebook page. What is deleted and what stays is explained in the <Link to="/privacy#deletion">privacy notice</Link>.</p>
+      <p>
+        {features.accountDelete ? 'You can delete your account from the Notebook page.' : 'Deleting from the app is not switched on yet. Until it is, write to the grievance officer below and we will delete it by hand.'} What is deleted and what stays is explained in the <Link to="/privacy#deletion">privacy notice</Link>.
+      </p>
       <p>When you delete your account you choose what happens to files you shared with your class. By default they stay for the class, shown as from a former member. You can choose to delete them too.</p>
 
       <h2>Changes</h2>

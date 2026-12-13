@@ -106,6 +106,10 @@ export function createDemoAuth(st: StorageLike | null = local()) {
     },
     /** What the last deleteAccount call asked for. Demo only; lets a test see the choice arrive. */
     lastDeleteShared: undefined as boolean | undefined,
+    /** The demo holds nothing on a server; the Me page downloads the device's own data instead. */
+    exportMyData: async () => ({ exportedAt: new Date().toISOString(), account: { id: 'demo', email: read()?.email }, data: {} as Record<string, unknown[]>, missing: [] as string[] }),
+    /** The demo sends nothing anywhere. */
+    fileGrievance: async (_g: { category: 'content' | 'privacy' | 'account' | 'other'; body: string; contact?: string }): Promise<void> => undefined,
     hasClass: async (_userId?: string) => read()?.joined ?? false,
     async joinClass(code: string) {
       const made = classes.classIdForCode(normalizeCode(code));

@@ -1,3 +1,4 @@
+import { REAL } from './data/mode';
 import { Suspense, lazy, type ComponentType } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { Shell } from './shell/Shell';
@@ -24,6 +25,7 @@ const ReviewPage = page(() => import('./features/notes/ReviewPage'), 'ReviewPage
 // Legal pages are read once, so they load when opened. The consent sheet is fetched only while consent is missing.
 const TermsPage = page(() => import('./features/legal/TermsPage'), 'TermsPage');
 const PrivacyPage = page(() => import('./features/legal/PrivacyPage'), 'PrivacyPage');
+const HelpPage = page(() => import('./features/legal/HelpPage'), 'HelpPage');
 const TakedownPage = page(() => import('./features/legal/TakedownPage'), 'TakedownPage');
 const TakedownLogPage = page(() => import('./features/legal/TakedownPage'), 'TakedownLogPage');
 const ConsentGate = lazy(() => import('./features/legal/ConsentGate').then((m) => ({ default: m.ConsentGate })));
@@ -61,6 +63,7 @@ export default function App() {
         <Route path="/messages/:id" element={<MessagesPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/help" element={<HelpPage />} />
         <Route path="/takedown" element={<TakedownPage />} />
         <Route path="/takedown/log" element={<TakedownLogPage />} />
         <Route path="/notes" element={<NotesPage />} />
@@ -82,11 +85,12 @@ export default function App() {
       {/* Practice is full screen, no chrome. */}
       <Route path="/practice/:nodeId" element={<RealDataGate><PracticePage /></RealDataGate>} />
       {/* Review page for every state; not in any menu. */}
-      <Route path="/dev/states" element={<div className="h-full overflow-y-auto"><StatesGallery /></div>} />
+      {/* Developer pages exist on staging only. */}
+      {!REAL && <Route path="/dev/states" element={<div className="h-full overflow-y-auto"><StatesGallery /></div>} />}
       {/* Moderator console: its own chunk, full screen. The page checks the role; the server checks it again. */}
       <Route path="/mod" element={<div className="h-full"><ModConsole /></div>} />
       {/* Crash reports kept on this device (demo) or waiting to be sent (Supabase). Not in any menu. */}
-      <Route path="/dev/errors" element={<div className="h-full overflow-y-auto"><ErrorsPage /></div>} />
+      {!REAL && <Route path="/dev/errors" element={<div className="h-full overflow-y-auto"><ErrorsPage /></div>} />}
     </Routes>
     </Suspense>
     </AuthGate>

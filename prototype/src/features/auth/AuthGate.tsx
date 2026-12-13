@@ -1,10 +1,12 @@
-import { Suspense, lazy, useEffect, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router';
 import { auth as authApi } from '../../data/api';
 import { useAuth, type AuthApi } from '../../data/api/auth';
 import { LoadingBar } from '../../ui/QueryView';
+import { StateView } from '../../ui/StateView';
 import { Centered } from './Centered';
 import { rememberReturn, takeReturn } from './onboarding';
+import { SignedInContext } from './signedIn';
 
 // First-run screens are their own chunks: a signed-in student never downloads them.
 const InvitePreview = lazy(() => import('./InvitePreview').then((m) => ({ default: m.InvitePreview })));
@@ -14,7 +16,7 @@ const SessionExpired = lazy(() => import('./SessionEnded').then((m) => ({ defaul
 const AccountDeleted = lazy(() => import('./SessionEnded').then((m) => ({ default: m.AccountDeleted })));
 
 /** Pages anyone may open without an account: the legal pages, the takedown form (a rights holder has no account) and the states gallery. */
-const OPEN = ['/terms', '/privacy', '/takedown', '/takedown/log', '/dev/states'];
+const OPEN = ['/terms', '/privacy', '/help', '/takedown', '/takedown/log', '/dev/states'];
 
 /**
  * The app opens only for a signed-in person who belongs to a class. In demo the sign-in is pretend
@@ -22,6 +24,24 @@ const OPEN = ['/terms', '/privacy', '/takedown', '/takedown/log', '/dev/states']
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   return authApi ? <Gate auth={authApi}>{children}</Gate> : <>{children}</>;
+}
+
+/** The sign-in check is one round trip to the server. If it does not come back, say so and offer a retry. */
+function Checking({ onRetry }: { onRetry: () => void }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setSlow(true), 15_000);
+    return () => window.clearTimeout(t);
+  }, []);
+  return (
+    <Centered>
+      {slow ? (
+        <StateView kind="offline" title="Peerhall is taking too long" body="We could not check your sign-in yet. Your connection may be slow or down. Nothing you saved is lost." onRetry={onRetry} />
+      ) : (
+        <LoadingBar done={0} total={0} label="Checking your sign-in" what="Checking your sign-in" />
+      )}
+    </Centered>
+  );
 }
 
 function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
@@ -39,7 +59,7 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
     if (back && back !== pathname + search) navigate(back, { replace: true });
   }, [state.status, pathname, search, navigate]);
 
-  if (OPEN.includes(pathname)) return <>{children}</>;
+  if (OPEN.includes(pathname)) return <SignedInContext.Provider value={state.status === 'ready'}>{children}</SignedInContext.Provider>;
   return <Suspense fallback={null}>{screen()}</Suspense>;
 
   function screen(): ReactNode {
@@ -47,11 +67,7 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
     case 'ready':
       return <>{children}</>;
     case 'loading':
-      return (
-        <Centered>
-          <LoadingBar done={0} total={0} label="Checking your sign-in" what="Checking your sign-in" />
-        </Centered>
-      );
+      return <Checking onRetry={state.refresh} />;
     case 'error':
       return (
         <Centered>

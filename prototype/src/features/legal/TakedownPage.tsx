@@ -2,17 +2,22 @@ import { useState } from 'react';
 import clsx from 'clsx';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { format } from '../../ui/datefmt';
+import { api } from '../../data/api';
+import { useQuery } from '../../data/api/hooks';
+import { explain } from '../../data/api/errors';
 import { useLegal } from '../../data/legal';
 import { REASONS, deadlineRule, dueDates, nextDue, statusOf, type ReasonId, type Takedown, type TakedownStatus } from '../../data/legal-rules';
 import { PageHeader } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
+import { QueryView } from '../../ui/QueryView';
+import { StateView } from '../../ui/StateView';
 import { Tile } from '../home/HomePage';
-import { LegalLinks, OFFICER_EMAIL, OFFICER_NAME } from './LegalDoc';
+import { Fact, LegalLinks } from './LegalDoc';
 
 const field =
   'w-full rounded-field border border-rule bg-paper px-3.5 text-[14px] text-ink placeholder:text-[var(--ph)] focus:border-verdigris focus:outline-none';
 
-/** Report a file or a page. Saves to the takedown log held in this browser. */
+/** Report a file or a page. On the real build it is saved on the server; in the demo it goes to the log held in this browser. */
 export function TakedownPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -22,20 +27,34 @@ export function TakedownPage() {
   const preset = title ? `${title}${page ? `, page ${page}` : ''}` : '';
   const link = file ? `/notes/${file}${page ? `?page=${page}` : ''}` : undefined;
 
-  const fileTakedown = useLegal((s) => s.fileTakedown);
   const [target, setTarget] = useState(preset);
   const [reason, setReason] = useState<ReasonId | null>(null);
   const [details, setDetails] = useState('');
   const [contact, setContact] = useState('');
   const [good, setGood] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
-  const ok = target.trim().length >= 3 && reason && contact.trim().length >= 5 && good;
+  const ok = target.trim().length >= 3 && reason && contact.trim().length >= 5 && good && !busy;
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ok || !reason) return;
-    setSent(fileTakedown({ target: target.trim(), link, reason, details: details.trim(), contact: contact.trim() }));
+    setBusy(true);
+    setError('');
+    try {
+      // Nothing says "received" until the server has it.
+      setSent(await api.takedowns.file({ target: target.trim(), link, reason, details: details.trim(), contact: contact.trim() }));
+    } catch (err) {
+      setError(
+        err instanceof Error && err.name === 'NotSignedIn'
+          ? 'Sign in to send a report from here. If you cannot, write to the grievance officer at the address below.'
+          : `Your report was not sent. ${explain(err)}`,
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (sent) {
@@ -70,7 +89,7 @@ export function TakedownPage() {
           </Link>
         }
       />
-      <form onSubmit={submit} className="mt-5 grid gap-3.5 lg:grid-cols-3 lg:items-start">
+      <form onSubmit={(e) => void submit(e)} className="mt-5 grid gap-3.5 lg:grid-cols-3 lg:items-start">
         <Tile className="lg:col-span-2" title="Your report">
           <label className="mt-4 block">
             <span className="text-[13px] font-semibold">Which file or page?</span>
@@ -115,9 +134,10 @@ export function TakedownPage() {
             <span>I am telling the truth, and I believe in good faith that this report is correct.</span>
           </label>
 
+          {error && <p role="alert" className="mt-5 text-[13px] font-semibold text-ink">{error}</p>}
           <div className="mt-5">
             <button type="submit" disabled={!ok} className="btn btn-primary">
-              Send report
+              {busy ? 'Sending' : 'Send report'}
             </button>
           </div>
         </Tile>
@@ -129,7 +149,7 @@ export function TakedownPage() {
             <li>We may hide the file while we look.</li>
           </ul>
           <p className="mt-4 text-[13px] text-ink-2">
-            Grievance officer: <span className="font-mono text-[12px]">{OFFICER_NAME}</span>, <span className="font-mono text-[12px]">{OFFICER_EMAIL}</span>
+            Grievance officer: <Fact of="officerName" />, <Fact of="officerEmail" />
           </p>
         </Tile>
       </form>
@@ -188,7 +208,7 @@ function Row({ t }: { t: Takedown }) {
             Open the file
           </Link>
         )}
-        {status !== 'resolved' && (
+        {api.backend === 'demo' && status !== 'resolved' && (
           <button onClick={() => advance(t.id)} className="btn btn-tertiary h-8 px-2 text-[12.5px]">
             Demo: mark {status === 'received' ? 'acknowledged' : 'resolved'}
           </button>
@@ -198,31 +218,40 @@ function Row({ t }: { t: Takedown }) {
   );
 }
 
-/** Every report made in this browser, newest first, with its due dates. */
+/** Every report this account has made, newest first, with its due dates. In the demo, the ones made in this browser. */
 export function TakedownLogPage() {
-  const takedowns = useLegal((s) => s.takedowns);
+  const local = useLegal((s) => s.takedowns);
+  const q = useQuery(() => api.takedowns.list(), [local]);
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
       <PageHeader
         title="Takedown log"
-        sub={`Reports made on this device. Due dates follow the ${deadlineRule()}.`}
+        sub={`${api.backend === 'demo' ? 'Reports made on this device.' : 'Reports you have made.'} Due dates follow the ${deadlineRule()}.`}
         pill={
           <Link to="/takedown" className="btn btn-primary">
             <Icon name="send" size={15} /> New report
           </Link>
         }
       />
-      <Tile className="mt-5" title={<>Reports <span className="font-mono text-[12px] font-medium text-ink-3">{takedowns.length}</span></>}>
-        {takedowns.length ? (
-          <ul className="mt-3 grid gap-2.5 lg:grid-cols-2">
-            {takedowns.map((t) => (
-              <Row key={t.id} t={t} />
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-3 text-[14px] text-ink-2">No reports yet. If a file or page should not be here, use "Report this" on it.</p>
+      {q.status === 'error' && q.error.name === 'NotSignedIn' ? (
+        <StateView kind="not-allowed" why="expired" title="Sign in to see your reports" body="The log shows the reports made from your account." primary={{ label: 'Open Peerhall', to: '/' }} />
+      ) : (
+      <QueryView q={q} what="The takedown log">
+        {(takedowns) => (
+          <Tile className="mt-5" title={<>Reports <span className="font-mono text-[12px] font-medium text-ink-3">{takedowns.length}</span></>}>
+            {takedowns.length ? (
+              <ul className="mt-3 grid gap-2.5 lg:grid-cols-2">
+                {takedowns.map((t) => (
+                  <Row key={t.id} t={t} />
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-[14px] text-ink-2">No reports yet. If a file or page should not be here, use "Report this" on it.</p>
+            )}
+          </Tile>
         )}
-      </Tile>
+      </QueryView>
+      )}
       <LegalLinks />
     </div>
   );

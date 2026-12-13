@@ -4,8 +4,28 @@ import { CONSENT_VERSION } from '../../data/legal-rules';
 import { Pill } from '../../ui/Bento';
 
 export const NOT_AFFILIATED = 'Peerhall is not affiliated with APJ Abdul Kalam Technological University.';
-export const OFFICER_NAME = '[Grievance officer name, to be added]';
-export const OFFICER_EMAIL = '[contact email, to be added]';
+
+/**
+ * The facts only the founder can supply. null means "not decided yet": the page shows a clear placeholder and keeps
+ * its Draft marker. Fill these in and the placeholders, the marker and the contact lines all follow. Never guess one.
+ */
+export const FACTS: Record<'companyName' | 'companyAddress' | 'contactEmail' | 'officerName' | 'officerEmail', string | null> = {
+  companyName: null,
+  companyAddress: null,
+  contactEmail: null,
+  officerName: null,
+  officerEmail: null,
+};
+export const LEGAL_COMPLETE = Object.values(FACTS).every((v) => !!v);
+const TBA = '[to be added]';
+export const OFFICER_NAME = FACTS.officerName ?? TBA;
+export const OFFICER_EMAIL = FACTS.officerEmail ?? TBA;
+
+/** One fact, or a visible placeholder. */
+export function Fact({ of }: { of: keyof typeof FACTS }) {
+  const v = FACTS[of];
+  return v ? <span className="font-mono text-[13.5px]">{v}</span> : <span className="font-mono text-[13.5px] text-ink-3" data-missing={of}>{TBA}</span>;
+}
 
 /** One page of legal text: a title, the draft marker, then sections in plain prose. */
 export function LegalDoc({ title, children }: { title: string; children: ReactNode }) {
@@ -16,7 +36,7 @@ export function LegalDoc({ title, children }: { title: string; children: ReactNo
           <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
           <p className="mt-0.5 font-mono text-[12px] text-ink-3">Version {CONSENT_VERSION}</p>
         </div>
-        <Pill tone="none">Draft, to be reviewed by a lawyer</Pill>
+        {!LEGAL_COMPLETE && <Pill tone="none">Draft: some details are still to be added</Pill>}
       </header>
       <article className="mt-5 max-w-read rounded-tile border border-rule bg-sheet p-5 lg:p-7 [&_a]:text-verdigris-ink [&_a]:underline [&_h2]:mt-7 [&_h2]:text-[17px] [&_h2]:font-semibold [&_h2:first-child]:mt-0 [&_li]:mt-1.5 [&_p]:mt-2 [&_p]:text-[15px] [&_p]:leading-relaxed [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:text-[15px] [&_ul]:leading-relaxed">
         {children}
@@ -33,13 +53,14 @@ export function LegalLinks({ className = '' }: { className?: string }) {
       <Link to="/terms" className={link}>Terms of use</Link>
       <Link to="/privacy" className={link}>Privacy notice</Link>
       <Link to="/privacy#grievance" className={link}>Grievance officer</Link>
+      <Link to="/help" className={link}>Report a problem</Link>
       <Link to="/takedown" className={link}>Report content</Link>
       <Link to="/takedown/log" className={link}>Takedown log</Link>
     </nav>
   );
 }
 
-/** The grievance officer block. Name and email are placeholders until the owner names someone. */
+/** The grievance officer block. Name and email stay placeholders until the owner names someone. */
 export function GrievanceOfficer() {
   return (
     <>
@@ -47,10 +68,10 @@ export function GrievanceOfficer() {
       <p>If something is wrong, write to our grievance officer. We reply to every complaint.</p>
       <ul>
         <li>
-          Name: <span className="font-mono text-[13.5px]">{OFFICER_NAME}</span>
+          Name: <Fact of="officerName" />
         </li>
         <li>
-          Email: <span className="font-mono text-[13.5px]">{OFFICER_EMAIL}</span>
+          Email: <Fact of="officerEmail" />
         </li>
       </ul>
       <p>We acknowledge a complaint within 24 hours. We resolve it within 7 days of receiving it (IT Rules 2021, Rule 3(2), as amended in February 2026).</p>

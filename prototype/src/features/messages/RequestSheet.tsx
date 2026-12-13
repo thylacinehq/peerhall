@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../data/api';
+import { features } from '../../data/features';
 import { explain } from '../../data/api/errors';
 import { useSyllabus } from '../../data/api/syllabus';
 import type { RequestTopic } from '../../data/api/types';
@@ -77,11 +78,25 @@ export function RequestSheet({
     >
       {done ? (
         <div className="space-y-3 px-5 py-5 text-[14px] leading-snug text-ink-2" role="status">
-          <p>Your request is waiting with {firstName}. If they accept, the chat opens in your <Link to="/messages" onClick={onClose} className="font-semibold text-ink underline">messages</Link>.</p>
-          <p className="text-ink-3">You will not be told if they decline.</p>
+          {features.moderation ? (
+            <>
+              <p>Your request is waiting with {firstName}. If they accept, the chat opens in your <Link to="/messages" onClick={onClose} className="font-semibold text-ink underline">messages</Link>.</p>
+              <p className="text-ink-3">You will not be told if they decline.</p>
+            </>
+          ) : (
+            <>
+              <p>Your request is saved, but {firstName} cannot see it yet. First messages to people outside your class are checked before they are delivered, and that check is not switched on yet.</p>
+              <p className="text-ink-3">It will be delivered once the check is on and it passes. Until then, nothing reaches {firstName}.</p>
+            </>
+          )}
         </div>
       ) : (
         <form id="request-form" onSubmit={(e) => void submit(e)} className="space-y-4 px-5 py-4">
+          {!features.moderation && (
+            <p className="rounded-[14px] border border-rule bg-sunk px-3 py-2.5 text-[13px] text-ink">
+              Messages to people outside your class are checked before they are delivered. That check is not switched on yet, so a request waits and is not delivered for now.
+            </p>
+          )}
           {topic ? (
             <p className="rounded-[14px] border border-rule bg-paper px-3 py-2.5 text-[13.5px]">
               <span className="text-ink-3">About </span>

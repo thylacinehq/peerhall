@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { features, isRealBuild } from '../../data/features';
 import { api, auth } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
 import { ME } from '../../data/seed';
@@ -81,7 +82,7 @@ function Meters() {
               {m.warn && <p className="mt-1.5 text-[12.5px] text-copper-ink">Nearly full. Only new uploads stop; your files stay.</p>}
             </>
           ) : (
-            <p className="mt-0.5 text-[13px] leading-snug text-ink-2">Nothing is uploaded in this version. Files you add stay on this device.</p>
+            <p className="mt-0.5 text-[13px] leading-snug text-ink-2">{!isRealBuild ? 'Nothing is uploaded in this version. Files you add stay on this device.' : features.fileSharing ? 'Your upload total is not available right now.' : 'Sharing files with your class is coming soon. Files you add stay on this device.'}</p>
           )}
         </div>
         <div>
