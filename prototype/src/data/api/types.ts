@@ -3,6 +3,7 @@ import type { ClassItem } from './notices';
 import type { PlacedPage } from '../../placement/review';
 import type { LocalFile } from '../local-db';
 import type { AgeAnswer, Consent, OptionalConsent, OptionalConsents, ReasonId, Takedown } from '../legal-rules';
+import type { ModApi } from './mod-types';
 import type {
   ClassTimetable,
   ID,
@@ -340,6 +341,9 @@ export interface Api {
     block(chatId: ID): Promise<void>;
     counts(): Promise<{ chats: number; requests: number }>;
   };
+
+  /** The moderator console. Admins only; the server checks again. */
+  mod: ModApi;
 
   consent: {
     current(): Promise<Consent | null>;

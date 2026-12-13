@@ -12,6 +12,7 @@ export default {
         ink: { DEFAULT: v('ink'), 2: v('ink-2'), 3: v('ink-3') },
         verdigris: { DEFAULT: v('verdigris'), soft: v('verdigris-soft'), ink: v('verdigris-ink') },
         copper: { DEFAULT: v('copper'), soft: v('copper-soft'), ink: v('copper-ink') },
+        bad: { DEFAULT: v('bad'), soft: v('bad-soft'), ink: v('bad-ink') },
         rail: { DEFAULT: v('rail'), 2: v('rail-2'), ink: v('rail-ink'), dim: v('rail-dim') },
         c: { 1: v('c-1'), 2: v('c-2'), 3: v('c-3'), 4: v('c-4') },
       },

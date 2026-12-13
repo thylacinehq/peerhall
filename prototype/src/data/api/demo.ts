@@ -12,6 +12,7 @@ import { useLegal } from '../legal';
 import { confirmersOf, createDemoGroups } from './demo-groups';
 import { onChatChange } from './chat-bus';
 import { lazyChat } from './lazy-chat';
+import { lazyMod } from './lazy-mod';
 import { settled, type Api, type ClassPreview, type NotesData, type Syllabus, type Topic } from './types';
 
 const syllabus: Syllabus = {
@@ -135,6 +136,7 @@ export const demoApi: Api = {
   search: { pages: () => settled(null) },
   ...demoGroups,
   chat,
+  mod: lazyMod(() => import('./demo-mod').then((m) => m.demoMod)),
 
   consent: {
     current: () => settled(useLegal.getState().consent),

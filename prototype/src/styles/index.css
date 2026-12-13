@@ -25,6 +25,11 @@
   --copper-soft: oklch(0.91 0.045 60);
   --copper-ink: oklch(0.45 0.11 50);
 
+  /* Red: overdue and destructive only. Nothing else in the app uses it. */
+  --bad: oklch(0.52 0.17 28);
+  --bad-soft: oklch(0.93 0.04 28);
+  --bad-ink: oklch(0.42 0.15 28);
+
   --rail: oklch(0.93 0.014 86);
   --rail-2: oklch(0.885 0.016 84);
   --rail-ink: oklch(0.22 0.012 70);
@@ -70,6 +75,10 @@
   --copper: oklch(0.73 0.13 55);
   --copper-soft: oklch(0.31 0.055 55);
   --copper-ink: oklch(0.81 0.11 60);
+
+  --bad: oklch(0.7 0.17 28);
+  --bad-soft: oklch(0.3 0.07 28);
+  --bad-ink: oklch(0.82 0.11 28);
 
   --rail: oklch(0.12 0.003 70);
   --rail-2: oklch(0.235 0.005 70);

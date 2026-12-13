@@ -332,6 +332,33 @@ await step('/dev/errors lists the crash reports kept on this device', async () =
   await p.getByRole('heading', { name: 'Crash reports on this device' }).waitFor();
   expect(await p.getByText('Demo mode: reports stay in this browser and are never sent.').count(), 'demo note missing');
 });
+await step('/mod console: open, allow one, remove one, each logged out of the queue', async () => {
+  await go('/mod');
+  await p.getByRole('heading', { name: 'Moderation' }).waitFor({ timeout: 10000 });
+  // CSS, not roles: on a phone the list is hidden while a case is open, and role queries skip hidden nodes.
+  const rows = p.locator('ul[aria-label="Cases"] > li > button');
+  const before = await rows.count();
+  expect(before >= 6, `only ${before} seed cases`);
+  expect(/Overdue/.test(await rows.first().innerText()), 'the overdue takedown is not first');
+  // Allow: pick the held message, click Allow.
+  await rows.filter({ hasText: 'borderline' }).first().click();
+  await p.getByRole('article').getByText('canteen').waitFor({ timeout: 5000 });
+  await p.getByRole('button', { name: /^Allow/ }).click();
+  await p.getByRole('status').filter({ hasText: 'Allowed.' }).waitFor();
+  expect((await rows.count()) === before - 1, 'allowed case still listed');
+  // Remove: keyboard, with the confirm step.
+  await rows.filter({ hasText: 'Free coaching' }).first().click();
+  await p.getByRole('article').getByText('Guaranteed marks').waitFor({ timeout: 5000 });
+  await p.keyboard.press('r');
+  await p.getByRole('group', { name: 'Confirm' }).waitFor();
+  expect((await rows.count()) === before - 1, 'removed before confirming');
+  await p.keyboard.press('Enter');
+  await p.getByRole('status').filter({ hasText: 'Removed.' }).waitFor();
+  expect((await rows.count()) === before - 2, 'removed case still listed');
+  const w = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(w <= 1, `page scrolls sideways by ${w}px`);
+  return `${before} -> ${before - 2} cases`;
+});
 await step('going offline shows the bar, coming back clears it', async () => {
   await go('/today');
   await ctx.setOffline(true);

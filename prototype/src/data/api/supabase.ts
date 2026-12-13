@@ -16,6 +16,7 @@ import { peekMissing, toClassPreview } from './peek';
 import { lazyChat } from './lazy-chat';
 import { createNoticesApi, toItem, type ItemRow } from './notices';
 import { createFilesApi } from './supabase-files';
+import { lazyMod } from './lazy-mod';
 import type { Api, Classmate, Confirmer, GroupInvite, NoteFile, NotesData, Report, ServerHit, SlotInfo, Syllabus, Topic } from './types';
 
 interface ConfirmerRow { display_name: string; counts: boolean; new_member: boolean }
@@ -213,6 +214,7 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         if (poll) window.clearInterval(poll);
       };
     },
+    mod: lazyMod(() => import('./supabase-mod').then((m) => m.createSupabaseMod(client))),
     chat: lazyChat(() =>
       import('./supabase-chat').then((m) =>
         m.createSupabaseChat(client, async () => {
