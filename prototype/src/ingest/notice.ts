@@ -6,7 +6,7 @@
  * it is wired in, the model only returns the raw date phrase and the kind; `applyExtraction` hands the
  * phrase to dates.ts, so a model can never invent a date, only point at words in the notice.
  */
-import { findDates, formatWhen, resolvePhrase, toMs, type ResolvedDate, type TimeInput } from './dates.ts';
+import { browserDateCtx, findDates, formatWhen, resolvePhrase, toMs, type DateCtx, type ResolvedDate, type TimeInput } from './dates.ts';
 import type { KNode } from '../data/types.ts';
 import { kindRe, uniRe } from './lexicon.ts';
 
@@ -67,6 +67,8 @@ export type ExtractWithModel = (text: string, receivedAt: string) => Promise<Mod
 export interface NoticeCtx {
   subjects: NoticeSubject[];
   extractWithModel?: ExtractWithModel;
+  /** The class's timezone and date order. Missing: the browser's. */
+  dates?: DateCtx;
 }
 
 export type DoubtCode = 'no-date' | 'ambiguous' | 'weekday' | 'multi-date' | 'passed' | 'no-subject' | 'multi-subject';
@@ -320,7 +322,7 @@ export function noticeToCard(text: string, receivedAt: TimeInput, ctx: NoticeCtx
     reasons.push('Modules are named but no subject, so they are not placed.');
   }
 
-  const dateCandidates = findDates(text, received);
+  const dateCandidates = findDates(text, received, ctx.dates ?? browserDateCtx());
   const picked = pickDue(text, kind, dateCandidates);
   if (picked.due) reasons.push(`Date: "${picked.due.phrase.trim()}" read as ${formatWhen(picked.due)}${picked.why ? `, ${picked.why}` : ''}.`);
 
@@ -383,7 +385,7 @@ export function withSubject(card: NoticeCard, subjectId: string, ctx: NoticeCtx)
  * words against the received time. Not called anywhere yet.
  */
 export function applyExtraction(card: NoticeCard, ex: ModelExtraction, ctx: NoticeCtx): NoticeCard {
-  const due = ex.datePhrase ? resolvePhrase(ex.datePhrase, card.receivedAt) : undefined;
+  const due = ex.datePhrase ? resolvePhrase(ex.datePhrase, card.receivedAt, ctx.dates ?? browserDateCtx()) : undefined;
   const next: NoticeCard = { ...card, kind: ex.kind, due: due ?? card.due, reasons: [...card.reasons, 'A model read the kind and the date words; code resolved the date.'] };
   next.doubts = assess(next, new Map(ctx.subjects.map((s) => [s.id, s.code])));
   next.confidence = next.doubts.length ? 'not-sure' : 'sure';

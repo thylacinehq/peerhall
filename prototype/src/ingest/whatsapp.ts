@@ -6,8 +6,10 @@
  * media placeholders and deleted messages.
  */
 
+import { browserDateCtx, offsetAt, type DateCtx } from './dates.ts';
+
 export interface ChatMessage {
-  /** ISO timestamp with an explicit IST offset, e.g. 2026-11-12T21:41:00+05:30. */
+  /** ISO timestamp with the class zone's explicit offset, e.g. 2026-11-12T21:41:00+05:30. */
   at: string;
   author: string;
   text: string;
@@ -15,7 +17,8 @@ export interface ChatMessage {
   attachments: string[];
 }
 
-export type DateOrder = 'dmy' | 'mdy' | 'dmy-assumed';
+/** `-assumed`: nothing in the chat settled it, so the class's order was used. */
+export type DateOrder = 'dmy' | 'mdy' | 'dmy-assumed' | 'mdy-assumed';
 
 export interface ParsedChat {
   messages: ChatMessage[];
@@ -126,7 +129,8 @@ function splitAuthor(rest: string): { author: string; text: string } | null {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function parseWhatsApp(raw: string): ParsedChat {
+/** `ctx` says which zone the chat's clock is in and which order to assume when the chat does not settle it. */
+export function parseWhatsApp(raw: string, ctx: DateCtx = browserDateCtx()): ParsedChat {
   const lines = raw.replace(INVISIBLE, '').replace(SPACES, ' ').split(/\r\n|\r|\n/);
   const entries: RawEntry[] = [];
   let cur: RawEntry | null = null;
@@ -148,7 +152,8 @@ export function parseWhatsApp(raw: string): ParsedChat {
     if (e.a > 12) aOver++;
     if (e.b > 12) bOver++;
   }
-  const dateOrder: DateOrder = aOver === 0 && bOver === 0 ? 'dmy-assumed' : bOver > aOver ? 'mdy' : 'dmy';
+  const dateOrder: DateOrder = aOver === 0 && bOver === 0 ? (ctx.dayFirst ? 'dmy-assumed' : 'mdy-assumed') : bOver > aOver ? 'mdy' : 'dmy';
+  const monthFirst = dateOrder === 'mdy' || dateOrder === 'mdy-assumed';
 
   const messages: ChatMessage[] = [];
   let systemDropped = 0;
@@ -161,13 +166,13 @@ export function parseWhatsApp(raw: string): ParsedChat {
       systemDropped++;
       continue;
     }
-    const day = e.ymd ? e.b : dateOrder === 'mdy' ? e.b : e.a;
-    const month = e.ymd ? e.a : dateOrder === 'mdy' ? e.a : e.b;
+    const day = e.ymd ? e.b : monthFirst ? e.b : e.a;
+    const month = e.ymd ? e.a : monthFirst ? e.a : e.b;
     if (month < 1 || month > 12 || day < 1 || day > 31) {
       systemDropped++;
       continue;
     }
-    const at = `${e.y}-${pad(month)}-${pad(day)}T${pad(e.h)}:${pad(e.mi)}:${pad(e.s)}+05:30`;
+    const at = `${e.y}-${pad(month)}-${pad(day)}T${pad(e.h)}:${pad(e.mi)}:${pad(e.s)}${offsetAt(ctx.timeZone, { y: e.y, m: month, d: day }, e.h * 60 + e.mi)}`;
 
     const attachments: string[] = [];
     const kept: string[] = [];

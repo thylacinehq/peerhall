@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import App from './App';
 import './styles/index.css';
+import { installTelemetry } from './data/telemetry';
+
+installTelemetry();
 
 // The font stylesheet is preloaded so it does not block the first paint; turn it on here rather than
 // with an inline onload, which the Content-Security-Policy (no inline scripts) would block.

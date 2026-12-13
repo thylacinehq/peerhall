@@ -1,14 +1,17 @@
 /**
- * Date phrases in class notices, resolved against the time the notice was RECEIVED, in IST.
+ * Date phrases in class notices, resolved against the time the notice was RECEIVED, in the CLASS's
+ * timezone and date order (a `DateCtx`).
  *
  * Pure functions. Nothing here reads the clock or the machine's timezone: every answer is computed
- * from the `received` argument with a fixed +05:30 offset (India has no daylight saving), so a phone
- * set to New York time gets the same card as one in Kochi.
+ * from the `received` argument and the `DateCtx` you pass, so a phone set to New York time gets the
+ * same card as one in Kochi when both belong to a class in Asia/Kolkata. Only `browserDateCtx()`
+ * looks at the machine, and only to fill in a class that has not said where it is.
  *
- * Rules, written down so a student can predict them:
- *  - Numeric dates are DD/MM first. `05/06` is ambiguous (5 June or 6 May) when both parts are 12 or
- *    less and differ; it is NOT ambiguous when a weekday sits next to it that fits only one reading,
- *    or when another date in the same notice is plainly DD/MM (like 16/12).
+ * Rules, written down so a student can predict them (day-first shown; month-first classes swap):
+ *  - Numeric dates follow the class order, day first by default for KTU. `05/06` is ambiguous (5 June
+ *    or 6 May) when both parts are 12 or less and differ; it is NOT ambiguous when a weekday sits next
+ *    to it that fits only one reading, or when another date in the same notice can only be read one
+ *    way (like 16/12).
  *  - A date with no year is the next one on or after the day the notice arrived. A Dec notice saying
  *    `5/1` means next January. If that date only just passed (31 days or less) we assume next year but
  *    flag it, because the notice may be talking about something that already happened.
@@ -26,6 +29,40 @@
  *    the last day (both inclusive).
  */
 
+/** Where and how a class writes dates. Comes from the class; the browser fills in when unknown. */
+export interface DateCtx {
+  /** IANA zone, e.g. Asia/Kolkata. Daylight saving is handled by the zone database. */
+  timeZone: string;
+  /** True: 05/06 is 5 June. False: 05/06 is May 6. */
+  dayFirst: boolean;
+}
+
+/** The KTU demo class. */
+export const IST_CTX: DateCtx = { timeZone: 'Asia/Kolkata', dayFirst: true };
+
+/** Is day before month in this locale's short numeric date? */
+export function localeDayFirst(locale?: string): boolean {
+  try {
+    const parts = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(new Date(2001, 10, 22));
+    const day = parts.findIndex((p) => p.type === 'day');
+    const month = parts.findIndex((p) => p.type === 'month');
+    return day < month;
+  } catch {
+    return true;
+  }
+}
+
+/** The machine's zone and locale order. Only for a class that has not set its own. */
+export function browserDateCtx(): DateCtx {
+  let timeZone = 'UTC';
+  try {
+    timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    /* keep UTC */
+  }
+  return { timeZone, dayFirst: localeDayFirst() };
+}
+
 export const IST_OFFSET_MIN = 330;
 const MIN_MS = 60_000;
 const DAY_MS = 86_400_000;
@@ -41,10 +78,10 @@ export const TONIGHT_MIN = 20 * 60;
 export type Basis = 'explicit' | 'relative' | 'weekday';
 
 export interface ResolvedDate {
-  /** ISO with the +05:30 offset, e.g. 2026-12-16T09:30:00+05:30. */
+  /** ISO with the class zone's offset at that time, e.g. 2026-12-16T09:30:00+05:30. */
   start: string;
   end?: string;
-  /** True when no time of day was given. Then `start` is midnight IST of that day. */
+  /** True when no time of day was given. Then `start` is midnight (class zone) of that day. */
   allDay: boolean;
   /** The words in the notice this came from. */
   phrase: string;
@@ -67,12 +104,38 @@ interface Ymd {
 export type TimeInput = Date | number | string;
 export const toMs = (t: TimeInput) => (t instanceof Date ? t.getTime() : typeof t === 'number' ? t : new Date(t).getTime());
 
-// ---------- IST calendar arithmetic (UTC fields on a shifted clock) ----------
+// ---------- Calendar arithmetic (UTC fields on a clock shifted into the class's zone) ----------
 
-export function istParts(t: TimeInput) {
-  const s = new Date(toMs(t) + IST_OFFSET_MIN * MIN_MS);
+const fmtCache = new Map<string, Intl.DateTimeFormat>();
+/** Minutes the zone is ahead of UTC at that instant. */
+function offsetMin(tz: string, utcMs: number): number {
+  let f = fmtCache.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+    fmtCache.set(tz, f);
+  }
+  const g: Record<string, number> = {};
+  for (const p of f.formatToParts(new Date(utcMs))) if (p.type !== 'literal') g[p.type] = +p.value;
+  const asUtc = Date.UTC(g.year, g.month - 1, g.day, g.hour, g.minute, g.second);
+  return Math.round((asUtc - Math.floor(utcMs / 1000) * 1000) / MIN_MS);
+}
+
+/** Offset string like +05:30 or -05:00 for a wall-clock time in the zone (DST-safe). */
+export function offsetAt(tz: string, x: Ymd, min: number): string {
+  const wall = Date.UTC(x.y, x.m - 1, x.d, 0, min);
+  let off = offsetMin(tz, wall);
+  off = offsetMin(tz, wall - off * MIN_MS);
+  const a = Math.abs(off);
+  return `${off < 0 ? '-' : '+'}${p2(Math.floor(a / 60))}:${p2(a % 60)}`;
+}
+
+export function zonedParts(t: TimeInput, tz: string) {
+  const ms = toMs(t);
+  const s = new Date(ms + offsetMin(tz, ms) * MIN_MS);
   return { y: s.getUTCFullYear(), m: s.getUTCMonth() + 1, d: s.getUTCDate(), dow: s.getUTCDay(), min: s.getUTCHours() * 60 + s.getUTCMinutes() };
 }
+
+export const istParts = (t: TimeInput) => zonedParts(t, IST_CTX.timeZone);
 
 const ord = (x: Ymd) => Date.UTC(x.y, x.m - 1, x.d) / DAY_MS;
 const fromOrd = (o: number): Ymd => {
@@ -87,8 +150,8 @@ const valid = (x: Ymd) => x.m >= 1 && x.m <= 12 && x.d >= 1 && x.d <= 31 && (() 
 })();
 
 const p2 = (n: number) => String(n).padStart(2, '0');
-function iso(x: Ymd, min = 0) {
-  return `${x.y}-${p2(x.m)}-${p2(x.d)}T${p2(Math.floor(min / 60))}:${p2(min % 60)}:00+05:30`;
+function iso(x: Ymd, min = 0, tz: string = IST_CTX.timeZone) {
+  return `${x.y}-${p2(x.m)}-${p2(x.d)}T${p2(Math.floor(min / 60))}:${p2(min % 60)}:00${offsetAt(tz, x, min)}`;
 }
 
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -103,10 +166,10 @@ function nth(n: number) {
 }
 const dayLabel = (x: Ymd) => `${DAY_SHORT[dowOf(x)]} ${x.d} ${MONTH_SHORT[x.m - 1]}`;
 
-/** Parse an ISO string with a +05:30 offset back into its wall-clock parts, without a Date. */
+/** Parse an ISO string with any offset back into its wall-clock parts, without a Date. */
 export function wallParts(isoStr: string) {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(isoStr);
-  if (!m) throw new Error(`not an IST ISO string: ${isoStr}`);
+  if (!m) throw new Error(`not a local ISO string: ${isoStr}`);
   return { y: +m[1], m: +m[2], d: +m[3], min: +m[4] * 60 + +m[5] };
 }
 
@@ -154,8 +217,8 @@ interface DateHit {
   basis: Basis;
   /** Time of day that comes with the word itself (tonight). */
   fixedMin?: number;
-  /** For numeric dates: the first part was over 12, so it can only be DD/MM. */
-  plainDdMm?: boolean;
+  /** For numeric dates: only one order fits (a part over 12), so the writer used that order. */
+  plainOrder?: 'dm' | 'md';
 }
 interface TimeHit {
   s: number; // includes a "by"/"before" prefix
@@ -221,7 +284,7 @@ function md(m: number, d: number, year: number | undefined, now: Ymd): { cands: 
   return { cands: [{ from: r.at }], ambiguous: null };
 }
 
-function scanDates(text: string, now: Ymd): DateHit[] {
+function scanDates(text: string, now: Ymd, dayFirst: boolean): DateHit[] {
   const hits: DateHit[] = [];
   const push = (h: DateHit | undefined) => h && hits.push(h);
   const nowDow = dowOf(now);
@@ -276,17 +339,23 @@ function scanDates(text: string, now: Ymd): DateHit[] {
     const dm = A >= 1 && A <= 31 && B >= 1 && B <= 12 ? md(B, A, y, now) : undefined;
     const mdr = A >= 1 && A <= 12 && B >= 1 && B <= 31 ? md(A, B, y, now) : undefined;
     if (dm && mdr && A !== B) {
+      // The class's order is the default reading; the other one is the alternative.
+      const first = dayFirst ? { c: dm.cands[0], d: A, m: B } : { c: mdr.cands[0], d: B, m: A };
+      const second = dayFirst ? { c: mdr.cands[0], d: B, m: A } : { c: dm.cands[0], d: A, m: B };
       push({
         s,
         e,
-        cands: [dm.cands[0], mdr.cands[0]],
-        ambiguous: `Is ${raw} the ${nth(A)} of ${MONTH_NAMES[B - 1]} or ${nth(B)} of ${MONTH_NAMES[A - 1]}?`,
+        cands: [first.c, second.c],
+        ambiguous: `Is ${raw} the ${nth(first.d)} of ${MONTH_NAMES[first.m - 1]} or ${nth(second.d)} of ${MONTH_NAMES[second.m - 1]}?`,
         basis: 'explicit',
       });
+    } else if (dm && !(mdr && A === B)) {
+      push({ s, e, cands: dm.cands, ambiguous: dm.ambiguous, basis: 'explicit', plainOrder: 'dm' });
+    } else if (mdr && !dm) {
+      push({ s, e, cands: mdr.cands, ambiguous: mdr.ambiguous, basis: 'explicit', plainOrder: 'md' });
     } else if (dm) {
-      push({ s, e, cands: dm.cands, ambiguous: dm.ambiguous, basis: 'explicit', plainDdMm: A > 12 });
-    } else if (mdr) {
-      push({ s, e, cands: mdr.cands, ambiguous: mdr.ambiguous, basis: 'explicit' });
+      // 5/5: the same either way.
+      push({ s, e, cands: dm.cands, ambiguous: dm.ambiguous, basis: 'explicit' });
     }
   }
   // --- today, tomorrow, nale, in 3 days
@@ -401,14 +470,15 @@ const GAP_AFTER = /^[\s,;:()\-–@]*(?:(?:at|from|on|around|between)\s*)?[\s(]*$
 const GAP_BEFORE = /^[\s,;:()\-–]*(?:on|of)?[\s,;:()\-–]*$/i;
 
 /**
- * Every date in `text`, resolved against when the notice was received (IST), in reading order.
+ * Every date in `text`, resolved against when the notice was received (in the class's zone), in reading order.
  * Times of day next to a date (10 am, FN) are folded into it. A deadline with a time but no date
  * ("before 5 pm", "by EOD") is read as today, or tomorrow if that time has already gone.
  */
-export function findDates(text: string, received: TimeInput): ResolvedDate[] {
-  const rcv = istParts(received);
+export function findDates(text: string, received: TimeInput, ctx: DateCtx = browserDateCtx()): ResolvedDate[] {
+  const tz = ctx.timeZone;
+  const rcv = zonedParts(received, tz);
   const now: Ymd = { y: rcv.y, m: rcv.m, d: rcv.d };
-  let dates = scanDates(text, now);
+  let dates = scanDates(text, now, ctx.dayFirst);
 
   // A weekday next to an explicit date is a hint, not a second date.
   const weekdays = dates.filter((d) => d.basis === 'weekday');
@@ -425,7 +495,9 @@ export function findDates(text: string, received: TimeInput): ResolvedDate[] {
   dates = dates.filter((d) => !drop.has(d));
 
   // Context that settles a numeric ambiguity.
-  const ddmmSeen = dates.some((d) => d.plainDdMm);
+  // Another numeric date that can only be read one way shows which order this writer uses.
+  const plains = new Set(dates.map((d) => d.plainOrder).filter(Boolean));
+  const plain = plains.size === 1 ? [...plains][0] : undefined;
   for (const d of dates) {
     if (!d.ambiguous || d.basis !== 'explicit' || d.cands.length !== 2 || d.cands[0].to) continue;
     if (!/^\d{1,2}[/.\-]\d{1,2}/.test(text.slice(d.s, d.e))) continue;
@@ -438,8 +510,10 @@ export function findDates(text: string, received: TimeInput): ResolvedDate[] {
         continue;
       }
     }
-    if (ddmmSeen) {
-      d.cands = [d.cands[0]];
+    if (plain) {
+      // cands[0] is the class order, cands[1] the other. Keep the one that matches the writer.
+      const writerIsClassOrder = (plain === 'dm') === ctx.dayFirst;
+      d.cands = [writerIsClassOrder ? d.cands[0] : d.cands[1]];
       d.ambiguous = null;
     }
   }
@@ -479,10 +553,10 @@ export function findDates(text: string, received: TimeInput): ResolvedDate[] {
 
   const out: ResolvedDate[] = [];
   const mk = (c: Cand, t: TimeHit | undefined, fixedMin: number | undefined, phrase: string, basis: Basis, pos: number): ResolvedDate => {
-    if (c.to) return { start: iso(c.from), end: iso(c.to), allDay: true, phrase, ambiguous: null, basis, pos };
+    if (c.to) return { start: iso(c.from, 0, tz), end: iso(c.to, 0, tz), allDay: true, phrase, ambiguous: null, basis, pos };
     const startMin = t?.start ?? fixedMin;
-    if (startMin === undefined) return { start: iso(c.from), allDay: true, phrase, ambiguous: null, basis, pos };
-    return { start: iso(c.from, startMin), end: t?.end !== undefined ? iso(c.from, t.end) : undefined, allDay: false, phrase, ambiguous: null, basis, pos };
+    if (startMin === undefined) return { start: iso(c.from, 0, tz), allDay: true, phrase, ambiguous: null, basis, pos };
+    return { start: iso(c.from, startMin, tz), end: t?.end !== undefined ? iso(c.from, t.end, tz) : undefined, allDay: false, phrase, ambiguous: null, basis, pos };
   };
   for (const d of dates) {
     const t = claimed.get(d);
@@ -501,12 +575,12 @@ export function findDates(text: string, received: TimeInput): ResolvedDate[] {
     if (taken.has(t) || !t.deadline) continue;
     let day = now;
     if (!t.eod && t.start <= rcv.min) day = addDays(now, 1);
-    out.push({ start: iso(day, t.start), end: t.end !== undefined ? iso(day, t.end) : undefined, allDay: false, phrase: text.slice(t.s, t.e), ambiguous: null, basis: 'relative', pos: t.s });
+    out.push({ start: iso(day, t.start, tz), end: t.end !== undefined ? iso(day, t.end, tz) : undefined, allDay: false, phrase: text.slice(t.s, t.e), ambiguous: null, basis: 'relative', pos: t.s });
   }
   return out.sort((a, b) => a.pos - b.pos);
 }
 
 /** Resolve one phrase on its own. Returns the first date found in it, or undefined. */
-export function resolvePhrase(phrase: string, received: TimeInput): ResolvedDate | undefined {
-  return findDates(phrase, received)[0];
+export function resolvePhrase(phrase: string, received: TimeInput, ctx?: DateCtx): ResolvedDate | undefined {
+  return findDates(phrase, received, ctx)[0];
 }

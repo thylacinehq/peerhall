@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { parseWhatsApp } from '../whatsapp.ts';
+import { parseWhatsApp as parseChat } from '../whatsapp.ts';
+import { IST_CTX } from '../dates.ts';
+const parseWhatsApp = (t: string) => parseChat(t, IST_CTX);
 import { findNotices } from '../notice-filter.ts';
 import { noticeToCard, subjectsFromNodes } from '../notice.ts';
 import { nodes } from '../../data/seed.ts';
 
 const subs = nodes.filter((n) => n.kind === 'subject');
-const ctx = { subjects: subjectsFromNodes(subs, (id) => nodes.filter((n) => n.kind === 'module' && n.parentId === id)) };
+const ctx = { subjects: subjectsFromNodes(subs, (id) => nodes.filter((n) => n.kind === 'module' && n.parentId === id)), dates: IST_CTX };
 
 const CHAT = [
   '11/12/26, 8:02 am - Messages and calls are end-to-end encrypted.',

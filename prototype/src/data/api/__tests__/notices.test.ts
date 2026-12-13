@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { createAuthApi } from '../auth';
 import { createNoticesApi, postArgs, toItem } from '../notices';
 import { noticeToCard } from '../../../ingest/notice';
+import { IST_CTX } from '../../../ingest/dates';
 import { fakeClient } from './fake-client';
 
 const row = { id: 'i1', class_id: 'c1', kind: 'assignment', title: 'T', subject_id: null, due: '2026-12-20T00:00:00+05:30', all_day: true, date_state: 'inferred', seen_via: 2, flag_count: 0, created_at: 'x' };
 
 describe('class notices over rpc', () => {
   it('maps a parsed card to post_or_merge arguments; an unconfirmed date is not checked', () => {
-    const card = noticeToCard('Assignment 2 is due on 20 Dec 2026, submit in the lab.', '2026-12-10T09:00:00+05:30', { subjects: [] });
+    const card = noticeToCard('Assignment 2 is due on 20 Dec 2026, submit in the lab.', '2026-12-10T09:00:00+05:30', { subjects: [], dates: IST_CTX });
     const a = postArgs('c1', card, 'chat');
     expect(a).toMatchObject({ p_class: 'c1', p_kind: 'assignment', p_source_kind: 'chat', p_due_checked: false, p_subject: null });
     expect(a.p_due).toBe(card.due!.start);
@@ -16,7 +17,7 @@ describe('class notices over rpc', () => {
   });
   it('posts, and returns a card-shaped item with seenVia and dateState', async () => {
     const { client, rpcCalls } = fakeClient({}, { rpc: () => ({ data: row, error: null }) });
-    const card = noticeToCard('Assignment 2 is due on 20 Dec 2026, submit in the lab.', '2026-12-10T09:00:00+05:30', { subjects: [] });
+    const card = noticeToCard('Assignment 2 is due on 20 Dec 2026, submit in the lab.', '2026-12-10T09:00:00+05:30', { subjects: [], dates: IST_CTX });
     const item = await createNoticesApi(client).postOrMerge('c1', card);
     expect(rpcCalls[0].fn).toBe('post_or_merge');
     expect(item).toMatchObject({ id: 'i1', seenVia: 2, dateState: 'inferred', due: { allDay: true } });

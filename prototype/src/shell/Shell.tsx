@@ -58,7 +58,7 @@ function Rail({ show }: { show: Record<TabId, boolean> }) {
   const tile = (active: boolean) =>
     clsx(
       'grid h-[42px] w-[42px] place-items-center transition-all duration-200',
-      active ? 'rounded-[12px] bg-rail-ink text-rail' : 'rounded-[14px] bg-transparent text-rail-ink opacity-60 group-hover:rounded-[12px] group-hover:bg-rail-2 group-hover:opacity-100',
+      active ? 'rounded-[12px] bg-rail-ink text-rail' : 'rounded-[14px] bg-transparent text-rail-ink opacity-80 group-hover:rounded-[12px] group-hover:bg-rail-2 group-hover:opacity-100',
     );
   const today = pathname.startsWith('/today');
   const college = pathname.startsWith('/classroom');
@@ -94,7 +94,7 @@ function Rail({ show }: { show: Record<TabId, boolean> }) {
       <NavLink
         to="/classroom"
         title="Periyar College of Engineering"
-        aria-label="Periyar College of Engineering"
+        aria-label="PCE, Periyar College of Engineering"
         className="group relative flex w-full justify-center py-1"
       >
         <EdgeBar on={college} />
@@ -106,12 +106,13 @@ function Rail({ show }: { show: Record<TabId, boolean> }) {
         aria-label="All KTU colleges, not open yet"
         className="relative flex w-full justify-center py-1"
       >
-        <span className="grid h-[42px] w-[42px] place-items-center rounded-[14px] border border-rail-2 font-mono text-[11px] text-rail-ink opacity-40">
+        <span className="grid h-[42px] w-[42px] place-items-center rounded-[14px] border border-dashed border-rail-2 font-mono text-[11px] text-rail-ink opacity-75">
           KTU
         </span>
       </span>
       <div className="flex-1" />
-      <NavLink to="/me" title="Your notebook" aria-label="Your notebook" className="group relative flex w-full justify-center py-1">
+      <NavLink to="/me" title="Your notebook" className="group relative flex w-full justify-center py-1">
+        <span className="sr-only">Your notebook</span>
         <EdgeBar on={me} />
         <span className={tile(me)}>
           <Avatar id={ME} size={34} />

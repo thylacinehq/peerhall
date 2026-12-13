@@ -36,6 +36,7 @@ function ConsentWhenNeeded() {
 
 const SearchPage = lazy(() => import('./features/search/SearchPage').then((m) => ({ default: m.SearchPage })));
 
+const ErrorsPage = lazy(() => import('./features/dev/ErrorsPage').then((m) => ({ default: m.ErrorsPage })));
 const StatesGallery = lazy(() => import('./features/dev/StatesGallery').then((m) => ({ default: m.StatesGallery })));
 
 export default function App() {
@@ -76,6 +77,8 @@ export default function App() {
       <Route path="/practice/:nodeId" element={<PracticePage />} />
       {/* Review page for every state; not in any menu. */}
       <Route path="/dev/states" element={<div className="h-full overflow-y-auto"><StatesGallery /></div>} />
+      {/* Crash reports kept on this device (demo) or waiting to be sent (Supabase). Not in any menu. */}
+      <Route path="/dev/errors" element={<div className="h-full overflow-y-auto"><ErrorsPage /></div>} />
     </Routes>
     </Suspense>
     </AuthGate>

@@ -22,6 +22,9 @@ export function PrivacyPage() {
       </ul>
       <p>We do not sell your data. We do not use it for ads. We do not collect your college login or password.</p>
 
+      <h2>Crash reports (draft)</h2>
+      <p>When the app breaks, it can send a short report so we can fix it. A report holds: a message with emails, numbers, web addresses and long codes removed; the names and line numbers of the app's own files; the kind of page you were on (like "a note", never which one); the app version; your browser family (like Chrome); and the time. It holds no name, account, class, file name or text you wrote. We use your network address for a moment to stop one device from flooding us, and we do not keep it with the report. Reports are deleted after 30 days. In the prototype they stay in your browser.</p>
+
       <h2>Where it is stored</h2>
       <p>We plan to store it with Supabase, in the Mumbai region (India). This prototype has no server yet. In the prototype, everything stays in your own browser.</p>
 

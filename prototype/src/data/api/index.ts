@@ -4,6 +4,7 @@ import { createSupabaseApi } from './supabase';
 import { createAuthApi } from './auth';
 import { createDemoAuth } from './demo-auth';
 import { withLocalFiles } from './local-notes';
+import { setErrorSink } from '../telemetry';
 import type { Api } from './types';
 
 /**
@@ -21,5 +22,7 @@ export const api: Api = withLocalFiles(client ? createSupabaseApi(client) : demo
 /** Sign-in. In demo it is a pretend one kept in this browser, so the public demo walks the real first-run flow. */
 export const auth = client ? createAuthApi(client) : createDemoAuth();
 export const isSupabase = client !== null;
+// Crash reports go to Supabase only when there is one. Demo keeps them on the device (/dev/errors).
+if (client) setErrorSink(async (rows) => !(await client.from('client_errors').insert(rows)).error);
 
 export type { Api } from './types';

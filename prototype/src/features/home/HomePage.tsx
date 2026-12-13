@@ -438,7 +438,7 @@ function ComingUpTile({ className }: { className?: string }) {
     ...deadlines
       .filter((d) => d.id !== 'd4' && daysUntil(d.due) >= -1)
       .map((d) => ({ id: d.id, title: d.title, due: d.due, when: format(new Date(d.due), 'EEE d MMM'), src: messagesById.get(d.sourceMessageId)?.source, seenVia: 0, cardId: undefined as string | undefined })),
-    // Notices the student pasted and confirmed. Shown in IST, the way the card was read.
+    // Notices the student pasted and confirmed. Shown in the class's zone, the way the card was read.
     ...cards
       .filter((c) => c.due && daysUntil(c.due.start) >= -1)
       .map((c) => ({ id: `n-${c.id}`, title: c.title, due: c.due!.start, when: formatWhen(c.due!, new Date().getFullYear()), src: undefined, seenVia: c.seenVia, cardId: c.id })),

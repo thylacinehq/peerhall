@@ -81,7 +81,7 @@ export function ClassroomPage() {
             {rows.map(({ s: subj, n }) => (
               <li key={subj.id} className="flex items-center gap-3 rounded-full border border-rule bg-paper px-3.5 py-2">
                 <span className="w-10 shrink-0 font-mono text-[12px] font-medium">{subj.code}</span>
-                <span className="flex flex-1 gap-1" aria-label={`${n.covered.size} of ${modulesOf(subj.id).length} modules have notes`}>
+                <span className="flex flex-1 gap-1" role="img" aria-label={`${n.covered.size} of ${modulesOf(subj.id).length} modules have notes`}>
                   {modulesOf(subj.id).map((m) => (
                     <span key={m.id} className={clsx('h-3.5 flex-1 rounded-[3px] border', n.covered.has(m.id) ? 'border-[oklch(0.5_0.004_70)] bg-[oklch(0.62_0.004_70)]' : 'hatch border-rule bg-sunk')} />
                   ))}
@@ -192,7 +192,7 @@ function Subjects() {
                         title={`Module ${mod.code?.replace('M', '')}: ${mod.name}. ${STATE_LABEL[st]}${inExam ? ', in Series 2' : ', not in Series 2'}`}
                         className={clsx(
                           'flex h-8 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[12px] transition-colors hover:border-ink-3 hover:bg-sheet',
-                          inExam ? 'border-rule text-ink-2' : 'border-rule text-ink-2 opacity-40',
+                          inExam ? 'border-rule text-ink-2' : 'border-dashed border-rule text-ink-2 opacity-75',
                         )}
                       >
                         <Tick state={st} size="sm" />

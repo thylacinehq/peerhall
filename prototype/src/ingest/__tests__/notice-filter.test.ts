@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { findNotices, scoreMessages } from '../notice-filter';
-import { parseWhatsApp } from '../whatsapp';
+import { parseWhatsApp as parseChat } from '../whatsapp';
+import { IST_CTX } from '../dates.ts';
+const parseWhatsApp = (t: string) => parseChat(t, IST_CTX);
 import * as F from './fixtures';
 
 const verdicts = (text: string) => scoreMessages(parseWhatsApp(text).messages).map((s) => s.verdict);

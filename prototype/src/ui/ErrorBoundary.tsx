@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { reportError } from '../data/telemetry';
 
 /**
  * Catches a crash in one screen so the rest of the app keeps working. Without it, any thrown error
@@ -13,6 +14,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.warn('[peerhall] screen crashed', error, info.componentStack);
+    reportError('boundary', error);
   }
 
   componentDidUpdate(prev: { resetKey?: string }) {

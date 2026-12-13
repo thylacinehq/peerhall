@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_ENTRIES, MAX_ENTRY_BYTES, groupNameFrom, isUnsafeName, isZip, listZip, pickChatEntry, readChatBytes, readEntry, readChatFile } from '../zip';
-import { parseWhatsApp } from '../whatsapp';
+import { parseWhatsApp as parseChat } from '../whatsapp';
+import { IST_CTX } from '../dates.ts';
+const parseWhatsApp = (t: string) => parseChat(t, IST_CTX);
 import * as F from './fixtures';
 
 const enc = (s: string) => new TextEncoder().encode(s);

@@ -18,6 +18,7 @@ import {
   type NoticeSubject,
 } from '../notice.ts';
 import { nodes } from '../../data/seed.ts';
+import { IST_CTX } from '../dates.ts';
 
 // Wednesday 9 December 2026, 10:00 IST. Fridays: 11, 18, 25 Dec. Monday: 14 Dec.
 const R = '2026-12-09T10:00:00+05:30';
@@ -31,7 +32,7 @@ const subjects: NoticeSubject[] = [
   { id: 'flat', code: 'FLAT', name: 'Formal Languages and Automata Theory', courseCode: 'CST301', modules: mods('flat') },
   { id: 'os', code: 'OS', name: 'Operating Systems', courseCode: 'CST206', modules: mods('os') },
 ];
-const ctx: NoticeCtx = { subjects };
+const ctx: NoticeCtx = { subjects, dates: IST_CTX };
 
 interface Fixture {
   text: string;
@@ -136,7 +137,7 @@ describe('card details', () => {
   });
 
   it('matches a course code written PCCST-style and by its tail', () => {
-    const s: NoticeCtx = { subjects: [{ ...subjects[0], courseCode: 'PCCST306' }] };
+    const s: NoticeCtx = { subjects: [{ ...subjects[0], courseCode: 'PCCST306' }], dates: IST_CTX };
     expect(noticeToCard('Test for CST306 on 16/12', R, s).subjectId).toBe('daa');
     expect(noticeToCard('Test for PCCST 306 on 16/12', R, s).subjectId).toBe('daa');
   });
@@ -156,7 +157,7 @@ describe('card details', () => {
 
   it('does not call the AI hook', () => {
     const extractWithModel = vi.fn();
-    noticeToCard('Series test on 16/12', R, { subjects, extractWithModel });
+    noticeToCard('Series test on 16/12', R, { subjects, extractWithModel, dates: IST_CTX });
     expect(extractWithModel).not.toHaveBeenCalled();
   });
 
@@ -309,9 +310,9 @@ describe('helpers', () => {
     const daa = ctxFromData.find((s) => s.id === 'daa')!;
     expect(daa.courseCode).toBe('PCCST502');
     expect(daa.modules.map((m) => m.number)).toEqual([1, 2, 3, 4]);
-    const c = noticeToCard('DAA assignment on module 3 before 14/12', R, { subjects: ctxFromData });
+    const c = noticeToCard('DAA assignment on module 3 before 14/12', R, { subjects: ctxFromData, dates: IST_CTX });
     expect(c.subjectId).toBe('daa');
     expect(c.moduleIds).toEqual(['daa-m3']);
-    expect(noticeToCard('Series test for PCCST501 on 16/12', R, { subjects: ctxFromData }).subjectId).toBe('cn');
+    expect(noticeToCard('Series test for PCCST501 on 16/12', R, { subjects: ctxFromData, dates: IST_CTX }).subjectId).toBe('cn');
   });
 });

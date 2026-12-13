@@ -1,0 +1,139 @@
+# Quality gate. Free for a public repository; nothing here deploys or costs money.
+# Jobs run in parallel, so the wall clock is the slowest one (app, about 6 to 8 minutes).
+name: CI
+
+on:
+  push:
+    branches: [proto/web, main]
+  pull_request:
+    branches: [proto/web, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Never let a tool phone home or ask a question in CI.
+  CI: true
+  NODE_OPTIONS: --no-warnings
+
+jobs:
+  app:
+    name: App (types, tests, build, budget, e2e, a11y)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: prototype
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: prototype/package-lock.json
+      # The lockfile pins rollup through the "overrides" entry in package.json. Do not remove it.
+      - run: npm ci
+
+      - name: Cache Playwright Chromium
+        id: pw
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('prototype/package-lock.json') }}
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
+        if: steps.pw.outputs.cache-hit != 'true'
+      - name: Install Chromium system libraries
+        run: npx playwright-core install-deps chromium
+        if: steps.pw.outputs.cache-hit == 'true'
+
+      # types, vitest, PAGES build, first-load budget (125 KB gz), then the e2e click-through on vite preview.
+      - name: Gate (npm run ready)
+        run: npm run ready
+        env:
+          E2E_OUT: ${{ github.workspace }}/e2e-out
+
+      - name: Accessibility (axe, fails on serious or critical)
+        run: |
+          PAGES=1 npx vite build --outDir "$RUNNER_TEMP/a11y-build" --emptyOutDir
+          PAGES=1 npx vite preview --outDir "$RUNNER_TEMP/a11y-build" --port 5320 --strictPort &
+          for i in $(seq 1 60); do curl -sf http://localhost:5320/peerhall/ >/dev/null && break; sleep 1; done
+          BASE_URL=http://localhost:5320/peerhall node scripts/a11y.mjs "$GITHUB_WORKSPACE/a11y-out"
+
+      - name: Upload e2e screenshots and a11y report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failure-evidence
+          path: |
+            e2e-out
+            a11y-out
+          if-no-files-found: ignore
+          retention-days: 7
+
+  backend:
+    name: Backend (PGlite policy and migration tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: supabase/tests
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: supabase/tests/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  security:
+    name: Security (audit, osv, gitleaks, semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # gitleaks reads history
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      # Production dependencies only: a high or critical advisory in what ships fails the build. Dev tools are covered by osv below.
+      - name: npm audit (production, high and above)
+        working-directory: prototype
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: osv-scanner (lockfiles, all dependencies)
+        uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
+        with:
+          scan-args: |-
+            --lockfile=prototype/package-lock.json
+            --lockfile=supabase/tests/package-lock.json
+
+      # The gitleaks binary, not gitleaks-action: the action wants a licence key for repositories owned by an organisation.
+      - name: gitleaks (secrets in the tree and in history)
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" detect --source . --redact --verbose --exit-code 1
+
+  semgrep:
+    name: Security (semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: semgrep/semgrep:latest
+    steps:
+      - uses: actions/checkout@v7
+      # ERROR-level findings fail the build. Warnings are printed for a human and do not.
+      - name: semgrep (errors fail)
+        run: semgrep scan --config p/javascript --config p/typescript --severity ERROR --error --metrics=off --quiet --exclude __tests__ prototype/src prototype/vite-csp.ts supabase/functions
+      - name: semgrep (warnings, informational)
+        run: semgrep scan --config p/javascript --config p/typescript --severity WARNING --metrics=off --quiet --exclude __tests__ prototype/src prototype/vite-csp.ts supabase/functions || true
