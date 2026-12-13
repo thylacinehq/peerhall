@@ -1,13 +1,11 @@
-// @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isTopModal, openModal, tabStops } from '../modal-stack';
 
 describe('modal stack', () => {
-  beforeEach(() => {
-    document.body.innerHTML = '<div id="root"></div>';
-  });
+  afterEach(() => vi.unstubAllGlobals());
   it('keeps the page inert until the last modal closes, whatever the order', () => {
-    const root = document.getElementById('root')!;
+    const root = { inert: false };
+    vi.stubGlobal('document', { getElementById: (id: string) => (id === 'root' ? root : null) });
     const a = openModal();
     const b = openModal();
     expect(root.inert).toBe(true);
@@ -24,13 +22,11 @@ describe('modal stack', () => {
 });
 
 describe('tabStops', () => {
+  const radio = (id: string, checked = false) => ({ id, tagName: 'INPUT', type: 'radio', name: 'age', checked });
   it('counts only the checked radio of a group, or the first when none is checked', () => {
-    document.body.innerHTML = `<form>
-      <input type="radio" name="age" id="a1"><input type="radio" name="age" id="a2">
-      <input type="checkbox" id="c"><button id="b">ok</button></form>`;
-    const all = [...document.querySelectorAll<HTMLElement>('input,button')];
-    expect(tabStops(all).map((e) => e.id)).toEqual(['a1', 'c', 'b']);
-    (document.getElementById('a2') as HTMLInputElement).checked = true;
-    expect(tabStops(all).map((e) => e.id)).toEqual(['a2', 'c', 'b']);
+    const box = { id: 'c', tagName: 'INPUT', type: 'checkbox', name: 'ok', checked: false };
+    const btn = { id: 'b', tagName: 'BUTTON' };
+    expect(tabStops([radio('a1'), radio('a2'), box, btn]).map((e) => e.id)).toEqual(['a1', 'c', 'b']);
+    expect(tabStops([radio('a1'), radio('a2', true), box, btn]).map((e) => e.id)).toEqual(['a2', 'c', 'b']);
   });
 });

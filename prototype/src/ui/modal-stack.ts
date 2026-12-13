@@ -31,13 +31,16 @@ export const isTopModal = (id: symbol) => stack[stack.length - 1] === id;
  * What Tab really reaches: in a radio group with a checked radio, only that radio is in the Tab order, so the
  * unchecked ones must not count as the trap's first or last stop.
  */
-export function tabStops(items: HTMLElement[]): HTMLElement[] {
+export function tabStops<T extends Pick<HTMLElement, 'tagName'>>(items: T[]): T[] {
+  type Radio = { type?: string; name?: string; checked?: boolean };
+  const radio = (el: T) => el.tagName === 'INPUT' && (el as unknown as Radio).type === 'radio' && !!(el as unknown as Radio).name;
   return items.filter((el) => {
-    if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || el.checked || !el.name) return true;
-    const scope = el.form ?? el.ownerDocument;
-    const group = [...scope.querySelectorAll<HTMLInputElement>('input[type="radio"]')].filter((r) => r.name === el.name);
-    const checked = group.find((r) => r.checked);
+    if (!radio(el)) return true;
+    const me = el as unknown as Radio;
+    if (me.checked) return true;
+    // The group, as far as the trap can see it: every radio of that name among the items.
+    const group = items.filter((x) => radio(x) && (x as unknown as Radio).name === me.name);
     // No choice yet: the browser stops on the first radio of the group only.
-    return checked ? false : group[0] === el;
+    return group.some((x) => (x as unknown as Radio).checked) ? false : group[0] === el;
   });
 }
