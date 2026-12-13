@@ -268,7 +268,8 @@ await step('search finds words inside the uploaded file', async () => {
 // ---------- Legal flows ----------
 await step('report a page from the viewer', async () => {
   await go('/notes/r-daa-greedy?page=6');
-  await p.getByRole('link', { name: /Report/ }).or(p.getByRole('button', { name: /Report/ })).first().click();
+  await p.getByRole('button', { name: /More actions for/ }).click();
+  await p.getByRole('menuitem', { name: /Report/ }).click();
   await p.waitForURL(/takedown/);
   // react-router 7 renders inside a transition, so the form can appear a moment after the URL changes.
   const reasons = p.getByRole('radio');

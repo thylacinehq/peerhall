@@ -33,7 +33,8 @@ interface LocalState {
   /** Saves changed details of a file (credit for a later copy, say). Not its bytes. */
   update: (file: LocalFile) => Promise<void>;
   setPages: (id: string, pages: PlacedPage[]) => Promise<void>;
-  remove: (id: string) => Promise<void>;
+  /** `skipServer` when the caller has already deleted (or is deleting) the server copy itself. */
+  remove: (id: string, opts?: { skipServer?: boolean }) => Promise<void>;
   clearAll: () => Promise<void>;
 }
 
@@ -64,10 +65,10 @@ export const useLocalFiles = create<LocalState>((set, get) => ({
     await dbSaveMeta(next);
     if (next.serverId) hooks.pagesChanged?.(next);
   },
-  remove: async (id) => {
+  remove: async (id, opts) => {
     const gone = get().files.find((f) => f.id === id);
     await dbDeleteFile(id);
-    if (gone?.serverId) hooks.removed?.(gone);
+    if (gone?.serverId && !opts?.skipServer) hooks.removed?.(gone);
     set((s) => ({ files: s.files.filter((f) => f.id !== id) }));
   },
   clearAll: async () => {

@@ -209,6 +209,14 @@ body {
 
 /* Appear: fade + 6px rise. Entry animations move with the `translate` property, not `transform`:
    with fill-mode both a kept `transform` silently cancels Tailwind centering (-translate-x-1/2) on the same element. */
+@keyframes toast-run {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
 @keyframes appear {
   from {
     opacity: 0;

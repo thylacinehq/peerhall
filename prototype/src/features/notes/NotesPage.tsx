@@ -21,6 +21,8 @@ import { RIcon } from './reader-icons';
 import { warmReader } from './pdf-early';
 import { counts as reviewCounts } from '../../placement/review';
 import { isLocalId, useLocalFiles } from '../../data/local-files';
+import { ExitBox, FileMenu, UndoToast, usePendingIds } from './FileActions';
+import { plural } from '../../ui/plural';
 import { LibraryViews, type LibraryView } from './LibraryViews';
 import { useLibrary } from '../../data/library-store';
 import { inMyView } from '../../data/library';
@@ -56,7 +58,12 @@ export function useNotesFilter() {
 
 export function NotesPage() {
   const { fileId } = useParams();
-  return fileId ? <Viewer fileId={fileId} /> : <Library />;
+  return (
+    <>
+      {fileId ? <Viewer fileId={fileId} /> : <Library />}
+      <UndoToast />
+    </>
+  );
 }
 
 // ---------- Library ----------
@@ -110,11 +117,14 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
     else n.set('v', v);
     setParams(n, { replace: true });
   };
+  const gone = usePendingIds();
   const list = useMemo(() => {
     const keep = new Set(inMyView(notes.files.map((nf) => ({ id: nf.file.id, at: nf.file.at })), prefs).map((x) => x.id));
     return matching(notes.files, syl, node, topic).filter((x) => keep.has(x.f.id));
   }, [notes.files, syl, node, topic, prefs]);
-  const all = notes.files;
+  // A file waiting out its undo window is already out of every count.
+  const all = notes.files.filter((nf) => !gone.has(nf.file.id));
+  const listCount = list.filter((x) => !gone.has(x.f.id)).length;
   const pages = all.reduce((n, nf) => n + (nf.file.pages ?? 1), 0);
   const merged = (notes.arrivals ?? []).reduce((n, a) => n + a.copies - 1, 0);
   const label = topic ?? (node ? `${syl.subjectOf(node)?.code ?? ''} ${syl.node(node)?.code ?? syl.node(node)?.name ?? ''}`.trim() : undefined);
@@ -123,7 +133,7 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
     <div className={LIBRARY_BOX}>
       <PageHeader
         title="Notes"
-        sub={`${all.length} files · ${pages} pages, every one read and placed on your syllabus`}
+        sub={`${plural(all.length, 'file')} · ${plural(pages, 'page')}, every one read and placed on your syllabus`}
         pill={
           <span className="flex flex-wrap items-center gap-2">
             {notes.arrivals && <Pill tone="verdigris">{merged} forwarded copies merged</Pill>}
@@ -173,7 +183,7 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
           title={
             <>
               {label ? label : 'All files'}{' '}
-              <span className="font-mono text-[12px] font-medium text-ink-3">{list.length}</span>
+              <span className="font-mono text-[12px] font-medium text-ink-3">{listCount}</span>
             </>
           }
           action={
@@ -186,7 +196,7 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
             )
           }
         >
-          {list.length === 0 ? (
+          {listCount === 0 ? (
             <div className="mt-3 rounded-[18px] border border-rule bg-sunk/40">
               <StateView
                 kind="empty"
@@ -273,8 +283,9 @@ function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags:
   const todo = c ? c.total - c.checked : 0;
   const saved = useLibrary((s) => f.id in s.prefs.saved);
   const toggleSaved = useLibrary((s) => s.toggleSaved);
+  const gone = usePendingIds().has(f.id);
   return (
-    <li>
+    <ExitBox as="li" gone={gone}>
       <Link
         to={`/notes/${f.id}${first ? `?page=${first.from}` : ''}`}
         className="flex h-full flex-col rounded-[18px] border border-rule bg-paper p-4 transition-colors hover:border-ink-3"
@@ -309,8 +320,9 @@ function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags:
         <button onClick={() => toggleSaved(f.id)} aria-pressed={saved} className="btn btn-tertiary h-8 px-3 text-[12.5px]">
           {saved ? 'Saved' : 'Save'}
         </button>
+        <span className="ml-auto"><FileMenu f={f} /></span>
       </span>
-    </li>
+    </ExitBox>
   );
 }
 
@@ -536,21 +548,15 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
         <span className="order-last basis-full text-[12.5px] text-ink-2 sm:order-none sm:ml-0 sm:basis-auto">
           {local ? 'Only on this device' : `${by ? `Shared by ${by}` : ''} · ${f.source.label}`}
         </span>
-        {local ? (
+        {local && (
           <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-secondary h-8 px-3 text-[12.5px]">
             Check placements
-          </Link>
-        ) : (
-          <Link
-            to={`/takedown?file=${encodeURIComponent(f.id)}&title=${encodeURIComponent(f.title)}&page=${page}`}
-            className="btn btn-tertiary h-8 px-2 text-[12.5px]"
-          >
-            Report this
           </Link>
         )}
         {!local && f.uploaderId && (
           <MessageButton personId={f.uploaderId} name={by ?? 'the person who shared it'} label="Ask about this" topic={{ kind: 'file', ref: f.id, label: f.title.slice(0, 120) }} />
         )}
+        <FileMenu f={f} reading />
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_20rem]">
