@@ -5,6 +5,16 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live: https://thylacinehq.github.io/peerhall/
 
+## 0.15.0 (2026-12-14)
+Ready for a real class: start one, upload for real, and a moderator console.
+
+- **Start your class.** If nobody has sent you an invite, start your class: pick KTU, your college, branch and semester, and Peerhall makes it and gives you a link to share on WhatsApp. If your class is already here, you ask to join and any classmate can let you in. Your college can be added if it is missing.
+- **Real uploads.** With the real server switched on, files go to private storage and open through links that expire in 5 minutes, only for people in the class. Notices, confirmations, practice progress and page search are saved on the server. The public site still runs the demo.
+- **The real KTU syllabus** (B.Tech 2024, semester 5) is on the server.
+- **Moderator console.** One queue for reported messages, takedown requests and flagged notices, with the 7-day legal deadline first. Every action and every case opened is recorded and cannot be edited.
+- **Ready for Cloudflare hosting,** with strict security headers. Every push now checks that each server the app talks to is allowed, and only those.
+- The accessibility check now measures screens after their animations finish.
+
 ## 0.14.1 (2026-12-14)
 - Build and test tools upgraded (Vite 7, Vitest 5). The security scan now finds 0 known vulnerabilities.
 - The first download is 6 KB smaller: the margin and kept sheets load when you open them.
