@@ -5,6 +5,7 @@ import { timeOfDay, type TimeOfDay } from '../../ui/intl';
  * and the device-only memory of how this person signed in last time.
  */
 import type { StorageLike } from './onboarding';
+import { LAST_SIGNIN_KEY } from '../../data/signout-clear';
 
 // ---------- the code ----------
 
@@ -19,6 +20,17 @@ export function extractCode(text: string): string {
   const split = /(?<!\d)(\d{3})[\s. -]+(\d{3})(?!\d)/.exec(text);
   if (split) return split[1] + split[2];
   return text.replace(/\D/g, '').slice(0, 6);
+}
+
+/**
+ * True when the text clearly holds a code: a six-digit run, two groups of three, or nothing but digits (typing).
+ * A paste like an order or phone number only reaches six through the fallback, so it fills the slots but must not
+ * sign in by itself and burn an attempt.
+ */
+export function codeIsClear(text: string): boolean {
+  const t = text.trim();
+  if (/^\d{0,6}$/.test(t)) return true;
+  return /(?<!\d)\d{6}(?!\d)/.test(t) || /(?<!\d)\d{3}[\s. -]+\d{3}(?!\d)/.test(t);
 }
 
 /** "0:42" for 42 seconds, "1:00" for 60. */
@@ -83,7 +95,7 @@ export interface LastSignIn {
 }
 
 /** Device-only. `peerhall-` prefixed so wipeThisDevice() removes it with the account. */
-const LAST_KEY = 'peerhall-last-signin';
+const LAST_KEY = LAST_SIGNIN_KEY;
 
 const local = (): StorageLike | null => {
   try {

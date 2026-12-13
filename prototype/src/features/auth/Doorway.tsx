@@ -17,15 +17,16 @@ export function Doorway({ account, wide = false, children }: { account?: { email
         <div className="flex min-h-11 items-center justify-between gap-3 pt-[clamp(24px,calc(6dvh/var(--zoom)),48px)] lg:pt-[clamp(40px,calc(12dvh/var(--zoom)),120px)] min-[1600px]:pt-[clamp(80px,calc(14dvh/var(--zoom)),160px)]">
           <Wordmark />
           {account && (
-            <p className="min-w-0 truncate text-[12px] text-ink-3">
-              {account.email && <span className="max-sm:hidden">{account.email} · </span>}
+            <p className="flex min-w-0 items-center text-[12px] text-ink-3">
+              {account.email && <span className="min-w-0 truncate max-sm:hidden">{account.email}&nbsp;·&nbsp;</span>}
+              {/* min-h-11 and no clipping parent: the old truncating <p> cut the .hit layer down to the text. */}
               <button
                 type="button"
                 onClick={() => {
                   setOut(true);
                   account.onSignOut();
                 }}
-                className="hit font-semibold text-ink-2 hoverable:text-ink hoverable:underline"
+                className="hit min-h-11 shrink-0 font-semibold text-ink-2 hoverable:text-ink hoverable:underline"
               >
                 {out ? 'Signing out' : 'Sign out'}
               </button>
@@ -97,12 +98,13 @@ export function Progress({ at, note, lit = false }: { at: number; note?: string;
           <span key={i} className="h-1 overflow-hidden rounded-full bg-rule">
             <span
               key={i + 1 === at ? `on-${at}` : 'x'}
-              className={`block h-full origin-left rounded-full transition-colors duration-200 ${i + 1 === at ? 'anim-fill' : ''} ${lit ? 'bg-verdigris' : i + 1 < at ? 'bg-ink-2' : i + 1 === at ? 'bg-ink' : 'bg-transparent'}`}
+              className={`block h-full origin-left rounded-full transition-colors duration-200 ${i + 1 === at ? 'anim-fill' : ''} ${lit ? 'bg-ink' : i + 1 < at ? 'bg-ink-2' : i + 1 === at ? 'bg-ink' : 'bg-transparent'}`}
             />
           </span>
         ))}
       </div>
-      <p aria-live="polite" className="mt-2 flex flex-wrap gap-x-2 text-[12.5px] text-ink-3">
+      {/* Not a live region: focus moves to each new step's heading, and a second announcement doubled it. */}
+      <p className="mt-2 flex flex-wrap gap-x-2 text-[12.5px] text-ink-3">
         <span>
           Step {at} of {WIZARD_STEPS}
         </span>

@@ -1,3 +1,4 @@
+import { clearOnSignOut } from '../signout-clear';
 import { useEffect, useState } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { explain } from './errors';
@@ -39,11 +40,13 @@ export function createAuthApi(client: SupabaseClient) {
     /** Ends THIS device only: the other devices stay signed in. */
     async signOut() {
       markSignedOutByUser();
+      clearOnSignOut();
       await client.auth.signOut({ scope: 'local' });
     },
     /** Ends every device this person is signed in on, this one included. Falls back to this device if the server cannot be reached. */
     async signOutEverywhere() {
       markSignedOutByUser();
+      clearOnSignOut();
       const { error } = await client.auth.signOut({ scope: 'global' });
       if (error) await client.auth.signOut({ scope: 'local' });
     },

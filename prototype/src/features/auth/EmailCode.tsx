@@ -4,7 +4,7 @@ import { isDemoAuth } from '../../data/api/demo-auth';
 import { explain } from '../../data/api/errors';
 import { BusyLabel, ErrorLine } from '../../ui/Feedback';
 import { otpFailure, otpMessage, remaining, RESEND_SECONDS, sendRateMessage } from './onboarding';
-import { CODE_TITLE, countdownLabel, emailLooksComplete, extractCode, mailShortcut, suggestEmail } from './signin';
+import { CODE_TITLE, codeIsClear, countdownLabel, emailLooksComplete, extractCode, mailShortcut, suggestEmail } from './signin';
 import { field } from './Centered';
 
 /** Seconds left on a countdown that ends at `until` (ms). Ticks once a second and stops at 0. */
@@ -65,12 +65,20 @@ export function EmailCode({
   };
   const [code, setCode] = useState('');
   const [until, setUntil] = useState(0);
-  const [busy, setBusy] = useState<'send' | 'verify' | null>(null);
+  const [busy, setBusyState] = useState<'send' | 'verify' | null>(null);
+  // The page-wide paste listener keeps the first render's take(); it reads busy here, never through a stale closure.
+  const busyRef = useRef<'send' | 'verify' | null>(null);
+  const setBusy = (b: 'send' | 'verify' | null) => {
+    busyRef.current = b;
+    setBusyState(b);
+  };
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [suggest, setSuggest] = useState<string | null>(null);
   const asked = useRef('');
   const [failed, setFailed] = useState(false);
+  // Six digits that came out of a messy paste: shown, but they wait for a press instead of signing in by themselves.
+  const [held, setHeld] = useState(false);
   const left = useCountdown(until);
   const codeRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -79,15 +87,20 @@ export function EmailCode({
   useEffect(() => onStep?.(step), [step, onStep]);
 
   // Escape steps back: the code step to the address, the address step to the choice of Google or email.
+  // Not from inside the email field: there Escape closes the browser's autofill list, and losing the step would hurt.
+  const backRef = useRef(onBack);
+  backRef.current = onBack;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (step === 'code') toAddress();
-      else onBack();
+      else if (e.target !== emailRef.current) backRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+    // toAddress only calls state setters, which never change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
   const toAddress = () => {
     setStep('address');
     setError('');
@@ -108,11 +121,11 @@ export function EmailCode({
     const onPaste = (e: ClipboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t === codeRef.current || (t && /^(INPUT|TEXTAREA)$/.test(t.tagName))) return;
-      const v = extractCode(e.clipboardData?.getData('text') ?? '');
-      if (!v) return;
+      const raw = e.clipboardData?.getData('text') ?? '';
+      if (!extractCode(raw)) return;
       e.preventDefault();
       codeRef.current?.focus();
-      take(v);
+      take(raw);
     };
     document.addEventListener('visibilitychange', refocus);
     window.addEventListener('focus', refocus);
@@ -174,6 +187,7 @@ export function EmailCode({
 
   const verify = async (token: string) => {
     setBusy('verify');
+    setHeld(false);
     setError('');
     try {
       await auth.verifyEmailCode(email.trim(), token);
@@ -192,10 +206,14 @@ export function EmailCode({
   };
 
   const take = (raw: string) => {
+    // A second paste while the first code is being checked would spend the single-use code twice.
+    if (busyRef.current === 'verify') return;
     const v = extractCode(raw);
     setCode(v);
     setError('');
-    if (v.length === 6) void verify(v);
+    const clear = codeIsClear(raw);
+    setHeld(v.length === 6 && !clear);
+    if (v.length === 6 && clear) void verify(v);
   };
 
   if (step === 'address') {
@@ -267,7 +285,7 @@ export function EmailCode({
       className={enter}
       onSubmit={(e) => {
         e.preventDefault();
-        if (code.length === 6 && !busy) void verify(code);
+        if (code.length === 6 && !busyRef.current) void verify(code);
       }}
     >
       <BackButton onClick={toAddress}>Back to email</BackButton>
@@ -291,9 +309,9 @@ export function EmailCode({
         invalid={!!error}
         onChange={take}
       />
-      {failed && code.length === 6 ? (
+      {code.length === 6 && (failed || held) ? (
         <button type="submit" aria-disabled={busy !== null || undefined} className="btn btn-primary mt-3 w-full justify-center">
-          <BusyLabel state={busy === 'verify' ? 'busy' : 'rest'} rest="Try again" busy="Checking" />
+          <BusyLabel state={busy === 'verify' ? 'busy' : 'rest'} rest={failed ? 'Try again' : 'Sign in'} busy="Checking" />
         </button>
       ) : (
         // Enter still submits; the code signs in by itself at the sixth digit.
@@ -315,14 +333,7 @@ export function EmailCode({
           className="hit relative min-h-11 font-semibold text-ink-2 hoverable:text-ink disabled:cursor-not-allowed disabled:text-ink-3"
         >
           {busy === 'send' ? 'Sending' : left > 0 ? `New code in ${countdownLabel(left)}` : 'Send a new code'}
-          {left > 0 && (
-            <span
-              key={until}
-              aria-hidden="true"
-              className="resend-drain absolute inset-x-0 bottom-2 h-[2px] rounded-full bg-ink-3"
-              style={{ animationDelay: `${(until - RESEND_SECONDS * 1000 - Date.now()) / 1000}s` }}
-            />
-          )}
+          {left > 0 && <ResendDrain key={until} until={until} />}
         </button>
         {mail && !demo && (
           <a href={mail.href} target="_blank" rel="noreferrer" className="hit inline-flex min-h-11 items-center font-semibold text-ink-2 underline decoration-1 hoverable:text-ink hoverable:decoration-2">
@@ -331,6 +342,21 @@ export function EmailCode({
         )}
       </div>
     </form>
+  );
+}
+
+/**
+ * The line under "New code in 0:42". Its negative delay is worked out once, at mount: recomputing it on each
+ * countdown tick kept pushing the animation forward, so the line ran out at about half time.
+ */
+function ResendDrain({ until }: { until: number }) {
+  const [delay] = useState(() => (until - RESEND_SECONDS * 1000 - Date.now()) / 1000);
+  return (
+    <span
+      aria-hidden="true"
+      className="resend-drain absolute inset-x-0 bottom-2 h-[2px] rounded-full bg-ink-3"
+      style={{ animationDelay: `${Math.min(0, delay)}s` }}
+    />
   );
 }
 
@@ -401,10 +427,10 @@ function CodeSlots({
         onBlur={() => setFocused(false)}
         onChange={(e) => onChange(e.target.value)}
         onPaste={(e) => {
-          const v = extractCode(e.clipboardData.getData('text'));
-          if (!v) return;
+          const raw = e.clipboardData.getData('text');
+          if (!extractCode(raw)) return;
           e.preventDefault();
-          onChange(v);
+          onChange(raw);
         }}
         // Transparent text and caret: the slots draw the digits. 16px stops iOS zooming in.
         className="code-input absolute inset-0 h-full w-full cursor-text rounded-card border-0 bg-transparent text-[16px] text-transparent caret-transparent outline-none placeholder:text-transparent selection:bg-transparent"

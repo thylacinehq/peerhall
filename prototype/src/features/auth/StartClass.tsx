@@ -7,7 +7,7 @@ import { Skel } from '../../ui/Skeleton';
 import { CollegeStep } from './CollegeStep';
 import { field } from './Centered';
 import { MAX_DIVISION, matches, normalizeDivision, saveNewClass, stageOptions } from './classStart';
-import { clearDraft, draftSummary, regionLine, isNightHour, lastChecked, loadDraft, progressFor, requestedBody, saveDraft, slipLine, slipRows, type SlipRow, type WizardStep as Step } from './joinSteps';
+import { classLabel, clearDraft, draftSummary, regionLine, isNightHour, lastChecked, loadDraft, progressFor, requestedBody, saveDraft, slipLine, slipRows, type SlipRow, type WizardStep as Step } from './joinSteps';
 import { Progress, StepSwap } from './Doorway';
 import { rememberCode } from './onboarding';
 
@@ -55,6 +55,9 @@ export function StartClass({ auth, email, onBack, onHaveCode, onDone }: Props) {
   const [mode, setMode] = useState<Mode>('list');
   const [live, setLive] = useState(false);
   const finished = useRef(false);
+  // The success beat before the class opens; cleared if the student leaves first.
+  const doneTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(doneTimer.current), []);
 
   const go = (s: Step) => {
     setBack(ORDER[s] < ORDER[step]);
@@ -209,11 +212,11 @@ export function StartClass({ auth, email, onBack, onHaveCode, onDone }: Props) {
                 onCreated={(r) => {
                   finished.current = true;
                   clearDraft();
-                  saveNewClass({ classId: r.classId, code: r.code, at: new Date().toISOString() });
+                  saveNewClass({ classId: r.classId, code: r.code, at: new Date().toISOString(), label: classLabel(rows), college: college?.name });
                   rememberCode(r.code);
                   setLive(true);
                   // The stamp lands, then the class opens.
-                  window.setTimeout(onDone, SUCCESS_HOLD_MS);
+                  doneTimer.current = window.setTimeout(onDone, SUCCESS_HOLD_MS);
                 }}
                 onExists={() => go('dup')}
               />
@@ -292,11 +295,14 @@ function Slip({ rows, jumpable, onJump, outlined = false, live = false }: { rows
 function SlipLine({ rows, jumpable, onJump }: { rows: SlipRow[]; jumpable: (r: SlipRow) => boolean; onJump: (r: SlipRow) => void }) {
   const [open, setOpen] = useState(false);
   const line = slipLine(rows);
-  if (!line) return null;
+  // An empty line of the same height holds the heading still between the first step and the second.
+  if (!line) return <div aria-hidden="true" className="mt-3 h-5 lg:hidden" />;
   return (
     <div className="anim-fade mt-3 lg:hidden">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} title={line} className="hit block w-full truncate text-left text-[12.5px] text-ink-2">
-        {line}
+      {/* 44px to the finger, 20px to the eye: the negative margin keeps the line where it was. Truncation sits on the
+          inner span, because overflow on the button itself would clip the .hit layer. */}
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} title={line} className="press -my-3 flex min-h-11 w-full items-center text-left text-[12.5px] text-ink-2">
+        <span className="min-w-0 truncate">{line}</span>
       </button>
       <div className="reveal-rows" data-open={open} aria-hidden={!open}>
         <div>

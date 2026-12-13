@@ -29,13 +29,18 @@ export function CollegeStep({ api, email, onPick, onNotListed }: { api: ClassesA
   const [tick, setTick] = useState(0);
   const [active, setActive] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const text = q.trim();
   const searching = text.length >= 2;
 
   useEffect(() => {
     let live = true;
     api.collegeForMyEmail().then((g) => live && setGuess(g), () => undefined);
+    // A fine pointer gets the field. Touch and switch users get the heading, so focus never sits on <body>.
     if (canAutofocus()) input.current?.focus();
+    else if (!heading.current?.closest('[inert]')) {
+      heading.current?.focus({ preventScroll: true });
+    }
     return () => {
       live = false;
     };
@@ -95,7 +100,7 @@ export function CollegeStep({ api, email, onPick, onNotListed }: { api: ClassesA
 
   return (
     <div>
-      <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em]">Which college are you in?</h1>
+      <h1 ref={heading} tabIndex={-1} className="text-[24px] font-semibold leading-tight tracking-[-0.02em]">Which college are you in?</h1>
       <p className="mt-1.5 text-[13.5px] text-ink-2">Search for it by name or short name. We find the university for you.</p>
       {guess && !text && (
         <div className="mt-5 rounded-tile border border-rule bg-sheet p-4" data-testid="college-guess">

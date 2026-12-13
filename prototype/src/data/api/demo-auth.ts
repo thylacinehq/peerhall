@@ -1,3 +1,4 @@
+import { clearOnSignOut } from '../signout-clear';
 import type { Session } from '@supabase/supabase-js';
 import type { AuthApi, ClassPreview } from './auth';
 import { createDemoClasses } from './demo-classes';
@@ -91,11 +92,13 @@ export function createDemoAuth(st: StorageLike | null = local()) {
     },
     async signOut() {
       markSignedOutByUser();
+      clearOnSignOut();
       write(null);
       emit();
     },
     async signOutEverywhere() {
       markSignedOutByUser();
+      clearOnSignOut();
       write(null);
       emit();
     },

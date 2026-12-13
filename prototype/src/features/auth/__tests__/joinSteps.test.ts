@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DRAFT_KEY, clearDraft, codeFromMessage, draftSummary, foundInMessage, groupCode, isNightHour, lastChecked, loadDraft, progressFor, requestedBody, saveDraft, slipLine, slipRows,
+  DRAFT_KEY, classLabel, clearDraft, codeFromMessage, draftSummary, foundInMessage, groupCode, isNightHour, lastChecked, loadDraft, progressFor, requestedBody, saveDraft, slipLine, slipRows,
   type StartDraft, type WizardStep,
 } from '../joinSteps';
 import type { StorageLike } from '../onboarding';
@@ -115,7 +115,7 @@ describe('the start draft', () => {
 describe('the waiting room', () => {
   it('knows the night on the device clock', () => {
     const at = (h: number) => new Date(2026, 11, 14, h, 30);
-    expect([22, 23, 0, 5, 6, 12].map((h) => isNightHour(at(h)))).toEqual([false, true, true, true, false, false]);
+    expect([22, 23, 0, 4, 5, 6, 12].map((h) => isNightHour(at(h)))).toEqual([false, true, true, true, false, false, false]);
     expect(requestedBody(true)).toMatch(/morning/);
     expect(requestedBody(false)).not.toMatch(/morning/);
   });
@@ -125,5 +125,13 @@ describe('the waiting room', () => {
     expect(lastChecked(now - 2000, now, 'en')).toBe('Last checked just now');
     expect(lastChecked(now - 8000, now, 'en')).toBe('Last checked 8 seconds ago');
     expect(lastChecked(now - 125_000, now, 'en')).toBe('Last checked 2 minutes ago');
+  });
+});
+
+describe('classLabel', () => {
+  it('names the class for Home without the college', () => {
+    const rows = slipRows({ college: { name: 'Muthoot Institute' }, prog: { name: 'B.Tech CSE' }, info: { label: 'Semester' }, stage: 3, division: 'A' });
+    expect(classLabel(rows)).toBe('B.Tech CSE, Semester 3, Division A');
+    expect(classLabel(slipRows({ college: { name: 'X' }, prog: null, info: null, stage: 0, division: '' }))).toBe('');
   });
 });

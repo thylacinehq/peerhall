@@ -541,9 +541,14 @@ input.code-input:focus-visible {
   background: var(--ink-3);
   animation: toast-run linear forwards;
 }
-.toast:hover .toast-bar,
 .toast:focus-within .toast-bar {
   animation-play-state: paused;
+}
+/* Touch keeps :hover stuck after a tap, which would freeze the bar while the clock runs on. */
+@media (hover: hover) and (pointer: fine) {
+  .toast:hover .toast-bar {
+    animation-play-state: paused;
+  }
 }
 .toast-left {
   display: none;

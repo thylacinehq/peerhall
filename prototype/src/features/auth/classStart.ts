@@ -51,6 +51,9 @@ export interface NewClassRecord {
   classId: string;
   code: string;
   at: string;
+  /** "B.Tech CSE, Semester 3, Division A": what Home's header names until the class list loads. Older records lack it. */
+  label?: string;
+  college?: string;
 }
 const NEW_KEY = 'peerhall-new-class';
 export const NEW_CLASS_DAYS = 7;

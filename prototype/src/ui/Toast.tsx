@@ -59,6 +59,8 @@ function finish(how: 'commit' | 'undo') {
 export function showToast(input: ToastInput): void {
   if (live && !live.leaving) finish('commit');
   ensureHost();
+  holds.clear();
+  cameFrom = null;
   live = { ...input, key: ++key, clock: clockStart(Date.now(), input.undo ? UNDO_MS : RECEIPT_MS), leaving: false };
   emit();
   arm();
@@ -71,12 +73,28 @@ export function undoLatest(): boolean {
   return true;
 }
 
-function hold(on: boolean) {
+// Pointer and focus each hold the clock on their own: leaving with the pointer while a button inside still has focus
+// must not restart it, and neither must a blur while the pointer is still over the toast.
+const holds = new Set<'pointer' | 'focus'>();
+function hold(why: 'pointer' | 'focus', on: boolean) {
+  if (on) holds.add(why);
+  else holds.delete(why);
   if (!live || live.leaving) return;
   const now = Date.now();
-  live = { ...live, clock: on ? clockPause(live.clock, now) : clockResume(live.clock, now) };
+  const paused = live.clock.pausedAt !== null;
+  if (paused === holds.size > 0) return;
+  live = { ...live, clock: holds.size ? clockPause(live.clock, now) : clockResume(live.clock, now) };
   arm();
   emit();
+}
+
+// Where focus was before it moved into the toast, so Undo can hand it back instead of dropping it on <body>.
+let cameFrom: HTMLElement | null = null;
+function undoFromButton() {
+  const back = cameFrom;
+  cameFrom = null;
+  holds.clear();
+  if (undoLatest() && back?.isConnected) back.focus();
 }
 
 let mounted = false;
@@ -107,8 +125,9 @@ function ToastHost() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey) return;
       const el = e.target as HTMLElement | null;
-      // Inside a text field Ctrl+Z belongs to the field.
+      // Inside a text field Ctrl+Z belongs to the field. With a sheet open, the action behind it is out of reach.
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
       e.preventDefault();
       undoLatest();
     };
@@ -121,10 +140,14 @@ function ToastHost() {
     <div
       role="status"
       aria-live="polite"
-      onPointerEnter={() => hold(true)}
-      onPointerLeave={() => hold(false)}
-      onFocus={() => hold(true)}
-      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && hold(false)}
+      onPointerEnter={() => hold('pointer', true)}
+      onPointerLeave={() => hold('pointer', false)}
+      onFocus={(e) => {
+        const from = e.relatedTarget as HTMLElement | null;
+        if (from && !e.currentTarget.contains(from)) cameFrom = from;
+        hold('focus', true);
+      }}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && hold('focus', false)}
       className={`toast fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[60] mx-auto flex max-w-md flex-col overflow-hidden rounded-[14px] border border-rule bg-sheet shadow-[0_12px_32px_oklch(0_0_0/0.55)] lg:bottom-6 ${t.leaving ? 'anim-exit' : 'anim-appear'}`}
     >
       <div className="flex min-h-[52px] items-center gap-3 py-1.5 pl-4 pr-2">
@@ -134,7 +157,7 @@ function ToastHost() {
           {t.detail && <span className="text-ink-2"> · {t.detail}</span>}
         </p>
         {t.undo && (
-          <button type="button" onClick={() => undoLatest()} className="btn btn-secondary px-4">
+          <button type="button" onClick={undoFromButton} className="btn btn-secondary px-4">
             Undo<span className="toast-left">, {secs}s</span>
           </button>
         )}

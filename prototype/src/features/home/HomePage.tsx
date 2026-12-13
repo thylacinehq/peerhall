@@ -1,4 +1,5 @@
 import { useMyName } from '../auth/useMyName';
+import { ANSWER_DRAFTS_KEY } from '../../data/signout-clear';
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import clsx from 'clsx';
@@ -86,7 +87,8 @@ export function HomePage() {
   const greeting = homeGreeting(new Date().getHours(), first);
   const files = useQuery((report) => api.notes.list('class', report), [], ['files']);
   const empty = files.status === 'ready' && files.data.files.length === 0;
-  const [newClass, setNewClass] = useState(() => !!loadNewClass());
+  const [fresh] = useState(() => loadNewClass());
+  const [newClass, setNewClass] = useState(() => !!fresh);
   const [requests, setRequests] = useState(0);
   // One teal fill on screen: while an interrupt card shows its own primary, the next step steps down to secondary.
   const quiet = newClass || requests > 0;
@@ -118,7 +120,12 @@ export function HomePage() {
         <div className="anim-appear min-w-0 max-lg:pr-12">
           <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.025em] lg:text-[36px]">{greeting.title}</h1>
           <p className="mt-1 text-[14px] text-ink-2">
-            {formatDate(new Date())} · {REAL ? [realClass.label, realClass.college].filter(Boolean).join(', ') : 'S5 CSE B, Periyar College'}
+            {formatDate(new Date())} · {REAL
+              ? [realClass.label, realClass.college].filter(Boolean).join(', ')
+              : // The demo's seed class, unless the student just started one: then name theirs, not Periyar's.
+                fresh?.label
+                ? [fresh.label, fresh.college].filter(Boolean).join(', ')
+                : 'S5 CSE B, Periyar College'}
           </p>
           {greeting.late && <p className="mt-1 text-[14px] text-ink-2">{LATE_LINE}</p>}
         </div>
@@ -718,7 +725,8 @@ function ComingUpTile({ className }: { className?: string }) {
   // Rows ticked a moment ago stay put for the settle beat, then sink; `settled` replays the drop-in once.
   const [holding, setHolding] = useState<ReadonlySet<string>>(new Set());
   const [settled, setSettled] = useState<string | undefined>();
-  const timers = useRef<number[]>([]);
+  // One hold timer per row, so unticking during the hold cancels that row's settle drop.
+  const timers = useRef(new Map<string, number>());
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
 
   const raw = [
@@ -736,17 +744,27 @@ function ComingUpTile({ className }: { className?: string }) {
   const tick = (id: string, title: string) => {
     const was = !!done[id];
     toggleDone(id);
-    if (was) return;
+    window.clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    const release = () =>
+      setHolding((h) => {
+        if (!h.has(id)) return h;
+        const n = new Set(h);
+        n.delete(id);
+        return n;
+      });
+    if (was) {
+      release();
+      return;
+    }
     const r = reduced();
     if (!r) {
       setHolding((h) => new Set(h).add(id));
-      timers.current.push(
+      timers.current.set(
+        id,
         window.setTimeout(() => {
-          setHolding((h) => {
-            const n = new Set(h);
-            n.delete(id);
-            return n;
-          });
+          timers.current.delete(id);
+          release();
           setSettled(id);
         }, HOLD_MS),
       );
@@ -863,7 +881,8 @@ function DaysRing({ pct, label, late, done }: { pct: number; label: string; late
 
 // ---------- D5: asked you ----------
 
-const DRAFT_KEY = 'home-answer-drafts';
+// Session only, and cleared on sign-out so the next person in this tab never sees it.
+const DRAFT_KEY = ANSWER_DRAFTS_KEY;
 const readDrafts = (): Record<string, string> => {
   try {
     return JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as Record<string, string>;

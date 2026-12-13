@@ -3,6 +3,8 @@
  * be tested: the code found inside a pasted message, the wizard's progress and slip, the draft that survives a
  * WhatsApp detour, and the waiting-room copy. Only the lazy join chunk imports this file.
  */
+import { START_DRAFT_KEY } from '../../data/signout-clear';
+import { timeOfDay } from '../../ui/intl';
 import type { College, DateOrder, Programme, StageInfo, University } from '../../data/api/classes-types';
 import type { StorageLike } from './onboarding';
 import { isPlausibleCode, normalizeCode } from './onboarding';
@@ -111,6 +113,13 @@ export function slipRows(a: { college: Pick<College, 'name'> | null; prog: Pick<
   ];
 }
 
+/** The class as Home's header names it: programme, stage and division, without the college. */
+export const classLabel = (rows: SlipRow[]) =>
+  rows
+    .filter((r) => r.step !== 'college' && r.v)
+    .map((r) => (r.step === 'division' ? `${r.k} ${r.v}` : r.v))
+    .join(', ');
+
 /** "Periyar College . B.Tech CSE . Semester 5": the phone's one-line slip. */
 export const slipLine = (rows: SlipRow[]) =>
   rows
@@ -120,7 +129,8 @@ export const slipLine = (rows: SlipRow[]) =>
 
 // ---------- the draft that survives a detour ----------
 
-export const DRAFT_KEY = 'ph-start-draft';
+// `peerhall-` so wipeThisDevice() removes it; sign-out clears it too (data/signout-clear.ts).
+export const DRAFT_KEY = START_DRAFT_KEY;
 type Univ = Pick<University, 'id' | 'name' | 'short'>;
 export interface StartDraft {
   step: WizardStep;
@@ -185,7 +195,8 @@ export const draftSummary = (d: Pick<StartDraft, 'college' | 'prog'>) => [d.coll
 // ---------- the waiting room ----------
 
 /** 23:00 to 05:59 on the device's own clock: most classmates are asleep. */
-export const isNightHour = (d: Date) => d.getHours() >= 23 || d.getHours() < 6;
+// The one late-night window (00-system conflict 11): the same 23:00 to 04:59 that Home and the landing use.
+export const isNightHour = (d: Date) => timeOfDay(d.getHours()) === 'late';
 
 export const requestedBody = (night: boolean) =>
   night

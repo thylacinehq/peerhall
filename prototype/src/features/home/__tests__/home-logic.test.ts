@@ -3,7 +3,7 @@ import {
   answerHint,
   arc,
   countAt,
-  countKey,
+  COUNT_KEY,
   daysRing,
   examStat,
   firstVisitToday,
@@ -59,11 +59,12 @@ describe('stat strip', () => {
     const mem = new Map<string, string>();
     const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
     const day = new Date(2026, 11, 14, 23, 30);
-    expect(countKey(day)).toBe('home-counted-2026-12-14');
     expect(firstVisitToday(store, day)).toBe(true);
+    expect(mem.get(COUNT_KEY)).toBe('2026-12-14');
     expect(firstVisitToday(store, day)).toBe(false);
     expect(firstVisitToday(store, new Date(2026, 11, 15, 0, 5))).toBe(true);
     expect(firstVisitToday(null, day)).toBe(false);
+    expect(mem.size).toBe(1);
   });
   it('count-up steps are whole numbers and land on the target', () => {
     expect(countAt(6, 0)).toBe(0);

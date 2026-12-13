@@ -44,14 +44,15 @@ export function studiedStat(mins: number | undefined, status: 'loading' | 'ready
 }
 
 /** Count-ups run on the first Home visit of the local day only, never on back-navigation (00-system section 1). */
-export const countKey = (now: Date) => `home-counted-${localDay(now)}`;
+// One key holding the day, not one key per day, so it never piles up. `peerhall-` so wipeThisDevice() removes it.
+export const COUNT_KEY = 'peerhall-home-counted';
 
 export function firstVisitToday(store: Pick<Storage, 'getItem' | 'setItem'> | null, now: Date): boolean {
   if (!store) return false;
   try {
-    const k = countKey(now);
-    if (store.getItem(k)) return false;
-    store.setItem(k, '1');
+    const day = localDay(now);
+    if (store.getItem(COUNT_KEY) === day) return false;
+    store.setItem(COUNT_KEY, day);
     return true;
   } catch {
     return false;
