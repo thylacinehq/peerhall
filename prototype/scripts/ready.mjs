@@ -8,6 +8,8 @@
 // 4. budget    first-load JS and CSS stay under the gzip budget below
 // 5. e2e       the click-through passes against the built site, phone width, no errors
 //              (uses CHROME, else the Windows Playwright download, else Playwright's own Chromium; see scripts/browser.mjs)
+// 5b. layout   every route x 12 viewports (320 phone to 4K TV, plus 200% zoom): no sideways scroll, dialogs and
+//              backdrops inside the screen, no fixed overlay broken by a transformed ancestor, no cut text
 //
 // Exit code 1 if any check fails.
 import { spawn, spawnSync } from 'node:child_process';
@@ -86,6 +88,13 @@ if (built) {
     r = run(`node scripts/e2e.mjs "${process.env.E2E_OUT ?? join(tmpdir(), `peerhall-ready-e2e-${process.pid}`)}"`, { BASE_URL: base });
     const failed = (r.stdout.match(/^FAIL .*/gm) ?? []).join('; ');
     record('e2e', r.status === 0, r.status === 0 ? `${(r.stdout.match(/^ok /gm) ?? []).length} steps` : failed || tail(r));
+    // LAYOUT_STRICT is off until the screens being fixed on other branches have merged: failures are listed
+    // but do not fail the gate. Set the default to '1' (or run with LAYOUT_STRICT=1) once layout shows 0 failures.
+    const strict = process.env.LAYOUT_STRICT ?? '0';
+    r = run(`node scripts/layout.mjs "${join(tmpdir(), `peerhall-ready-layout-${process.pid}`)}"`, { BASE_URL: base, LAYOUT_STRICT: strict });
+    const n = /: (\d+) failure/.exec(r.stdout)?.[1] ?? '?';
+    if (n !== '0') console.log(r.stdout.split('\n').filter((l) => l.startsWith('FAIL')).slice(0, 40).join('\n'));
+    record('layout', r.status === 0, `${n} failure(s)${strict === '1' ? '' : ', not enforced (LAYOUT_STRICT=0)'}`);
   }
   // Stop only the preview server this script started, with its child processes.
   if (process.platform === 'win32') spawnSync(`taskkill /pid ${server.pid} /T /F`, { shell: true });
@@ -96,6 +105,7 @@ if (built) {
 } else {
   record('budget', false, 'no build');
   record('e2e', false, 'no build');
+  record('layout', false, 'no build');
 }
 
 const bad = results.filter((x) => !x.ok).length;
