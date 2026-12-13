@@ -79,7 +79,7 @@ verify_jwt = true
 project_id = "hizpyulfrzhnzxitdscl"
 
 [remotes.production.auth]
-site_url = "https://thylacinehq.github.io/peerhall/"
+site_url = "https://peerhall.pages.dev/"
 additional_redirect_urls = ["https://peerhall.pages.dev/", "https://thylacinehq.github.io/peerhall/", "http://localhost:5173"]
 
 [remotes.production.api]

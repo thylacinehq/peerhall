@@ -3,7 +3,15 @@
 Every push to the live site bumps the version in `package.json` and adds an entry here.
 The version shows at the bottom of the Me page, so anyone giving feedback can say which one they saw.
 
-Live: https://peerhall.pages.dev (old address: https://thylacinehq.github.io/peerhall/)
+Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq.github.io/peerhall/
+
+## 0.16.0 (2026-12-14)
+Peerhall is real. https://peerhall.pages.dev now runs on the real server.
+
+- **Real sign-in.** Continue with Google opens Google, and Use email sends a real 6-digit code. Your account, your class and what you post are saved on the server, so you see them on any device.
+- **Start or join a real class.** Notices, dates, chat and moderation are stored for real.
+- **The demo moved.** The version with sample data, where nothing leaves your browser, is at https://thylacinehq.github.io/peerhall/.
+- **Not yet:** uploading files switches on next. Some pages (Today highlights, Practice and the subject page) still show sample content while they are connected.
 
 ## 0.15.1 (2026-12-14)
 Fits every screen, from a small phone to a 4K TV. New home: https://peerhall.pages.dev
