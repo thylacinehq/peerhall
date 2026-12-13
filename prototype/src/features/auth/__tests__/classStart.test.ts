@@ -84,3 +84,15 @@ describe('the first-days record', () => {
     expect(loadNewClass(Date.now(), st)).toBeNull();
   });
 });
+
+describe('moveActive', () => {
+  it('wraps both ways and starts from nothing', async () => {
+    const { moveActive } = await import('../classStart');
+    expect(moveActive('ArrowDown', -1, 3)).toBe(0);
+    expect(moveActive('ArrowDown', 2, 3)).toBe(0);
+    expect(moveActive('ArrowUp', -1, 3)).toBe(2);
+    expect(moveActive('ArrowUp', 0, 3)).toBe(2);
+    expect(moveActive('ArrowUp', 2, 3)).toBe(1);
+    expect(moveActive('ArrowDown', 0, 0)).toBe(-1);
+  });
+});

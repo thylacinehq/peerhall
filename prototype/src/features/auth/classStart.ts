@@ -88,3 +88,10 @@ export function loadNewClass(now = Date.now(), st: StorageLike | null = local())
 export const ROLLOUT_FIRST = ['KTU'];
 export const rolloutFirst = <T extends { short: string }>(xs: T[]): T[] =>
   [...xs].sort((a, b) => Number(ROLLOUT_FIRST.includes(b.short)) - Number(ROLLOUT_FIRST.includes(a.short)));
+
+/** The highlighted row of a result list after a key press: arrows wrap round, -1 means none. */
+export function moveActive(key: 'ArrowDown' | 'ArrowUp', active: number, count: number): number {
+  if (count <= 0) return -1;
+  if (key === 'ArrowDown') return (active + 1) % count;
+  return active <= 0 ? count - 1 : active - 1;
+}

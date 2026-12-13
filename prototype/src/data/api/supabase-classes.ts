@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { joinMessage } from './auth';
 import { stageWord } from '../../features/auth/classStart';
-import type { ClassAnswers, ClassesApi, College, DateOrder, JoinRequest, MyClass, RequestStatus } from './classes-types';
+import type { ClassAnswers, ClassesApi, College, CollegeHit, DateOrder, JoinRequest, MyClass, RequestStatus } from './classes-types';
 
 /** The server's class table allows stages 1 to 8 (migration 1). When it widens, this follows the curriculum. */
 const STAGE_COUNT = 8;
@@ -44,6 +44,15 @@ interface SearchRow {
 const missing = (e: { code?: string; message?: string; status?: number } | null) =>
   !!e && (e.code === 'PGRST202' || e.code === 'PGRST205' || e.code === '42883' || e.code === '42P01' || e.status === 404);
 
+interface UnivRow { id: string; name: string; short: string }
+interface HitRow extends CollegeRow { universities?: (UnivRow & { timezone: string | null; date_order: string | null }) | (UnivRow & { timezone: string | null; date_order: string | null })[] | null }
+const toHit = (r: HitRow): CollegeHit | null => {
+  const u = Array.isArray(r.universities) ? r.universities[0] : r.universities;
+  return u ? { ...toCollege(r), university: { id: u.id, name: u.name, short: u.short } } : null;
+};
+const HIT_COLS = 'id,name,city,confirmed,timezone,date_order,universities(id,name,short,timezone,date_order)';
+interface EmailRow { id: string; name: string; city: string | null; confirmed: boolean; timezone: string | null; date_order: string | null; university_id: string; university: string; university_short: string }
+
 /** Starting a class over Supabase: the reference tables, create_class, request_to_join and the proposals table. */
 export function createSupabaseClasses(client: SupabaseClient): ClassesApi {
   const fail = (e: { code?: string; message?: string }): never => {
@@ -79,6 +88,38 @@ export function createSupabaseClasses(client: SupabaseClient): ClassesApi {
       const { data, error } = await q;
       if (error) return fail(error);
       return ((data ?? []) as unknown as CollegeRow[]).map(toCollege);
+    },
+    async searchColleges(query) {
+      const text = query.trim();
+      if (text.length < 2) return [];
+      let ids: string[] | null = null;
+      const r = await client.rpc('search_colleges', { q: text, lim: 12, p_university: null });
+      if (!r.error) ids = ((r.data ?? []) as SearchRow[]).map((x) => x.id);
+      // The RPC gives the order; the university each college reports to comes from one more read.
+      let q = client.from('colleges').select(HIT_COLS).limit(12);
+      if (ids) {
+        if (ids.length === 0) return [];
+        q = q.in('id', ids);
+      } else {
+        q = q.or(`name.ilike.${like(text)},city.ilike.${like(text)},short.ilike.${like(text)}`).order('name');
+      }
+      const { data, error } = await q;
+      if (error) return fail(error);
+      const hits = ((data ?? []) as unknown as HitRow[]).map(toHit).filter((h): h is CollegeHit => !!h);
+      return ids ? ids.map((id) => hits.find((h) => h.id === id)).filter((h): h is CollegeHit => !!h) : hits;
+    },
+    async collegeForMyEmail() {
+      try {
+        const r = await client.rpc('college_for_email_domain');
+        const row = ((r.data ?? []) as EmailRow[])[0];
+        if (r.error || !row) return null;
+        return {
+          ...toCollege({ id: row.id, name: row.name, city: row.city, confirmed: row.confirmed, timezone: row.timezone, date_order: row.date_order }),
+          university: { id: row.university_id, name: row.university, short: row.university_short },
+        };
+      } catch {
+        return null;
+      }
     },
     async programmes(universityId) {
       const { data, error } = await client.from('programs').select('id,name,code').eq('university_id', universityId).order('name');

@@ -2,12 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AuthApi } from '../../data/api/auth';
 import type { ClassAnswers, ClassesApi, College, Programme, StageInfo, University } from '../../data/api/classes-types';
 import { explain } from '../../data/api/errors';
+import { CollegeStep } from './CollegeStep';
 import { field } from './Centered';
 import { MAX_DIVISION, matches, normalizeDivision, regionLine, saveNewClass, stageOptions } from './classStart';
 import { rememberCode } from './onboarding';
 
 type Mode = 'list' | 'add' | 'sent';
-type Step = 'univ' | 'college' | 'prog' | 'stage' | 'division' | 'dup' | 'review' | 'requested' | 'proposed' | 'nosyllabus';
+type Step = 'univ' | 'addcollege' | 'college' | 'prog' | 'stage' | 'division' | 'dup' | 'review' | 'requested' | 'proposed' | 'nosyllabus';
 
 interface Props {
   auth: AuthApi;
@@ -17,17 +18,20 @@ interface Props {
   onDone: () => void;
 }
 
-const STEPS: Step[] = ['univ', 'college', 'prog', 'stage', 'division', 'review'];
+/** The numbered path. The university is not on it: it comes from the college. */
+const STEPS: Step[] = ['college', 'prog', 'stage', 'division', 'review'];
+/** What the programme step needs of a university; a college carries it. */
+type Univ = Pick<University, 'id' | 'name' | 'short'>;
 const row = 'flex w-full min-h-[48px] items-center gap-3 rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 text-left text-[14px] transition-colors hover:bg-sunk';
 
 /**
- * Start your class: board or university, college, programme, stage, division, then a duplicate check and the
- * class. Every list, the stage word and the region defaults come from the data (see classes-types.ts).
+ * Start your class: college, programme, stage, division, then a duplicate check and the class. The university
+ * comes from the college; it is asked only when the college is not listed. Every list, the stage word and the region defaults come from the data (see classes-types.ts).
  */
 export function StartClass({ auth, onBack, onDone }: Props) {
   const api = auth.classes;
-  const [step, setStep] = useState<Step>('univ');
-  const [univ, setUniv] = useState<University | null>(null);
+  const [step, setStep] = useState<Step>('college');
+  const [univ, setUniv] = useState<Univ | null>(null);
   const [college, setCollege] = useState<College | null>(null);
   const [prog, setProg] = useState<Programme | null>(null);
   const [info, setInfo] = useState<StageInfo | null>(null);
@@ -50,10 +54,10 @@ export function StartClass({ auth, onBack, onDone }: Props) {
   const answers = (): ClassAnswers => ({ collegeId: college!.id, programId: prog!.id, stage, division: normalizeDivision(division) });
   const at = STEPS.indexOf(step);
   const back = () => {
-    const prev: Partial<Record<Step, Step>> = { college: 'univ', prog: 'college', stage: 'prog', division: 'stage', nosyllabus: 'stage', dup: 'division', review: 'division', proposed: 'univ' };
+    const prev: Partial<Record<Step, Step>> = { univ: 'college', addcollege: 'univ', prog: 'college', stage: 'prog', division: 'stage', nosyllabus: 'stage', dup: 'division', review: 'division', proposed: 'univ' };
     if (mode !== 'list') setMode('list');
-    else if (step === 'univ') onBack();
-    else setStep(prev[step] ?? 'univ');
+    else if (step === 'college') onBack();
+    else setStep(prev[step] ?? 'college');
   };
 
   return (
@@ -66,22 +70,47 @@ export function StartClass({ auth, onBack, onDone }: Props) {
       {step === 'univ' && (
         <Pick<University>
           title="Which university or board?"
-          hint="The one your degree comes from."
+          hint="Your college is not on the list, so we need the one your degree comes from."
           searchLabel="Search universities"
+          placeholder="Type the university or board, e.g. KTU"
           load={(q) => api.universities(q)}
           text={(u) => u.name}
           sub={(u) => u.short}
           onPick={(u) => {
             setUniv(u);
-            setStep('college');
+            setStep('addcollege');
           }}
           notListed="My university is not listed"
           onNotListed={() => setStep('proposed')}
         />
       )}
       {step === 'proposed' && <ProposeUniversity api={api} onBack={() => setStep('univ')} />}
-      {step === 'college' && univ && (
-        <PickCollege api={api} univ={univ} mode={mode} setMode={setMode} onPick={(c) => { setMode('list'); setCollege(c); setStep('prog'); }} />
+      {step === 'college' && (
+        <CollegeStep
+          api={api}
+          onPick={(h) => {
+            setUniv(h.university);
+            setCollege(h);
+            setStep('prog');
+          }}
+          onNotListed={() => setStep('univ')}
+        />
+      )}
+      {step === 'addcollege' && univ && (
+        <ProposeForm
+          title="Add your college"
+          intro={`You can use it right away. We will check the name against ${univ.short} and mark it confirmed.`}
+          label="College name"
+          placeholder="Type the full name, e.g. Periyar College of Engineering"
+          extraLabel="City (optional)"
+          extraPlaceholder="e.g. Kochi"
+          cta="Use this college"
+          onSubmit={async (name, city) => {
+            const c = await api.proposeCollege({ universityId: univ.id, name, city });
+            setCollege(c);
+            setStep('prog');
+          }}
+        />
       )}
       {step === 'prog' && univ && (
         <ProgrammeStep
@@ -140,7 +169,7 @@ export function StartClass({ auth, onBack, onDone }: Props) {
           onExists={() => setStep('dup')}
         />
       )}
-      {step === 'requested' && <Requested api={api} onIn={onDone} onStartOver={() => setStep('univ')} />}
+      {step === 'requested' && <Requested api={api} onIn={onDone} onStartOver={() => setStep('college')} />}
       {step !== 'requested' && (
         <button type="button" onClick={back} className="hit mt-5 text-[13px] font-semibold text-ink-2 hover:text-ink">
           Back
@@ -151,10 +180,11 @@ export function StartClass({ auth, onBack, onDone }: Props) {
 }
 
 /** A search box over a list, with a "not listed" row at the end. */
-function Pick<T extends { id: string }>({ title, hint, searchLabel, load, text, sub, tag, onPick, notListed, onNotListed, local }: {
+function Pick<T extends { id: string }>({ title, hint, searchLabel, placeholder, load, text, sub, tag, onPick, notListed, onNotListed, local }: {
   title: string;
   hint?: string;
   searchLabel: string;
+  placeholder: string;
   load: (q: string) => Promise<T[]>;
   text: (x: T) => string;
   sub?: (x: T) => string | undefined;
@@ -201,7 +231,7 @@ function Pick<T extends { id: string }>({ title, hint, searchLabel, load, text, 
       <label htmlFor="sc-search" className="label-caps mt-5 block text-ink-3">
         {searchLabel}
       </label>
-      <input id="sc-search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={80} className={`${field} mt-2`} />
+      <input id="sc-search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={80} placeholder={placeholder} className={`${field} mt-2`} />
       <ul className="mt-3 grid gap-2" aria-label="Results">
         {items?.map((x) => (
           <li key={x.id}>
@@ -235,11 +265,13 @@ function Pick<T extends { id: string }>({ title, hint, searchLabel, load, text, 
 }
 
 /** Not-listed form: a name (and optionally a second line), sent as a proposal. */
-function ProposeForm({ title, intro, label, extraLabel, cta, onSubmit }: {
+function ProposeForm({ title, intro, label, placeholder, extraLabel, extraPlaceholder, cta, onSubmit }: {
   title: string;
   intro: string;
   label: string;
+  placeholder: string;
   extraLabel?: string;
+  extraPlaceholder?: string;
   cta: string;
   onSubmit: (name: string, extra: string) => Promise<void>;
 }) {
@@ -264,13 +296,13 @@ function ProposeForm({ title, intro, label, extraLabel, cta, onSubmit }: {
       <label htmlFor="sc-name" className="label-caps mt-5 block text-ink-3">
         {label}
       </label>
-      <input id="sc-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={120} className={`${field} mt-2`} />
+      <input id="sc-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={120} placeholder={placeholder} className={`${field} mt-2`} />
       {extraLabel && (
         <>
           <label htmlFor="sc-extra" className="label-caps mt-4 block text-ink-3">
             {extraLabel}
           </label>
-          <input id="sc-extra" value={extra} onChange={(e) => setExtra(e.target.value)} maxLength={80} className={`${field} mt-2`} />
+          <input id="sc-extra" value={extra} onChange={(e) => setExtra(e.target.value)} maxLength={80} placeholder={extraPlaceholder} className={`${field} mt-2`} />
         </>
       )}
       <button type="submit" disabled={busy || name.trim().length < 3} className="btn btn-primary mt-4 h-11 w-full justify-center text-[14px]">
@@ -293,7 +325,9 @@ function ProposeUniversity({ api, onBack }: { api: ClassesApi; onBack: () => voi
       title="Tell us which university"
       intro="We will add it. Your class can start as soon as it is there."
       label="University or board name"
+      placeholder="Type the full name of the university or board"
       extraLabel="Country (optional)"
+      extraPlaceholder="e.g. India"
       cta="Send to Peerhall"
       onSubmit={async (name, country) => {
         await api.proposeUniversity({ name, country });
@@ -317,35 +351,7 @@ function Sent({ what, onBack }: { what: string; onBack: () => void }) {
   );
 }
 
-function PickCollege({ api, univ, mode, setMode, onPick }: { api: ClassesApi; univ: University; mode: Mode; setMode: (m: Mode) => void; onPick: (c: College) => void }) {
-  if (mode === 'add')
-    return (
-      <ProposeForm
-        title="Add your college"
-        intro={`You can use it right away. We will check the name against ${univ.short} and mark it confirmed.`}
-        label="College name"
-        extraLabel="City (optional)"
-        cta="Use this college"
-        onSubmit={async (name, city) => onPick(await api.proposeCollege({ universityId: univ.id, name, city }))}
-      />
-    );
-  return (
-    <Pick<College>
-      title="Which college?"
-      hint={univ.name}
-      searchLabel="Search colleges"
-      load={(q) => api.colleges(univ.id, q)}
-      text={(c) => c.name}
-      sub={(c) => c.city}
-      tag={(c) => (c.confirmed ? null : <span className="shrink-0 rounded-full bg-sunk px-2 py-0.5 text-[11px] font-semibold text-ink-2">Not confirmed yet</span>)}
-      onPick={onPick}
-      notListed="My college is not listed"
-      onNotListed={() => setMode('add')}
-    />
-  );
-}
-
-function ProgrammeStep({ api, univ, mode, setMode, onPick }: { api: ClassesApi; univ: University; mode: Mode; setMode: (m: Mode) => void; onPick: (p: Programme) => Promise<void> }) {
+function ProgrammeStep({ api, univ, mode, setMode, onPick }: { api: ClassesApi; univ: Univ; mode: Mode; setMode: (m: Mode) => void; onPick: (p: Programme) => Promise<void> }) {
   if (mode === 'sent') return <Sent what="programme" onBack={() => setMode('list')} />;
   if (mode === 'add')
     return (
@@ -353,6 +359,7 @@ function ProgrammeStep({ api, univ, mode, setMode, onPick }: { api: ClassesApi; 
         title="Tell us your programme"
         intro="We will add it. Your class can start as soon as it is there."
         label="Programme or branch"
+        placeholder="Type it as you would say it, e.g. B.Tech Mechanical"
         cta="Send to Peerhall"
         onSubmit={async (name) => {
           await api.proposeProgramme({ universityId: univ.id, name });
@@ -364,6 +371,7 @@ function ProgrammeStep({ api, univ, mode, setMode, onPick }: { api: ClassesApi; 
     <Pick<Programme>
       title="Which programme or branch?"
       searchLabel="Search programmes"
+      placeholder="Type your branch, e.g. Computer Science"
       local
       load={() => api.programmes(univ.id)}
       text={(p) => p.name}
@@ -468,7 +476,7 @@ function DivisionStep({ value, onChange, api, answers, onNext }: { value: string
       <label htmlFor="sc-div" className="label-caps mt-5 block text-ink-3">
         Division (optional)
       </label>
-      <input id="sc-div" value={value} onChange={(e) => onChange(e.target.value)} autoFocus autoComplete="off" maxLength={24} className={`${field} mt-2`} />
+      <input id="sc-div" value={value} onChange={(e) => onChange(e.target.value)} autoFocus autoComplete="off" maxLength={24} placeholder="e.g. B. Leave it empty if there is none" className={`${field} mt-2`} />
       {clean && !tooLong && <p className="mt-2 text-[12.5px] text-ink-3">Saved as {clean}</p>}
       {tooLong && <p role="alert" className="mt-2 text-[13px] font-semibold text-ink">Keep it to {MAX_DIVISION} characters or fewer.</p>}
       <button type="submit" disabled={busy || tooLong} className="btn btn-primary mt-4 h-11 w-full justify-center text-[14px]">

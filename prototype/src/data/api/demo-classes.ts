@@ -1,6 +1,6 @@
 import { matches, rolloutFirst } from '../../features/auth/classStart';
 import type { StorageLike } from '../../features/auth/onboarding';
-import type { ClassAnswers, ClassesApi, College, Programme, RequestStatus, University } from './classes-types';
+import type { ClassAnswers, ClassesApi, College, CollegeHit, Programme, RequestStatus, University } from './classes-types';
 
 /**
  * Starting a class in the public demo: invented lists, one real university (KTU) with real programme names,
@@ -24,6 +24,8 @@ const programmes: Record<string, (Programme & { universityId: string })[]> = {
   [KTU]: ktuProgrammes.map((name, i) => ({ id: `demo-prog-ktu-${i}`, code: name.split(' ').slice(1).map((w) => w[0]).join('').slice(0, 5), name, universityId: KTU })),
   [NORTH]: [{ id: 'demo-prog-north-0', code: 'DIP', name: 'Diploma in Computing (fictional)', universityId: NORTH }],
 };
+/** Mail domains per demo college (what migration 20261214001100 does for the real MITS). */
+const DOMAINS: Record<string, string[]> = { 'demo-col-mits': ['mgits.ac.in'] };
 const colleges: (College & { universityId: string })[] = [
   { id: 'demo-col-mits', universityId: KTU, name: 'Muthoot Institute of Technology and Science, Puthencruz', city: 'Puthencruz', confirmed: false, timezone: 'Asia/Kolkata', dateOrder: 'dmy' },
   { id: 'demo-col-periyar', universityId: KTU, name: 'Periyar College of Engineering', city: 'Periyar Nagar', confirmed: true, timezone: 'Asia/Kolkata', dateOrder: 'dmy' },
@@ -54,7 +56,7 @@ const same = (a: ClassAnswers, b: ClassAnswers) =>
   a.collegeId === b.collegeId && a.programId === b.programId && a.stage === b.stage && a.division === b.division;
 const hex = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');
 
-export function createDemoClasses(st: StorageLike | null, onJoined: () => void) {
+export function createDemoClasses(st: StorageLike | null, onJoined: () => void, email: () => string | undefined = () => undefined) {
   const read = (): Store => {
     try {
       const raw = st?.getItem(KEY);
@@ -80,6 +82,24 @@ export function createDemoClasses(st: StorageLike | null, onJoined: () => void) 
       return [...colleges, ...read().colleges]
         .filter((c) => c.universityId === universityId && matches(c.name, q, [c.city ?? '']))
         .map(({ universityId: _u, ...c }) => c);
+    },
+    async searchColleges(q) {
+      if (q.trim().length < 2) return [];
+      const hit = ({ universityId, ...c }: College & { universityId: string }): CollegeHit => {
+        const u = universities.find((x) => x.id === universityId)!;
+        return { ...c, university: { id: u.id, name: u.name, short: u.short } };
+      };
+      const short = (c: College) => (c.id === 'demo-col-mits' ? 'MITS' : '');
+      return [...colleges, ...read().colleges].filter((c) => matches(c.name, q, [c.city ?? '', short(c)])).map(hit);
+    },
+    async collegeForMyEmail() {
+      const domain = email()?.split('@')[1]?.trim().toLowerCase();
+      if (!domain) return null;
+      const c = colleges.find((x) => (DOMAINS[x.id] ?? []).some((d) => domain === d || domain.endsWith(`.${d}`)));
+      if (!c) return null;
+      const u = universities.find((x) => x.id === c.universityId)!;
+      const { universityId: _u, ...rest } = c;
+      return { ...rest, university: { id: u.id, name: u.name, short: u.short } };
     },
     async programmes(universityId) {
       return (programmes[universityId] ?? []).map(({ universityId: _u, ...p }) => p);

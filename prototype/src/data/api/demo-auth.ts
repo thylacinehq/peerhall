@@ -64,7 +64,7 @@ export function createDemoAuth(st: StorageLike | null = local()) {
     const s = read();
     if (s) write({ ...s, joined: true });
   };
-  const classes = createDemoClasses(st, markJoined);
+  const classes = createDemoClasses(st, markJoined, () => read()?.email);
   const preview: ClassPreview = { institution: 'Periyar College of Engineering', programme: 'Computer Science and Engineering', termLabel: 'Semester 5', group: 'Division B', members: 58 };
 
   const demo = {

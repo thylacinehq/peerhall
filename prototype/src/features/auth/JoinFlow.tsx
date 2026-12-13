@@ -132,7 +132,7 @@ function NameStep({ auth, userId, initial, onSaved }: { auth: AuthApi; userId: s
       <label htmlFor="nm" className="label-caps mt-5 block text-ink-3">
         Name
       </label>
-      <input id="nm" value={name} onChange={(e) => setName(e.target.value)} autoFocus autoComplete="name" maxLength={60} className={`${field} mt-2`} />
+      <input id="nm" value={name} onChange={(e) => setName(e.target.value)} autoFocus autoComplete="name" maxLength={60} placeholder="Your first name, e.g. Asha" className={`${field} mt-2`} />
       {name.trim().length < 2 && <p className="mt-2 text-[12.5px] text-ink-3">At least 2 letters.</p>}
       <button type="submit" disabled={busy || name.trim().length < 2} className="btn btn-primary mt-3 w-full justify-center">
         {busy ? 'Saving' : 'Continue'}
@@ -178,7 +178,7 @@ function CodeStep({ initial, onCheck, onNoCode }: { initial: string; onCheck: (c
         spellCheck={false}
         autoComplete="off"
         maxLength={120}
-        placeholder="a1b2c3d4"
+        placeholder="Paste the code or link, e.g. a1b2c3d4"
         className={`${field} mt-2 font-mono`}
       />
       {error && (
