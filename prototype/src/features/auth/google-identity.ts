@@ -107,6 +107,6 @@ export async function beginGoogle(
         if (n.isDismissedMoment() && n.getDismissedReason?.() !== 'credential_returned') h.onDismissed();
       }),
     renderButton: (el) =>
-      gis.renderButton(el, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'left', width: Math.min(400, Math.max(200, el.clientWidth || 320)) }),
+      gis.renderButton(el, { type: 'standard', theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'pill', logo_alignment: 'left', width: Math.min(400, Math.max(200, el.clientWidth || 320)) }),
   };
 }

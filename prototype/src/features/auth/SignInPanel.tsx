@@ -28,7 +28,6 @@ export function SignInPanel({ auth }: { auth: AuthApi }) {
   const [error, setError] = useState('');
   // Real builds sign in through Google Identity Services; the demo and a failed script load use the old path.
   const real = !(auth as { demo?: boolean }).demo;
-  const [showButton, setShowButton] = useState(false);
   const session = useRef<GoogleSession | null>(null);
   const slot = useRef<HTMLDivElement>(null);
   const [email, setEmail] = useState('');
@@ -60,9 +59,54 @@ export function SignInPanel({ auth }: { auth: AuthApi }) {
     if (real) loadGis().catch(() => undefined);
   }, [real]);
 
+  // Real builds: once age and terms are answered, Google's own button takes the place of ours. Its click always opens
+  // the account popup. (The One Tap prompt is not used for the button: browsers hold it back for hours after a
+  // dismissal or when third-party cookies are blocked, and then the tap did nothing.) A fresh nonce per attempt.
+  const [gis, setGis] = useState<'idle' | 'ready' | 'failed'>('idle');
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (showButton && slot.current) session.current?.renderButton(slot.current);
-  }, [showButton]);
+    if (!real || !consented || mode !== 'choose') return;
+    let live = true;
+    loadGis().then(
+      (g) =>
+        beginGoogle(g, auth, {
+          onCredential: () => {
+            exchanging.current = true;
+            setBusy(true);
+          },
+          onSignedIn: () => undefined,
+          onError: (e) => {
+            exchanging.current = false;
+            setBusy(false);
+            setError(explain(e));
+            if (live) setAttempt((n) => n + 1); // new nonce for the next try
+          },
+          onDismissed: () => setBusy(false),
+          onNeedButton: () => undefined,
+        }).then((sess) => {
+          if (!live) return;
+          session.current = sess;
+          setGis('ready');
+        }),
+      () => live && setGis('failed'),
+    );
+    return () => {
+      live = false;
+    };
+  }, [real, consented, mode, attempt, auth]);
+  useEffect(() => {
+    if (gis !== 'ready' || !slot.current) return;
+    const el = slot.current;
+    el.replaceChildren();
+    session.current?.renderButton(el);
+    // Google draws nothing (a 0x0 frame) when it refuses this address or its frame is blocked. Never leave an empty
+    // space: if no visible button has appeared in time, bring ours back, which signs in through the redirect.
+    const t = setTimeout(() => {
+      const f = el.querySelector('iframe');
+      if (!f || f.getBoundingClientRect().height < 20) setGis('failed');
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [gis, attempt, mode]);
 
   // Coming back from Google after Cancel: say so instead of showing a silent landing page.
   useEffect(() => {
@@ -85,33 +129,12 @@ export function SignInPanel({ auth }: { auth: AuthApi }) {
         setError(explain(e));
         setBusy(false);
       });
-    if (!real) return void redirect();
-    loadGis().then(
-      (gis) =>
-        beginGoogle(gis, auth, {
-          onCredential: () => void (exchanging.current = true),
-          onError: (e) => {
-            exchanging.current = false;
-            setError(explain(e));
-            setBusy(false);
-          },
-          onDismissed: () => setBusy(false),
-          onNeedButton: () => {
-            setBusy(false);
-            setShowButton(true);
-          },
-        }).then((g) => {
-          session.current = g;
-          g.prompt();
-        }),
-      // The script never arrived (blocked, offline, too slow): the Supabase redirect still signs them in.
-      () => void redirect(),
-    ).catch((e) => {
-      setError(explain(e));
-      setBusy(false);
-    });
+    // Real builds: Google's own button (rendered above once consent is in) does the sign-in. Only a script that
+    // never loaded falls back to the redirect.
+    if (!real || gis === 'failed') return void redirect();
+    setBusy(false);
     // On success the session arrives through onChange (or the page leaves for Google), so `busy` is only cleared on failure.
-  }, [want, consented, auth]);
+  }, [want, consented, auth, real, gis]);
 
   return (
     <div>
@@ -120,18 +143,19 @@ export function SignInPanel({ auth }: { auth: AuthApi }) {
         <EmailCode auth={auth} email={email} onEmail={setEmail} onBack={() => setMode('choose')} />
       ) : (
         <div className="grid gap-2.5">
-          <button onClick={() => setWant('google')} disabled={busy} className="btn btn-primary h-11 w-full justify-center text-[14px]">
-            {busy ? 'Opening Google' : 'Continue with Google'}
-          </button>
+          {real && consented && gis === 'ready' ? (
+            <div className="grid justify-items-center">
+              <div ref={slot} aria-busy={busy} className="flex min-h-11 w-full max-w-[400px] justify-center [color-scheme:light]" />
+              {busy && <p role="status" className="mt-1.5 text-[12.5px] text-ink-3">Signing you in</p>}
+            </div>
+          ) : (
+            <button onClick={() => setWant('google')} disabled={busy || (real && consented && gis === 'idle')} className="btn btn-primary h-11 w-full justify-center text-[14px]">
+              {busy ? 'Opening Google' : real && consented && gis === 'idle' ? 'Loading Google' : 'Continue with Google'}
+            </button>
+          )}
           <button onClick={() => setWant('email')} disabled={busy} className="btn btn-secondary h-11 w-full justify-center text-[14px]">
             Use email
           </button>
-          {showButton && (
-            <div className="grid justify-items-center gap-1.5">
-              <p className="text-[12.5px] text-ink-3">Your browser held back the quick prompt. Use Google's button:</p>
-              <div ref={slot} className="min-h-10 w-full max-w-[400px]" />
-            </div>
-          )}
           {real && inAppBrowser(navigator.userAgent) && (
             <p role="note" className="text-[12.5px] text-ink-2">You seem to be inside another app. Google may refuse to sign in here. Use email, or open this page in your browser.</p>
           )}
