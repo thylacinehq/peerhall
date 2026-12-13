@@ -167,10 +167,12 @@ export async function addPdf(
     const value = tags[axis].value;
     if (value) void dbAddTagEvent({ id: `${meta.id}-${axis}-rule`, fileId: meta.id, axis, old: null, new: value, source: 'rule', at }).catch(() => {});
   }
-  // After the first save, ask the browser to keep our files when it clears space. Never blocks the upload.
-  void requestPersist();
   // With a server, the file now goes up. A failure keeps the device copy and says why on the returned file.
-  return publishLocal(meta, (part) => onProgress({ step: 'send', part }));
+  const out = await publishLocal(meta, (part) => onProgress({ step: 'send', part }));
+  // Only a file that lives on this device alone needs the browser to keep it when space runs low. Firefox asks the
+  // person about this with a permission prompt, so never ask for a file that is safely on the server.
+  if (!out.serverId) void requestPersist();
+  return out;
 }
 
 /** The bytes of a stored file, for the viewer. */
