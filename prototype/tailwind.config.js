@@ -4,7 +4,8 @@
 // is 1 and the colour is unchanged. Before 0.7.0 every /NN modifier on a token silently drew nothing.
 const v = (name) => `color-mix(in oklch, var(--${name}) calc(<alpha-value> * 100%), transparent)`;
 export default {
-  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  // The staging-only tour (src/features/staging) is left out of production CSS; a staging build sets VITE_STAGING_TOUR=1.
+  content: ['./index.html', './src/**/*.{ts,tsx}', ...(process.env.VITE_STAGING_TOUR === '1' ? [] : ['!./src/features/staging/**'])],
   theme: {
     extend: {
       colors: {

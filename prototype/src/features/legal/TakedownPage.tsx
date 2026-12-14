@@ -196,7 +196,7 @@ export function TakedownPage() {
               {signedIn ? ' If you name one file, it is hidden as soon as you send.' : ''}
             </li>
             <li>An order from a government agency or a court: we act within {GOVERNMENT_ACT_HOURS} hours.</li>
-            <li>A copyright report about a file: we hide the file within {COPYRIGHT_HIDE_HOURS} hours while we check.</li>
+            <li data-tour="copyright-36h">A copyright report about a file: we hide the file within {COPYRIGHT_HIDE_HOURS} hours while we check.</li>
             <li>We resolve within {RESOLVE_DAYS} days.</li>
             <li>The person who shared it is told and can object. If no court order follows within {RESTORE_WAIT_DAYS} days, the file can come back.</li>
           </ul>
