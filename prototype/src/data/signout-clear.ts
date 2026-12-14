@@ -10,6 +10,10 @@ export const START_DRAFT_KEY = 'peerhall-start-draft';
 export const ANSWER_DRAFTS_KEY = 'peerhall-answer-drafts';
 /** localStorage: how this device signed in last time. Holds an email only while someone is signed in. */
 export const LAST_SIGNIN_KEY = 'peerhall-last-signin';
+/** localStorage: unsent chat text, one key per chat (`peerhall-chat-draft:<chatId>`). */
+export const CHAT_DRAFT_PREFIX = 'peerhall-chat-draft:';
+
+type Listable = Pick<Storage, 'length' | 'key'>;
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -29,6 +33,19 @@ export function clearOnSignOut(local: Store | null = get('localStorage'), sessio
   try {
     session?.removeItem(START_DRAFT_KEY);
     session?.removeItem(ANSWER_DRAFTS_KEY);
+  } catch {
+    /* blocked storage: nothing was kept */
+  }
+  try {
+    const l = local as (Store & Partial<Listable>) | null;
+    if (l && typeof l.length === 'number' && l.key) {
+      const drafts: string[] = [];
+      for (let i = 0; i < l.length; i++) {
+        const k = l.key(i);
+        if (k?.startsWith(CHAT_DRAFT_PREFIX)) drafts.push(k);
+      }
+      drafts.forEach((k) => l.removeItem(k));
+    }
   } catch {
     /* blocked storage: nothing was kept */
   }
