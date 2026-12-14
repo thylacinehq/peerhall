@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import pkg from './package.json';
@@ -16,5 +17,7 @@ export default defineConfig(({ mode }) => {
   plugins: [react(), cspPlugin(CF ? supabaseUrl || DEFAULT_SUPABASE_URL : supabaseUrl, CF ? { connect: [R2_ORIGIN] } : undefined), ...(CF ? [cloudflarePlugin(supabaseUrl)] : []), seoPlugin(CF)],
   // Shown on the Me page so the team can say which version they looked at.
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  // Same localStorage on every Node version the tests run on (src/test-setup/storage.ts).
+  test: { setupFiles: ['./src/test-setup/storage.ts'] },
   };
 });
