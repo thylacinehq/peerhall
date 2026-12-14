@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { auth } from '../../data/api';
+import { api, auth } from '../../data/api';
 import type { JoinRequest } from '../../data/api/classes-types';
 import { explain } from '../../data/api/errors';
 import { clearNewClass, inviteLink, inviteText, loadNewClass, whatsappShare } from '../auth/classStart';
@@ -14,7 +14,19 @@ import { REAL } from '../../data/mode';
 export function NewClassCard({ onHide }: { onHide?: () => void } = {}) {
   const [rec, setRec] = useState(() => loadNewClass());
   const [copied, setCopied] = useState(false);
+  // The record only says this person started the class. Ask the server how many are in it now, so the card never
+  // says "first one here" to someone whose classmates already joined.
+  const [members, setMembers] = useState<number | null>(null);
+  useEffect(() => {
+    if (!rec) return;
+    let live = true;
+    api.peekClass(rec.code).then((p) => live && p && setMembers(p.memberCount), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [rec]);
   if (!rec) return null;
+  const others = members !== null && members > 1 ? members - 1 : 0;
   const noSubjects = REAL && subjects().length === 0;
   const link = inviteLink(rec.code, window.location.origin, import.meta.env.BASE_URL);
   const copy = async () => {
@@ -28,11 +40,15 @@ export function NewClassCard({ onHide }: { onHide?: () => void } = {}) {
   };
   return (
     <section aria-labelledby="new-class-h" className="anim-appear mt-6 rounded-tile border border-rule bg-sheet p-5 lg:p-6" data-testid="new-class-card">
-      <p className="label-caps text-ink-3">Your class is live</p>
-      <h2 id="new-class-h" className="mt-1 text-[19px] font-semibold leading-snug tracking-[-0.01em]">
-        You are the first one here
+      <p className="label-caps text-ink-3">{others ? 'Your class is growing' : 'Your class is live'}</p>
+      <h2 id="new-class-h" className="mt-1 text-[19px] font-semibold leading-snug tracking-[-0.01em]" data-testid="new-class-title">
+        {others ? `${members} people are in your class` : members === null ? 'Invite your class' : 'You are the first one here'}
       </h2>
-      <p className="mt-1 max-w-read text-[14px] text-ink-2">Send this link to your class group. Anyone in the class can share it and add to it. Nobody has to wait for you.</p>
+      <p className="mt-1 max-w-read text-[14px] text-ink-2">
+        {others
+          ? `${others === 1 ? 'One classmate has' : `${others} classmates have`} joined. Keep sharing the link: every classmate who joins brings their notes.`
+          : 'Send this link to your class group. Anyone in the class can share it and add to it. Nobody has to wait for you.'}
+      </p>
       <p className="mt-4 break-all rounded-[14px] bg-sunk px-3.5 py-2.5 font-mono text-[13px]" data-testid="invite-link">
         {link}
       </p>

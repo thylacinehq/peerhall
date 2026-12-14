@@ -530,10 +530,14 @@ function ReadinessTile({ className }: { className?: string }) {
         <span className="font-mono font-semibold text-ink">{ready}%</span> of {portionLabel}. Right answers per module.{shaky > 0 && <span className="text-copper-ink"> {shaky} not sure yet.</span>} Tap a bar.
       </p>
       <div className="mt-5 min-w-0 overflow-x-auto">
-        <div key={scope} className="flex gap-3 sm:gap-6" style={{ minWidth: mods.length * 22 + groups.length * 12 }}>
+        {/* Issue #1: each subject is its own framed lane, named on top, so the split between subjects reads at a glance. */}
+        <div key={scope} className="flex gap-2 sm:gap-3" style={{ minWidth: mods.length * 22 + groups.length * 30 }}>
           {groups.map(([code, gm]) => (
-            <div key={code} className="flex min-w-0 flex-col" style={{ flex: gm.length }}>
-              <div className="flex h-[180px] items-end gap-1.5 sm:gap-2">
+            <div key={code} role="group" aria-label={subjects().find((s) => s.code === code)?.name ?? code} className="flex min-w-0 flex-col rounded-[18px] border border-rule bg-paper/40 p-2 sm:p-2.5" style={{ flex: gm.length }} data-testid="ready-lane">
+              <span className="mb-2 truncate text-[12.5px] font-semibold text-ink" title={subjects().find((s) => s.code === code)?.name}>
+                {code}
+              </span>
+              <div className="flex h-[160px] items-end gap-1.5 sm:gap-2">
                 {gm.map((m) => {
                   const val = mastery(m.id, progress);
                   const st = progress[m.id]?.state ?? 'untouched';
@@ -579,7 +583,6 @@ function ReadinessTile({ className }: { className?: string }) {
                   </span>
                 ))}
               </div>
-              <span className="mt-0.5 text-center text-[12.5px] font-semibold text-ink-2">{code}</span>
             </div>
           ))}
         </div>

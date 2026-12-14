@@ -113,8 +113,7 @@ await step('sign up: email code, name, confirm the class, land on Today', async 
   await p.getByLabel('6-digit code').fill('123456');
   await p.locator('#nm').fill('Test Student');
   await p.getByRole('button', { name: 'Continue' }).click();
-  await p.getByRole('heading', { name: 'Is this your class?' }).waitFor();
-  await p.getByRole('button', { name: 'Yes, this is my class' }).click();
+  // "Join this class" was already tapped on the invite page: no second "Is this your class?" after sign-in.
   await p.getByRole('heading', { name: 'Today', exact: true }).waitFor({ timeout: 8000 });
   expect(/Test/.test(await p.getByRole('heading', { level: 1 }).innerText()), 'greeting does not use the name');
   await p.reload({ waitUntil: 'networkidle' });
@@ -503,8 +502,6 @@ await step('start a class: the second student joins with that link', async () =>
   expect(/Muthoot/.test(card) && /Semester 3/.test(card) && /Division A/.test(card), `card: ${card.replace(/\s+/g, ' ')}`);
   await q.getByRole('button', { name: 'Join this class' }).click();
   await signUpQ('Ben Second');
-  await q.getByRole('heading', { name: 'Is this your class?' }).waitFor();
-  await q.getByRole('button', { name: 'Yes, this is my class' }).click();
   await q.getByRole('heading', { name: 'Today', exact: true }).waitFor({ timeout: 8000 });
 });
 await step('start a class: an existing class says so, shows nothing about it, and offers to ask', async () => {

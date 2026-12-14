@@ -8,7 +8,7 @@ import { SkeletonSwap } from '../../ui/Skeleton';
 import { ClassCard, ClassCardSkeleton } from './ClassCard';
 import { AskButton, CodeField, Doorway, StepSwap } from './Doorway';
 import { SignInPanel } from './SignInPanel';
-import { clearCode, isPlausibleCode, normalizeCode, rememberCode } from './onboarding';
+import { clearCode, isPlausibleCode, normalizeCode, rememberCode, rememberConfirmed } from './onboarding';
 
 type View = { s: 'loading' } | { s: 'ready'; c: ClassPreview } | { s: 'bad' } | { s: 'error'; message: string };
 
@@ -101,7 +101,11 @@ export function InvitePreview({ auth, home }: { auth: AuthApi | null; home: stri
                 </div>
               ) : (
                 <div className="anim-fade mt-5 grid gap-2.5">
-                  <button onClick={() => (auth ? setJoining(true) : navigate('/today'))} className="btn btn-primary h-11 w-full justify-center text-[14px]">
+                  <button onClick={() => {
+                      if (!auth) return navigate('/today');
+                      rememberConfirmed(code);
+                      setJoining(true);
+                    }} className="btn btn-primary h-11 w-full justify-center text-[14px]">
                     {auth ? 'Join this class' : 'Open the demo class'}
                   </button>
                   <button onClick={notMine} className="btn btn-tertiary h-11 w-full justify-center text-[14px]">

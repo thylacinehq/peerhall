@@ -10,7 +10,7 @@ import { field } from './Centered';
 import { loadDraft } from './joinSteps';
 import { AskButton, CodeField, Doorway, StepSwap } from './Doorway';
 import { usePeek } from './InvitePreview';
-import { clearCode, normalizeCode, pendingCode, rememberCode } from './onboarding';
+import { clearCode, forgetConfirmed, normalizeCode, pendingCode, rememberCode, wasConfirmed } from './onboarding';
 
 const StartClass = lazy(() => import('./StartClass').then((m) => ({ default: m.StartClass })));
 
@@ -216,6 +216,15 @@ function ConfirmStep({ auth, code, onJoined, onCode, onNotMine }: { auth: AuthAp
     }
   };
   const busy = state !== 'rest';
+  // Already confirmed on the invite page before sign-in: join straight away, once. Any error shows the card.
+  const auto = useRef(wasConfirmed(code));
+  useEffect(() => {
+    if (!auto.current || view.s !== 'ready') return;
+    auto.current = false;
+    forgetConfirmed();
+    void join();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.s]);
 
   if (view.s === 'bad')
     return (

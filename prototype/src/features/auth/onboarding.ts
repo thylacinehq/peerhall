@@ -58,7 +58,24 @@ export function rememberCode(code: string, st: StorageLike | null = session()) {
 }
 export const pendingCode = (st: StorageLike | null = session()): string | null => (st ? safe(() => st.getItem(CODE_KEY), null) : null);
 export function clearCode(st: StorageLike | null = session()) {
-  if (st) safe(() => st.removeItem(CODE_KEY), undefined);
+  if (st) safe(() => {
+    st.removeItem(CODE_KEY);
+    st.removeItem(CONFIRMED_KEY);
+  }, undefined);
+}
+/**
+ * The student already said "Join this class" on the invite page before signing in. After sign-in the same class
+ * card must not ask again: the confirm step joins on its own. Only for this exact code, only in this tab.
+ */
+const CONFIRMED_KEY = 'peerhall-invite-confirmed';
+export function rememberConfirmed(code: string, st: StorageLike | null = session()) {
+  const c = normalizeCode(code);
+  if (st && isPlausibleCode(c)) safe(() => st.setItem(CONFIRMED_KEY, c), undefined);
+}
+export const wasConfirmed = (code: string, st: StorageLike | null = session()): boolean =>
+  !!st && safe(() => st.getItem(CONFIRMED_KEY), null) === normalizeCode(code) && isPlausibleCode(normalizeCode(code));
+export function forgetConfirmed(st: StorageLike | null = session()) {
+  if (st) safe(() => st.removeItem(CONFIRMED_KEY), undefined);
 }
 
 // ---------- resend timer ----------
