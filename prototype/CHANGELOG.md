@@ -5,11 +5,14 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq.github.io/peerhall/
 
-## Unreleased
+## 0.17.1 (2026-12-15)
+The reader gets find and a visible fit switch, and shared links look right.
+
 - **Page or width, in sight.** The reader shows a Page / Width switch next to zoom, so fitting the whole page or the page width is one tap.
 - **Find in this file.** The search button or Ctrl+F finds a word in the open PDF: "3 of 12", up and down to jump, the line it is on. Scanned pages without text are named, not skipped silently.
 - **Links look right when shared.** Pasting a Peerhall link into WhatsApp, Telegram or Slack shows a card with the Peerhall image. An invite link shows "Join <your class> on Peerhall" with the college and how many classmates are in it (never anyone's name), or "Join your class on Peerhall" if the link is wrong.
 - **Findable in search.** The home page, terms, privacy, help and report pages have their own titles and descriptions and are listed for search engines. Classes, invite links and everything behind sign-in are kept out of search.
+- **Screen readers and voice control.** The timetable marks today in words, and the subject chips on Notes answer to the code they show.
 
 ## 0.17.0 (2026-12-14)
 A big one: the whole app got a design pass, uploads say who made them, and anyone can report a file.
