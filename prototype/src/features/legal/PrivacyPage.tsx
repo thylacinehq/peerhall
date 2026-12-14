@@ -88,6 +88,16 @@ export function PrivacyPage() {
 
       <h2>Under 18</h2>
       <p>Peerhall is for people aged 18 and over. We do not knowingly collect data from anyone under 18; under the DPDP Act that would need a parent's or guardian's verifiable consent, which we do not collect yet.</p>
+      <p>When someone answers that they are under 18, we add one to a count for that day. The count is a number and nothing else: no name, account, address or device.</p>
+
+      <h2>Reports from people without an account</h2>
+      <p>Anyone can report content without signing in. We keep the name and email they give and the report itself, so we can act on it and write back, for 3 years like any takedown report. To stop one address from flooding us we keep a one-way scrambled form of the network address for a day, never the address itself.</p>
+
+      <h2>Chats you import</h2>
+      <p>A WhatsApp export is read in your browser and the file is never uploaded. Before any notice from it is added, phone numbers are taken out, and the names and @mentions of people who are not in your class on Peerhall are replaced with "Someone in the chat".</p>
+
+      <h2>Who shared a file</h2>
+      <p>Your name shows on a file you share only to people in your own class. A teacher's file or a past paper you share shows "a classmate", even to your class, and anyone outside your class sees "a classmate" too.</p>
 
       <h2 id="deletion" className="scroll-mt-5">When you delete your account</h2>
       <ul>

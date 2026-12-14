@@ -10,9 +10,9 @@ const item = { id: 'i-1', class_id: 'class-1', kind: 'series-test', title: 'DAA 
 
 describe('notes list hides unfinished uploads', () => {
   it('asks only for uploaded and ready files', async () => {
-    const { client, calls } = fakeClient({ class_members: [member], files: [], colleges: [] });
+    const { client, calls } = fakeClient({ class_members: [member], files_shown: [], colleges: [] });
     await createSupabaseApi(client).notes.list('class');
-    expect(ops(callsTo(calls, 'files')[0])).toContain('in("status",["uploaded","ready"])');
+    expect(ops(callsTo(calls, 'files_shown')[0])).toContain('in("status",["uploaded","ready"])');
   });
 });
 

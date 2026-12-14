@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import clsx from 'clsx';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { format } from '../../ui/datefmt';
@@ -7,22 +7,43 @@ import { useQuery } from '../../data/api/hooks';
 import { explain } from '../../data/api/errors';
 import { useLegal } from '../../data/legal';
 import {
-  ACK_HOURS, COPYRIGHT_HIDE_HOURS, REASONS, RESOLVE_DAYS, RESTORE_WAIT_DAYS, deadlineRule, dueDates, laneOf, nextDue, removalState, restoreFrom, statusOf,
+  ACK_HOURS, COPYRIGHT_HIDE_HOURS, GOVERNMENT_ACT_HOURS, REASONS, RESOLVE_DAYS, RESTORE_WAIT_DAYS, URGENT_HIDE_HOURS, deadlineRule, dueDates,
+  hidesAtOnce, laneOf, nextDue, removalState, restoreFrom, statusOf,
   type ReasonId, type Removal, type Takedown, type TakedownStatus,
 } from '../../data/legal-rules';
+import { SignedInContext } from '../auth/signedIn';
 import { useLocalFiles } from '../../data/local-files';
 import { PageHeader } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
 import { QueryView } from '../../ui/QueryView';
 import { StateView } from '../../ui/StateView';
 import { Tile } from '../../ui/Tile';
-import { Fact, LegalLinks } from './LegalDoc';
+import { GrievanceContact, LegalLinks } from './LegalDoc';
 
 const field =
   'w-full rounded-field border border-rule bg-paper px-3.5 text-[14px] text-ink placeholder:text-[var(--ph)] focus:border-verdigris focus:outline-none';
 
-/** Report a file or a page. On the real build it is saved on the server; in the demo it goes to the log held in this browser. */
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** What happens next, in the lane this report is in. `hid`: the named file was hidden as it was filed. */
+function nextSteps(t: Pick<Takedown, 'reason' | 'link'>, hid: boolean): string {
+  const lane = laneOf(t);
+  if (lane === 'urgent')
+    return hid
+      ? `We hid that file while we check, and we act on your report within ${URGENT_HIDE_HOURS} hours.`
+      : `We act on your report within ${URGENT_HIDE_HOURS} hours.`;
+  if (lane === 'government') return `We act on the order within ${GOVERNMENT_ACT_HOURS} hours.`;
+  if (lane === 'copyright') return `We hide the file within ${COPYRIGHT_HIDE_HOURS} hours while we check, and resolve your report within ${RESOLVE_DAYS} days.`;
+  return `We acknowledge your report within ${ACK_HOURS} hours and resolve it within ${RESOLVE_DAYS} days.`;
+}
+
+/**
+ * Report a file or a page. Anyone can use it, signed in or not: a rights holder or the person in a photo may have no
+ * account. Signed in, it is saved with the account (and an urgent report hides the named file at once). Signed out,
+ * it goes through the report-public function and never hides anything by itself. The demo keeps both in this browser.
+ */
 export function TakedownPage() {
+  const signedIn = useContext(SignedInContext);
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const file = params.get('file');
@@ -35,12 +56,14 @@ export function TakedownPage() {
   const [reason, setReason] = useState<ReasonId | null>(null);
   const [details, setDetails] = useState('');
   const [contact, setContact] = useState('');
+  const [name, setName] = useState('');
   const [good, setGood] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const ok = target.trim().length >= 3 && reason && contact.trim().length >= 5 && good && !busy;
+  const reachable = signedIn ? contact.trim().length >= 5 : EMAIL.test(contact.trim()) && name.trim().length > 0;
+  const ok = target.trim().length >= 3 && reason && reachable && good && !busy;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,13 +72,14 @@ export function TakedownPage() {
     setError('');
     try {
       // Nothing says "received" until the server has it.
-      setSent(await api.takedowns.file({ target: target.trim(), link, reason, details: details.trim(), contact: contact.trim() }));
-    } catch (err) {
-      setError(
-        err instanceof Error && err.name === 'NotSignedIn'
-          ? 'Sign in to send a report from here. If you cannot, write to the grievance officer at the address below.'
-          : `Your report was not sent. ${explain(err)}`,
+      const report = { target: target.trim(), link, reason, details: details.trim() };
+      setSent(
+        signedIn
+          ? await api.takedowns.file({ ...report, contact: contact.trim() })
+          : await api.takedowns.filePublic({ ...report, name: name.trim(), email: contact.trim() }),
       );
+    } catch (err) {
+      setError(`Your report was not sent. ${explain(err)}`);
     } finally {
       setBusy(false);
     }
@@ -67,15 +91,15 @@ export function TakedownPage() {
         <PageHeader title="Report received" sub={`Reference ${sent}`} />
         <Tile className="mt-5 max-w-read" title="What happens next">
           <p role="status" className="mt-3 text-[15px] leading-relaxed">
-            {reason === 'copyright' && link
-              ? `We hide the file within ${COPYRIGHT_HIDE_HOURS} hours while we check, and resolve your report within ${RESOLVE_DAYS} days.`
-              : `We acknowledge your report within ${ACK_HOURS} hours and resolve it within ${RESOLVE_DAYS} days.`}{' '}
-            You can follow it in the takedown log.
+            {reason && nextSteps({ reason, link }, hidesAtOnce({ reason, link }, signedIn))}{' '}
+            {signedIn ? 'You can follow it in My reports, on your Me page.' : `We will write to ${contact.trim()} with what we did.`}
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <Link to="/takedown/log" className="btn btn-primary">
-              Open the takedown log
-            </Link>
+            {signedIn && (
+              <Link to="/takedown/log" className="btn btn-primary">
+                Open My reports
+              </Link>
+            )}
             <button onClick={() => navigate(-1)} className="btn btn-secondary">
               Go back
             </button>
@@ -91,9 +115,11 @@ export function TakedownPage() {
         title="Report content"
         sub="Tell us what should not be here. We read every report."
         pill={
-          <Link to="/takedown/log" className="btn btn-secondary">
-            Takedown log
-          </Link>
+          signedIn && (
+            <Link to="/takedown/log" className="btn btn-secondary">
+              My reports
+            </Link>
+          )
         }
       />
       <form onSubmit={(e) => void submit(e)} className="mt-5 grid gap-3.5 lg:grid-cols-3 lg:items-start">
@@ -131,9 +157,22 @@ export function TakedownPage() {
             <textarea value={details} onChange={(e) => setDetails(e.target.value)} rows={3} placeholder="What is wrong, and where" className={clsx(field, 'mt-1.5 py-2.5')} />
           </label>
 
+          {!signedIn && (
+            <label className="mt-5 block">
+              <span className="text-[13px] font-semibold">Your name</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="name" className={clsx(field, 'mt-1.5 h-11')} />
+            </label>
+          )}
           <label className="mt-5 block">
-            <span className="text-[13px] font-semibold">How can we reach you?</span>
-            <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Email or phone" autoComplete="email" className={clsx(field, 'mt-1.5 h-11')} />
+            <span className="text-[13px] font-semibold">{signedIn ? 'How can we reach you?' : 'Your email'}</span>
+            <input
+              value={contact}
+              onChange={(e) => setContact(e.target.value)}
+              type={signedIn ? 'text' : 'email'}
+              placeholder={signedIn ? 'Email or phone' : 'So we can tell you what we did'}
+              autoComplete="email"
+              className={clsx(field, 'mt-1.5 h-11')}
+            />
           </label>
 
           <label className="mt-5 flex cursor-pointer items-start gap-2.5 text-[13.5px]">
@@ -152,13 +191,19 @@ export function TakedownPage() {
         <Tile title="What we do">
           <ul className="mt-3 list-disc space-y-2 pl-5 text-[14px] leading-snug text-ink-2">
             <li>We acknowledge within {ACK_HOURS} hours.</li>
+            <li>
+              A report about you (an intimate image, someone pretending to be you, or your details): we act within {URGENT_HIDE_HOURS} hours.
+              {signedIn ? ' If you name one file, it is hidden as soon as you send.' : ''}
+            </li>
+            <li>An order from a government agency or a court: we act within {GOVERNMENT_ACT_HOURS} hours.</li>
             <li>A copyright report about a file: we hide the file within {COPYRIGHT_HIDE_HOURS} hours while we check.</li>
             <li>We resolve within {RESOLVE_DAYS} days.</li>
             <li>The person who shared it is told and can object. If no court order follows within {RESTORE_WAIT_DAYS} days, the file can come back.</li>
           </ul>
-          <p className="mt-4 text-[13px] text-ink-2">
-            Grievance officer: <Fact of="officerName" />, <Fact of="officerEmail" />
-          </p>
+          {!signedIn && (
+            <p className="mt-4 text-[13px] text-ink-2">You are not signed in, so nothing is hidden just because you sent this: a person reads it first.</p>
+          )}
+          <GrievanceContact className="mt-4" />
         </Tile>
       </form>
       <LegalLinks />
@@ -168,10 +213,11 @@ export function TakedownPage() {
 
 const STATUS: Record<TakedownStatus, string> = { received: 'Received', acknowledged: 'Acknowledged', hidden: 'File hidden', resolved: 'Resolved' };
 
-function Steps({ status, copyright }: { status: TakedownStatus; copyright: boolean }) {
-  // The copyright lane hides the file first (that acknowledges it too); everything else is acknowledged first.
-  const order: TakedownStatus[] = copyright ? ['received', 'hidden', 'resolved'] : ['received', 'acknowledged', 'resolved'];
-  const at = status === 'hidden' && !copyright ? 1 : status === 'acknowledged' && copyright ? 0 : order.indexOf(status);
+function Steps({ status, hideFirst }: { status: TakedownStatus; hideFirst: boolean }) {
+  // A report in a timed lane that names a file hides it first (that acknowledges it too); everything else is
+  // acknowledged first.
+  const order: TakedownStatus[] = hideFirst ? ['received', 'hidden', 'resolved'] : ['received', 'acknowledged', 'resolved'];
+  const at = status === 'hidden' && !hideFirst ? 1 : status === 'acknowledged' && hideFirst ? 0 : order.indexOf(status);
   return (
     <ol className="flex items-center gap-1.5" aria-label={`Status: ${STATUS[status]}`}>
       {order.map((s, i) => (
@@ -187,7 +233,7 @@ function Steps({ status, copyright }: { status: TakedownStatus; copyright: boole
 
 const when = (iso: string) => format(new Date(iso), 'd MMM yyyy, h:mm a');
 
-const STEP_WORDS = { hide: 'hide the file', acknowledge: 'acknowledge it', resolve: 'resolve it' } as const;
+const STEP_WORDS = { hide: 'hide the file', act: 'act on it', acknowledge: 'acknowledge it', resolve: 'resolve it' } as const;
 
 function Row({ t }: { t: Takedown }) {
   const advance = useLegal((s) => s.advance);
@@ -195,7 +241,8 @@ function Row({ t }: { t: Takedown }) {
   const lane = laneOf(t);
   const due = dueDates(t.receivedAt, lane);
   const open = nextDue(t);
-  const demoStep = lane === 'copyright' && !t.hiddenAt ? 'hide the file' : !t.acknowledgedAt ? 'mark acknowledged' : 'uphold it';
+  const hideFirst = lane !== 'general' && !!t.link;
+  const demoStep = hideFirst && !t.hiddenAt ? 'hide the file' : !t.acknowledgedAt ? 'mark acknowledged' : 'uphold it';
   const demoAdvance = async () => {
     // A report about a file added on this device: the demo records its hash, so the same bytes are refused next time.
     const id = t.link?.match(/\/notes\/([^?/]+)/)?.[1];
@@ -217,12 +264,12 @@ function Row({ t }: { t: Takedown }) {
             <span className="font-mono">{t.id}</span> · {reason} · received {when(t.receivedAt)}
           </p>
         </div>
-        <Steps status={status} copyright={lane === 'copyright'} />
+        <Steps status={status} hideFirst={hideFirst} />
       </div>
       <dl className="mt-3 grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-1 text-[13px]">
         {due.hideBy ? (
           <>
-            <dt className="text-ink-3">Hide the file by</dt>
+            <dt className="text-ink-3">{t.link ? 'Hide the file by' : 'Act by'}</dt>
             <dd className="font-mono text-[12.5px]">
               {when(due.hideBy)}
               {t.hiddenAt ? <span className="font-sans text-ink-2"> · hidden {when(t.hiddenAt)}</span> : null}
@@ -254,14 +301,18 @@ function Row({ t }: { t: Takedown }) {
   );
 }
 
-/** Every report this account has made, newest first, with its due dates. In the demo, the ones made in this browser. */
+/**
+ * My reports (/takedown/log, linked from the Me page): every report this account has made, newest first, with its due
+ * dates, and the student's own files that were removed. In the demo, the ones made in this browser.
+ */
 export function TakedownLogPage() {
+  const signedIn = useContext(SignedInContext);
   const local = useLegal((s) => s.takedowns);
   const q = useQuery(() => api.takedowns.list(), [local]);
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
       <PageHeader
-        title="Takedown log"
+        title="My reports"
         sub={`${api.backend === 'demo' ? 'Reports made on this device.' : 'Reports you have made.'} Due dates follow the ${deadlineRule()}.`}
         pill={
           <Link to="/takedown" className="btn btn-primary">
@@ -269,10 +320,10 @@ export function TakedownLogPage() {
           </Link>
         }
       />
-      {q.status === 'error' && q.error.name === 'NotSignedIn' ? (
+      {!signedIn || (q.status === 'error' && q.error.name === 'NotSignedIn') ? (
         <StateView kind="not-allowed" why="expired" title="Sign in to see your reports" body="The log shows the reports made from your account." primary={{ label: 'Open Peerhall', to: '/' }} />
       ) : (
-      <QueryView q={q} what="The takedown log">
+      <QueryView q={q} what="Your reports">
         {(takedowns) => (
           <Tile className="mt-5" title={<>Reports <span className="font-mono text-[12px] font-medium text-ink-3">{takedowns.length}</span></>}>
             {takedowns.length ? (
@@ -288,7 +339,7 @@ export function TakedownLogPage() {
         )}
       </QueryView>
       )}
-      <Removals key={local.length} />
+      {signedIn && <Removals key={local.length} />}
       <LegalLinks />
     </div>
   );

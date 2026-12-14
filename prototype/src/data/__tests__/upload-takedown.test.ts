@@ -72,7 +72,7 @@ describe('the 36-hour copyright lane', () => {
   it('a copyright report naming a file is in the lane; without a file, or for another reason, it is not', () => {
     expect(laneOf(copyright)).toBe('copyright');
     expect(laneOf({ ...copyright, link: undefined })).toBe('general');
-    expect(laneOf({ ...copyright, reason: 'personal' })).toBe('general');
+    expect(laneOf({ ...copyright, reason: 'offensive' })).toBe('general');
   });
 
   it('hide by is 36 hours after receipt; general reports have no hide date', () => {

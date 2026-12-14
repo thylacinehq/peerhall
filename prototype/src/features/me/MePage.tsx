@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { examPortion, marks } from '../../data/seed-student';
 import { markFor, nodesById, pencilNote, subjects, useApp } from '../../data/store';
 import type { Tone } from '../../data/store';
@@ -18,7 +18,7 @@ import { explain } from '../../data/api/errors';
 import { ShowEverything } from '../reveal/Reveal';
 import { WhatPeerhallUses } from './WhatPeerhallUses';
 import { DeleteAccountSheet } from '../legal/DeleteAccount';
-import { LegalLinks, NOT_AFFILIATED } from '../legal/LegalDoc';
+import { GrievanceContact, LegalLinks, NOT_AFFILIATED } from '../legal/LegalDoc';
 import { REAL } from '../../data/mode';
 import { realClass } from '../../data/real-boot';
 import { useMyName } from '../auth/useMyName';
@@ -414,6 +414,25 @@ export function MePage() {
             </div>
           </div>
           {leaveError && <p role="alert" className="mt-3 text-[13px] font-semibold text-ink">{leaveError}</p>}
+          {/* DPDP Act 2023, ss.11-13: see it, correct it, erase it, and a named person to complain to. */}
+          <div className="mt-4 grid gap-3 lg:grid-cols-2" data-testid="data-rights">
+            <div className="rounded-card border border-rule bg-paper p-3.5 text-[13.5px] leading-snug">
+              <p className="font-semibold">Correct what we hold</p>
+              <p className="mt-1 text-ink-2">
+                If something about you is wrong, such as your name or your class, tell us on Report a problem and pick "My data or privacy". We fix it
+                or tell you why not.
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <Link to="/help" className="btn btn-secondary">
+                  Ask for a correction
+                </Link>
+                <Link to="/takedown/log" className="btn btn-secondary">
+                  My reports
+                </Link>
+              </div>
+            </div>
+            <GrievanceContact />
+          </div>
           <WhatPeerhallUses />
           <ShowEverything />
         </Tile>

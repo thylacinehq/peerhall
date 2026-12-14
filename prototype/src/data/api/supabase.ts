@@ -48,6 +48,9 @@ interface Loaded {
   topics: Map<ID, { name: string; moduleId: ID }>;
 }
 
+// Files are read through public.files_shown (migration 20261214001320): the same rows as public.files under RLS, with
+// uploader_id null unless this person may know who shared the file. The base table's uploader_id is not readable.
+const FILES = 'files_shown';
 const FILE_COLS = 'id,uploader_id,class_id,college_id,subject_id,title,kind,share_level,page_count,created_at';
 const PQ_COLS = 'id,subject_id,module_id,topic_id,year,exam,marks,body,source_college_id,file_id,page_no';
 const KEPT_COLS = 'id,author_id,college_id,subject_id,topic_id,title,body,share_level,licence,created_at';
@@ -244,7 +247,7 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         const l = await loaded();
         report?.(0, 4, 'Opening your files');
         // 'queued' and 'failed' rows are uploads that never finished; only the uploader's own device shows them.
-        let q = client.from('files').select(FILE_COLS).is('taken_down_at', null).in('status', ['uploaded', 'ready']);
+        let q = client.from(FILES).select(FILE_COLS).is('taken_down_at', null).in('status', ['uploaded', 'ready']);
         if (circle === 'class') q = q.eq('class_id', c.classId);
         else if (circle === 'college') q = q.eq('college_id', c.collegeId);
         const rows = must<FileRow[]>(await q.order('created_at', { ascending: false }));
@@ -262,11 +265,17 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       },
       async get(fileId) {
         const l = await loaded();
-        const rows = must<FileRow[]>(await client.from('files').select(FILE_COLS).eq('id', fileId).limit(1));
+        const rows = must<FileRow[]>(await client.from(FILES).select(FILE_COLS).eq('id', fileId).limit(1));
         if (!rows[0]) return undefined;
         const byFile = await placements(l, [fileId]);
         const uploader = rows[0].uploader_id ? (await names([rows[0].uploader_id]))[rows[0].uploader_id] : undefined;
         return { data: { file: toResource(rows[0]), tags: placementsToTags(byFile.get(fileId) ?? [], l.topics) }, uploader };
+      },
+      async removed(fileId) {
+        const { data, error } = await client.rpc('file_removed', { p_file: fileId });
+        // An older server without the function: say nothing rather than guess.
+        if (error) return false;
+        return data === true;
       },
     },
 
@@ -494,6 +503,10 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         const c = await ctx();
         must(await client.from('consents').insert({ user_id: c.userId, kind, granted }));
       },
+      async noteAgeRefusal() {
+        // A count only; losing one (offline, rate limit) is fine.
+        await client.rpc('note_age_refusal').then(() => undefined, () => undefined);
+      },
     },
     storage: {
       async usage() {
@@ -521,6 +534,23 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         const name = (await names([c.userId]))[c.userId] ?? '';
         const row = must<{ id: string }>(await client.from('takedown_requests').insert(takedownInsert(t, c.userId, name)).select('id').single());
         return row.id;
+      },
+      async filePublic(t) {
+        const { data, error } = await client.functions.invoke('report-public', {
+          body: { name: t.name, email: t.email, target: t.target, link: t.link, reason: t.reason, details: t.details },
+        });
+        if (error) {
+          let detail: { error?: string } = {};
+          try {
+            detail = (await (error as { context?: Response }).context?.json?.()) ?? {};
+          } catch {
+            /* no body: the generic text below */
+          }
+          throw new Error(detail.error ?? 'Could not reach Peerhall. Check your connection and try again.');
+        }
+        const id = (data as { id?: unknown } | null)?.id;
+        if (typeof id !== 'string') throw new Error('Your report was not saved. Try again in a minute.');
+        return id;
       },
     },
   };

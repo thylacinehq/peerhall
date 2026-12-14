@@ -264,7 +264,13 @@ export interface Api {
 
   notes: {
     list(circle: Circle, report?: Report): Promise<NotesData>;
+    /**
+     * One file. `uploader` is a name only when this person may know who shared it (their own class, not a teacher's
+     * file or a past paper; see public.files_shown). Otherwise it is absent and the reader says "a classmate".
+     */
     get(fileId: ID): Promise<{ data: NoteFile; uploader?: string } | undefined>;
+    /** True when a file this person could read was taken down after a report (public.file_removed). */
+    removed(fileId: ID): Promise<boolean>;
   };
   pastQuestions: { list(q: { nodeId?: ID; topic?: string }): Promise<PastQuestion[]> };
   keptAnswers: { list(q?: { nodeId?: ID }): Promise<KnowledgeEntry[]> };
@@ -375,6 +381,8 @@ export interface Api {
     optional(): Promise<OptionalConsents | null>;
     /** Records a choice. Withdrawing is a new row, like every consent. */
     setOptional(kind: OptionalConsent, granted: boolean): Promise<void>;
+    /** Adds one to today's count of people who answered "under 18". Nothing else is sent. Never throws. */
+    noteAgeRefusal(): Promise<void>;
   };
   storage: {
     /** What this account has uploaded and its limit. Null where there is no server (the demo). */
@@ -383,6 +391,11 @@ export interface Api {
   takedowns: {
     list(): Promise<Takedown[]>;
     file(t: { target: string; link?: string; reason: ReasonId; details: string; contact: string }): Promise<string>;
+    /**
+     * The same report from someone who is not signed in (the report-public Edge Function). It never hides anything by
+     * itself; a person looks within the lane's time. Returns the reference.
+     */
+    filePublic(t: { name: string; email: string; target: string; link?: string; reason: ReasonId; details: string }): Promise<string>;
   };
 }
 

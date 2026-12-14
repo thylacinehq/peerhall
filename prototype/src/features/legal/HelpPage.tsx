@@ -6,7 +6,7 @@ import { isDemoAuth } from '../../data/api/demo-auth';
 import { explain } from '../../data/api/errors';
 import { PageHeader } from '../../ui/Bento';
 import { Tile } from '../../ui/Tile';
-import { Fact, LegalLinks } from './LegalDoc';
+import { Fact, GrievanceContact, LegalLinks } from './LegalDoc';
 
 const field =
   'w-full rounded-field border border-rule bg-paper px-3.5 text-[14px] text-ink placeholder:text-[var(--ph)] focus:border-verdigris focus:outline-none';
@@ -93,6 +93,7 @@ export function HelpPage() {
               <li>A file or page that should not be here: <Link to="/takedown" className="underline">report content</Link>.</li>
               <li>Cannot sign in at all: write to the grievance officer, <Fact of="officerEmail" />.</li>
             </ul>
+            <GrievanceContact className="mt-4" />
           </Tile>
         </form>
       )}

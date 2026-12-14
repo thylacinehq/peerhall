@@ -133,5 +133,7 @@ describe('production build shows no sample data', () => {
     const Home = ((await import('../features/home/HomePage')) as unknown as Record<string, React.ComponentType>).HomePage;
     const html = render(Home, '/today');
     expect(SEED.some((s) => html.includes(s))).toBe(true);
-  });
+    // Usually about 300 ms. A cold re-import of the whole demo module graph after resetModules has gone past vitest's
+    // 5 s default on Windows (1 run in 3 locally), so this one case gets more room.
+  }, 30_000);
 });

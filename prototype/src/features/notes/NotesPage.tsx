@@ -27,6 +27,7 @@ import { LibraryViews, type LibraryView } from './LibraryViews';
 import { useLibrary } from '../../data/library-store';
 import { inMyView } from '../../data/library';
 import { matching, pagesText, useNotesBundle, whereTag, type Circle, type NotesBundle, type PageTag } from './data';
+import { A_CLASSMATE } from '../../data/uploader';
 
 /**
  * Notes: one place for every file the class gets. Each file is read on arrival and its pages are
@@ -492,6 +493,37 @@ function Viewer({ fileId }: { fileId: string }) {
   return <ViewerBody fileId={fileId} found={q.data} syl={syl.data} />;
 }
 
+/**
+ * No file behind this link. A file the student could read that was taken down after a report says so plainly; anything
+ * else is the ordinary not-found. The question is only asked of the server for a server file.
+ */
+function Missing({ fileId }: { fileId: string }) {
+  const local = isLocalId(fileId);
+  const q = useQuery(() => api.notes.removed(fileId), [fileId]);
+  if (!local && q.status === 'loading') return <StateView kind="loading" label="Opening the file" />;
+  if (!local && q.status === 'ready' && q.data) {
+    return (
+      <StateView
+        kind="not-found"
+        what="taken-down"
+        title="This file was removed after a report"
+        body="Someone reported it, so it is hidden while we check, or it has been taken down. Your own notes are not affected."
+        primary={{ label: 'Back to notes', to: '/notes' }}
+        secondary={{ label: 'How reports work', to: '/takedown' }}
+      />
+    );
+  }
+  return (
+    <StateView
+      kind="not-found"
+      what={local ? 'removed' : 'link'}
+      body={local ? 'This file was on this device only, and it is no longer here.' : 'This file is not in your notes. The link may be mistyped or out of date.'}
+      primary={{ label: 'Back to notes', to: '/notes' }}
+      secondary={{ label: 'Search', to: '/search' }}
+    />
+  );
+}
+
 function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: NoteFile; uploader?: string } | undefined; syl: SyllabusIndex }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -524,17 +556,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
     // `tags` and `syl` change identity only when the data does.
   }, [f, fileId, page, markRead, tags, syl]);
 
-  if (!f) {
-    return (
-      <StateView
-        kind="not-found"
-        what={isLocalId(fileId) ? 'removed' : 'link'}
-        body={isLocalId(fileId) ? 'This file was on this device only, and it is no longer here.' : 'This file is not in your notes. The link may be mistyped or out of date.'}
-        primary={{ label: 'Back to notes', to: '/notes' }}
-        secondary={{ label: 'Search', to: '/search' }}
-      />
-    );
-  }
+  if (!f) return <Missing fileId={fileId} />;
 
   const here = tags.find((t) => page >= t.from && page <= t.to);
   const by = found?.uploader;
@@ -550,7 +572,8 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
           <h1 className="line-clamp-2 [overflow-wrap:anywhere] text-[18px] sm:truncate sm:text-[20px] font-semibold tracking-[-0.015em]">{f.title}</h1>
         </span>
         <span className="order-last basis-full text-[12.5px] text-ink-2 sm:order-none sm:ml-0 sm:basis-auto">
-          {local ? 'Only on this device' : [by && `Shared by ${by}`, f.source.label].filter(Boolean).join(' · ')}
+          {/* No name unless the server gave one: a teacher's file, a past paper or another class's file says "a classmate". */}
+          {local ? 'Only on this device' : [`Shared by ${by ?? A_CLASSMATE}`, f.source.label].filter(Boolean).join(' · ')}
         </span>
         {local && (
           <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-secondary h-8 px-3 text-[12.5px]">

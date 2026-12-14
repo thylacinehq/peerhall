@@ -18,7 +18,7 @@ export function toRemoval(r: RemovalRow): Removal {
   return {
     id: r.id,
     title: r.files?.title ?? 'A file you shared',
-    lane: r.lane === 'copyright' ? 'copyright' : 'general',
+    lane: r.lane === 'copyright' || r.lane === 'urgent' || r.lane === 'government' ? r.lane : 'general',
     removedAt: r.removed_at,
     ...(r.file_id ? { fileId: r.file_id } : {}),
     ...(r.sha256 ? { sha256: r.sha256 } : {}),

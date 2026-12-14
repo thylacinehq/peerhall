@@ -51,7 +51,7 @@ describe('syllabus', () => {
 });
 
 describe('notes.list', () => {
-  const tables = { ...base, files: [file('f1'), file('f2', { college_id: 'col-2', class_id: null, share_level: 'ktu' })], page_placements: [
+  const tables = { ...base, files_shown: [file('f1'), file('f2', { college_id: 'col-2', class_id: null, share_level: 'ktu' })], page_placements: [
     { file_id: 'f1', page_no: 1, topic_id: 't-dij', confidence: 0.9 }, { file_id: 'f1', page_no: 2, topic_id: 't-dij', confidence: 0.8 },
   ] };
   it.each([
@@ -60,14 +60,14 @@ describe('notes.list', () => {
   ] as const)('filters the %s circle', async (circle, filter) => {
     const { client, calls } = fakeClient(tables);
     await createSupabaseApi(client).notes.list(circle);
-    const q = ops(callsTo(calls, 'files')[0]);
+    const q = ops(callsTo(calls, 'files_shown')[0]);
     expect(q).toContain(filter);
     expect(q).toContain('is("taken_down_at",null)');
   });
   it('asks for every visible file in the ktu circle (RLS narrows it)', async () => {
     const { client, calls } = fakeClient(tables);
     await createSupabaseApi(client).notes.list('ktu');
-    const q = ops(callsTo(calls, 'files')[0]);
+    const q = ops(callsTo(calls, 'files_shown')[0]);
     expect(q.some((x) => x.startsWith('eq('))).toBe(false);
   });
   it('maps files, placed page ranges, colleges and uploader names', async () => {
@@ -92,7 +92,7 @@ describe('notes.list', () => {
     expect(callsTo(calls, 'syllabus_nodes').some((c) => ops(c).includes('in("id",["t-far"])'))).toBe(true);
   });
   it('skips the placements read when there are no files', async () => {
-    const { client, calls } = fakeClient({ ...base, files: [] });
+    const { client, calls } = fakeClient({ ...base, files_shown: [] });
     const data = await createSupabaseApi(client).notes.list('class');
     expect(data.files).toEqual([]);
     expect(callsTo(calls, 'page_placements')).toHaveLength(0);
@@ -105,7 +105,7 @@ describe('errors', () => {
     await expect(createSupabaseApi(client).notes.list('class')).rejects.toBeInstanceOf(NotSignedIn);
   });
   it('turns a database error into an Error carrying its message and code', async () => {
-    const { client } = fakeClient(base, { respond: (c) => (c.table === 'files' ? { data: null, error: { message: 'permission denied', code: '42501' } } : undefined) });
+    const { client } = fakeClient(base, { respond: (c) => (c.table === 'files_shown' ? { data: null, error: { message: 'permission denied', code: '42501' } } : undefined) });
     await expect(createSupabaseApi(client).notes.list('class')).rejects.toMatchObject({ message: 'permission denied', code: '42501' });
   });
   it('says so when the person has not joined a class', async () => {

@@ -5,7 +5,8 @@ export const EXPORT_TABLES: [table: string, column: string][] = [
   ['profiles', 'id'],
   ['class_members', 'user_id'],
   ['consents', 'user_id'],
-  ['files', 'uploader_id'],
+  // files.uploader_id is not readable by clients; the view answers it to the uploader (migration 20261214001320).
+  ['files_shown', 'uploader_id'],
   ['kept_answers', 'author_id'],
   ['class_messages', 'author_id'],
   ['conversation_messages', 'author_id'],

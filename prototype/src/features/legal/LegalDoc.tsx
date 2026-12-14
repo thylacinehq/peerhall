@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { CONSENT_VERSION } from '../../data/legal-rules';
+import { ACK_HOURS, CONSENT_VERSION, RESOLVE_DAYS } from '../../data/legal-rules';
+import { GRIEVANCE_OFFICER, TO_BE_ADDED } from '../../data/grievance-officer';
 import { Pill } from '../../ui/Bento';
 
 export const NOT_AFFILIATED = 'Peerhall is not affiliated with APJ Abdul Kalam Technological University.';
@@ -8,16 +9,17 @@ export const NOT_AFFILIATED = 'Peerhall is not affiliated with APJ Abdul Kalam T
 /**
  * The facts only the founder can supply. null means "not decided yet": the page shows a clear placeholder and keeps
  * its Draft marker. Fill these in and the placeholders, the marker and the contact lines all follow. Never guess one.
+ * The grievance officer is set in ONE place, data/grievance-officer.ts; the two officer facts here read it.
  */
 export const FACTS: Record<'companyName' | 'companyAddress' | 'contactEmail' | 'officerName' | 'officerEmail', string | null> = {
   companyName: null,
   companyAddress: null,
   contactEmail: null,
-  officerName: null,
-  officerEmail: null,
+  officerName: GRIEVANCE_OFFICER.name,
+  officerEmail: GRIEVANCE_OFFICER.email,
 };
 export const LEGAL_COMPLETE = Object.values(FACTS).every((v) => !!v);
-const TBA = '[to be added]';
+const TBA = TO_BE_ADDED;
 export const OFFICER_NAME = FACTS.officerName ?? TBA;
 export const OFFICER_EMAIL = FACTS.officerEmail ?? TBA;
 
@@ -55,7 +57,6 @@ export function LegalLinks({ className = '' }: { className?: string }) {
       <Link to="/privacy#grievance" className={link}>Grievance officer</Link>
       <Link to="/help" className={link}>Report a problem</Link>
       <Link to="/takedown" className={link}>Report content</Link>
-      <Link to="/takedown/log" className={link}>Takedown log</Link>
     </nav>
   );
 }
@@ -76,8 +77,27 @@ export function GrievanceOfficer() {
       </ul>
       <p>We acknowledge a complaint within 24 hours. We resolve it within 7 days of receiving it (IT Rules 2021, Rule 3(2), as amended in February 2026).</p>
       <p>
-        To report a file or a page, use the <Link to="/takedown">report form</Link>. You can follow it in the <Link to="/takedown/log">takedown log</Link>.
+        To report a file or a page, use the <Link to="/takedown">report form</Link>. You do not need an account. Signed in, you can follow
+        your reports under My reports on your Me page.
       </p>
     </>
+  );
+}
+
+/**
+ * The grievance officer as a short block for pages that are not legal text (Help, the report form, Me). Same constant
+ * as the legal pages, same placeholder until it is filled in.
+ */
+export function GrievanceContact({ className = '' }: { className?: string }) {
+  return (
+    <div className={`rounded-card border border-rule bg-paper p-3.5 text-[13.5px] leading-snug ${className}`} data-testid="grievance-contact">
+      <p className="font-semibold">Grievance officer</p>
+      <p className="mt-1 text-ink-2">
+        <Fact of="officerName" />
+        {' · '}
+        <Fact of="officerEmail" />
+      </p>
+      <p className="mt-1 text-[12.5px] text-ink-3">We acknowledge within {ACK_HOURS} hours and resolve within {RESOLVE_DAYS} days.</p>
+    </div>
   );
 }

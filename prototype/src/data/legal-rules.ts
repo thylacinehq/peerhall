@@ -18,6 +18,14 @@ export const RESOLVE_DAYS = 7;
  * hidden within 36 hours. Migration 20261214001200 sets the same number on the server (a test keeps them equal).
  */
 export const COPYRIGHT_HIDE_HOURS = 36;
+/**
+ * The urgent lane: an intimate image of the reporter, someone pretending to be them, or a file about them. A signed-in
+ * report that names a file hides that one file at once; every urgent report must be acted on within 2 hours
+ * (IT Rules 2021 as amended in 2026). Migration 20261214001310 sets the same number (a test keeps them equal).
+ */
+export const URGENT_HIDE_HOURS = 2;
+/** An order from a government agency or a court: act within 3 hours. Same migration. */
+export const GOVERNMENT_ACT_HOURS = 3;
 /** After the uploader objects, the complainant has this long to bring a court order; without one the file comes back. */
 export const RESTORE_WAIT_DAYS = 21;
 /** This many upheld copyright removals (not restored) turn off a person's uploads. */
@@ -80,12 +88,17 @@ export const K_CLASS = 8;
 export const aggregateShown = (count: number, groupSize: number) => count >= COUNT_MIN && groupSize >= K_CLASS;
 
 export const REASONS = [
+  { id: 'intimate', label: 'An intimate image of me', hint: 'A nude, sexual or private image of me, shared without my say.' },
+  { id: 'impersonation', label: 'Pretending to be me', hint: 'Someone is posing as me, or put my name on something I did not make.' },
+  { id: 'personal', label: 'About me', hint: 'It shows my name, number, photo or other details about me.' },
   { id: 'copyright', label: 'Copyright', hint: 'It is my work, or a publisher scan, and I did not allow it.' },
-  { id: 'personal', label: 'Personal information', hint: 'It shows my name, number or photo.' },
+  { id: 'government', label: 'A government or court order', hint: 'I am sending an order from a government agency or a court.' },
   { id: 'offensive', label: 'Wrong or offensive', hint: 'It is false, abusive or harmful.' },
   { id: 'other', label: 'Something else', hint: 'None of the above.' },
 ] as const;
 export type ReasonId = (typeof REASONS)[number]['id'];
+/** Reasons that go in the 2-hour urgent lane. Mirrors private.takedown_lane. */
+export const URGENT_REASONS: readonly ReasonId[] = ['intimate', 'impersonation', 'personal'];
 
 export interface Takedown {
   id: string;
@@ -104,30 +117,51 @@ export interface Takedown {
 }
 
 export type TakedownStatus = 'received' | 'acknowledged' | 'hidden' | 'resolved';
-export type Lane = 'copyright' | 'general';
+export type Lane = 'copyright' | 'general' | 'urgent' | 'government';
 
-/** A copyright report that names a file goes in the 36-hour lane. The server decides it the same way (reason + file). */
-export const laneOf = (t: Pick<Takedown, 'reason' | 'link'>): Lane => (t.reason === 'copyright' && !!t.link ? 'copyright' : 'general');
+/**
+ * The lane, decided the same way as private.takedown_lane on the server: a government order (3 hours), an urgent
+ * report about the reporter (2 hours), a copyright report that names a file (36 hours), and everything else.
+ */
+export const laneOf = (t: Pick<Takedown, 'reason' | 'link'>): Lane =>
+  t.reason === 'government' ? 'government'
+  : URGENT_REASONS.includes(t.reason) ? 'urgent'
+  : t.reason === 'copyright' && !!t.link ? 'copyright'
+  : 'general';
+
+/** Hours to act in each lane that has an act-by time. General reports have none (acknowledge, then resolve). */
+export const ACT_HOURS: Record<Exclude<Lane, 'general'>, number> = {
+  copyright: COPYRIGHT_HIDE_HOURS,
+  urgent: URGENT_HIDE_HOURS,
+  government: GOVERNMENT_ACT_HOURS,
+};
+
+/**
+ * Whether filing this report hides the named file at once: urgent lane, a file named, and sent by a signed-in person.
+ * A report from the signed-out form never hides anything by itself, whatever its lane.
+ */
+export const hidesAtOnce = (t: Pick<Takedown, 'reason' | 'link'>, signedIn: boolean) => signedIn && laneOf(t) === 'urgent' && !!t.link;
 
 export const statusOf = (t: Pick<Takedown, 'acknowledgedAt' | 'hiddenAt' | 'resolvedAt'>): TakedownStatus =>
   t.resolvedAt ? 'resolved' : t.hiddenAt ? 'hidden' : t.acknowledgedAt ? 'acknowledged' : 'received';
 
 /**
- * The deadlines, counted from when it was received: acknowledge in 24 hours and resolve in 7 days, and in the
- * copyright lane also hide the file within 36 hours.
+ * The deadlines, counted from when it was received: acknowledge in 24 hours and resolve in 7 days, and in every lane
+ * but 'general' also an act-by time (`hideBy`): 36 hours for copyright, 2 for urgent, 3 for a government order.
  */
 export function dueDates(receivedAt: string, lane: Lane = 'general') {
   const r = new Date(receivedAt);
   const ack = new Date(r.getTime() + ACK_HOURS * HOUR_MS);
   const resolve = new Date(r);
   resolve.setDate(resolve.getDate() + RESOLVE_DAYS);
-  const hideBy = lane === 'copyright' ? new Date(r.getTime() + COPYRIGHT_HIDE_HOURS * HOUR_MS).toISOString() : undefined;
+  const hideBy = lane === 'general' ? undefined : new Date(r.getTime() + ACT_HOURS[lane] * HOUR_MS).toISOString();
   return { acknowledgeBy: ack.toISOString(), resolveBy: resolve.toISOString(), hideBy };
 }
 
 /**
- * Which deadline is still open, and whether it has passed. Resolved reports have none. In the copyright lane the
- * open step is "hide" until the file is hidden (hiding acknowledges it), then "resolve".
+ * Which deadline is still open, and whether it has passed. Resolved reports have none. In every lane but 'general' the
+ * open step is "hide" until the named file is hidden (hiding acknowledges it), then "resolve"; with no file named
+ * there is nothing to hide, so it is "act" by the act-by time until resolved.
  */
 export function nextDue(t: Takedown, now: Date = new Date()) {
   const lane = laneOf(t);
@@ -135,8 +169,8 @@ export function nextDue(t: Takedown, now: Date = new Date()) {
   const status = statusOf(t);
   if (status === 'resolved') return null;
   const [step, by] =
-    lane === 'copyright' && hideBy && !t.hiddenAt
-      ? (['hide', hideBy] as const)
+    lane !== 'general' && hideBy && !t.hiddenAt
+      ? ([t.link ? 'hide' : 'act', hideBy] as const)
       : status === 'received'
         ? (['acknowledge', acknowledgeBy] as const)
         : (['resolve', resolveBy] as const);
@@ -246,7 +280,7 @@ export function sanitizeLegal(raw: unknown): { consent: Consent | null; takedown
     .map((x): Removal => ({
       id: x.id as string,
       title: typeof x.title === 'string' ? x.title : '',
-      lane: x.lane === 'copyright' ? 'copyright' : 'general',
+      lane: x.lane === 'copyright' || x.lane === 'urgent' || x.lane === 'government' ? x.lane : 'general',
       removedAt: x.removedAt as string,
       ...(typeof x.fileId === 'string' ? { fileId: x.fileId } : {}),
       ...(typeof x.sha256 === 'string' && /^[0-9a-f]{64}$/.test(x.sha256) ? { sha256: x.sha256 } : {}),
@@ -257,4 +291,5 @@ export function sanitizeLegal(raw: unknown): { consent: Consent | null; takedown
 }
 
 /** The one line that states the deadlines, built from the constants so it cannot go stale. */
-export const deadlineRule = () => `${ACK_HOURS} hour and ${RESOLVE_DAYS} day rule, and ${COPYRIGHT_HIDE_HOURS} hours to hide a file named in a copyright report`;
+export const deadlineRule = () =>
+  `${ACK_HOURS} hour and ${RESOLVE_DAYS} day rule: ${URGENT_HIDE_HOURS} hours for a report about you, ${GOVERNMENT_ACT_HOURS} hours for a government or court order, and ${COPYRIGHT_HIDE_HOURS} hours to hide a file named in a copyright report`;

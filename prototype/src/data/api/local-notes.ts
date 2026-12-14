@@ -58,6 +58,11 @@ export function withLocalFiles(base: Api): Api {
           return nf ? { data: nf } : undefined;
         });
       },
+      removed: (id) => {
+        if (!isLocalId(id)) return base.notes.removed(id);
+        const sent = useLocalFiles.getState().files.find((f) => f.id === id)?.serverId;
+        return sent ? base.notes.removed(sent) : settled(false);
+      },
     },
   };
 }

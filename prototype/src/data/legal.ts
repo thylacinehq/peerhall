@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import {
-  CONSENT_VERSION, NO_OPTIONAL, laneOf, sanitizeLegal,
+  CONSENT_VERSION, NO_OPTIONAL, hidesAtOnce, laneOf, sanitizeLegal,
   type AgeAnswer, type Consent, type OptionalConsent, type OptionalConsents, type ReasonId, type Removal, type ShareRecord, type Takedown,
 } from './legal-rules';
 
@@ -24,7 +24,11 @@ interface LegalState {
   setServerChecked: (v: boolean) => void;
 
   takedowns: Takedown[];
-  fileTakedown: (t: { target: string; link?: string; reason: ReasonId; details: string; contact: string }) => string;
+  /**
+   * Records a report. Like the server: an urgent report from a signed-in person that names a file hides it at once;
+   * a report from the signed-out form (`signedIn: false`) never hides anything by itself.
+   */
+  fileTakedown: (t: { target: string; link?: string; reason: ReasonId; details: string; contact: string }, opts?: { signedIn?: boolean }) => string;
   /**
    * Prototype only: stands in for the grievance officer moving a report along. A copyright report about a file is
    * hidden first; upholding a report about a file records a removal with the file's hash (`sha256`, when known).
@@ -61,9 +65,11 @@ export const useLegal = create<LegalState>()(
       setServerChecked: (v) => set({ serverChecked: v }),
 
       takedowns: [],
-      fileTakedown: (t) => {
+      fileTakedown: (t, opts) => {
         const id = `TD-${Date.now().toString(36).toUpperCase()}${++seq}`;
-        set((s) => ({ takedowns: [{ id, ...t, receivedAt: new Date().toISOString() }, ...s.takedowns] }));
+        const now = new Date().toISOString();
+        const hide = hidesAtOnce(t, opts?.signedIn !== false);
+        set((s) => ({ takedowns: [{ id, ...t, receivedAt: now, ...(hide ? { hiddenAt: now, acknowledgedAt: now } : {}) }, ...s.takedowns] }));
         return id;
       },
       advance: (id, file) =>
@@ -72,7 +78,7 @@ export const useLegal = create<LegalState>()(
           const found: Removal[] = [];
           const takedowns = s.takedowns.map((t) => {
             if (t.id !== id || t.resolvedAt) return t;
-            if (laneOf(t) === 'copyright' && !t.hiddenAt) return { ...t, hiddenAt: now, acknowledgedAt: t.acknowledgedAt ?? now };
+            if (laneOf(t) !== 'general' && t.link && !t.hiddenAt) return { ...t, hiddenAt: now, acknowledgedAt: t.acknowledgedAt ?? now };
             if (!t.acknowledgedAt) return { ...t, acknowledgedAt: now };
             if (t.link) {
               found.push({

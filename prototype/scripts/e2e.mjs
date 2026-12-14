@@ -90,6 +90,21 @@ await step('invite preview: a bad code says so', async () => {
   await p.getByTestId('class-card').waitFor();
   expect(/\/j\/DEMO1234$/.test(p.url()), `url: ${p.url()}`);
 });
+await step('signed out: anyone can report content, and a signed-out report hides nothing', async () => {
+  await go('/takedown?file=r-daa-greedy&title=DAA%20greedy%20notes');
+  await p.getByRole('radio', { name: /An intimate image of me/ }).check();
+  await p.getByLabel('Your name').fill('A Visitor');
+  await p.getByLabel('Your email').fill('visitor@example.com');
+  await p.getByLabel(/I am telling the truth/).check();
+  expect(!(await p.getByRole('link', { name: 'My reports' }).count()), 'My reports offered to someone signed out');
+  await p.getByRole('button', { name: 'Send report' }).click();
+  await p.getByText(/We will write to visitor@example\.com/).waitFor();
+  const body = await p.locator('body').innerText();
+  expect(/within 2 hours/.test(body), 'no 2-hour promise for an urgent report');
+  expect(!/hid that file/.test(body), 'a signed-out report claims it hid the file');
+  await go('/takedown/log');
+  await p.getByText('Sign in to see your reports').waitFor();
+});
 await step('age and terms show before sign-in and cannot be skipped', async () => {
   await go('/j/DEMO1234');
   await p.getByRole('button', { name: 'Join this class' }).click();
@@ -101,6 +116,17 @@ await step('age and terms show before sign-in and cannot be skipped', async () =
   expect(await p.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')), 'Tab walked out of the consent sheet');
   // Escape is "Not now": nothing was saved, so it costs nothing.
   await p.keyboard.press('Escape');
+  await p.getByRole('dialog').waitFor({ state: 'detached', timeout: 2000 });
+});
+await step('under 18: there is no way past, and the refusal is counted (a number, nothing else)', async () => {
+  await go('/j/DEMO1234');
+  await p.getByRole('button', { name: 'Join this class' }).click();
+  await p.getByRole('button', { name: 'Use email' }).first().click();
+  await p.getByLabel('I am under 18.').check();
+  await p.getByLabel(/I accept the terms/).check();
+  expect(!(await p.getByRole('button', { name: 'Accept and continue' }).count()), 'an under-18 answer can still accept');
+  expect((await p.evaluate(() => localStorage.getItem('peerhall-age-refusals'))) === '1', 'the refusal was not counted');
+  await p.getByRole('button', { name: 'OK, leave' }).click();
   await p.getByRole('dialog').waitFor({ state: 'detached', timeout: 2000 });
 });
 await step('sign up: email code, name, confirm the class, land on Today', async () => {
@@ -242,17 +268,14 @@ await step('messages: accept the request from another college and land in the ch
   await p.waitForURL(/\/messages\/chat-/);
   await p.getByRole('log').getByText(/About: Dijkstra, Module 3/).waitFor();
 });
-await step('messages: a request cannot carry contact details', async () => {
+// A past paper from another college: who shared it is not shown (public.files_shown), so there is nobody to message
+// from here. The contact-details filter on first messages is covered by src/chat/__tests__/moderation-rules.test.ts
+// and the classmate chat step above.
+await step('messages: a file from outside the class names nobody and offers no stranger request', async () => {
   await go('/notes/r-daa-qp24?page=1');
-  await p.getByRole('button', { name: /Ask about this/ }).first().click();
-  const dlg = p.getByRole('dialog');
-  await dlg.getByLabel('First message').fill('please whatsapp me 98765 43210');
-  await dlg.getByRole('button', { name: 'Send request' }).click();
-  await dlg.getByText(/Contact details are not allowed/).waitFor();
-  await dlg.getByLabel('First message').fill('Could you explain the DP outline for question 3?');
-  await dlg.getByRole('button', { name: 'Send request' }).click();
-  await dlg.getByText(/Your request is waiting/).waitFor();
-  await p.keyboard.press('Escape');
+  await p.getByText(/Shared by a classmate/).first().waitFor();
+  expect(!(await p.getByRole('button', { name: /^Ask about this:/ }).count()), 'a stranger can be messaged through their file');
+  expect(!/Devika/.test(await p.locator('body').innerText()), 'the uploader of a past paper is named');
 });
 
 // ---------- Add a real PDF ----------
@@ -345,9 +368,10 @@ await step('report a page from the viewer', async () => {
   await p.getByRole('menuitem', { name: /Report/ }).click();
   await p.waitForURL(/takedown/);
   // react-router 7 renders inside a transition, so the form can appear a moment after the URL changes.
-  const reasons = p.getByRole('radio');
-  await reasons.first().waitFor();
-  await reasons.first().check();
+  // A general report: an urgent one would hide this file, and later steps read it.
+  const reason = p.getByRole('radio', { name: /Wrong or offensive/ });
+  await reason.waitFor();
+  await reason.check();
   const fields = p.locator('form textarea, form input[type=text], form input[type=email], form input:not([type])');
   for (let i = 0, n = await fields.count(); i < n; i++) {
     const f = fields.nth(i);
@@ -358,6 +382,33 @@ await step('report a page from the viewer', async () => {
   await p.locator('form button[type=submit], form button:not([type=button])').last().click();
   await go('/takedown/log');
   expect(/Received/.test(await p.locator('body').innerText()), 'not in the log');
+});
+await step('an urgent report hides the named file at once, and its link says it was removed', async () => {
+  await go('/takedown?file=r-ml-svm&title=SVM%20margin');
+  await p.getByRole('radio', { name: /Pretending to be me/ }).check();
+  await p.getByPlaceholder('Email or phone').fill('me@example.com');
+  await p.getByLabel(/I am telling the truth/).check();
+  await p.getByRole('button', { name: 'Send report' }).click();
+  await p.getByText(/We hid that file while we check/).waitFor();
+  await go('/notes/r-ml-svm');
+  await p.getByText('This file was removed after a report').waitFor();
+});
+await step('the reader names who shared a file only for a classmate\'s own notes', async () => {
+  await go('/notes/r-daa-greedy');
+  await p.getByText(/Shared by Fathima Rasheed/).first().waitFor();
+  await go('/notes/r-cn-m3');
+  await p.getByText(/Shared by a classmate/).first().waitFor();
+  expect(!/Meera/.test(await p.locator('body').innerText()), "a teacher's file names its uploader");
+});
+await step('Me: My reports, a correction and the grievance officer; the footer has no takedown log', async () => {
+  await go('/me');
+  const rights = p.getByTestId('data-rights');
+  await rights.waitFor();
+  expect(/\[to be added\]/.test(await rights.getByTestId('grievance-contact').innerText()), 'no grievance placeholder');
+  expect(await rights.getByRole('link', { name: 'Ask for a correction' }).count(), 'no correction path');
+  expect(!(await p.getByRole('link', { name: 'Takedown log' }).count()), 'the takedown log is still in the footer');
+  await rights.getByRole('link', { name: 'My reports' }).click();
+  await p.getByRole('heading', { name: 'My reports' }).waitFor();
 });
 await step('copyright report on an uploaded file: 36-hour hide, uphold, objection, re-upload refused', async () => {
   const id = /notes\/([^/?]+)\/review/.exec(reviewUrl)?.[1];

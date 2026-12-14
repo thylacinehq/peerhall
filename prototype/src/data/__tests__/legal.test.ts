@@ -100,6 +100,8 @@ describe('sanitizeLegal (what comes back from localStorage)', () => {
 
 describe('takedown copy', () => {
   it('quotes the rule from the constants (it once still said 15 days)', () => {
-    expect(deadlineRule()).toBe('24 hour and 7 day rule, and 36 hours to hide a file named in a copyright report');
+    expect(deadlineRule()).toBe(
+      '24 hour and 7 day rule: 2 hours for a report about you, 3 hours for a government or court order, and 36 hours to hide a file named in a copyright report',
+    );
   });
 });

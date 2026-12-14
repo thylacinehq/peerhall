@@ -11,6 +11,10 @@ import { readChatFile } from '../../ingest/zip';
 import { formatWhen, type ResolvedDate } from '../../ingest/dates';
 import { KIND_LABEL, noticeToCard, withDue, withSubject, type NoticeCard } from '../../ingest/notice';
 import { classCtx, classDateCtx, dateOptions, needsSubject } from './noticeCtx';
+import { authorLabel, memberSet, redactText } from '../../ingest/redact';
+import { api } from '../../data/api';
+import { useQuery } from '../../data/api/hooks';
+import { useMyName } from '../auth/useMyName';
 
 const day = (iso: string) => format(parseISO(iso), 'd MMM yyyy');
 const when = (iso: string) => format(parseISO(iso), 'd MMM, h:mm a');
@@ -40,6 +44,14 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [ticked, setTicked] = useState<Set<number>>(new Set());
   const [done, setDone] = useState<{ stream: number; dated: number } | null>(null);
+  // Who is in the class on Peerhall. Anyone else in the chat is "Someone in the chat" once stored, and their numbers
+  // and @mentions are taken out. If the list cannot be read, nobody counts as a member: safer, never looser.
+  const classmates = useQuery(() => api.groups.classmates(), []);
+  const me = useMyName();
+  const members = useMemo(
+    () => memberSet([...(classmates.status === 'ready' ? classmates.data.map((c) => c.name) : []), ...(me ? [me] : [])]),
+    [classmates, me],
+  );
 
   async function take(file: File | undefined) {
     if (!file) return;
@@ -89,6 +101,7 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
 
   function confirm() {
     if (!loaded) return;
+    const clean = (t: string) => redactText(t, members);
     const chosen = loaded.found.filter((f) => ticked.has(f.index));
     // A notice with a settled date becomes a dated card (it shows in Coming up); the rest go to the stream as they are.
     let dated = 0;
@@ -97,8 +110,10 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
       if (!ready(c)) continue;
       addCard({
         ...c!,
+        title: clean(c!.title),
+        sourceText: clean(c!.sourceText),
         dueConfirmed: true,
-        from: { kind: 'whatsapp', author: maskAuthor(f.message.author), group: loaded.group, sentAt: f.message.at },
+        from: { kind: 'whatsapp', author: authorLabel(f.message.author, members), group: loaded.group, sentAt: f.message.at },
       });
       dated++;
     }
@@ -106,8 +121,8 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
       .filter((f) => !ready(cardFor(f.index)))
       .map((f) => ({
         at: f.message.at,
-        author: maskAuthor(f.message.author),
-        text: f.message.text,
+        author: authorLabel(f.message.author, members),
+        text: clean(f.message.text),
         attachments: f.message.attachments,
         group: loaded.group,
       }));
@@ -233,7 +248,10 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
         )}
         <p className="mt-4 flex items-start gap-2 text-[12px] leading-snug text-ink-3">
           <Icon name="lock" size={14} className="mt-0.5 shrink-0" />
-          <span>This file stays on your device. It is read in your browser and never uploaded. Phone numbers are shown as the last four digits.</span>
+          <span>
+            This file stays on your device. It is read in your browser and never uploaded. What you add keeps only the names of people in your
+            class on Peerhall: everyone else becomes "Someone in the chat", and phone numbers and their @mentions are taken out.
+          </span>
         </p>
       </div>
     </Sheet>

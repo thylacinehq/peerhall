@@ -66,9 +66,9 @@ describe('data export', () => {
     for (const [table, col] of EXPORT_TABLES) expect(ops(callsTo(calls, table)[0])).toContain(`eq("${col}","u1")`);
   });
   it('lists a table the server would not read instead of pretending the export is whole', async () => {
-    const { client } = fakeClient({}, { respond: (c) => (c.table === 'files' ? { data: null, error: { message: 'x' } } : undefined) });
+    const { client } = fakeClient({}, { respond: (c) => (c.table === 'files_shown' ? { data: null, error: { message: 'x' } } : undefined) });
     const out = await exportMyData(client, user);
-    expect(out.missing).toEqual(['files']);
+    expect(out.missing).toEqual(['files_shown']);
     expect(out.data.files).toBeUndefined();
   });
   it('throws when nothing could be read at all', async () => {

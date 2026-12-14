@@ -5,7 +5,8 @@ import { CIRCLE_LABEL, useSearchState } from './state';
 import clsx from 'clsx';
 import { files, type Circle } from '../../data/seed-notes';
 import { pastQuestions, timesAsked } from '../../data/seed-pyq';
-import { channels, knowledge, messages } from '../../data/seed';
+import { ME, channels, knowledge, messages } from '../../data/seed';
+import { demoUploaderShown } from '../../data/uploader';
 import { asResource, useLocalFiles } from '../../data/local-files';
 import { institutionsById, nodesById, peopleById, subjectOf, useApp } from '../../data/store';
 import { dropMissingLocalFiles, search, snippet, syncLocalFileSteps, RANK, type Group, type Kind, type Piece } from '../../data/search';
@@ -318,7 +319,10 @@ function Result({ g }: { g: Group }) {
   if (g.kind === 'page') {
     const local = locals.find((x) => x.id === d.ref);
     const f = local ? asResource(local) : files.find((x) => x.id === d.ref)!;
-    const by = peopleById.get(f.uploaderId)?.name;
+    // Who shared it, only where the student may know (their own class, not a teacher's file or a past paper). On the
+    // real build the server already left the name out; the demo asks the same rule.
+    const sharer = peopleById.get(f.uploaderId);
+    const by = sharer && (REAL || demoUploaderShown(f, sharer, peopleById.get(ME))) ? sharer.name : undefined;
     // Stop at the third distinct hit: a file can match on hundreds of pages and each snippet runs a regex.
     const seen = new Set<string>();
     const shown: typeof g.hits = [];

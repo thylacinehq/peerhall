@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { useLocation } from 'react-router';
 import { useLegal } from '../../data/legal';
 import { hasCurrentConsent, type AgeAnswer } from '../../data/legal-rules';
+import { api } from '../../data/api';
 
 /** No curriculum is known before sign-in, so the gate names no university (landing-signin.md a.7). */
 export const NOT_AFFILIATED_ANY = 'Peerhall is not affiliated with any university.';
@@ -30,6 +31,15 @@ export function ConsentGate({ force = false, onExit, exitLabel = 'Not now' }: { 
   const [age, setAge] = useState<AgeAnswer | 'under-18' | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // "I am under 18" is counted once per sheet: one number a day on the server, nothing about the person.
+  const refusalCounted = useRef(false);
+  const pickAge = (a: AgeAnswer | 'under-18') => {
+    setAge(a);
+    if (a === 'under-18' && !refusalCounted.current) {
+      refusalCounted.current = true;
+      void api.consent.noteAgeRefusal().catch(() => {});
+    }
+  };
   const shown = !hasCurrentConsent(consent) && !LEGAL_PATHS.some((p) => pathname.startsWith(p)) && (force || !PREVIEW_PATHS.some((p) => pathname.startsWith(p)));
   const exit = useRef(onExit);
   exit.current = onExit;
@@ -118,11 +128,11 @@ export function ConsentGate({ force = false, onExit, exitLabel = 'Not now' }: { 
           <legend className="text-[13px] font-semibold">Your age</legend>
           <div className="mt-2 grid gap-2">
             <label className={choice(age === 'adult')}>
-              <input type="radio" name="age" checked={age === 'adult'} onChange={() => setAge('adult')} className="ring-radio outline-none" />
+              <input type="radio" name="age" checked={age === 'adult'} onChange={() => pickAge('adult')} className="ring-radio outline-none" />
               I am 18 or older.
             </label>
             <label className={choice(age === 'under-18')}>
-              <input type="radio" name="age" checked={age === 'under-18'} onChange={() => setAge('under-18')} className="ring-radio outline-none" />
+              <input type="radio" name="age" checked={age === 'under-18'} onChange={() => pickAge('under-18')} className="ring-radio outline-none" />
               I am under 18.
             </label>
           </div>

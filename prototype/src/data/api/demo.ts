@@ -10,6 +10,8 @@ import { arrivals, files as seedFiles, inCircle, pageTags, HOME_COLLEGE } from '
 import { pastQuestions } from '../seed-pyq';
 import { institutionsById, isLab, peopleById, slotIds, slotInfo, useApp } from '../store';
 import { useLegal } from '../legal';
+import { demoUploaderShown } from '../uploader';
+import type { Resource } from '../types';
 import { REPEAT_INFRINGER_LIMIT, canUpload, copyrightStrikes, isBlockedHash } from '../legal-rules';
 import { confirmersOf, createDemoGroups } from './demo-groups';
 import { onChatChange } from './chat-bus';
@@ -17,18 +19,41 @@ import { lazyChat } from './lazy-chat';
 import { lazyMod } from './lazy-mod';
 import { settled, type Api, type ClassPreview, type NotesData, type Syllabus, type Topic } from './types';
 
+/** Demo only: how many times "I am under 18" was answered in this browser. */
+export const AGE_REFUSALS_KEY = 'peerhall-age-refusals';
+
 const syllabus: Syllabus = {
   nodes: seed.nodes,
   subjectIds: [...student.SUBJECTS],
   examPortion: student.examPortion.series2 ?? [],
 };
 
+/**
+ * A seed file as the student may see it: the uploader's id (and so their name) only where public.files_shown would
+ * give it (their own class, not a teacher's file or a past paper). Elsewhere the id is blank and the reader says
+ * "a classmate".
+ */
+function asShown(file: Resource): Resource {
+  return demoUploaderShown(file, peopleById.get(file.uploaderId), peopleById.get(seed.ME)) ? file : { ...file, uploaderId: '' };
+}
+
+/** A removal or a hide the demo recorded for this file (useLegal), still standing. */
+function demoRemoved(id: string): boolean {
+  const { removals, takedowns } = useLegal.getState();
+  const path = `/notes/${id}`;
+  return (
+    removals.some((r) => r.fileId === id && !r.restoredAt) ||
+    takedowns.some((t) => !!t.hiddenAt && !!t.link && (t.link === path || t.link.startsWith(`${path}?`)) && !removals.some((r) => r.fileId === id && r.restoredAt))
+  );
+}
+
 function notesData(circle: Parameters<Api['notes']['list']>[0]): NotesData {
-  const files = seedFiles.filter((f) => inCircle(f, circle)).map((file) => ({ file, tags: pageTags[file.id] ?? [] }));
+  const files = seedFiles.filter((f) => inCircle(f, circle) && !demoRemoved(f.id)).map((f) => ({ file: asShown(f), tags: pageTags[f.id] ?? [] }));
+  const shown = new Set(files.map((f) => f.file.uploaderId).filter(Boolean));
   return {
     files,
     colleges: Object.fromEntries([...institutionsById].map(([id, i]) => [id, i.short])),
-    people: Object.fromEntries(seed.people.map((p) => [p.id, p.name])),
+    people: Object.fromEntries(seed.people.filter((p) => shown.has(p.id)).map((p) => [p.id, p.name])),
     homeCollege: HOME_COLLEGE,
     arrivals,
   };
@@ -86,9 +111,11 @@ export const demoApi: Api = {
   notes: {
     list: (circle) => settled(notesData(circle)),
     get: (id) => {
-      const file = seedFiles.find((f) => f.id === id);
+      const found = demoRemoved(id) ? undefined : seedFiles.find((f) => f.id === id);
+      const file = found && asShown(found);
       return settled(file ? { data: { file, tags: pageTags[id] ?? [] }, uploader: peopleById.get(file.uploaderId)?.name } : undefined);
     },
+    removed: (id) => settled(demoRemoved(id)),
   },
   pastQuestions: {
     list: ({ nodeId, topic }) =>
@@ -154,10 +181,19 @@ export const demoApi: Api = {
     record: (_v, age) => (useLegal.getState().accept(age), settled(undefined)),
     optional: () => settled(useLegal.getState().optional),
     setOptional: (kind, on) => (useLegal.getState().setOptional(kind, on), settled(undefined)),
+    // The demo has no server: the count stays in this browser, a number and nothing else.
+    noteAgeRefusal: () => {
+      try {
+        localStorage.setItem(AGE_REFUSALS_KEY, String((Number(localStorage.getItem(AGE_REFUSALS_KEY)) || 0) + 1));
+      } catch { /* storage off: nothing to count into */ }
+      return settled(undefined);
+    },
   },
   storage: { usage: () => settled(null) },
   takedowns: {
     list: () => settled(useLegal.getState().takedowns),
     file: (t) => settled(useLegal.getState().fileTakedown(t)),
+    // Signed out in the demo: the same browser log, marked so it never hides anything by itself.
+    filePublic: (t) => settled(useLegal.getState().fileTakedown({ target: t.target, link: t.link, reason: t.reason, details: t.details, contact: t.email }, { signedIn: false })),
   },
 };

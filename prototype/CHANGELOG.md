@@ -5,6 +5,15 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq.github.io/peerhall/
 
+## Unreleased: who sees what
+- **Report content without an account.** The report form works signed out: give your name and email, and a person reads it. A report sent without an account never hides anything by itself.
+- **Urgent reports.** An intimate image of you, someone pretending to be you, or a file about you: we act within 2 hours, and signed in, the one file you name is hidden as soon as you send. A government or court order: within 3 hours. Copyright stays 36 hours.
+- **Who shared it.** A file shows its sharer's name only to their own class, and never for a teacher's file or a past paper: everyone else sees "a classmate".
+- **A removed file says so.** Opening the link to a file taken down after a report says that, instead of "not found".
+- **My reports** (was the takedown log) moved to the Me page, with a way to ask for a correction and the grievance officer's contact.
+- **Chat imports keep only members.** Importing a WhatsApp chat now drops phone numbers, and names and @mentions of people who are not in your class on Peerhall, before anything is added.
+- **Under 18** is still a hard stop; we now count how many people stop there (one number a day, nothing about them).
+
 ## 0.16.0 (2026-12-14)
 Peerhall is real. https://peerhall.pages.dev now runs on the real server.
 
