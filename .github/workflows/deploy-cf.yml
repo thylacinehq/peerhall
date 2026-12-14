@@ -1,4 +1,4 @@
-# Deploys the Cloudflare Pages build on push to main. Skips cleanly until both repo secrets exist.
+# Deploys the Cloudflare Pages build on push to main. Cloudflare keys come from Infisical (OIDC); skips cleanly if absent.
 # peerhall.pages.dev is the real app: it builds with the repo VARIABLES VITE_SUPABASE_URL and
 # VITE_SUPABASE_ANON_KEY (public publishable key; row-level security guards the data).
 # The GitHub Pages site (thylacinehq.github.io/peerhall) stays the demo.
@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: deploy-cf
@@ -25,8 +26,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       # Feature switches (src/data/features.ts): set a repo variable to 1 once its server function is deployed.
@@ -38,6 +37,16 @@ jobs:
       run:
         working-directory: prototype
     steps:
+      - name: Keys from Infisical
+        # Short-lived OIDC sign-in (10 min), no stored GitHub secret. Identity github-actions-peerhall, read-only on prod.
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          identity-id: 66435ea8-6f57-48f3-bd15-b145a1cdbdac
+          oidc-audience: https://github.com/thylacinehq
+          domain: https://app.infisical.com
+          project-slug: peerhall-u-hhk
+          env-slug: prod
       - name: Check secrets
         id: gate
         # Runs before checkout, so it cannot use the prototype/ default directory.

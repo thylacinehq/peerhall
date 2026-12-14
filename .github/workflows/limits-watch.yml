@@ -7,6 +7,7 @@ on:
 
 permissions:
   issues: write
+  id-token: write
 
 concurrency:
   group: limits-watch
@@ -17,11 +18,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      SB_URL: ${{ secrets.SB_URL }}
-      SB_SECRET: ${{ secrets.SB_SECRET }}
       GH_TOKEN: ${{ github.token }}
       TITLE: Usage near free limit
     steps:
+      - name: Keys from Infisical
+        # Short-lived OIDC sign-in (10 min), no stored GitHub secret. Identity github-actions-peerhall, read-only on prod.
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          identity-id: 66435ea8-6f57-48f3-bd15-b145a1cdbdac
+          oidc-audience: https://github.com/thylacinehq
+          domain: https://app.infisical.com
+          project-slug: peerhall-u-hhk
+          env-slug: prod
+      - name: Name the service key for the script
+        run: echo "SB_SECRET=$SB_LIMITS_KEY" >> "$GITHUB_ENV"
       - name: Check out scripts
         if: env.SB_SECRET != ''
         uses: actions/checkout@v4
