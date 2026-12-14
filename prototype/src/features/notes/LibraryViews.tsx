@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { features, isRealBuild } from '../../data/features';
 import { api } from '../../data/api';
 import { useMyId } from './my-id';
-import { ExitBox, usePendingIds } from './FileActions';
+import { ExitBox, useEmptyAfterExit, usePendingIds } from './FileActions';
 import { useQuery } from '../../data/api/hooks';
 import { formatBytes, inMyView, isArchived, isHidden, meter, type LibraryPrefs } from '../../data/library';
 import { cleanupList, reclaimable } from '../../data/library-cleanup';
@@ -12,6 +12,7 @@ import { describeTags } from '../../data/tags';
 import { Tile } from '../../ui/Tile';
 import { plural } from '../../ui/plural';
 import { StateView } from '../../ui/StateView';
+import { showToast } from '../../ui/Toast';
 import { pageHashes } from '../../ingest/fingerprint';
 import type { NoteFile, NotesData } from '../../data/api/types';
 
@@ -92,6 +93,7 @@ function Meters() {
 function Cleanup({ prefs }: { prefs: LibraryPrefs }) {
   const files = useLocalFiles((s) => s.files);
   const hide = useLibrary((s) => s.hide);
+  const unhide = useLibrary((s) => s.unhide);
   const items = useMemo(
     () =>
       cleanupList(
@@ -121,7 +123,13 @@ function Cleanup({ prefs }: { prefs: LibraryPrefs }) {
                 <span className="block text-[13px] leading-snug text-ink-2">{i.reason}</span>
               </span>
               <span className="font-mono text-[12.5px] text-ink-2">{formatBytes(i.bytes)}</span>
-              <button onClick={() => hide(i.fileId)} className="btn btn-secondary h-8 px-3 text-[12.5px]">
+              <button
+                onClick={() => {
+                  hide(i.fileId);
+                  showToast({ text: 'Hidden', detail: i.name.replace(/\.pdf$/i, ''), undo: () => unhide(i.fileId) });
+                }}
+                className="btn btn-secondary h-8 px-3 text-[12.5px]"
+              >
                 Remove from my view
               </button>
             </li>
@@ -198,6 +206,7 @@ export function LibraryViews({ view, notes, card }: { view: Exclude<LibraryView,
   const local = useLocalFiles((s) => s.files);
   const gone = usePendingIds();
   const count = shown.filter((nf) => !gone.has(nf.file.id)).length;
+  const empty = useEmptyAfterExit(count);
 
   return (
     <div className="mt-4 grid gap-4 lg:grid-cols-3 lg:items-start">
@@ -220,8 +229,8 @@ export function LibraryViews({ view, notes, card }: { view: Exclude<LibraryView,
           ) : undefined
         }
       >
-        {count === 0 ? (
-          <div className="mt-3 rounded-[18px] border border-rule bg-sunk/40">
+        {empty ? (
+          <div className="anim-appear mt-3 rounded-[18px] border border-rule bg-sunk/40">
             <StateView
               kind="empty"
               compact

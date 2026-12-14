@@ -1,78 +1,20 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { showToast } from '../../ui/Toast';
 import { Link, useNavigate } from 'react-router';
 import { Sheet } from '../../ui/Sheet';
 import { useLibrary } from '../../data/library-store';
 import { isLocalId, useLocalFiles } from '../../data/local-files';
 import { pendingDeletes } from '../../data/pending-delete-run';
-import { UNDO_MS } from '../../data/pending-delete';
 import { deleteCopy, fileActions, type FileActionId } from '../../data/file-actions';
 import type { Resource } from '../../data/types';
 import { useMyId } from './my-id';
 
 /**
  * The "..." menu on a file: on every card and in the reader's header. What it offers depends on whose file it is
- * (data/file-actions.ts). Delete waits out a 6 second undo window (data/pending-delete.ts) before anything is removed.
+ * (data/file-actions.ts). Delete waits out the app's undo window (data/pending-delete.ts) before anything is removed;
+ * the shared toast (ui/Toast) owns that window, so it pauses on hover and Ctrl/Cmd+Z takes it back.
  */
-
-// ---------- the undo toast ----------
-
-interface Toast {
-  key: number;
-  text: string;
-  detail?: string;
-  undo?: () => void;
-}
-let toast: Toast | null = null;
-let toastKey = 0;
-let toastTimer: ReturnType<typeof setTimeout> | undefined;
-const toastSubs = new Set<() => void>();
-function setToast(t: Toast | null) {
-  toast = t;
-  toastSubs.forEach((f) => f());
-}
-function showToast(text: string, detail: string | undefined, undo: () => void) {
-  clearTimeout(toastTimer);
-  setToast({ key: ++toastKey, text, detail, undo });
-  toastTimer = setTimeout(() => setToast(null), UNDO_MS);
-}
-
-/** Mounted once by the Notes route, so the toast outlives the card or the reader that raised it. */
-export function UndoToast() {
-  const t = useSyncExternalStore(
-    (f) => (toastSubs.add(f), () => void toastSubs.delete(f)),
-    () => toast,
-    () => null,
-  );
-  if (!t) return null;
-  return createPortal(
-    <div
-      role="status"
-      aria-live="polite"
-      className="anim-appear fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[60] mx-auto flex max-w-md flex-col overflow-hidden rounded-[14px] border border-rule bg-sheet shadow-[0_12px_32px_oklch(0_0_0/0.55)] lg:bottom-6"
-    >
-      <div className="flex items-center gap-3 py-2 pl-4 pr-2">
-        <p className="min-w-0 flex-1 truncate text-[13.5px]">
-          <span className="font-semibold">{t.text}</span>
-          {t.detail && <span className="text-ink-2"> · {t.detail}</span>}
-        </p>
-        <button
-          onClick={() => {
-            t.undo?.();
-            clearTimeout(toastTimer);
-            setToast(null);
-          }}
-          className="btn btn-secondary h-9 px-4"
-        >
-          Undo
-        </button>
-      </div>
-      {/* Time left. Keyed so a new toast restarts it. */}
-      <span key={t.key} aria-hidden="true" className="h-[2px] origin-left bg-verdigris" style={{ animation: `toast-run ${UNDO_MS}ms linear forwards` }} />
-    </div>,
-    document.body,
-  );
-}
 
 // ---------- state the cards share ----------
 
@@ -82,8 +24,11 @@ export function usePendingIds(): Set<string> {
   return new Set(list.map((x) => x.id));
 }
 
+/** A card's exit, --dur-release. */
+export const CARD_EXIT_MS = 160;
+
 /** Keeps a card on screen long enough to fade, then lets it go. */
-export function useExit(gone: boolean, ms = 200): 'in' | 'out' | 'gone' {
+export function useExit(gone: boolean, ms = CARD_EXIT_MS): 'in' | 'out' | 'gone' {
   const [done, setDone] = useState(false);
   useEffect(() => {
     if (!gone) return setDone(false);
@@ -93,12 +38,28 @@ export function useExit(gone: boolean, ms = 200): 'in' | 'out' | 'gone' {
   return !gone ? 'in' : done ? 'gone' : 'out';
 }
 
+/**
+ * True when the empty state may show: at once when the list was empty from the start, but only after the last
+ * card's exit when it was emptied by a delete or a hide, so the exit is seen instead of being replaced.
+ */
+export function useEmptyAfterExit(count: number): boolean {
+  const had = useRef(count > 0);
+  const phase = useExit(count === 0);
+  if (count > 0) had.current = true;
+  return count === 0 && (!had.current || phase === 'gone');
+}
+
 /** A card that fades and leaves when its file is deleted, and comes back if the delete is undone. */
 export function ExitBox({ gone, as: Tag = 'div', className = '', children }: { gone: boolean; as?: 'div' | 'li'; className?: string; children: ReactNode }) {
   const phase = useExit(gone);
   if (phase === 'gone') return null;
   return (
-    <Tag className={`${className} transition-[opacity,scale] duration-200 ${phase === 'out' ? 'pointer-events-none scale-95 opacity-0' : ''}`} aria-hidden={phase === 'out' || undefined}>
+    <Tag
+      className={`${className} ${phase === 'out' ? 'pointer-events-none opacity-0' : ''}`}
+      // Exit: fade and scale .96 over --dur-release with --ease-in (inline, so no new utility lands in the CSS).
+      style={{ transition: 'opacity var(--dur-release) var(--ease-in), scale var(--dur-release) var(--ease-in)', scale: phase === 'out' ? '0.96' : undefined }}
+      aria-hidden={phase === 'out' || undefined}
+    >
       {children}
     </Tag>
   );
@@ -126,14 +87,14 @@ export function FileMenu({ f, reading = false }: { f: Resource; reading?: boolea
   const confirmDelete = () => {
     setSheet(null);
     pendingDeletes.schedule({ id: f.id, title, serverId: shared ? (copy?.serverId ?? f.id) : undefined, localId: copy?.id });
-    showToast('Deleted', title, () => pendingDeletes.undo(f.id));
+    showToast({ text: 'Deleted', detail: title, undo: () => pendingDeletes.undo(f.id), onCommit: () => pendingDeletes.commit(f.id) });
     if (reading) navigate('/notes', { replace: true });
   };
   const pick = (id: FileActionId) => {
     setOpen(false);
     if (id === 'hide') {
       hide(f.id);
-      showToast('Hidden from your Notes', undefined, () => unhide(f.id));
+      showToast({ text: 'Hidden', detail: title, undo: () => unhide(f.id) });
       if (reading) navigate('/notes', { replace: true });
     } else if (id === 'delete' || id === 'rename') setSheet(id);
   };
@@ -264,8 +225,9 @@ function DeleteSheet({ title, shared, onCancel, onConfirm }: { title: string; sh
       onClose={onCancel}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          <button onClick={onCancel} className="btn btn-secondary">Cancel</button>
-          <button onClick={onConfirm} className="btn bg-bad text-paper hoverable:opacity-90">{c.button}</button>
+          {/* The safe action takes focus first (00-system: destructive sheets). */}
+          <button onClick={onCancel} data-autofocus className="btn btn-secondary">Cancel</button>
+          <button onClick={onConfirm} className="btn btn-danger">{c.button}</button>
         </div>
       }
     >

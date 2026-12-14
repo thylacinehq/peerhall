@@ -21,7 +21,7 @@ import { RIcon } from './reader-icons';
 import { warmReader } from './pdf-early';
 import { counts as reviewCounts } from '../../placement/review';
 import { isLocalId, useLocalFiles } from '../../data/local-files';
-import { ExitBox, FileMenu, UndoToast, usePendingIds } from './FileActions';
+import { ExitBox, FileMenu, useEmptyAfterExit, usePendingIds } from './FileActions';
 import { plural } from '../../ui/plural';
 import { LibraryViews, type LibraryView } from './LibraryViews';
 import { useLibrary } from '../../data/library-store';
@@ -58,12 +58,7 @@ export function useNotesFilter() {
 
 export function NotesPage() {
   const { fileId } = useParams();
-  return (
-    <>
-      {fileId ? <Viewer fileId={fileId} /> : <Library />}
-      <UndoToast />
-    </>
-  );
+  return fileId ? <Viewer fileId={fileId} /> : <Library />;
 }
 
 // ---------- Library ----------
@@ -127,6 +122,7 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
   const listCount = list.filter((x) => !gone.has(x.f.id)).length;
   const pages = all.reduce((n, nf) => n + (nf.file.pages ?? 1), 0);
   const merged = (notes.arrivals ?? []).reduce((n, a) => n + a.copies - 1, 0);
+  const empty = useEmptyAfterExit(listCount);
   const label = topic ?? (node ? `${syl.subjectOf(node)?.code ?? ''} ${syl.node(node)?.code ?? syl.node(node)?.name ?? ''}`.trim() : undefined);
 
   return (
@@ -196,8 +192,8 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
             )
           }
         >
-          {listCount === 0 ? (
-            <div className="mt-3 rounded-[18px] border border-rule bg-sunk/40">
+          {empty ? (
+            <div className="anim-appear mt-3 rounded-[18px] border border-rule bg-sunk/40">
               <StateView
                 kind="empty"
                 compact
@@ -770,8 +766,10 @@ function SidebarTree({ b }: { b: NotesBundle }) {
   // How often a topic came in past papers is shown only for the opened module, so ask for that one.
   const asked = useQuery(() => (node ? api.pastQuestions.list({ nodeId: node }) : Promise.resolve([])), [node]);
   const timesAsked = (m: string, tp: string) => (asked.status === 'ready' ? asked.data.filter((p) => p.nodeId === m && p.topic === tp).length : 0);
+  // A file waiting out its undo window is already out of the counts (the header and the grid agree).
+  const gone = usePendingIds();
   const counts = new Map<string, number>();
-  notes.files.forEach((nf) =>
+  notes.files.filter((nf) => !gone.has(nf.file.id)).forEach((nf) =>
     nf.tags.forEach((t) => {
       const n = t.to - t.from + 1;
       for (const k of [t.nodeId, syl.node(t.nodeId)?.parentId ?? '', `${t.nodeId}|${t.topic}`]) counts.set(k, (counts.get(k) ?? 0) + n);
