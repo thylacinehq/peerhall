@@ -44,9 +44,11 @@ const chats: Chat[] = [
   {
     id: 'chat-fathima', kind: 'dm', peerId: 'u-fathima', stranger: false,
     messages: [
-      msg(false, 'u-fathima', 'Did you finish the Dijkstra example from Module 3?', 5 * 3600_000),
-      msg(true, 'u-fathima', 'Half of it. I get stuck on why the visited set never needs to be revisited.', 5 * 3600_000 - 240_000),
-      msg(false, 'u-fathima', 'Because once a vertex is picked its distance cannot improve, as long as no edge is negative. I wrote that up in the greedy notes.', 4.9 * 3600_000),
+      // The first exchange was the day before, so the thread shows a day separator and a grouped run.
+      msg(false, 'u-fathima', 'Did you finish the Dijkstra example from Module 3?', DAY + 5 * 3600_000),
+      msg(true, 'u-fathima', 'Half of it. I get stuck on why the visited set never needs to be revisited.', DAY + 5 * 3600_000 - 240_000),
+      msg(false, 'u-fathima', 'Because once a vertex is picked its distance cannot improve, as long as no edge is negative.', DAY + 5 * 3600_000 - 420_000),
+      msg(false, 'u-fathima', 'I wrote that up in the greedy notes.', DAY + 5 * 3600_000 - 480_000),
       msg(true, 'u-fathima', 'Thanks, that fixes it. Do you want to meet up in the library before the series test?', 3 * 3600_000, 'held'),
     ],
   },
