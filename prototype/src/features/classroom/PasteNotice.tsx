@@ -92,7 +92,7 @@ export function PasteNotice({ onImport, onLive, onAdded }: { onImport: () => voi
   const open = focused || !!text;
   return (
     <div className="border-b border-rule pb-5">
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid gap-4 min-[1440px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0">
           <label htmlFor="paste-notice" className="sr-only">
             Notice text
@@ -148,7 +148,7 @@ export function PasteNotice({ onImport, onLive, onAdded }: { onImport: () => voi
             />
           ) : (
             // Laptop only: on a phone the empty promise would take 144px of a short screen.
-            <div className="hatch hidden h-full min-h-[9rem] place-items-center rounded-[18px] border border-rule bg-sunk p-5 text-center xl:grid">
+            <div className="hatch hidden h-full min-h-[9rem] place-items-center rounded-[18px] border border-rule bg-sunk p-5 text-center min-[1440px]:grid">
               <p className="max-w-[28ch] text-[13px] text-ink-2">The card this makes shows here: what it is, which subject, and when.</p>
             </div>
           )}

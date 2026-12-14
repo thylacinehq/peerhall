@@ -61,9 +61,9 @@ export function ClassroomPage() {
       />
       <NowLine />
 
-      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start">
         <Stream onImport={() => setImporting(true)} onLive={onLive} composer={!(REAL && subs.length === 0)} />
-        <aside className="grid min-w-0 gap-4 lg:sticky lg:top-6">
+        <aside className="grid min-w-0 gap-4 xl:sticky xl:top-6">
           <ExamCard quiet={composerLive} />
           <Subjects />
           {REAL && <InviteClassmates />}
@@ -149,7 +149,7 @@ function ExamCard({ quiet }: { quiet: boolean }) {
         </div>
       )}
       {target && (
-        <Link to={`/practice/${target}`} state={{ from: '/classroom' }} className={clsx('btn mt-3', quiet ? 'btn-secondary' : 'btn-primary')}>
+        <Link to={`/practice/${target}`} state={{ from: '/classroom' }} className={clsx('btn mt-3 h-auto min-h-11 whitespace-normal py-2 text-left', quiet ? 'btn-secondary' : 'btn-primary')}>
           Practise {tCode}, your shakiest
         </Link>
       )}
