@@ -30,7 +30,8 @@ import { LibraryViews, type LibraryView } from './LibraryViews';
 import { useLibrary } from '../../data/library-store';
 import { inMyView } from '../../data/library';
 import { matching, pagesText, useNotesBundle, whereTag, type Circle, type NotesBundle, type PageTag } from './data';
-import { boardShort, circleLabel, circleWhere, isNewSince, namedList, uploaderName } from './library-text';
+import { boardShort, circleLabel, circleWhere, isNewSince, moduleChip, namedList, shownName, uploaderName } from './library-text';
+import { showToast } from '../../ui/Toast';
 
 /**
  * Notes: one place for every file the class gets. Each file is read on arrival and its pages are
@@ -680,6 +681,7 @@ function Viewer({ fileId }: { fileId: string }) {
   const navigate = useNavigate();
   const syl = useSyllabus();
   const q = useQuery(() => api.notes.get(fileId), [fileId]);
+  if (q.status === 'loading' || syl.status === 'loading') return <ViewerSkeleton />;
   if (q.status !== 'ready' || syl.status !== 'ready') {
     return (
       <div className={VIEWER_BOX}>
@@ -693,6 +695,54 @@ function Viewer({ fileId }: { fileId: string }) {
     );
   }
   return <ViewerBody fileId={fileId} found={q.data} syl={syl.data} />;
+}
+
+/** The reader's own boxes while the file's record loads: header, toolbar, stage, and the "This page" card. */
+function ViewerSkeleton() {
+  return (
+    <div className={VIEWER_BOX} aria-busy="true">
+      <span className="sr-only" role="status">
+        Opening the file
+      </span>
+      <div className="flex items-center gap-3">
+        <Skel w={72} h={20} />
+        <Skel w="40%" h={22} />
+      </div>
+      <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_20rem] xl:items-start">
+        <section className="rounded-tile border border-rule bg-sheet p-4 sm:p-5">
+          <Skel w="100%" h={36} r={999} />
+          <Skel h={12} className="mt-4" />
+          <Skel h={420} r={18} className="mt-3" />
+        </section>
+        <section className="rounded-tile border border-rule bg-sheet p-5">
+          <Skel w="30%" h={12} />
+          <Skel w="80%" h={16} className="mt-3" />
+          <Skel w="50%" h={13} className="mt-2" />
+          <Skel w={170} h={44} r={999} className="mt-4" />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/** Starts with `peerhall-`, so "delete my account" clears it. Fixes to a shared file's placement, kept on this device. */
+const FIXES_KEY = 'peerhall-reader-fixes';
+type Fixes = Record<number, string>;
+function readFixes(fileId: string): Fixes {
+  try {
+    const all = JSON.parse(localStorage.getItem(FIXES_KEY) ?? '{}') as Record<string, Fixes>;
+    return all && typeof all === 'object' && all[fileId] && typeof all[fileId] === 'object' ? all[fileId] : {};
+  } catch {
+    return {};
+  }
+}
+function writeFixes(fileId: string, f: Fixes) {
+  try {
+    const all = JSON.parse(localStorage.getItem(FIXES_KEY) ?? '{}') as Record<string, Fixes>;
+    localStorage.setItem(FIXES_KEY, JSON.stringify({ ...all, [fileId]: f }));
+  } catch {
+    /* full or private: the fix still shows this visit */
+  }
 }
 
 function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: NoteFile; uploader?: string } | undefined; syl: SyllabusIndex }) {
@@ -714,9 +764,20 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
   };
   const progress = useApp((s) => s.progress);
   const openSheet = useApp((s) => s.openSheet);
-  const [fixed, setFixed] = useState<Record<number, string>>({});
+  const [fixed, setFixedState] = useState<Fixes>(() => readFixes(fileId));
+  const setFixed = (next: Fixes) => {
+    setFixedState(next);
+    writeFixes(fileId, next);
+  };
   const [fixing, setFixing] = useState<number | null>(null);
   const markRead = useApp((s) => s.markRead);
+  // Opened with no page: offer the page this student was on last time (read before this visit writes page 1).
+  const [resume, setResume] = useState(() => (params.get('page') ? undefined : Object.values(useApp.getState().lastRead).find((r) => r.fileId === fileId && r.page > 1)?.page));
+  useEffect(() => {
+    if (!resume) return;
+    const t = window.setTimeout(() => setResume(undefined), 6000);
+    return () => window.clearTimeout(t);
+  }, [resume]);
 
   // Remember the page per subject, so the subject page can offer to pick up here.
   useEffect(() => {
@@ -740,7 +801,18 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
   }
 
   const here = tags.find((t) => page >= t.from && page <= t.to);
-  const by = found?.uploader;
+  const by = shownName(found?.uploader);
+  const topicOf = (t: PageTag) => fixed[t.from] ?? t.topic;
+  const resumeTag = resume ? tags.find((t) => resume >= t.from && resume <= t.to) : undefined;
+  // A hand fix: the strip, the list and the card all show it at once, and the toast can take it back.
+  const move = (t: PageTag, to: string) => {
+    const before = fixed;
+    setFixed({ ...fixed, [t.from]: to });
+    setFixing(null);
+    showToast({ text: `Moved ${pagesText(t)} to ${to}`, undo: () => setFixed(before) });
+  };
+  const current = here ? topicOf(here) : undefined;
+  const mod = here ? syl.node(here.nodeId) : undefined;
 
   return (
     <div className={VIEWER_BOX}>
@@ -750,18 +822,21 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
         </button>
         <span className="order-last flex min-w-0 basis-full items-center gap-2 sm:order-none sm:basis-auto sm:flex-1">
           <SourceTag kind={f.source.kind} />
-          <h1 className="line-clamp-2 [overflow-wrap:anywhere] text-[18px] sm:truncate sm:text-[20px] font-semibold tracking-[-0.015em]">{f.title}</h1>
+          <h1 title={f.title} className="anim-fade line-clamp-2 [overflow-wrap:anywhere] text-[18px] font-semibold tracking-[-0.015em] sm:truncate sm:text-[20px]">
+            {f.title}
+          </h1>
         </span>
         <span className="order-last basis-full text-[12.5px] text-ink-2 sm:order-none sm:ml-0 sm:basis-auto">
-          {local ? 'Only on this device' : [by && `Shared by ${by}`, f.source.label].filter(Boolean).join(' · ')}
+          {local ? 'Only on this device' : [`Shared by ${by}`, f.source.label].filter(Boolean).join(' · ')}
         </span>
         {local && (
-          <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-secondary h-8 px-3 text-[12.5px]">
+          <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-secondary h-9 px-3 text-[12.5px]">
             Check placements
           </Link>
         )}
-        {!local && f.uploaderId && (
-          <MessageButton personId={f.uploaderId} name={by ?? 'the person who shared it'} label="Ask about this" topic={{ kind: 'file', ref: f.id, label: f.title.slice(0, 120) }} />
+        {/* Messaging the person who shared it, named so it never reads like "Ask about this page" (the class AI). */}
+        {!local && f.uploaderId && found?.uploader && (
+          <MessageButton personId={f.uploaderId} name={found.uploader} label={`Message ${by}`} topic={{ kind: 'file', ref: f.id, label: f.title.slice(0, 120) }} />
         )}
         <FileMenu f={f} reading />
       </div>
@@ -776,35 +851,55 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
             page={page}
             total={total}
             onPage={go}
-            chip={
-              here && (
-                <span className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full border border-rule bg-paper px-3 text-[12px]">
-                  <Tick state={progress[here.nodeId]?.state ?? 'untouched'} size="sm" />
-                  <span className="shrink-0 whitespace-nowrap font-mono">{where(here)}</span>
-                  <span className="min-w-0 truncate">· {fixed[here.from] ?? here.topic}</span>
-                </span>
+            overlay={
+              resume &&
+              page === 1 && (
+                <div className="anim-appear flex items-center gap-2 rounded-full border border-rule bg-sheet py-1 pl-3.5 pr-1 text-[12.5px] shadow-[0_6px_20px_oklch(0_0_0/0.35)]">
+                  <span className="min-w-0 truncate">
+                    You were on page {resume}
+                    {resumeTag ? ` · ${topicOf(resumeTag)}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      go(resume);
+                      setResume(undefined);
+                    }}
+                    className="btn btn-secondary h-8 px-3 text-[12.5px]"
+                  >
+                    Jump back
+                  </button>
+                </div>
               )
             }
             strip={
               /* page strip: each block is a page, tinted by the range it belongs to. The bar is 12px;
-                 each button is 44px tall so a thumb can land on it. */
+                 each button is 44px tall so a thumb can land on it. The tooltip names the topic. */
               <div className="-mb-3 flex h-11" role="group" aria-label="Pages">
                 {Array.from({ length: total }, (_, i) => {
                   const p = i + 1;
                   const t = tags.find((x) => p >= x.from && p <= x.to);
                   const ti = t ? tags.indexOf(t) : -1;
+                  const name = t ? topicOf(t) ?? where(t) : '';
                   return (
                     <button
                       key={p}
                       onClick={() => go(p)}
-                      aria-label={`Page ${p}`}
+                      aria-label={name ? `Page ${p}, ${name}` : `Page ${p}`}
+                      title={name ? `p ${p} · ${name}` : `p ${p}`}
                       aria-current={p === page ? 'page' : undefined}
                       className="group flex h-full min-w-0 flex-1 items-center px-[1px]"
                     >
                       <span
                         className={clsx(
                           'h-3 w-full rounded-[2px] transition-colors',
-                          p === page ? 'bg-ink' : t?.conf !== undefined && t.conf < 0.7 ? 'bg-copper/70 group-hover:bg-copper' : ti % 2 ? 'bg-[oklch(0.5_0.004_70)] group-hover:bg-ink-3' : 'bg-[oklch(0.4_0.004_70)] group-hover:bg-ink-3',
+                          p === page
+                            ? 'bg-ink'
+                            : t?.conf !== undefined && t.conf < 0.7 && !fixed[t.from]
+                              ? 'bg-copper/70 group-hover:bg-copper'
+                              : ti % 2
+                                ? 'bg-[oklch(0.5_0.004_70)] group-hover:bg-ink-3'
+                                : 'bg-[oklch(0.4_0.004_70)] group-hover:bg-ink-3',
                         )}
                       />
                     </button>
@@ -824,6 +919,85 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
         </section>
 
         <aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh/var(--zoom)-2rem)] xl:overflow-y-auto">
+          {/* "This page" first: it is about what you are looking at, and its primary sits level with the toolbar. */}
+          {here && (
+            <section className="flex flex-col rounded-tile border border-rule bg-sheet p-5">
+              <p className="label-caps text-ink-3">This page</p>
+              <p key={`${here.from}-${current}`} className="anim-appear mt-2 text-[15px] font-semibold leading-snug">
+                {where(here)} · {current}
+              </p>
+              {progress[here.nodeId]?.state === 'shaky' && (
+                <p className="mt-1.5 text-[13px] text-ink">
+                  You marked {where(here)} as <b className="font-semibold text-copper-ink">shaky</b>. These pages are the ones to read.
+                </p>
+              )}
+              <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-ink-3">
+                {fixed[here.from] ? (
+                  <>
+                    <SuccessCheck className="text-ink-2" /> Fixed by you, saved on this device
+                  </>
+                ) : (
+                  `${Math.round(here.conf * 100)}% sure`
+                )}
+              </p>
+              {fixing === here.from && !local && (
+                <div className="anim-appear mt-3 rounded-card border border-rule bg-paper p-3">
+                  <p className="text-[13px] font-semibold">Move {pagesText(here)} to:</p>
+                  <p className="mt-2.5 text-[12px] text-ink-2">Topics in {where(here)}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {(mod?.topics ?? []).map((tp) => (
+                      <button
+                        key={tp}
+                        type="button"
+                        disabled={tp === current}
+                        aria-pressed={tp === current}
+                        onClick={() => move(here, tp)}
+                        className={clsx(
+                          'hit inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12.5px]',
+                          tp === current ? 'cursor-default border-ink bg-sunk text-ink' : 'border-rule hoverable:border-ink-3',
+                        )}
+                      >
+                        {tp === current && <Icon name="check" size={14} />}
+                        {tp}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-[12px] text-ink-2">Another module</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {syl
+                      .modulesOf(syl.subjectOf(here.nodeId)?.id ?? '')
+                      .filter((m) => m.id !== here.nodeId)
+                      .map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          title={m.name}
+                          onClick={() => move(here, moduleChip(m.code, m.name, 40))}
+                          className="hit inline-flex h-9 items-center rounded-full border border-dashed border-rule px-3 text-[12.5px] text-ink-2 hoverable:border-ink-3"
+                        >
+                          {moduleChip(m.code, m.name)}
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button onClick={() => openSheet({ kind: 'ask', nodeId: here.nodeId, draft: `On page ${page} of "${f.title}": ` })} className="btn btn-primary">
+                  Ask about this page
+                </button>
+                {local ? (
+                  <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-tertiary">
+                    Wrong topic?
+                  </Link>
+                ) : (
+                  <button onClick={() => setFixing(fixing === here.from ? null : here.from)} aria-expanded={fixing === here.from} className="btn btn-tertiary">
+                    {fixing === here.from ? 'Cancel' : 'Wrong topic?'}
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+
           <section className="min-w-0 overflow-hidden rounded-tile border border-rule bg-sheet p-5">
             <p className="label-caps text-ink-3">Where these pages go</p>
             {/* Narrow screens: a strip you swipe sideways under the slide. Wide screens: the list beside it. */}
@@ -835,87 +1009,30 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
                   <li key={t.from} className="w-[15rem] shrink-0 snap-start xl:w-auto">
                     <button
                       onClick={() => go(t.from)}
-                      className={clsx(
-                        'flex w-full items-center gap-2.5 rounded-[14px] border px-3 py-2 text-left transition-colors',
-                        on ? 'border-ink-2 bg-paper' : 'border-rule hoverable:border-ink-3',
-                      )}
+                      aria-current={on || undefined}
+                      className={clsx('press flex min-h-14 w-full items-center gap-2.5 rounded-[14px] border px-3 py-2 text-left', on ? 'border-ink-2 bg-paper' : 'border-rule hoverable:border-ink-3 hoverable:bg-paper')}
                     >
                       <Tick state={st} size="sm" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium">{fixed[t.from] ?? t.topic}</span>
+                        <span key={topicOf(t)} className="anim-fade block truncate text-[13px] font-medium">
+                          {topicOf(t)}
+                        </span>
                         <span className="block font-mono text-[12px] text-ink-2">
                           {pagesText(t)} · {where(t)}
                         </span>
                       </span>
-                      {t.conf < 0.7 && !fixed[t.from] && <span className="rounded-full border border-dashed border-copper px-2 py-0.5 text-[11px] text-copper-ink">check</span>}
+                      {t.conf < 0.7 && !fixed[t.from] && (
+                        <span title="The reader is not sure about these pages" className="rounded-full border border-dashed border-copper px-2 py-0.5 text-[12px] text-copper-ink">
+                          check
+                        </span>
+                      )}
                     </button>
                   </li>
                 );
               })}
             </ol>
-            {tags.length === 0 && <p className="mt-2 text-[13px] text-ink-2">This file is about the whole class, not one module.</p>}
+            {tags.length === 0 && <p className="mt-2 text-[13px] text-ink-2">This file covers the whole class, not one module.</p>}
           </section>
-
-          {here && (
-            <section className="flex flex-col rounded-tile border border-rule bg-sheet p-5">
-              <p className="label-caps text-ink-3">This page</p>
-              {progress[here.nodeId]?.state === 'shaky' && (
-                <p className="mt-2 text-[13px] text-ink">You are <b className="font-semibold text-copper-ink">shaky</b> on {where(here)}. These pages are the ones to read.</p>
-              )}
-              <p className="mt-2 text-[13px] text-ink-2">
-                Placed on <b className="font-semibold text-ink">{where(here)} · {fixed[here.from] ?? here.topic}</b>, {Math.round(here.conf * 100)}% sure.
-              </p>
-              {fixing === here.from ? (
-                <div className="anim-appear mt-3 flex flex-wrap gap-1.5">
-                  {(syl.node(here.nodeId)?.topics ?? []).map((tp) => (
-                    <button
-                      key={tp}
-                      onClick={() => {
-                        setFixed({ ...fixed, [here.from]: tp });
-                        setFixing(null);
-                      }}
-                      className="h-8 rounded-full border border-rule px-3 text-[12px] hoverable:border-ink-3"
-                    >
-                      {tp}
-                    </button>
-                  ))}
-                  {syl.modulesOf(syl.subjectOf(here.nodeId)?.id ?? '')
-                    .filter((m) => m.id !== here.nodeId)
-                    .map((m) => (
-                      <button
-                        key={m.id}
-                        onClick={() => {
-                          setFixed({ ...fixed, [here.from]: `${m.code} ${m.name}` });
-                          setFixing(null);
-                        }}
-                        className="h-8 rounded-full border border-dashed border-rule px-3 text-[12px] text-ink-2 hoverable:border-ink-3"
-                      >
-                        {m.code}
-                      </button>
-                    ))}
-                </div>
-              ) : fixed[here.from] ? (
-                <p className="anim-appear mt-3 text-[12.5px] text-verdigris-ink">Moved. Thanks: the next file like this lands in the right place.</p>
-              ) : null}
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  onClick={() => openSheet({ kind: 'ask', nodeId: here.nodeId, draft: `On page ${page} of "${f.title}": ` })}
-                  className="btn btn-primary"
-                >
-                  Ask about this page
-                </button>
-                {local ? (
-                  <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-tertiary">
-                    Wrong topic?
-                  </Link>
-                ) : (
-                  <button onClick={() => setFixing(fixing === here.from ? null : here.from)} className="btn btn-tertiary">
-                    Wrong topic?
-                  </button>
-                )}
-              </div>
-            </section>
-          )}
         </aside>
       </div>
     </div>

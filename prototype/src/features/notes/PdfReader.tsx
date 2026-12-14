@@ -29,16 +29,16 @@ export function PdfReader({
   page,
   total,
   onPage,
-  chip,
   strip,
   note,
+  overlay,
 }: {
   f: Resource;
   page: number;
   total: number;
   onPage: (p: number) => void;
-  /** Sits beside the page controls: where the page is placed in the syllabus. */
-  chip?: ReactNode;
+  /** A quiet pill over the top of the stage ("You were on page 7. Jump back"). */
+  overlay?: ReactNode;
   /** The row of page ticks between the controls and the page. */
   strip?: ReactNode;
   /** A one-line note under the page. */
@@ -190,9 +190,8 @@ export function PdfReader({
         thumbs={thumbs}
         onThumbs={() => setThumbs((v) => !v)}
         onPresent={() => setPresent(true)}
-      >
-        {chip}
-      </ReaderToolbar>
+        measured={drawn}
+      />
       {strip}
       <div style={{ height: wide ? stageH : frameHeight(stageH, natural) }} className="relative mt-3 flex overflow-hidden rounded-[18px] bg-paper">
         {thumbs && (
@@ -232,6 +231,7 @@ export function PdfReader({
               {err ? <ErrorState cause={err} onRetry={retry} /> : <LoadProgress phase={shown} page={page} />}
             </div>
           )}
+          {overlay && <div className="absolute inset-x-0 top-3 z-10 flex justify-center px-3">{overlay}</div>}
           {waiting && !covered && (
             <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">
               <div className="rounded-full border border-rule bg-sheet px-3.5 py-2 shadow-[0_6px_20px_oklch(0_0_0/0.35)]">
