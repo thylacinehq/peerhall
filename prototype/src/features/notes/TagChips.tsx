@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import clsx from 'clsx';
+import { Icon } from '../../ui/Icon';
 import { dbAddTagEvent } from '../../data/local-db';
 import { useLocalFiles } from '../../data/local-files';
 import { FORMS, FORM_LABEL, ROLES, ROLE_LABEL, describeTags, type FileTags, type Form, type Role } from '../../data/tags';
@@ -38,10 +39,12 @@ function Row<T extends string>({ legend, options, label, value, ask, onPick }: {
             aria-checked={value === o}
             onClick={() => onPick(o)}
             className={clsx(
-              'hit inline-flex h-9 items-center rounded-full border px-3.5 text-[13px] transition-colors',
-              value === o ? 'border-verdigris bg-paper font-semibold text-ink' : 'border-rule text-ink-2 hoverable:border-ink-3',
+              'hit inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13px]',
+              value === o ? 'border-ink bg-sunk font-semibold text-ink' : 'border-rule text-ink-2 hoverable:border-ink-3',
             )}
           >
+            {/* Selected is ink with a check, never teal: teal is kept for the one primary action. */}
+            {value === o && <Icon name="check" size={14} className="anim-digit" />}
             {label(o)}
           </button>
         ))}
@@ -65,7 +68,7 @@ export function TagChips({ fileId }: { fileId: string }) {
   const save = (next: FileTags) => void setTags(fileId, { ...next, confirmed: true });
 
   return (
-    <div className="space-y-3 rounded-card border border-rule bg-paper px-3.5 py-3" data-testid="tag-chips">
+    <div key={confirmed ? 'saved' : 'asking'} className="anim-fade space-y-3 rounded-card border border-rule bg-paper px-3.5 py-3" data-testid="tag-chips">
       <p className="text-[14px] leading-snug">
         {confirmed ? 'Saved as' : 'Looks like'}: <span className="font-semibold">{describeTags(tags)}</span>
         {confirmed ? '.' : ' – right?'}
@@ -92,16 +95,16 @@ export function TagChips({ fileId }: { fileId: string }) {
       )}
       <div className="flex flex-wrap gap-2">
         {!confirmed && !unsure && (
-          <button type="button" onClick={() => save({ ...tags, form: tags.form.value ? said(tags.form.value) : tags.form, role: tags.role.value ? said(tags.role.value) : tags.role })} className="btn btn-primary">
-            Right
+          <button type="button" onClick={() => save({ ...tags, form: tags.form.value ? said(tags.form.value) : tags.form, role: tags.role.value ? said(tags.role.value) : tags.role })} className="btn btn-secondary">
+            <Icon name="check" size={15} /> Right
           </button>
         )}
         {!confirmed && unsure && tags.form.value && tags.role.value && (
-          <button type="button" onClick={() => save({ ...tags, form: said(tags.form.value as Form), role: said(tags.role.value as Role) })} className="btn btn-primary">
-            Right as shown
+          <button type="button" onClick={() => save({ ...tags, form: said(tags.form.value as Form), role: said(tags.role.value as Role) })} className="btn btn-secondary">
+            <Icon name="check" size={15} /> Right as shown
           </button>
         )}
-        <button type="button" onClick={() => setOpen(!shown)} className="btn btn-secondary" aria-expanded={shown}>
+        <button type="button" onClick={() => setOpen(!shown)} className="btn btn-tertiary" aria-expanded={shown}>
           {shown ? 'Hide choices' : 'Change'}
         </button>
       </div>
