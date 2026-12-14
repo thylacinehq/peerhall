@@ -7,8 +7,8 @@ import {
 } from '../legal-rules';
 import { useLegal } from '../legal';
 import { A_CLASSMATE, demoOrigin, demoUploaderShown, uploaderShown } from '../uploader';
-import { GRIEVANCE_OFFICER, TO_BE_ADDED } from '../grievance-officer';
-import { FACTS, OFFICER_EMAIL, OFFICER_NAME } from '../../features/legal/LegalDoc';
+import { GRIEVANCE, GRIEVANCE_PENDING } from '../grievance';
+import { FACTS, LEGAL_COMPLETE } from '../../features/legal/LegalDoc';
 import { demoApi } from '../api/demo';
 import { peopleById } from '../store';
 import { ME } from '../seed';
@@ -133,12 +133,20 @@ describe('who shared a file', () => {
 });
 
 describe('the grievance officer', () => {
-  it('is one constant, still unnamed, and every page shows the same placeholder', () => {
-    expect(GRIEVANCE_OFFICER).toEqual({ name: null, email: null });
-    expect(FACTS.officerName).toBe(GRIEVANCE_OFFICER.name);
-    expect(FACTS.officerEmail).toBe(GRIEVANCE_OFFICER.email);
-    expect(OFFICER_NAME).toBe(TO_BE_ADDED);
-    expect(OFFICER_EMAIL).toBe(TO_BE_ADDED);
+  it('is one constant, still unnamed, the legal facts read it, and the pages stay Draft', () => {
+    expect(GRIEVANCE).toEqual({ name: null, email: null });
+    expect(FACTS.officerName).toBe(GRIEVANCE.name);
+    expect(FACTS.officerEmail).toBe(GRIEVANCE.email);
+    expect(LEGAL_COMPLETE).toBe(false);
+    expect(GRIEVANCE_PENDING).toBe('being appointed');
+  });
+  it('only GrievanceContact shows the officer, and no page renders an officer Fact', async () => {
+    const fs = (await import(/* @vite-ignore */ 'node:' + 'fs')) as { readFileSync: (u: URL, e: string) => string };
+    const read = (f: string) => fs.readFileSync(new URL(`../../features/${f}`, import.meta.url), 'utf8');
+    for (const f of ['legal/LegalDoc.tsx', 'legal/HelpPage.tsx', 'legal/TakedownPage.tsx', 'legal/PrivacyPage.tsx', 'legal/TermsPage.tsx', 'me/MePage.tsx']) {
+      expect(read(f)).not.toMatch(/<Fact of="officer/);
+    }
+    for (const f of ['legal/HelpPage.tsx', 'legal/TakedownPage.tsx', 'me/MePage.tsx']) expect(read(f)).toContain('<GrievanceContact');
   });
 });
 

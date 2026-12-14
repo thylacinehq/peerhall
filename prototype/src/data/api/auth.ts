@@ -97,12 +97,18 @@ export function createAuthApi(client: SupabaseClient) {
       return exportMyData(client, { id: data.user.id, email: data.user.email });
     },
     /** Sends a problem or complaint to the people who run Peerhall (the grievances table). Needs a signed-in account. */
-    async fileGrievance(g: { category: 'content' | 'privacy' | 'account' | 'other'; body: string; contact?: string }): Promise<void> {
+    /** Files it and returns the row id, which the sender can quote (the grievances_read policy lets them read their own). */
+    async fileGrievance(g: { category: 'content' | 'privacy' | 'account' | 'other'; body: string; contact?: string }): Promise<string | null> {
       const { data } = await client.auth.getSession();
       const userId = data.session?.user.id;
       if (!userId) throw new Error('Sign in to send this.');
-      const { error } = await client.from('grievances').insert({ user_id: userId, category: g.category, body: g.body.trim(), contact_email: g.contact?.trim() || null });
+      const { data: row, error } = await client
+        .from('grievances')
+        .insert({ user_id: userId, category: g.category, body: g.body.trim(), contact_email: g.contact?.trim() || null })
+        .select('id')
+        .single();
       if (error) throw new Error(explain(new Error(error.message)));
+      return (row as { id?: string } | null)?.id ?? null;
     },
     /** True when the signed-in person already belongs to a class. */
     async hasClass(userId: string): Promise<boolean> {

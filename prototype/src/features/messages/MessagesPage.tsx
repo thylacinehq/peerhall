@@ -8,7 +8,9 @@ import type { ChatMessage, ChatSummary, ChatThread, MessageRequest, ReportReason
 import { Icon } from '../../ui/Icon';
 import { QueryView } from '../../ui/QueryView';
 import { Sheet } from '../../ui/Sheet';
-import { ago, clock } from '../../ui/time';
+import { clock, shortAgo } from '../../ui/time';
+import { shapeThread } from './thread-shape';
+import { DRAFT_EVENT, readDraft, writeDraft } from './drafts';
 import { features } from '../../data/features';
 import { HELD_NOTE, REPORT_REASONS } from '../../chat/moderation-rules';
 
@@ -51,8 +53,8 @@ function Initial({ name, size = 40 }: { name: string; size?: number }) {
   );
 }
 
-/** "now", "3 hours", "2 days": the list needs a short time, not "0 seconds". */
-const short = (iso: string) => (Date.now() - Date.parse(iso) < 60_000 ? 'now' : ago(iso).replace(' ago', ''));
+/** "now", "3h ago": the list needs a short time, in the device's words. */
+const short = (iso: string) => shortAgo(iso);
 
 const Chip = ({ children }: { children: React.ReactNode }) => (
   <span className="inline-flex h-[18px] items-center rounded-[5px] border border-rule px-1.5 font-mono text-[11px] text-ink-2">{children}</span>
@@ -141,11 +143,20 @@ function Inbox({ tab, activeId, activeRequest }: { tab: 'chats' | 'requests'; ac
 }
 
 function ChatList({ list, activeId }: { list: ChatSummary[]; activeId?: string }) {
+  // Drafts are typed in the thread beside this list on a laptop; redraw when one changes.
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const on = () => redraw((n) => n + 1);
+    window.addEventListener(DRAFT_EVENT, on);
+    return () => window.removeEventListener(DRAFT_EVENT, on);
+  }, []);
   if (list.length === 0)
     return (
-      <p className="px-4 py-6 text-[13.5px] leading-snug text-ink-2">
-        No chats yet. Open a classmate's name in the Classroom and choose Message.
-      </p>
+      <div className="anim-appear px-4 py-6">
+        <p className="text-[14px] font-semibold text-ink">No chats yet</p>
+        <p className="mt-1 text-[13.5px] leading-snug text-ink-2">The quickest answers usually come from your own class. Open a classmate in the Classroom and choose Message.</p>
+        <Link to="/classroom" className="btn btn-secondary mt-3">Open Classroom</Link>
+      </div>
     );
   return (
     <ul className="space-y-px py-1">
@@ -162,7 +173,11 @@ function ChatList({ list, activeId }: { list: ChatSummary[]; activeId?: string }
                 <span className="truncate text-[14px] font-semibold">{c.title}</span>
                 {c.college && !c.classmate && <Chip>{c.college}</Chip>}
               </span>
-              <span className="mt-0.5 block truncate text-[12.5px] text-ink-3">{c.last ?? 'No messages yet'}</span>
+              {draftOf(c.id) ? (
+                <span className="mt-0.5 block truncate text-[12.5px] text-ink-3"><span className="font-semibold text-ink-2">Draft: </span>{draftOf(c.id)}</span>
+              ) : (
+                <span className="mt-0.5 block truncate text-[12.5px] text-ink-3">{c.last ?? 'No messages yet'}</span>
+              )}
             </span>
             <span className="shrink-0 self-start pt-0.5 text-[11.5px] text-ink-3">{short(c.at)}</span>
           </Link>
@@ -171,6 +186,8 @@ function ChatList({ list, activeId }: { list: ChatSummary[]; activeId?: string }
     </ul>
   );
 }
+
+const draftOf = (chatId: string) => readDraft(chatId).trim().replace(/\s+/g, ' ');
 
 function RequestList({ list, active }: { list: MessageRequest[]; active?: string }) {
   if (list.length === 0)
@@ -286,7 +303,12 @@ function Thread({ id }: { id: string }) {
 }
 
 function ThreadBody({ t }: { t: ChatThread }) {
-  const [text, setText] = useState('');
+  const [text, setTextState] = useState(() => readDraft(t.id));
+  const setText = (v: string) => {
+    setTextState(v);
+    writeDraft(t.id, v);
+  };
+  const [openMeta, setOpenMeta] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reporting, setReporting] = useState<ChatMessage | null>(null);
   const [blocking, setBlocking] = useState(false);
@@ -297,7 +319,14 @@ function ThreadBody({ t }: { t: ChatThread }) {
   const label = useId();
 
   useEffect(() => {
-    box.current?.focus({ preventScroll: true });
+    const el = box.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    // A restored draft: size the box to it and put the caret at the end.
+    if (el.value) {
+      fit(el);
+      el.setSelectionRange(el.value.length, el.value.length);
+    }
   }, []);
 
   // Keep the newest message in view, and tell screen readers what changed (not what was already there).
@@ -326,6 +355,8 @@ function ThreadBody({ t }: { t: ChatThread }) {
     if (!body) return;
     setText('');
     setError(null);
+    // The box goes back to one line as soon as the message leaves it.
+    if (box.current) box.current.style.height = 'auto';
     try {
       await api.chat.send(t.id, body);
     } catch (err) {
@@ -349,12 +380,38 @@ function ThreadBody({ t }: { t: ChatThread }) {
         {t.kind === 'dm' && <button onClick={() => setBlocking(true)} className="btn btn-tertiary h-8 px-2 text-[12.5px]">Block</button>}
       </header>
 
-      <div ref={log} role="log" aria-label={`Messages with ${t.title}`} aria-live="off" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto px-3 py-4 lg:px-6">
-        <ol className="mx-auto flex max-w-[640px] flex-col gap-2.5">
+      <div ref={log} role="log" aria-label={`Messages with ${t.title}`} aria-live="off" tabIndex={0} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4 lg:px-6">
+        {/* mt-auto anchors a short thread to the composer instead of leaving a void above it. */}
+        <ol className="mx-auto mt-auto flex w-full max-w-[640px] flex-col">
           {t.messages.length === 0 && <li className="py-8 text-center text-[13.5px] text-ink-3">Say hello, and keep it about the subject.</li>}
-          {t.messages.map((m) => (
-            <Bubble key={m.id} m={m} onReport={() => setReporting(m)} />
-          ))}
+          {shapeThread(t.messages).map((it, i) =>
+            it.kind === 'day' ? (
+              <li key={it.key} className={clsx('flex items-center gap-3', i > 0 ? 'mb-2 mt-5' : 'mb-2')}>
+                <span aria-hidden="true" className="h-px flex-1 bg-rule" />
+                <span className="label-caps text-ink-3">{it.label}</span>
+                <span aria-hidden="true" className="h-px flex-1 bg-rule" />
+              </li>
+            ) : (
+              <Bubble
+                key={it.key}
+                m={it.m}
+                first={it.first}
+                last={it.last}
+                metaOpen={openMeta === it.m.id}
+                onToggleMeta={() => setOpenMeta((o) => (o === it.m.id ? null : it.m.id))}
+                onReport={() => setReporting(it.m)}
+                onEdit={() => {
+                  setText(it.m.body);
+                  const el = box.current;
+                  if (el) {
+                    el.value = it.m.body;
+                    fit(el);
+                    el.focus();
+                  }
+                }}
+              />
+            ),
+          )}
         </ol>
       </div>
       <p className="sr-only" role="status" aria-live="polite">{announce}</p>
@@ -382,8 +439,7 @@ function ThreadBody({ t }: { t: ChatThread }) {
                 maxLength={4000}
                 onChange={(e) => {
                   setText(e.target.value);
-                  e.target.style.height = 'auto';
-                  e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`;
+                  fit(e.target);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -395,7 +451,13 @@ function ThreadBody({ t }: { t: ChatThread }) {
                 className="block max-h-[140px] min-h-11 w-full resize-none rounded-[20px] border border-rule bg-sheet px-4 py-2.5 text-[14.5px] leading-snug"
               />
             </div>
-            <button type="submit" disabled={!text.trim()} aria-label="Send" className="btn btn-primary h-11 w-11 !px-0">
+            {/* Disabled is a quiet solid circle: the dashed "not yet" outline read as broken on a round button. */}
+            <button
+              type="submit"
+              disabled={!text.trim()}
+              aria-label="Send"
+              className={clsx('btn h-11 w-11 shrink-0 !px-0', text.trim() ? 'btn-primary' : 'cursor-not-allowed rounded-full bg-sunk text-ink-3')}
+            >
               <Icon name="send" size={17} />
             </button>
           </div>
@@ -411,35 +473,101 @@ function ThreadBody({ t }: { t: ChatThread }) {
   );
 }
 
-function Bubble({ m, onReport }: { m: ChatMessage; onReport: () => void }) {
+/** One line per textarea: grow with the text up to 140px. */
+function fit(el: HTMLTextAreaElement) {
+  el.style.height = 'auto';
+  el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+}
+
+function Bubble({
+  m,
+  first,
+  last,
+  metaOpen,
+  onToggleMeta,
+  onReport,
+  onEdit,
+}: {
+  m: ChatMessage;
+  first: boolean;
+  last: boolean;
+  metaOpen: boolean;
+  onToggleMeta: () => void;
+  onReport: () => void;
+  onEdit: () => void;
+}) {
   const mine = m.mine;
+  // Report is on demand: a delivered message from someone else shows it on hover or focus (laptop) or on a tap.
+  const reportable = !mine && m.state === 'delivered';
+  const showTime = m.state === 'delivered' && last;
+  const meta = showTime || m.state !== 'delivered' || reportable;
   return (
-    <li className={clsx('flex flex-col', mine ? 'items-end' : 'items-start')}>
+    <li className={clsx('group flex flex-col', mine ? 'items-end' : 'items-start', first ? 'mt-2.5 first:mt-0' : 'mt-1')}>
       <div
+        role={reportable ? 'button' : undefined}
+        tabIndex={reportable ? 0 : undefined}
+        aria-expanded={reportable ? metaOpen : undefined}
+        aria-label={reportable ? `${m.author}: ${m.body}` : undefined}
+        onClick={reportable ? onToggleMeta : undefined}
+        onKeyDown={
+          reportable
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onToggleMeta();
+                }
+              }
+            : undefined
+        }
         className={clsx(
-          'max-w-[82%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[18px] px-3.5 py-2.5 text-[14.5px] leading-snug',
-          mine ? 'rounded-br-[6px] bg-sunk text-ink' : 'rounded-bl-[6px] border border-rule bg-sheet text-ink',
+          'max-w-[82%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[18px] px-3.5 py-2.5 text-[14.5px] leading-snug transition-opacity',
+          // Only the last bubble of a run gets the tail corner.
+          mine ? 'bg-sunk text-ink' : 'border border-rule bg-sheet text-ink',
+          last && (mine ? 'rounded-br-[6px]' : 'rounded-bl-[6px]'),
+          reportable && 'cursor-pointer',
           m.state === 'sending' && 'opacity-70',
-          // Held is a wait, not a "not sure": ink, never copper (copper means the app is unsure of a fact).
-          m.state === 'held' && 'border border-ink-3',
-          m.state === 'blocked' && 'border border-dashed border-ink-3 bg-transparent text-ink-2',
+          // Held is a wait, not a "not sure": neutral ink, dashed, never copper.
+          m.state === 'held' && 'border border-dashed border-ink-3',
+          m.state === 'blocked' && 'border border-dashed border-bad bg-transparent text-ink-2',
         )}
       >
         {m.body}
       </div>
-      <div className="mt-1 flex max-w-[82%] flex-wrap items-center gap-x-2 px-1 text-[11.5px] text-ink-3">
-        {m.state === 'delivered' && <time dateTime={m.at}>{clock(m.at)}</time>}
-        {m.state === 'sending' && <span>{features.moderation ? 'Sending...' : 'Waiting for a check that is not switched on yet. Not delivered.'}</span>}
-        {m.state === 'held' && <span className="font-semibold text-ink-2">{HELD_NOTE}</span>}
-        {m.state === 'blocked' && (
-          <span role="alert" className="flex items-center gap-1 font-semibold text-ink">
-            <Icon name="alert" size={13} /> Not sent. {m.reason}
-          </span>
-        )}
-        {!mine && m.state === 'delivered' && (
-          <button onClick={onReport} className="hit underline decoration-dotted underline-offset-2 hoverable:text-ink" aria-label={`Report this message from ${m.author}`}>Report</button>
-        )}
-      </div>
+      {meta && (
+        <div
+          className={clsx(
+            'max-w-[82%] flex-wrap items-center gap-x-2 px-1 text-[11.5px] text-ink-3',
+            // A reportable bubble in the middle of a run has no time: its row only opens on demand.
+            !showTime && reportable && !metaOpen ? 'hidden group-hover:flex group-focus-within:flex' : 'flex',
+            'mt-1',
+          )}
+        >
+          {showTime && <time dateTime={m.at}>{clock(m.at)}</time>}
+          {m.state === 'sending' && <span>{features.moderation ? 'Sending' : 'Waiting for a check that is not switched on yet. Not delivered.'}</span>}
+          {m.state === 'held' && <span className="font-medium text-ink-2">{HELD_NOTE}</span>}
+          {m.state === 'blocked' && (
+            <>
+              <span role="alert" className="flex items-center gap-1 font-semibold text-bad-ink">
+                <Icon name="alert" size={13} /> Not sent. {m.reason}
+              </span>
+              <button type="button" onClick={onEdit} className="btn btn-tertiary h-8 px-2 text-[12.5px]">Edit and resend</button>
+            </>
+          )}
+          {reportable && (
+            <button
+              type="button"
+              onClick={onReport}
+              className={clsx(
+                'btn btn-tertiary h-8 px-2 text-[12.5px] transition-opacity',
+                metaOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
+              )}
+              aria-label={`Report this message from ${m.author}`}
+            >
+              Report
+            </button>
+          )}
+        </div>
+      )}
     </li>
   );
 }
@@ -529,8 +657,8 @@ function BlockSheet({ chatId, who, onClose }: { chatId: string; who: string; onC
       onClose={onClose}
       footer={
         <div className="flex justify-end gap-2">
-          <button onClick={onClose} className="btn btn-secondary">Cancel</button>
-          <button onClick={() => void go()} disabled={busy} className="btn btn-primary">Block</button>
+          <button onClick={onClose} data-autofocus className="btn btn-secondary">Cancel</button>
+          <button onClick={() => void go()} disabled={busy} className="btn btn-danger">{busy ? 'Blocking' : 'Block'}</button>
         </div>
       }
     >

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ACK_HOURS, CONSENT_VERSION, RESOLVE_DAYS } from '../../data/legal-rules';
-import { GRIEVANCE_OFFICER, TO_BE_ADDED } from '../../data/grievance-officer';
+import { GRIEVANCE, GRIEVANCE_PENDING } from '../../data/grievance';
 import { Pill } from '../../ui/Bento';
 
 export const NOT_AFFILIATED = 'Peerhall is not affiliated with APJ Abdul Kalam Technological University.';
@@ -9,22 +9,23 @@ export const NOT_AFFILIATED = 'Peerhall is not affiliated with APJ Abdul Kalam T
 /**
  * The facts only the founder can supply. null means "not decided yet": the page shows a clear placeholder and keeps
  * its Draft marker. Fill these in and the placeholders, the marker and the contact lines all follow. Never guess one.
- * The grievance officer is set in ONE place, data/grievance-officer.ts; the two officer facts here read it.
+ * The grievance officer is set in ONE place, data/grievance.ts; the two officer facts here read it. Screens show the
+ * officer only through GrievanceContact, which says "being appointed" while it is null, never the placeholder.
  */
 export const FACTS: Record<'companyName' | 'companyAddress' | 'contactEmail' | 'officerName' | 'officerEmail', string | null> = {
   companyName: null,
   companyAddress: null,
   contactEmail: null,
-  officerName: GRIEVANCE_OFFICER.name,
-  officerEmail: GRIEVANCE_OFFICER.email,
+  officerName: GRIEVANCE.name,
+  officerEmail: GRIEVANCE.email,
 };
 export const LEGAL_COMPLETE = Object.values(FACTS).every((v) => !!v);
+/** What a page shows while a company fact above is still null. */
+export const TO_BE_ADDED = '[to be added]';
 const TBA = TO_BE_ADDED;
-export const OFFICER_NAME = FACTS.officerName ?? TBA;
-export const OFFICER_EMAIL = FACTS.officerEmail ?? TBA;
 
-/** One fact, or a visible placeholder. */
-export function Fact({ of }: { of: keyof typeof FACTS }) {
+/** One company fact, or a visible placeholder. The officer goes through GrievanceContact instead. */
+export function Fact({ of }: { of: Exclude<keyof typeof FACTS, 'officerName' | 'officerEmail'> }) {
   const v = FACTS[of];
   return v ? <span className="font-mono text-[13.5px]">{v}</span> : <span className="font-mono text-[13.5px] text-ink-3" data-missing={of}>{TBA}</span>;
 }
@@ -69,10 +70,7 @@ export function GrievanceOfficer() {
       <p>If something is wrong, write to our grievance officer. We reply to every complaint.</p>
       <ul>
         <li>
-          Name: <Fact of="officerName" />
-        </li>
-        <li>
-          Email: <Fact of="officerEmail" />
+          <GrievanceContact bare />
         </li>
       </ul>
       <p>We acknowledge a complaint within 24 hours. We resolve it within 7 days of receiving it (IT Rules 2021, Rule 3(2), as amended in February 2026).</p>
@@ -85,18 +83,30 @@ export function GrievanceOfficer() {
 }
 
 /**
- * The grievance officer as a short block for pages that are not legal text (Help, the report form, Me). Same constant
- * as the legal pages, same placeholder until it is filled in.
+ * The grievance officer, the one way any page shows them: a card on Help and the report form, `bare` (just the words)
+ * inside the legal text and the Me page's Account row. Same constant everywhere; "being appointed" until it is filled in.
  */
-export function GrievanceContact({ className = '' }: { className?: string }) {
+export function GrievanceContact({ className = '', bare = false }: { className?: string; bare?: boolean }) {
+  const who = GRIEVANCE.email ? (
+    <>
+      {GRIEVANCE.name ? `${GRIEVANCE.name}, ` : ''}
+      <a href={`mailto:${GRIEVANCE.email}`} className="underline">
+        {GRIEVANCE.email}
+      </a>
+    </>
+  ) : (
+    `${GRIEVANCE_PENDING[0].toUpperCase()}${GRIEVANCE_PENDING.slice(1)}. Until then, Report a problem reaches the team.`
+  );
+  if (bare)
+    return (
+      <span className={className} data-testid="grievance-contact">
+        {who}
+      </span>
+    );
   return (
     <div className={`rounded-card border border-rule bg-paper p-3.5 text-[13.5px] leading-snug ${className}`} data-testid="grievance-contact">
       <p className="font-semibold">Grievance officer</p>
-      <p className="mt-1 text-ink-2">
-        <Fact of="officerName" />
-        {' · '}
-        <Fact of="officerEmail" />
-      </p>
+      <p className="mt-1 text-ink-2">{who}</p>
       <p className="mt-1 text-[12.5px] text-ink-3">We acknowledge within {ACK_HOURS} hours and resolve within {RESOLVE_DAYS} days.</p>
     </div>
   );

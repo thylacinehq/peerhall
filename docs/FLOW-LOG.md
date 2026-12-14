@@ -70,3 +70,12 @@ Branch `feat/batch3-notes-reader` (not merged to proto/web). Status: built, awai
 - Awaiting check: cards. Bookmark Save that fills, byline (uploader, age, "You read to p N"), new-since dots, two title lines reserved, 12px floor, board name from the data, Intl dates.
 - Later: View Transitions reflow after a card leaves and focus moving to the next card; the 2s on-screen fade of "new" dots (they clear on the next visit); a full-page "drop anywhere on Notes" overlay; "Pick up where you left off" row on Notes (Home owns resume); count-ups on the status line (Batch 5); page placeholders taking the file's colour and the strip as one slider tab stop; phone placement-chip auto-scroll; the reader's shared-file fix is device-only until the server has a placement path; the Storage disclosure summary does not show sizes yet; DOM tests still need jsdom.
 Gate: npm run ready READY, 1114 tests, e2e 44, layout 0, JS 113/125 KB, CSS 14.5/15 KB.
+
+## Batch 4: Me, messages, help, Apple specs (2026-12-14)
+Branch `feat/batch4-me-messages` (not merged to proto/web). Status: built, awaiting check.
+- Awaiting check: /me in four regions (Notebook, People, Settings, Account and data), phone jump row that lights the region in view, sidebar jump list (Help uses it too), privacy said once.
+- Awaiting check: danger styling for Delete account, Delete everything, Block and Sign out everywhere; the safe choice takes focus; Sign out everywhere confirms in a sheet, not window.confirm.
+- Awaiting check: a chat sits on the composer, day separators, grouped runs with one time each, device clock, composer back to one line after send, quiet disabled Send, held messages neutral, Report only on tap/hover, Edit and resend, drafts per chat ("Draft: ...", cleared on sign-out).
+- Awaiting check: Help with no placeholder (officer from one constant, "being appointed" until named), `?about=` preselects, reference number on send, Notebook sidebar and back row.
+- Awaiting check: download toast names the file and size (demo too), switch says "Not saved. Try again." when refused, demo shows the typed name, empty inbox points to Classroom, "This device" storage row.
+- Later: storage row is read-only (no offline cache exists to clear, and clearing would delete the only copy of uploads); unread dots need server data; context line under the name waits for the single "time until exam" source; "Add a Series 2 mark" literal (Batch 5 curriculum pass); arrow nudge on Send; Terms/Privacy/Takedown read FACTS in LegalDoc, now pointed at data/grievance.ts (done in the integration merge).

@@ -337,38 +337,40 @@ function HomeSidebar() {
   );
 }
 
-/** Me's sidebar: the notebook's sections. Only the student sees any of it. */
+/** Me's sidebar: the notebook's regions, in page order. Help uses it too, because Help is reached from Me. */
 function MeSidebar() {
-  const { hash } = useLocation();
-  const items: { id: string; label: string; icon: IconName }[] = [
-    { id: 'noted', label: 'What the guide noted', icon: 'me' },
-    { id: 'next', label: 'Next note and tone', icon: 'ask' },
-    { id: 'marks', label: 'Marks', icon: 'file' },
-    { id: 'week', label: 'This week and your data', icon: 'library' },
+  const { hash, pathname } = useLocation();
+  const onMe = under(pathname, '/me');
+  const items: { id: string; label: string; icon: IconName; demoOnly?: boolean }[] = [
+    { id: 'noted', label: 'What the guide noted', icon: 'me', demoOnly: true },
+    { id: 'next', label: 'Next note and tone', icon: 'ask', demoOnly: true },
+    { id: 'marks', label: 'Marks', icon: 'file', demoOnly: true },
+    { id: 'week', label: 'This week', icon: 'library' },
+    { id: 'people', label: 'People', icon: 'people' },
+    { id: 'settings', label: 'Settings', icon: 'menu' },
+    { id: 'account', label: 'Account and data', icon: 'lock' },
   ];
-  const shown = REAL ? items.filter((it) => it.id === 'week') : items;
+  const shown = REAL ? items.filter((it) => !it.demoOnly) : items;
   return (
     <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
         <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">Your notebook</h2>
-        <p className="mt-0.5 text-[12px] text-ink-3">Only you can see this</p>
       </header>
       <div className="flex-1 space-y-px overflow-y-auto pb-6 pt-3">
         {shown.map((it, i) => (
-          <Row key={it.id} to={`/me#${it.id}`} active={hash ? hash === `#${it.id}` : i === 0}>
+          <Row key={it.id} to={`/me#${it.id}`} active={onMe && (hash ? hash === `#${it.id}` : i === 0)}>
             <Icon name={it.icon} size={16} className="shrink-0 opacity-70" />
             <span className="truncate">{it.label}</span>
           </Row>
         ))}
-        <div className="mx-4 mt-5 rounded-[16px] border border-rule bg-paper p-3.5 text-[12.5px] leading-snug text-ink-2">
-          <Icon name="lock" size={14} className="mb-1.5 text-verdigris" />
-          No parent, teacher or college can open this. Download it or delete any line, any time.
-        </div>
+        <Row to="/help" active={under(pathname, '/help')}>
+          <Icon name="alert" size={16} className="shrink-0 opacity-70" />
+          <span className="truncate">Report a problem</span>
+        </Row>
       </div>
     </aside>
   );
 }
-
 
 export function Shell() {
   const { pathname } = useLocation();
@@ -479,7 +481,7 @@ export function Shell() {
     <div className="flex h-full bg-paper">
       <div className="hidden h-full lg:flex">
         <Rail show={v.tabs} inbox={inbox} />
-        {pathname.startsWith('/messages') ? null : pathname.startsWith('/today') ? <HomeSidebar /> : under(pathname, '/me') ? <MeSidebar /> : pathname.startsWith('/notes') ? (readingFile && !notesOpen ? <FoldedNotes onOpen={() => setNotesOpen(true)} /> : <><Suspense fallback={<div className="w-[272px] shrink-0 border-r border-rule bg-sunk" />}><NotesSidebar /></Suspense>{readingFile && <FoldNotes onFold={() => setNotesOpen(false)} />}</>) : pathname.startsWith('/search') ? <SearchSidebar /> : <Sidebar />}
+        {pathname.startsWith('/messages') ? null : pathname.startsWith('/today') ? <HomeSidebar /> : under(pathname, '/me') || under(pathname, '/help') ? <MeSidebar /> : pathname.startsWith('/notes') ? (readingFile && !notesOpen ? <FoldedNotes onOpen={() => setNotesOpen(true)} /> : <><Suspense fallback={<div className="w-[272px] shrink-0 border-r border-rule bg-sunk" />}><NotesSidebar /></Suspense>{readingFile && <FoldNotes onFold={() => setNotesOpen(false)} />}</>) : pathname.startsWith('/search') ? <SearchSidebar /> : <Sidebar />}
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
