@@ -51,7 +51,7 @@ export function ThumbRail({ fileId, total, page, aspect, onPage, className }: { 
         <span className="overflow-hidden" style={{ height: rowH - GAP - LABEL - 8 }}>
           <Thumb fileId={fileId} page={p} label={`Page ${p}`} />
         </span>
-        <span className={clsx('font-mono text-[11px]', p === page ? 'text-ink' : 'text-ink-2')}>{p}</span>
+        <span className={clsx('font-mono text-[12px]', p === page ? 'text-ink' : 'text-ink-2')}>{p}</span>
       </button>,
     );
   }

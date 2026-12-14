@@ -111,7 +111,7 @@ export function LoadProgress({ phase, page, compact }: { phase: Phase; page: num
         {Array.from({ length: CELLS }, (_, i) => (
           <span
             key={i}
-            className={clsx('h-full flex-1 rounded-[1px] transition-colors duration-200', i < filled ? 'bg-verdigris' : i === filled ? 'anim-cell-wait bg-verdigris' : 'bg-rule')}
+            className={clsx('h-full flex-1 rounded-[1px] transition-colors duration-200', i < filled ? 'bg-ink-2' : i === filled ? 'anim-cell-wait bg-ink-2' : 'bg-rule')}
           />
         ))}
       </span>

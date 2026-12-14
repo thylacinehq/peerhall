@@ -76,7 +76,7 @@ function Item({ children, onClick, checked, kbd }: { children: ReactNode; onClic
     >
       <span className="grid w-4 place-items-center">{checked && <RIcon name="check" size={14} />}</span>
       <span className="flex-1">{children}</span>
-      {kbd && <span className="font-mono text-[11px] text-ink-3">{kbd}</span>}
+      {kbd && <span className="font-mono text-[12px] text-ink-3">{kbd}</span>}
     </button>
   );
 }
@@ -96,7 +96,8 @@ export interface ToolbarProps {
   thumbs: boolean;
   onThumbs: () => void;
   onPresent: () => void;
-  children?: ReactNode;
+  /** False until the first page is drawn: the zoom reads "Fit" instead of a number that is about to change. */
+  measured?: boolean;
 }
 
 export function ReaderToolbar(t: ToolbarProps) {
@@ -112,6 +113,8 @@ export function ReaderToolbar(t: ToolbarProps) {
     return () => ro.disconnect();
   }, []);
   const pct = Math.round(t.scale * 100);
+  // Key hints only where there is a keyboard to press them (a phone showed "F").
+  const fine = typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
   const near = (p: number) => !t.fit && Math.abs(t.scale - p) < 0.005;
 
   return (
@@ -121,7 +124,6 @@ export function ReaderToolbar(t: ToolbarProps) {
         <PageBox page={t.page} total={t.total} onPage={t.onPage} />
         <IconBtn icon="chevron" label="Next page" tip="Next page (Right arrow)" onClick={() => t.onPage(t.page + 1)} disabled={t.page >= t.total} />
       </div>
-      {t.children}
       <div className="ml-auto flex items-center gap-1.5">
         <div className="flex items-center gap-1">
           <IconBtn icon="minus" label="Zoom out" tip={`Zoom out (${MOD} -)`} onClick={() => t.onStep(-1)} disabled={t.scale <= 0.251} />
@@ -130,12 +132,13 @@ export function ReaderToolbar(t: ToolbarProps) {
               type="button"
               aria-haspopup="menu"
               aria-expanded={menu === 'zoom'}
-              aria-label={`Zoom ${pct}%${t.fit ? `, fit ${t.fit}` : ''}. Choose a zoom level`}
+              aria-label={`Zoom ${t.measured === false ? 'fit' : `${pct}%`}${t.fit ? `, fit ${t.fit}` : ''}. Choose a zoom level`}
               title={`Zoom level (${MOD} 0 fits the page)`}
               onClick={() => setMenu(menu === 'zoom' ? null : 'zoom')}
               className="hit flex h-9 min-w-[4.25rem] items-center justify-center gap-1 rounded-full border border-rule px-2.5 font-mono text-[12.5px] hoverable:border-ink-3 [@media(pointer:coarse)]:h-11"
             >
-              {pct}%<RIcon name="down" size={12} className="text-ink-2" />
+              <span className="tabular-nums">{t.measured === false ? 'Fit' : `${pct}%`}</span>
+              <RIcon name="down" size={12} className="text-ink-2" />
             </button>
             <Popover open={menu === 'zoom'} onClose={close} label="Zoom level">
               <Item checked={t.fit === 'page'} onClick={() => (t.onPick('page'), close())} kbd={`${MOD} 0`}>
@@ -191,8 +194,8 @@ export function ReaderToolbar(t: ToolbarProps) {
               <Item checked={t.thumbs} onClick={() => (t.onThumbs(), close())}>
                 Thumbnails
               </Item>
-              <Item onClick={() => (t.onPresent(), close())} kbd="F">
-                Present full screen
+              <Item onClick={() => (t.onPresent(), close())} kbd={fine ? 'F' : undefined}>
+                Present
               </Item>
             </Popover>
           </div>

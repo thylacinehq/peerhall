@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import clsx from 'clsx';
 import { formatDistanceToNowStrict } from '../../ui/datefmt';
@@ -10,7 +10,10 @@ import { useApp } from '../../data/store';
 import type { Resource } from '../../data/types';
 import { QueryView } from '../../ui/QueryView';
 import { StateView } from '../../ui/StateView';
-import { PageHeader, Pill } from '../../ui/Bento';
+import { PageHeader } from '../../ui/Bento';
+import { Sheet } from '../../ui/Sheet';
+import { Skel } from '../../ui/Skeleton';
+import { SuccessCheck } from '../../ui/Feedback';
 import { Icon } from '../../ui/Icon';
 import { MessageButton } from '../messages/MessageButton';
 import { SourceTag } from '../../ui/SourceTag';
@@ -21,25 +24,22 @@ import { RIcon } from './reader-icons';
 import { warmReader } from './pdf-early';
 import { counts as reviewCounts } from '../../placement/review';
 import { isLocalId, useLocalFiles } from '../../data/local-files';
-import { ExitBox, FileMenu, UndoToast, usePendingIds } from './FileActions';
+import { ExitBox, FileMenu, useEmptyAfterExit, usePendingIds } from './FileActions';
 import { plural } from '../../ui/plural';
 import { LibraryViews, type LibraryView } from './LibraryViews';
 import { useLibrary } from '../../data/library-store';
 import { inMyView } from '../../data/library';
 import { matching, pagesText, useNotesBundle, whereTag, type Circle, type NotesBundle, type PageTag } from './data';
-import { A_CLASSMATE } from '../../data/uploader';
+import { boardShort, circleLabel, circleWhere, isNewSince, moduleChip, namedList, shownName, uploaderName } from './library-text';
+import { showToast } from '../../ui/Toast';
 
 /**
  * Notes: one place for every file the class gets. Each file is read on arrival and its pages are
  * placed on the syllabus tree, so a topic opens at the right page. The circle switch widens the
- * search: your class, your college, then every KTU college (student notes and papers only).
+ * search: your class, your college, then everyone on the syllabus (student notes and papers only).
  */
 
-export const CIRCLES: { id: Circle; label: string }[] = [
-  { id: 'class', label: 'Your class' },
-  { id: 'college', label: 'Your college' },
-  { id: 'ktu', label: 'All KTU' },
-];
+export const CIRCLE_IDS: Circle[] = ['class', 'college', 'ktu'];
 
 export function useNotesFilter() {
   const [params, setParams] = useSearchParams();
@@ -59,12 +59,7 @@ export function useNotesFilter() {
 
 export function NotesPage() {
   const { fileId } = useParams();
-  return (
-    <>
-      {fileId ? <Viewer fileId={fileId} /> : <Library />}
-      <UndoToast />
-    </>
-  );
+  return fileId ? <Viewer fileId={fileId} /> : <Library />;
 }
 
 // ---------- Library ----------
@@ -86,12 +81,48 @@ function useWarmReader() {
   }, []);
 }
 
+/** Starts with `peerhall-`, so "delete my account" clears it. When this device last opened Notes. */
+const SEEN_KEY = 'peerhall-notes-seen';
+let lastVisit: string | null | undefined;
+/** The visit before this one, read once per page load; this visit is written down for next time. */
+function readLastVisit(): string | null {
+  if (lastVisit !== undefined) return lastVisit;
+  try {
+    lastVisit = localStorage.getItem(SEEN_KEY);
+    localStorage.setItem(SEEN_KEY, new Date().toISOString());
+  } catch {
+    lastVisit = null;
+  }
+  return lastVisit;
+}
+
+/**
+ * Pages per node, module and topic, over the files this student sees: files inside their undo window, hidden and
+ * archived ones are left out, so the tree, the phone sheet and the header agree. Shared by all three.
+ */
+function usePageCounts(b: NotesBundle) {
+  const gone = usePendingIds();
+  const prefs = useLibrary((s) => s.prefs);
+  const keep = new Set(inMyView(b.notes.files.map((nf) => ({ id: nf.file.id, at: nf.file.at })), prefs).map((x) => x.id));
+  const counts = new Map<string, number>();
+  b.notes.files
+    .filter((nf) => keep.has(nf.file.id) && !gone.has(nf.file.id))
+    .forEach((nf) =>
+      nf.tags.forEach((t) => {
+        const n = t.to - t.from + 1;
+        for (const k of [t.nodeId, b.syl.node(t.nodeId)?.parentId ?? '', `${t.nodeId}|${t.topic}`]) counts.set(k, (counts.get(k) ?? 0) + n);
+      }),
+    );
+  return counts;
+}
+
 const LIBRARY_BOX = 'mx-auto max-w-[78rem] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6';
 
 function Library() {
   useWarmReader();
   const { circle, node, topic, set } = useNotesFilter();
   const q = useNotesBundle(circle);
+  if (q.status === 'loading' && !(q.total > 0)) return <LibrarySkeleton />;
   if (q.status !== 'ready') {
     return (
       <div className={LIBRARY_BOX}>
@@ -105,12 +136,44 @@ function Library() {
   return <LibraryBody b={q.data} circle={circle} node={node} topic={topic} set={set} />;
 }
 
+/** The real layout's boxes while the files load: status line, search pill, the switch and six cards. */
+function LibrarySkeleton() {
+  return (
+    <div className={LIBRARY_BOX} aria-busy="true">
+      <span className="sr-only" role="status">
+        Opening your class's files
+      </span>
+      <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Notes</h1>
+      <Skel w="22ch" h={14} className="mt-1.5" />
+      <Skel h={44} r={999} className="mt-5" />
+      <Skel w={190} h={36} r={999} className="mt-3" />
+      <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
+        {Array.from({ length: 6 }, (_, i) => (
+          <li key={i} className="rounded-[18px] border border-rule bg-paper">
+            <div className="p-4 pb-3">
+              <Skel w="40%" h={20} />
+              <Skel w="90%" h={16} className="mt-2" />
+              <Skel w="60%" h={16} className="mt-1.5" />
+              <Skel w="50%" h={13} className="mt-2" />
+              <Skel w="70%" h={24} r={999} className="mt-3" />
+            </div>
+            <div className="h-11 border-t border-rule" />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<ReturnType<typeof useNotesFilter>, 'circle' | 'node' | 'topic' | 'set'>) {
   const { syl, notes } = b;
   const navigate = useNavigate();
   const openSheet = useApp((s) => s.openSheet);
   const prefs = useLibrary((s) => s.prefs);
   const [params, setParams] = useSearchParams();
+  const [seen] = useState(readLastVisit);
+  const board = boardShort(syl.nodes);
+  const search = useRef<HTMLInputElement>(null);
   const view: LibraryView = params.get('v') === 'mine' ? 'mine' : params.get('v') === 'saved' ? 'saved' : 'class';
   const setView = (v: LibraryView) => {
     const n = new URLSearchParams(params);
@@ -119,50 +182,63 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
     setParams(n, { replace: true });
   };
   const gone = usePendingIds();
-  const list = useMemo(() => {
-    const keep = new Set(inMyView(notes.files.map((nf) => ({ id: nf.file.id, at: nf.file.at })), prefs).map((x) => x.id));
-    return matching(notes.files, syl, node, topic).filter((x) => keep.has(x.f.id));
-  }, [notes.files, syl, node, topic, prefs]);
+  // What this student sees: hidden and archived files are out of the list and out of the header's counts.
+  const keep = useMemo(() => new Set(inMyView(notes.files.map((nf) => ({ id: nf.file.id, at: nf.file.at })), prefs).map((x) => x.id)), [notes.files, prefs]);
+  const list = useMemo(() => matching(notes.files, syl, node, topic).filter((x) => keep.has(x.f.id)), [notes.files, syl, node, topic, keep]);
   // A file waiting out its undo window is already out of every count.
-  const all = notes.files.filter((nf) => !gone.has(nf.file.id));
+  const all = notes.files.filter((nf) => keep.has(nf.file.id) && !gone.has(nf.file.id));
   const listCount = list.filter((x) => !gone.has(x.f.id)).length;
+  const empty = useEmptyAfterExit(listCount);
   const pages = all.reduce((n, nf) => n + (nf.file.pages ?? 1), 0);
   const merged = (notes.arrivals ?? []).reduce((n, a) => n + a.copies - 1, 0);
   const label = topic ?? (node ? `${syl.subjectOf(node)?.code ?? ''} ${syl.node(node)?.code ?? syl.node(node)?.name ?? ''}`.trim() : undefined);
+  const unknown = !!node && !syl.node(node);
+  const add = () => openSheet({ kind: 'share' });
+
+  // "/" from anywhere on Notes goes to the search field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable))) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      search.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   return (
     <div className={LIBRARY_BOX}>
       <PageHeader
         title="Notes"
-        sub={`${plural(all.length, 'file')} · ${plural(pages, 'page')}, every one read and placed on your syllabus`}
+        sub={[plural(all.length, 'file'), plural(pages, 'page'), merged > 0 ? `${plural(merged, 'forwarded copy', 'forwarded copies')} merged` : null].filter(Boolean).join(' · ')}
         pill={
-          <span className="flex flex-wrap items-center gap-2">
-            {notes.arrivals && <Pill tone="verdigris">{merged} forwarded copies merged</Pill>}
-            <button onClick={() => openSheet({ kind: 'share' })} className="btn btn-secondary">
-              <Icon name="share" size={15} /> Share a file
-            </button>
-          </span>
+          // Phone: icon only, so it stays on the title row.
+          <button onClick={add} aria-label="Add a file" className="btn btn-secondary max-sm:w-11 max-sm:px-0">
+            <Icon name="share" size={15} /> <span className="max-sm:hidden">Add a file</span>
+          </button>
         }
       />
 
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <label className="flex h-11 min-w-[16rem] flex-1 items-center gap-2.5 field-wrap rounded-full border border-rule bg-sheet px-4">
-          <Icon name="search" size={17} className="text-ink-2" />
-          {/* Typing hands off to Search, which looks inside every page, not just titles. */}
-          <input
-            value=""
-            onChange={(e) => navigate(`/search?in=${circle}&q=${encodeURIComponent(e.target.value)}`)}
-            aria-label="Search every page"
-            placeholder="Search every page, or paste a question"
-            className="h-full flex-1 bg-transparent text-[14px] outline-none placeholder:text-[var(--ph)]"
-          />
-        </label>
-        <div className="lg:hidden">
-          <Segmented value={circle} onChange={(c) => set({ in: c })} options={CIRCLES.map((c) => ({ id: c.id, label: c.label }))} />
-        </div>
-      </div>
+      <label className="mt-5 flex h-11 items-center gap-2.5 field-wrap rounded-full border border-rule bg-sheet px-4">
+        <Icon name="search" size={17} className="text-ink-2" />
+        {/* Typing hands off to Search, which looks inside every page, not just titles. */}
+        <input
+          ref={search}
+          value=""
+          onChange={(e) => navigate(`/search?in=${circle}&q=${encodeURIComponent(e.target.value)}`)}
+          aria-label="Search every page"
+          aria-keyshortcuts="/"
+          placeholder="Search every page, or paste a question"
+          className="h-full min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-[var(--ph)]"
+        />
+        <kbd aria-hidden="true" className="hidden font-mono text-[12px] text-ink-3 lg:inline">
+          /
+        </kbd>
+      </label>
 
-      <div className="mt-3">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <Segmented
           value={view}
           onChange={setView}
@@ -172,77 +248,234 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
             { id: 'saved', label: 'Saved' },
           ]}
         />
+        <span className="lg:hidden">
+          <WhereButton circle={circle} board={board} onPick={(c) => set({ in: c })} />
+        </span>
       </div>
 
-      {view !== 'class' && <LibraryViews view={view} notes={notes} card={(nf) => <FileCard b={b} f={nf.file} tags={nf.tags} narrowed={false} />} />}
-      {view === 'class' && <div className="mt-4 grid gap-4 xl:grid-cols-3 xl:items-start">
-        {notes.arrivals && <ArrivalsTile b={b} arrivals={notes.arrivals} className={clsx("xl:col-span-2", label && "order-2")} />}
-        {syl.examPortion.length > 0 && <ThinTile b={b} circle={circle} className={clsx(!notes.arrivals && "xl:col-span-3", label && "order-3")} />}
+      {view !== 'class' && (
+        <LibraryViews view={view} notes={notes} onAdd={add} card={(nf) => <FileCard b={b} f={nf.file} tags={nf.tags} narrowed={false} fresh={isNewSince(nf.file.at, seen)} />} />
+      )}
+      {view === 'class' && (
+        <>
+          <SubjectStrip b={b} node={node} topic={topic} onPick={(n) => set(n)} />
+          <div className="mt-4 grid gap-4">
+            {topic && node && <PastQuestionsTile colleges={notes.colleges} nodeId={node} topic={topic} board={board} />}
+            <Tile
+              title={
+                <>
+                  {label ? label : 'All files'} <span className="font-mono text-[12px] font-medium text-ink-3">{listCount}</span>
+                </>
+              }
+              action={
+                label ? (
+                  <button onClick={() => set({ node: null, topic: null })} className="anim-digit btn btn-secondary h-8 px-3 text-[12.5px]" aria-label={`Show all files, not only ${label}`}>
+                    {label} <Icon name="close" size={14} />
+                  </button>
+                ) : (
+                  <span className="hidden text-[12px] text-ink-2 lg:inline">Pick a module or topic in the tree to narrow this</span>
+                )
+              }
+            >
+              {unknown ? (
+                <div className="anim-appear mt-3 rounded-[18px] border border-rule bg-sunk/40">
+                  <StateView
+                    kind="empty"
+                    compact
+                    title="That module is not in this syllabus"
+                    body="The link may be from another class or an older syllabus."
+                    primary={{ label: 'Show all files', onClick: () => set({ node: null, topic: null }) }}
+                  />
+                </div>
+              ) : empty ? (
+                <div className="anim-appear mt-3 rounded-[18px] border border-rule bg-sunk/40">
+                  <StateView
+                    kind="empty"
+                    compact
+                    title={node || topic ? 'No notes for this yet' : 'No notes here yet'}
+                    body={`Nothing ${circleWhere(circle, board)} covers ${node || topic ? 'this' : 'it'} yet. You can be the first.`}
+                    primary={
+                      circle !== 'ktu'
+                        ? { label: circle === 'class' ? 'Look in your college' : `Look across ${board ?? 'your syllabus'}`, onClick: () => set({ in: circle === 'class' ? 'college' : 'ktu' }) }
+                        : { label: 'Add a file', onClick: add }
+                    }
+                    secondary={circle !== 'ktu' ? { label: 'Add a file', onClick: add } : undefined}
+                  />
+                </div>
+              ) : (
+                <ul className={clsx('mt-3 grid grid-cols-1 items-start gap-3', list.length > 2 && 'md:grid-cols-2 xl:grid-cols-3')}>
+                  {list.map(({ f, tags, all: placed }, i) => (
+                    <FileCard key={f.id} b={b} f={f} tags={tags.length ? tags : placed} narrowed={!!(node || topic)} fresh={isNewSince(f.at, seen)} order={i} />
+                  ))}
+                </ul>
+              )}
+            </Tile>
+            {notes.arrivals && notes.arrivals.length > 0 && <ArrivalsTile b={b} arrivals={notes.arrivals} />}
+            <ExamGap b={b} circle={circle} board={board} />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
-        <Tile
-          className={clsx("xl:col-span-3", label && "order-1")}
-          title={
-            <>
-              {label ? label : 'All files'}{' '}
-              <span className="font-mono text-[12px] font-medium text-ink-3">{listCount}</span>
-            </>
-          }
-          action={
-            label ? (
-              <button onClick={() => set({ node: null, topic: null })} className="btn btn-secondary h-8 px-3 text-[12.5px]">
-                {label} ×
+/** Phone and tablet: where to look, as one button that opens a sheet (the sidebar has the radios on laptops). */
+function WhereButton({ circle, board, onPick }: { circle: Circle; board: string | null; onPick: (c: Circle) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="btn btn-secondary h-9 px-3.5 text-[12.5px]">
+        <span className="font-normal text-ink-2">Where:</span> {circleLabel(circle, board)}
+        <Icon name="down" size={14} className="text-ink-2" />
+      </button>
+      {open && (
+        <Sheet title="Where to look" onClose={() => setOpen(false)}>
+          <div className="grid gap-1 px-3 py-3" role="radiogroup" aria-label="Where to look">
+            {CIRCLE_IDS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={circle === c}
+                data-autofocus={circle === c ? '' : undefined}
+                onClick={() => {
+                  onPick(c);
+                  setOpen(false);
+                }}
+                className={clsx('press flex min-h-[52px] items-center justify-between rounded-[12px] px-3 text-left text-[14px] hoverable:bg-paper', circle === c ? 'font-semibold text-ink' : 'text-ink-2')}
+              >
+                {circleLabel(c, board)}
+                {circle === c && <Icon name="check" size={16} />}
               </button>
-            ) : (
-              <span className="text-[12px] text-ink-2">Pick a module or topic in the tree to narrow this</span>
-            )
-          }
-        >
-          {listCount === 0 ? (
-            <div className="mt-3 rounded-[18px] border border-rule bg-sunk/40">
-              <StateView
-                kind="empty"
-                compact
-                title={node || topic ? 'No notes for this yet' : 'No notes here yet'}
-                body={`Nothing ${circle === 'ktu' ? 'anywhere in KTU' : circle === 'college' ? 'in your college' : 'in your class'} covers ${node || topic ? 'this' : 'it'} yet.`}
-                primary={circle !== 'ktu' ? { label: `Look in ${circle === 'class' ? 'your college' : 'all KTU'}`, onClick: () => set({ in: circle === 'class' ? 'college' : 'ktu' }) } : { label: 'Add a file', onClick: () => openSheet({ kind: 'share' }) }}
-                secondary={circle !== 'ktu' ? { label: 'Add a file', onClick: () => openSheet({ kind: 'share' }) } : undefined}
-              />
-            </div>
-          ) : (
-            <ul className={clsx("mt-3 grid items-start gap-3", list.length > 2 && "md:grid-cols-2 xl:grid-cols-3")}>
-              {list.map(({ f, tags, all: placed }) => (
-                <FileCard key={f.id} b={b} f={f} tags={tags.length ? tags : placed} narrowed={!!(node || topic)} />
-              ))}
-            </ul>
-          )}
-        </Tile>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
 
-        {topic && node && <PastQuestionsTile colleges={notes.colleges} nodeId={node} topic={topic} className="order-1 xl:col-span-3" />}
-      </div>}
+type BrowseRow = { id: string; label: string; n?: number; on: boolean; topic: string | null; indent: boolean };
+
+/**
+ * Phone and tablet: the subjects as a chip strip; a chip opens its modules (and the picked module's topics) in a
+ * sheet, the same rows as the laptop tree. The picked chip says where the list is narrowed to.
+ */
+function SubjectStrip({ b, node, topic, onPick }: { b: NotesBundle; node?: string; topic?: string; onPick: (n: { node: string | null; topic: string | null }) => void }) {
+  const { syl } = b;
+  const [open, setOpen] = useState<string | null>(null);
+  const counts = usePageCounts(b);
+  const here = syl.subjectOf(node);
+  const sj = open ? syl.node(open) : undefined;
+  const mod = node && syl.node(node)?.kind === 'module' ? node : undefined;
+  const rows: BrowseRow[] = open
+    ? [
+        { id: open, label: `All of ${sj?.code ?? ''}`.trim(), n: counts.get(open), on: node === open, topic: null, indent: false },
+        ...syl.modulesOf(open).flatMap((m) => [
+          { id: m.id, label: `${m.code ?? ''} ${m.name}`.trim(), n: counts.get(m.id), on: node === m.id && !topic, topic: null, indent: false },
+          ...(mod === m.id ? (m.topics ?? []).map((tp) => ({ id: m.id, label: tp, n: counts.get(`${m.id}|${tp}`), on: topic === tp, topic: tp, indent: true })) : []),
+        ]),
+      ]
+    : [];
+  return (
+    <div className="lg:hidden">
+      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6" role="group" aria-label="Browse by subject">
+        {syl.subjects().map((s) => {
+          const on = here?.id === s.id;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setOpen(s.id)}
+              aria-haspopup="dialog"
+              aria-pressed={on}
+              aria-label={`${s.name}: modules and topics`}
+              className={clsx('hit inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 font-mono text-[12.5px]', on ? 'border-ink bg-sheet text-ink' : 'border-rule text-ink-2')}
+            >
+              {on && <Icon name="check" size={14} className="anim-digit" />}
+              {on && node !== s.id ? syl.where(node) : s.code}
+            </button>
+          );
+        })}
+      </div>
+      {sj && open && (
+        <Sheet title={sj.name} kicker={<span className="font-mono text-[12px] text-ink-2">{sj.code}</span>} onClose={() => setOpen(null)}>
+          <nav className="grid gap-0.5 px-3 py-3" aria-label={`${sj.code} modules`}>
+            {rows.map((r) => (
+              <button
+                key={`${r.id}|${r.topic ?? ''}`}
+                type="button"
+                aria-current={r.on || undefined}
+                data-autofocus={r.on ? '' : undefined}
+                onClick={() => {
+                  onPick({ node: r.id, topic: r.topic });
+                  setOpen(null);
+                }}
+                className={clsx(
+                  'press flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[12px] pr-3 text-left hoverable:bg-paper',
+                  r.indent ? 'pl-8 text-[13.5px]' : 'pl-3 text-[14px]',
+                  r.on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2',
+                )}
+              >
+                <span className="min-w-0 flex-1 truncate">{r.label}</span>
+                <span className="shrink-0 font-mono text-[12px] text-ink-3">{r.n ? `${r.n}p` : '-'}</span>
+              </button>
+            ))}
+          </nav>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+/** Phone and tablet: modules in the exam portion with no notes in this circle, and what to do about it. Laptops mark them in the tree. */
+function ExamGap({ b, circle, board }: { b: NotesBundle; circle: Circle; board: string | null }) {
+  const { syl } = b;
+  const openSheet = useApp((s) => s.openSheet);
+  const { set } = useNotesFilter();
+  const counts = usePageCounts(b);
+  const thin = syl.examPortion.filter((m) => !counts.get(m) && syl.node(m));
+  if (thin.length === 0) return null;
+  return (
+    <div className="anim-appear flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[18px] border border-rule bg-sheet px-4 py-3 lg:hidden">
+      <p className="min-w-0 flex-1 basis-56 text-[13.5px] text-ink-2">
+        <b className="font-semibold text-ink">{namedList(thin.map((m) => syl.where(m)))}</b> {thin.length === 1 ? 'has' : 'have'} no notes {circleWhere(circle, board)}, and{' '}
+        {thin.length === 1 ? 'it is' : 'they are'} in the exam portion.
+      </p>
+      <span className="flex gap-2">
+        {circle !== 'ktu' && (
+          <button onClick={() => set({ in: circle === 'class' ? 'college' : 'ktu' })} className="btn btn-secondary h-9 px-3 text-[12.5px]">
+            Look wider
+          </button>
+        )}
+        <button onClick={() => openSheet({ kind: 'ask', nodeId: thin[0], draft: 'Does anyone have notes for this module?' })} className="btn btn-tertiary h-9 text-[12.5px]">
+          Ask the class
+        </button>
+      </span>
     </div>
   );
 }
 
 /** Past exam questions on the chosen topic, newest first; a question in a paper we hold opens on its page. */
-function PastQuestionsTile({ colleges, nodeId, topic, className }: { colleges: Record<string, string>; nodeId: string; topic: string; className?: string }) {
+function PastQuestionsTile({ colleges, nodeId, topic, board }: { colleges: Record<string, string>; nodeId: string; topic: string; board: string | null }) {
   const q = useQuery(() => api.pastQuestions.list({ nodeId, topic }), [nodeId, topic]);
   return (
     <QueryView q={q} what="Past questions">
-      {(found) => <PastQuestionsList list={[...found].sort((a, b) => b.year - a.year)} colleges={colleges} topic={topic} className={className} />}
+      {(found) => <PastQuestionsList list={[...found].sort((a, b) => b.year - a.year)} colleges={colleges} topic={topic} board={board} />}
     </QueryView>
   );
 }
 
-function PastQuestionsList({ list, colleges, topic, className }: { list: import('../../data/api/types').PastQuestion[]; colleges: Record<string, string>; topic: string; className?: string }) {
+function PastQuestionsList({ list, colleges, topic, board }: { list: import('../../data/api/types').PastQuestion[]; colleges: Record<string, string>; topic: string; board: string | null }) {
   return (
     <Tile
-      className={className}
+      className="anim-appear"
       title={
         <>
           Past questions <span className="font-mono text-[12px] font-medium text-ink-3">{list.length}</span>
         </>
       }
-      action={<span className="text-[12px] text-ink-2">From papers shared across KTU</span>}
+      action={<span className="text-[12px] text-ink-2">From papers shared across {board ?? 'your syllabus'}</span>}
     >
       {list.length === 0 ? (
         <p className="mt-2 text-[13.5px] text-ink-2">No paper we hold has asked about {topic} yet.</p>
@@ -253,7 +486,7 @@ function PastQuestionsList({ list, colleges, topic, className }: { list: import(
               <>
                 <span className="block text-[12.5px] text-ink-2">
                   {q.year} {q.exam === 'University' ? 'university exam' : 'series exam'} · {q.marks} marks · {colleges[q.institutionId]}
-                  {q.paperId && <span className="text-verdigris-ink"> · open the paper, p {q.page}</span>}
+                  {q.paperId && <span className="text-ink"> · open the paper, p {q.page}</span>}
                 </span>
                 <span className="mt-0.5 block text-[14px] leading-relaxed">{q.text}</span>
               </>
@@ -261,7 +494,7 @@ function PastQuestionsList({ list, colleges, topic, className }: { list: import(
             return (
               <li key={q.id}>
                 {q.paperId ? (
-                  <Link to={`/notes/${q.paperId}?page=${q.page}`} className="-mx-2 block rounded-[12px] px-2 py-3 hoverable:bg-paper">
+                  <Link to={`/notes/${q.paperId}?page=${q.page}`} className="press press-wide -mx-2 block rounded-[12px] px-2 py-3 hoverable:bg-paper">
                     {body}
                   </Link>
                 ) : (
@@ -276,8 +509,7 @@ function PastQuestionsList({ list, colleges, topic, className }: { list: import(
   );
 }
 
-function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags: PageTag[]; narrowed: boolean }) {
-  const first = tags[0];
+function FileCard({ b, f, tags, narrowed, fresh = false, order = 9 }: { b: NotesBundle; f: Resource; tags: PageTag[]; narrowed: boolean; fresh?: boolean; order?: number }) {
   const other = f.institutionId !== b.notes.homeCollege ? b.notes.colleges[f.institutionId] : undefined;
   const local = useLocalFiles((s) => (isLocalId(f.id) ? s.files.find((x) => x.id === f.id) : undefined));
   const c = local ? reviewCounts(local.pages) : null;
@@ -285,56 +517,77 @@ function FileCard({ b, f, tags, narrowed }: { b: NotesBundle; f: Resource; tags:
   const saved = useLibrary((s) => f.id in s.prefs.saved);
   const toggleSaved = useLibrary((s) => s.toggleSaved);
   const gone = usePendingIds().has(f.id);
+  const readTo = useApp((s) => Object.values(s.lastRead).find((r) => r.fileId === f.id)?.page);
+  const first = tags[0];
+  const shown = tags.slice(0, narrowed ? 6 : 2);
+  const by = local ? 'Added by you' : uploaderName(b.notes.people, f.uploaderId);
+  const age = f.at ? formatDistanceToNowStrict(new Date(f.at), { addSuffix: true }) : '';
   return (
     <ExitBox as="li" gone={gone}>
       {/* One bordered card: the link and the action row both live inside it (founder: buttons floating under the card
-          looked detached). The link is not stretched over the row, so no interactive element nests in another. */}
-      <div className="flex h-full flex-col rounded-[18px] border border-rule bg-paper transition-colors hoverable:border-ink-3">
-      <Link
-        to={`/notes/${f.id}${first ? `?page=${first.from}` : ''}`}
-        className="flex flex-1 flex-col rounded-t-[18px] p-4 pb-3"
+          looked detached). The link is not stretched over the row, so no interactive element nests in another.
+          The first nine cards rise in, 20ms apart, on first paint only. */}
+      <div
+        className={clsx('flex h-full flex-col rounded-[18px] border border-rule bg-paper transition-colors hoverable:border-ink-3', order < 9 && 'anim-appear')}
+        style={order < 9 ? { animationDelay: `${order * 20}ms` } : undefined}
       >
-        <span className="flex items-center gap-2">
-          <SourceTag kind={f.source.kind} />
-          <span className="font-mono text-[12px] text-ink-2">
-            {f.pages ?? 1}p · {f.kind.replace('-', ' ')}
-          </span>
-          {local && <span className="rounded-full border border-rule px-2 py-0.5 text-[11px] text-ink-2">Only on this device</span>}
-          {other && <span className="ml-auto rounded-full border border-rule px-2 py-0.5 text-[11px] text-ink-2">from {other}</span>}
-        </span>
-        <span className="mt-2 line-clamp-2 [overflow-wrap:anywhere] text-[14.5px] font-semibold leading-snug">{f.title}</span>
-        {tags.length > 0 && (
-          <span className="mt-4 flex flex-wrap gap-1.5 max-sm:hidden">
-            {tags.slice(0, narrowed ? 6 : 2).map((t) => (
-              <span key={`${t.from}-${t.topic}`} className="inline-flex h-6 items-center gap-1.5 rounded-full border border-rule bg-sheet px-2.5 text-[12px]">
-                <span className="font-mono text-ink-2">{pagesText(t)}</span>
-                <span className="max-w-[10rem] truncate">{t.topic ?? whereTag(b.syl, t)}</span>
+        <Link to={`/notes/${f.id}${first ? `?page=${first.from}` : ''}`} className="flex flex-1 flex-col rounded-t-[18px] p-4 pb-3">
+          <span className="flex min-h-5 flex-wrap items-center gap-2">
+            <SourceTag kind={f.source.kind} />
+            <span className="font-mono text-[12px] text-ink-2">
+              {f.pages ?? 1}p · {f.kind.replace('-', ' ')}
+            </span>
+            {fresh && (
+              <span className="inline-flex items-center gap-1 text-[12px] text-ink-2">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ink" />
+                new
               </span>
-            ))}
-            {!narrowed && tags.length > 2 && <span className="self-center text-[12px] text-ink-3">+{tags.length - 2} more</span>}
+            )}
+            {local && <span className="rounded-full border border-rule px-2 py-0.5 text-[12px] text-ink-2">Only on this device</span>}
+            {other && <span className="ml-auto rounded-full border border-rule px-2 py-0.5 text-[12px] text-ink-2">from {other}</span>}
           </span>
-        )}
-      </Link>
-      <span className="flex flex-wrap items-center gap-2 border-t border-rule px-3 py-2">
-        {local && c && (
-          <Link to={`/notes/${f.id}/review`} className="btn btn-secondary h-8 px-3 text-[12.5px]">
-            {todo === 0 ? 'Review placements' : `Check placements, ${todo} to go`}
-          </Link>
-        )}
-        <button onClick={() => toggleSaved(f.id)} aria-pressed={saved} className="btn btn-tertiary h-8 px-3 text-[12.5px]">
-          {saved ? 'Saved' : 'Save'}
-        </button>
-        <span className="ml-auto"><FileMenu f={f} /></span>
-      </span>
+          {/* Two lines always reserved, so cards in a row line up. */}
+          <span className="mt-2 line-clamp-2 min-h-[2.5em] [overflow-wrap:anywhere] text-[14.5px] font-semibold leading-tight">{f.title}</span>
+          <span className="mt-1 truncate text-[12.5px] text-ink-3">{[by, age, readTo ? `You read to p ${readTo}` : null].filter(Boolean).join(' · ')}</span>
+          {shown.length > 0 && (
+            // One line of tags: the topics shorten before the row wraps; the rest are counted.
+            <span className={clsx('mt-3 flex min-w-0 items-center gap-1.5', narrowed && 'flex-wrap')}>
+              {shown.map((t, i) => (
+                <span key={`${t.from}-${t.topic}`} className={clsx('inline-flex h-6 min-w-0 items-center gap-1.5 rounded-full border border-rule bg-sheet px-2.5 text-[12px]', i > 0 && 'max-sm:hidden')}>
+                  <span className="shrink-0 font-mono text-ink-2">{pagesText(t)}</span>
+                  <span className="min-w-0 max-w-[10rem] truncate">{t.topic ?? whereTag(b.syl, t)}</span>
+                </span>
+              ))}
+              {tags.length > 1 && <span className="shrink-0 text-[12px] text-ink-3 sm:hidden">+{tags.length - 1}</span>}
+              {tags.length > shown.length && <span className="shrink-0 text-[12px] text-ink-3 max-sm:hidden">+{tags.length - shown.length}</span>}
+            </span>
+          )}
+        </Link>
+        <span className="flex flex-wrap items-center gap-2 border-t border-rule px-3 py-2">
+          {local && c && (
+            <Link to={`/notes/${f.id}/review`} className="btn btn-secondary h-8 px-3 text-[12.5px]">
+              {todo === 0 ? 'Review placements' : `Check placements, ${todo} to go`}
+            </Link>
+          )}
+          <button onClick={() => toggleSaved(f.id)} aria-pressed={saved} className="btn btn-tertiary h-8 px-3 text-[12.5px]">
+            {/* Saving fills the bookmark with a small stamp; unsaving just empties it. */}
+            <Icon key={saved ? 'on' : 'off'} name="bookmark" size={16} fill={saved ? 'currentColor' : 'none'} className={saved ? 'anim-digit' : undefined} />
+            {saved ? 'Saved' : 'Save'}
+          </button>
+          <span className="ml-auto">
+            <FileMenu f={f} />
+          </span>
+        </span>
       </div>
     </ExitBox>
   );
 }
 
-/** The intake: what came in, how it was read, where it went. The newest one reads live. */
-function ArrivalsTile({ b, arrivals, className }: { b: NotesBundle; arrivals: Arrival[]; className?: string }) {
+/** The intake: what came in, how it was read, where it went. The newest one reads live. Three rows until asked for more. */
+function ArrivalsTile({ b, arrivals }: { b: NotesBundle; arrivals: Arrival[] }) {
   const files = b.notes.files;
   const [read, setRead] = useState(arrivals[0]?.read ?? 0);
+  const [more, setMore] = useState(false);
   const live = arrivals[0];
   const total = live ? files.find((x) => x.file.id === live.fileId)?.file.pages ?? 1 : 1;
   useEffect(() => {
@@ -344,37 +597,51 @@ function ArrivalsTile({ b, arrivals, className }: { b: NotesBundle; arrivals: Ar
       window.clearTimeout(t);
     };
   }, [read, total, live]);
+  const known = arrivals.filter((a) => files.some((x) => x.file.id === a.fileId));
 
   return (
-    <Tile className={className} title="Just came in">
+    <Tile
+      title={
+        <>
+          Just came in <span className="font-mono text-[12px] font-medium text-ink-3">{known.length}</span>
+        </>
+      }
+    >
       <ul className="mt-2">
-        {arrivals.map((a, i) => {
-          const nf = files.find((x) => x.file.id === a.fileId);
-          if (!nf) return null;
+        {known.map((a, i) => {
+          const nf = files.find((x) => x.file.id === a.fileId)!;
           const f = nf.file;
           const tags = nf.tags;
           const reading = i === 0 && read < total;
           const unsure = tags.filter((t) => t.conf < 0.7);
-          const full = b.notes.people[f.uploaderId] ?? '';
-          const by = /^(Prof|Dr)\.?\s/.test(full) ? full : full.split(' ')[0];
+          const by = uploaderName(b.notes.people, f.uploaderId);
           return (
-            <li key={`${a.fileId}-${i}`} className={clsx(i > 1 && "max-sm:hidden", i === 1 && "max-sm:border-0", "grid items-center gap-3 border-b border-rule py-3.5 last:border-0 sm:grid-cols-[1fr_auto]")}>
+            <li
+              key={`${a.fileId}-${i}`}
+              className={clsx(
+                !more && i > 2 && 'hidden',
+                !more && i > 1 && 'max-sm:hidden',
+                more && i > 2 && 'anim-appear',
+                'grid items-center gap-3 border-b border-rule py-3.5 last:border-0 sm:grid-cols-[1fr_auto]',
+              )}
+            >
               <span className="min-w-0">
                 <span className="flex items-center gap-2">
                   <SourceTag kind={f.source.kind} />
-                  <Link to={`/notes/${f.id}`} className="-my-[11px] truncate py-[11px] text-[14px] font-semibold hoverable:text-verdigris-ink">
+                  <Link to={`/notes/${f.id}`} className="-my-[11px] truncate py-[11px] text-[14px] font-semibold hoverable:text-ink-2">
                     {f.title}
                   </Link>
                 </span>
                 <span className="mt-1 block text-[13px] text-ink-3" title={`Arrived as ${a.arrivedAs}`}>
-                  {by || 'Shared'} · {formatDistanceToNowStrict(new Date(a.at), { addSuffix: true })}
+                  {by[0].toUpperCase() + by.slice(1)} · {formatDistanceToNowStrict(new Date(a.at), { addSuffix: true })}
                   {a.copies > 1 && ` · ${a.copies} copies merged`}
                 </span>
                 {reading ? (
                   <span className="mt-2 flex items-center gap-2">
+                    {/* Real progress: ink cells fill as pages are read and the next one waits. Teal stays for the primary action. */}
                     <span className="flex h-2 w-40 gap-[2px]" role="img" aria-label={`Reading page ${read} of ${total}`}>
                       {Array.from({ length: total }, (_, p) => (
-                        <span key={p} className={clsx('h-full flex-1 rounded-[1px] transition-colors duration-300', p < read ? 'bg-verdigris' : 'bg-rule')} />
+                        <span key={p} className={clsx('h-full flex-1 rounded-[1px] transition-colors duration-300', p < read ? 'bg-ink-2' : p === read ? 'anim-cell-wait bg-ink-2' : 'bg-rule')} />
                       ))}
                     </span>
                     <span className="font-mono text-[12px] text-ink-2">
@@ -383,88 +650,29 @@ function ArrivalsTile({ b, arrivals, className }: { b: NotesBundle; arrivals: Ar
                   </span>
                 ) : (
                   <span className="anim-appear mt-1 block text-[13px] text-ink-2">
-                    {tags.length} topic{tags.length === 1 ? '' : 's'} on{' '}
-                    <span className="font-mono text-[12px] text-ink">{[...new Set(tags.map((t) => whereTag(b.syl, t)))].join(', ')}</span>
+                    {plural(tags.length, 'topic')} on <span className="font-mono text-[12px] text-ink">{[...new Set(tags.map((t) => whereTag(b.syl, t)))].join(', ')}</span>
                   </span>
                 )}
               </span>
               {reading ? null : unsure.length ? (
                 <Link to={`/notes/${f.id}?page=${unsure[0].from}`} className="btn btn-secondary h-8 justify-self-start px-3 text-[12px]">
+                  {/* Not sure: the copper dashed dot. */}
+                  <span aria-hidden="true" className="h-2 w-2 rounded-full border border-dashed border-copper" />
                   Check {pagesText(unsure[0])}
                 </Link>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[12px] text-verdigris-ink">
-                  <Icon name="check" size={14} /> Placed
+                <span className="inline-flex items-center gap-1 text-[12px] text-ink-2">
+                  <SuccessCheck /> Placed
                 </span>
               )}
             </li>
           );
         })}
       </ul>
-    </Tile>
-  );
-}
-
-/** Modules in the exam portion with no pages in this circle: where to ask for notes. */
-function ThinTile({ b, circle, className }: { b: NotesBundle; circle: Circle; className?: string }) {
-  const { syl, notes } = b;
-  const { set } = useNotesFilter();
-  const progress = useApp((s) => s.progress);
-  const openSheet = useApp((s) => s.openSheet);
-  const counts = new Map<string, number>();
-  notes.files.forEach((nf) => nf.tags.forEach((t) => counts.set(t.nodeId, (counts.get(t.nodeId) ?? 0) + t.to - t.from + 1)));
-  const portion = syl.examPortion;
-  const thin = portion.filter((m) => !counts.get(m));
-  return (
-    <Tile className={className} title="Series 2 portion" action={<span className="font-mono text-[12px] text-ink-2">{portion.length - thin.length}/{portion.length} covered</span>}>
-      <div className="mt-3 grid gap-1.5">
-        {syl.subjects().map((sj) => {
-          const mine = portion.filter((m) => syl.node(m)?.parentId === sj.id);
-          if (!mine.length) return null;
-          return (
-            <div key={sj.id} className="flex items-center gap-2">
-              <span className="w-10 font-mono text-[12px] text-ink-2">{sj.code}</span>
-              {mine.map((m) => {
-                const n = counts.get(m) ?? 0;
-                return (
-                  <button
-                    key={m}
-                    onClick={() => set({ node: m, topic: null })}
-                    title={`${sj.code} ${syl.node(m)?.code}: ${n} pages`}
-                    className={clsx(
-                      'hit flex h-8 flex-1 items-center justify-center gap-1 rounded-[10px] border font-mono text-[11px]',
-                      n ? 'border-[oklch(0.52_0.004_70)] bg-[oklch(0.42_0.004_70)] text-ink' : 'hatch border-rule text-ink-2',
-                    )}
-                  >
-                    {syl.node(m)?.code} <span className={n ? "font-semibold" : "text-ink-2"}>{n ? `${n}p` : '-'}</span>
-                  </button>
-                );
-              })}
-            </div>
-          );
-        })}
-      </div>
-      {thin.length > 0 ? (
-        <div className="mt-auto rounded-[16px] border border-rule bg-paper p-3.5 [margin-top:1rem]">
-          <p className="text-[13px]">
-            <b className="font-semibold">
-              {thin.map((m) => syl.where(m)).join(', ')}
-            </b>{' '}
-            {thin.length === 1 ? 'has' : 'have'} no notes {circle === 'ktu' ? 'anywhere yet' : circle === 'college' ? 'in your college' : 'in your class'}.
-          </p>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {circle !== 'ktu' && (
-              <button onClick={() => set({ in: circle === 'class' ? 'college' : 'ktu' })} className="btn btn-secondary h-8 px-3 text-[12.5px]">
-                Look wider
-              </button>
-            )}
-            <button onClick={() => openSheet({ kind: 'ask', nodeId: thin[0], draft: 'Does anyone have notes for this module?' })} className="btn btn-tertiary h-8 text-[12.5px]">
-              Ask the class
-            </button>
-          </div>
-        </div>
-      ) : (
-        <p className="mt-auto pt-4 text-[12.5px] text-ink-2">Every module in the portion has notes. {progress['daa-m3']?.state === 'shaky' ? 'Start with DAA M3, your shakiest.' : ''}</p>
+      {known.length > 2 && (
+        <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} className={clsx('btn btn-tertiary -ml-2 mt-1 self-start', known.length === 3 && 'sm:hidden')}>
+          {more ? 'Show fewer' : `Show all ${known.length}`}
+        </button>
       )}
     </Tile>
   );
@@ -478,6 +686,7 @@ function Viewer({ fileId }: { fileId: string }) {
   const navigate = useNavigate();
   const syl = useSyllabus();
   const q = useQuery(() => api.notes.get(fileId), [fileId]);
+  if (q.status === 'loading' || syl.status === 'loading') return <ViewerSkeleton />;
   if (q.status !== 'ready' || syl.status !== 'ready') {
     return (
       <div className={VIEWER_BOX}>
@@ -524,6 +733,55 @@ function Missing({ fileId }: { fileId: string }) {
   );
 }
 
+
+/** The reader's own boxes while the file's record loads: header, toolbar, stage, and the "This page" card. */
+function ViewerSkeleton() {
+  return (
+    <div className={VIEWER_BOX} aria-busy="true">
+      <span className="sr-only" role="status">
+        Opening the file
+      </span>
+      <div className="flex items-center gap-3">
+        <Skel w={72} h={20} />
+        <Skel w="40%" h={22} />
+      </div>
+      <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_20rem] xl:items-start">
+        <section className="rounded-tile border border-rule bg-sheet p-4 sm:p-5">
+          <Skel w="100%" h={36} r={999} />
+          <Skel h={12} className="mt-4" />
+          <Skel h={420} r={18} className="mt-3" />
+        </section>
+        <section className="rounded-tile border border-rule bg-sheet p-5">
+          <Skel w="30%" h={12} />
+          <Skel w="80%" h={16} className="mt-3" />
+          <Skel w="50%" h={13} className="mt-2" />
+          <Skel w={170} h={44} r={999} className="mt-4" />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/** Starts with `peerhall-`, so "delete my account" clears it. Fixes to a shared file's placement, kept on this device. */
+const FIXES_KEY = 'peerhall-reader-fixes';
+type Fixes = Record<number, string>;
+function readFixes(fileId: string): Fixes {
+  try {
+    const all = JSON.parse(localStorage.getItem(FIXES_KEY) ?? '{}') as Record<string, Fixes>;
+    return all && typeof all === 'object' && all[fileId] && typeof all[fileId] === 'object' ? all[fileId] : {};
+  } catch {
+    return {};
+  }
+}
+function writeFixes(fileId: string, f: Fixes) {
+  try {
+    const all = JSON.parse(localStorage.getItem(FIXES_KEY) ?? '{}') as Record<string, Fixes>;
+    localStorage.setItem(FIXES_KEY, JSON.stringify({ ...all, [fileId]: f }));
+  } catch {
+    /* full or private: the fix still shows this visit */
+  }
+}
+
 function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: NoteFile; uploader?: string } | undefined; syl: SyllabusIndex }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -543,9 +801,20 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
   };
   const progress = useApp((s) => s.progress);
   const openSheet = useApp((s) => s.openSheet);
-  const [fixed, setFixed] = useState<Record<number, string>>({});
+  const [fixed, setFixedState] = useState<Fixes>(() => readFixes(fileId));
+  const setFixed = (next: Fixes) => {
+    setFixedState(next);
+    writeFixes(fileId, next);
+  };
   const [fixing, setFixing] = useState<number | null>(null);
   const markRead = useApp((s) => s.markRead);
+  // Opened with no page: offer the page this student was on last time (read before this visit writes page 1).
+  const [resume, setResume] = useState(() => (params.get('page') ? undefined : Object.values(useApp.getState().lastRead).find((r) => r.fileId === fileId && r.page > 1)?.page));
+  useEffect(() => {
+    if (!resume) return;
+    const t = window.setTimeout(() => setResume(undefined), 6000);
+    return () => window.clearTimeout(t);
+  }, [resume]);
 
   // Remember the page per subject, so the subject page can offer to pick up here.
   useEffect(() => {
@@ -559,7 +828,18 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
   if (!f) return <Missing fileId={fileId} />;
 
   const here = tags.find((t) => page >= t.from && page <= t.to);
-  const by = found?.uploader;
+  const by = shownName(found?.uploader);
+  const topicOf = (t: PageTag) => fixed[t.from] ?? t.topic;
+  const resumeTag = resume ? tags.find((t) => resume >= t.from && resume <= t.to) : undefined;
+  // A hand fix: the strip, the list and the card all show it at once, and the toast can take it back.
+  const move = (t: PageTag, to: string) => {
+    const before = fixed;
+    setFixed({ ...fixed, [t.from]: to });
+    setFixing(null);
+    showToast({ text: `Moved ${pagesText(t)} to ${to}`, undo: () => setFixed(before) });
+  };
+  const current = here ? topicOf(here) : undefined;
+  const mod = here ? syl.node(here.nodeId) : undefined;
 
   return (
     <div className={VIEWER_BOX}>
@@ -569,19 +849,21 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
         </button>
         <span className="order-last flex min-w-0 basis-full items-center gap-2 sm:order-none sm:basis-auto sm:flex-1">
           <SourceTag kind={f.source.kind} />
-          <h1 className="line-clamp-2 [overflow-wrap:anywhere] text-[18px] sm:truncate sm:text-[20px] font-semibold tracking-[-0.015em]">{f.title}</h1>
+          <h1 title={f.title} className="anim-fade line-clamp-2 [overflow-wrap:anywhere] text-[18px] font-semibold tracking-[-0.015em] sm:truncate sm:text-[20px]">
+            {f.title}
+          </h1>
         </span>
         <span className="order-last basis-full text-[12.5px] text-ink-2 sm:order-none sm:ml-0 sm:basis-auto">
-          {/* No name unless the server gave one: a teacher's file, a past paper or another class's file says "a classmate". */}
-          {local ? 'Only on this device' : [`Shared by ${by ?? A_CLASSMATE}`, f.source.label].filter(Boolean).join(' · ')}
+          {local ? 'Only on this device' : [`Shared by ${by}`, f.source.label].filter(Boolean).join(' · ')}
         </span>
         {local && (
-          <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-secondary h-8 px-3 text-[12.5px]">
+          <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-secondary h-9 px-3 text-[12.5px]">
             Check placements
           </Link>
         )}
-        {!local && f.uploaderId && (
-          <MessageButton personId={f.uploaderId} name={by ?? 'the person who shared it'} label="Ask about this" topic={{ kind: 'file', ref: f.id, label: f.title.slice(0, 120) }} />
+        {/* Messaging the person who shared it, named so it never reads like "Ask about this page" (the class AI). */}
+        {!local && f.uploaderId && found?.uploader && (
+          <MessageButton personId={f.uploaderId} name={found.uploader} label={`Message ${by}`} topic={{ kind: 'file', ref: f.id, label: f.title.slice(0, 120) }} />
         )}
         <FileMenu f={f} reading />
       </div>
@@ -596,35 +878,55 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
             page={page}
             total={total}
             onPage={go}
-            chip={
-              here && (
-                <span className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full border border-rule bg-paper px-3 text-[12px]">
-                  <Tick state={progress[here.nodeId]?.state ?? 'untouched'} size="sm" />
-                  <span className="shrink-0 whitespace-nowrap font-mono">{where(here)}</span>
-                  <span className="min-w-0 truncate">· {fixed[here.from] ?? here.topic}</span>
-                </span>
+            overlay={
+              resume &&
+              page === 1 && (
+                <div className="anim-appear flex items-center gap-2 rounded-full border border-rule bg-sheet py-1 pl-3.5 pr-1 text-[12.5px] shadow-[0_6px_20px_oklch(0_0_0/0.35)]">
+                  <span className="min-w-0 truncate">
+                    You were on page {resume}
+                    {resumeTag ? ` · ${topicOf(resumeTag)}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      go(resume);
+                      setResume(undefined);
+                    }}
+                    className="btn btn-secondary h-8 px-3 text-[12.5px]"
+                  >
+                    Jump back
+                  </button>
+                </div>
               )
             }
             strip={
               /* page strip: each block is a page, tinted by the range it belongs to. The bar is 12px;
-                 each button is 44px tall so a thumb can land on it. */
+                 each button is 44px tall so a thumb can land on it. The tooltip names the topic. */
               <div className="-mb-3 flex h-11" role="group" aria-label="Pages">
                 {Array.from({ length: total }, (_, i) => {
                   const p = i + 1;
                   const t = tags.find((x) => p >= x.from && p <= x.to);
                   const ti = t ? tags.indexOf(t) : -1;
+                  const name = t ? topicOf(t) ?? where(t) : '';
                   return (
                     <button
                       key={p}
                       onClick={() => go(p)}
-                      aria-label={`Page ${p}`}
+                      aria-label={name ? `Page ${p}, ${name}` : `Page ${p}`}
+                      title={name ? `p ${p} · ${name}` : `p ${p}`}
                       aria-current={p === page ? 'page' : undefined}
                       className="group flex h-full min-w-0 flex-1 items-center px-[1px]"
                     >
                       <span
                         className={clsx(
                           'h-3 w-full rounded-[2px] transition-colors',
-                          p === page ? 'bg-ink' : t?.conf !== undefined && t.conf < 0.7 ? 'bg-copper/70 group-hover:bg-copper' : ti % 2 ? 'bg-[oklch(0.5_0.004_70)] group-hover:bg-ink-3' : 'bg-[oklch(0.4_0.004_70)] group-hover:bg-ink-3',
+                          p === page
+                            ? 'bg-ink'
+                            : t?.conf !== undefined && t.conf < 0.7 && !fixed[t.from]
+                              ? 'bg-copper/70 group-hover:bg-copper'
+                              : ti % 2
+                                ? 'bg-[oklch(0.5_0.004_70)] group-hover:bg-ink-3'
+                                : 'bg-[oklch(0.4_0.004_70)] group-hover:bg-ink-3',
                         )}
                       />
                     </button>
@@ -644,6 +946,85 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
         </section>
 
         <aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh/var(--zoom)-2rem)] xl:overflow-y-auto">
+          {/* "This page" first: it is about what you are looking at, and its primary sits level with the toolbar. */}
+          {here && (
+            <section className="flex flex-col rounded-tile border border-rule bg-sheet p-5">
+              <p className="label-caps text-ink-3">This page</p>
+              <p key={`${here.from}-${current}`} className="anim-appear mt-2 text-[15px] font-semibold leading-snug">
+                {where(here)} · {current}
+              </p>
+              {progress[here.nodeId]?.state === 'shaky' && (
+                <p className="mt-1.5 text-[13px] text-ink">
+                  You marked {where(here)} as <b className="font-semibold text-copper-ink">shaky</b>. These pages are the ones to read.
+                </p>
+              )}
+              <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-ink-3">
+                {fixed[here.from] ? (
+                  <>
+                    <SuccessCheck className="text-ink-2" /> Fixed by you, saved on this device
+                  </>
+                ) : (
+                  `${Math.round(here.conf * 100)}% sure`
+                )}
+              </p>
+              {fixing === here.from && !local && (
+                <div className="anim-appear mt-3 rounded-card border border-rule bg-paper p-3">
+                  <p className="text-[13px] font-semibold">Move {pagesText(here)} to:</p>
+                  <p className="mt-2.5 text-[12px] text-ink-2">Topics in {where(here)}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {(mod?.topics ?? []).map((tp) => (
+                      <button
+                        key={tp}
+                        type="button"
+                        disabled={tp === current}
+                        aria-pressed={tp === current}
+                        onClick={() => move(here, tp)}
+                        className={clsx(
+                          'hit inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12.5px]',
+                          tp === current ? 'cursor-default border-ink bg-sunk text-ink' : 'border-rule hoverable:border-ink-3',
+                        )}
+                      >
+                        {tp === current && <Icon name="check" size={14} />}
+                        {tp}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-[12px] text-ink-2">Another module</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {syl
+                      .modulesOf(syl.subjectOf(here.nodeId)?.id ?? '')
+                      .filter((m) => m.id !== here.nodeId)
+                      .map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          title={m.name}
+                          onClick={() => move(here, moduleChip(m.code, m.name, 40))}
+                          className="hit inline-flex h-9 items-center rounded-full border border-dashed border-rule px-3 text-[12.5px] text-ink-2 hoverable:border-ink-3"
+                        >
+                          {moduleChip(m.code, m.name)}
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button onClick={() => openSheet({ kind: 'ask', nodeId: here.nodeId, draft: `On page ${page} of "${f.title}": ` })} className="btn btn-primary">
+                  Ask about this page
+                </button>
+                {local ? (
+                  <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-tertiary">
+                    Wrong topic?
+                  </Link>
+                ) : (
+                  <button onClick={() => setFixing(fixing === here.from ? null : here.from)} aria-expanded={fixing === here.from} className="btn btn-tertiary">
+                    {fixing === here.from ? 'Cancel' : 'Wrong topic?'}
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+
           <section className="min-w-0 overflow-hidden rounded-tile border border-rule bg-sheet p-5">
             <p className="label-caps text-ink-3">Where these pages go</p>
             {/* Narrow screens: a strip you swipe sideways under the slide. Wide screens: the list beside it. */}
@@ -655,87 +1036,30 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
                   <li key={t.from} className="w-[15rem] shrink-0 snap-start xl:w-auto">
                     <button
                       onClick={() => go(t.from)}
-                      className={clsx(
-                        'flex w-full items-center gap-2.5 rounded-[14px] border px-3 py-2 text-left transition-colors',
-                        on ? 'border-ink-2 bg-paper' : 'border-rule hoverable:border-ink-3',
-                      )}
+                      aria-current={on || undefined}
+                      className={clsx('press flex min-h-14 w-full items-center gap-2.5 rounded-[14px] border px-3 py-2 text-left', on ? 'border-ink-2 bg-paper' : 'border-rule hoverable:border-ink-3 hoverable:bg-paper')}
                     >
                       <Tick state={st} size="sm" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium">{fixed[t.from] ?? t.topic}</span>
+                        <span key={topicOf(t)} className="anim-fade block truncate text-[13px] font-medium">
+                          {topicOf(t)}
+                        </span>
                         <span className="block font-mono text-[12px] text-ink-2">
                           {pagesText(t)} · {where(t)}
                         </span>
                       </span>
-                      {t.conf < 0.7 && !fixed[t.from] && <span className="rounded-full border border-dashed border-copper px-2 py-0.5 text-[11px] text-copper-ink">check</span>}
+                      {t.conf < 0.7 && !fixed[t.from] && (
+                        <span title="The reader is not sure about these pages" className="rounded-full border border-dashed border-copper px-2 py-0.5 text-[12px] text-copper-ink">
+                          check
+                        </span>
+                      )}
                     </button>
                   </li>
                 );
               })}
             </ol>
-            {tags.length === 0 && <p className="mt-2 text-[13px] text-ink-2">This file is about the whole class, not one module.</p>}
+            {tags.length === 0 && <p className="mt-2 text-[13px] text-ink-2">This file covers the whole class, not one module.</p>}
           </section>
-
-          {here && (
-            <section className="flex flex-col rounded-tile border border-rule bg-sheet p-5">
-              <p className="label-caps text-ink-3">This page</p>
-              {progress[here.nodeId]?.state === 'shaky' && (
-                <p className="mt-2 text-[13px] text-ink">You are <b className="font-semibold text-copper-ink">shaky</b> on {where(here)}. These pages are the ones to read.</p>
-              )}
-              <p className="mt-2 text-[13px] text-ink-2">
-                Placed on <b className="font-semibold text-ink">{where(here)} · {fixed[here.from] ?? here.topic}</b>, {Math.round(here.conf * 100)}% sure.
-              </p>
-              {fixing === here.from ? (
-                <div className="anim-appear mt-3 flex flex-wrap gap-1.5">
-                  {(syl.node(here.nodeId)?.topics ?? []).map((tp) => (
-                    <button
-                      key={tp}
-                      onClick={() => {
-                        setFixed({ ...fixed, [here.from]: tp });
-                        setFixing(null);
-                      }}
-                      className="h-8 rounded-full border border-rule px-3 text-[12px] hoverable:border-ink-3"
-                    >
-                      {tp}
-                    </button>
-                  ))}
-                  {syl.modulesOf(syl.subjectOf(here.nodeId)?.id ?? '')
-                    .filter((m) => m.id !== here.nodeId)
-                    .map((m) => (
-                      <button
-                        key={m.id}
-                        onClick={() => {
-                          setFixed({ ...fixed, [here.from]: `${m.code} ${m.name}` });
-                          setFixing(null);
-                        }}
-                        className="h-8 rounded-full border border-dashed border-rule px-3 text-[12px] text-ink-2 hoverable:border-ink-3"
-                      >
-                        {m.code}
-                      </button>
-                    ))}
-                </div>
-              ) : fixed[here.from] ? (
-                <p className="anim-appear mt-3 text-[12.5px] text-verdigris-ink">Moved. Thanks: the next file like this lands in the right place.</p>
-              ) : null}
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  onClick={() => openSheet({ kind: 'ask', nodeId: here.nodeId, draft: `On page ${page} of "${f.title}": ` })}
-                  className="btn btn-primary"
-                >
-                  Ask about this page
-                </button>
-                {local ? (
-                  <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-tertiary">
-                    Wrong topic?
-                  </Link>
-                ) : (
-                  <button onClick={() => setFixing(fixing === here.from ? null : here.from)} className="btn btn-tertiary">
-                    Wrong topic?
-                  </button>
-                )}
-              </div>
-            </section>
-          )}
         </aside>
       </div>
     </div>
@@ -759,22 +1083,25 @@ export function NotesSidebar() {
 /** The sidebar's header and the circle switch; the tree below it waits for the syllabus and the files. */
 function SidebarFrame({ children }: { children: React.ReactNode }) {
   const { circle, set } = useNotesFilter();
+  // The board's name comes from the syllabus data (ready on the first render in the demo); never a literal.
+  const sy = useSyllabus();
+  const board = sy.status === 'ready' ? boardShort(sy.data.nodes) : null;
   return (
     <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
         <p className="text-[15px] font-semibold">Notes</p>
-        <p className="text-[12px] text-ink-3">Placed on the KTU 2024 syllabus</p>
+        <p className="text-[12px] text-ink-3">Every page placed on {board ? `the ${board} syllabus` : 'your syllabus'}</p>
         <div className="-mx-2 mt-2 grid gap-0.5" role="radiogroup" aria-label="Where to look">
-          {CIRCLES.map((c, i) => (
+          {CIRCLE_IDS.map((c) => (
             <button
-              key={c.id}
+              key={c}
               role="radio"
-              aria-checked={circle === c.id}
-              onClick={() => set({ in: c.id })}
-              className={clsx('mx-2 flex h-8 w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pl-2 pr-2 text-left text-[13.5px] transition-colors', circle === c.id ? 'font-semibold text-ink' : 'text-ink-2 hoverable:bg-paper hoverable:text-ink')}
+              aria-checked={circle === c}
+              onClick={() => set({ in: c })}
+              className={clsx('press mx-2 flex h-8 w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pl-2 pr-2 text-left text-[13.5px]', circle === c ? 'font-semibold text-ink' : 'text-ink-2 hoverable:bg-paper hoverable:text-ink')}
             >
-              <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', circle === c.id ? 'bg-ink' : 'bg-rule')} aria-hidden="true" data-i={i} />
-              {c.label}
+              <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', circle === c ? 'bg-ink' : 'bg-rule')} aria-hidden="true" />
+              {circleLabel(c, board)}
             </button>
           ))}
         </div>
@@ -785,7 +1112,7 @@ function SidebarFrame({ children }: { children: React.ReactNode }) {
 }
 
 function SidebarTree({ b }: { b: NotesBundle }) {
-  const { syl, notes } = b;
+  const { syl } = b;
   const { circle, node, topic, set } = useNotesFilter();
   const navigate = useNavigate();
   const { fileId } = useParams();
@@ -793,20 +1120,16 @@ function SidebarTree({ b }: { b: NotesBundle }) {
   // How often a topic came in past papers is shown only for the opened module, so ask for that one.
   const asked = useQuery(() => (node ? api.pastQuestions.list({ nodeId: node }) : Promise.resolve([])), [node]);
   const timesAsked = (m: string, tp: string) => (asked.status === 'ready' ? asked.data.filter((p) => p.nodeId === m && p.topic === tp).length : 0);
-  const counts = new Map<string, number>();
-  notes.files.forEach((nf) =>
-    nf.tags.forEach((t) => {
-      const n = t.to - t.from + 1;
-      for (const k of [t.nodeId, syl.node(t.nodeId)?.parentId ?? '', `${t.nodeId}|${t.topic}`]) counts.set(k, (counts.get(k) ?? 0) + n);
-    }),
-  );
+  // A file waiting out its undo window is already out of the counts (the header and the grid agree).
+  const counts = usePageCounts(b);
+  const portion = new Set(syl.examPortion);
   const pick = (next: { node?: string | null; topic?: string | null }) => {
     if (fileId) navigate(`/notes?in=${circle}${next.node ? `&node=${next.node}` : ''}${next.topic ? `&topic=${encodeURIComponent(next.topic)}` : ''}`);
     else set(next);
   };
   const rowCls = (on: boolean) =>
-    clsx('mx-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pr-2 text-left transition-colors', on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hoverable:bg-paper hoverable:text-ink');
-  const Count = ({ n }: { n?: number }) => <span className="ml-auto shrink-0 font-mono text-[11px] text-ink-3">{n ? `${n}p` : '-'}</span>;
+    clsx('press mx-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pr-2 text-left', on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hoverable:bg-paper hoverable:text-ink');
+  const Count = ({ n }: { n?: number }) => <span className="ml-auto shrink-0 font-mono text-[12px] text-ink-3">{n ? `${n}p` : '-'}</span>;
 
   return (
       <nav className="min-h-0 flex-1 overflow-y-auto py-2" aria-label="Syllabus">
@@ -822,7 +1145,7 @@ function SidebarTree({ b }: { b: NotesBundle }) {
                 <button onClick={() => pick({ node: s.id, topic: null })} className={clsx(rowCls(node === s.id && !topic), 'h-8 pl-2 text-[14px]')}>
                   <span className="w-9 shrink-0 font-mono text-[12px] font-medium">{s.code}</span>
                   <span className="truncate">{s.name}</span>
-                  <span className="mr-6 ml-auto shrink-0 font-mono text-[11px] text-ink-3">{counts.get(s.id) ? `${counts.get(s.id)}p` : '-'}</span>
+                  <span className="mr-6 ml-auto shrink-0 font-mono text-[12px] text-ink-3">{counts.get(s.id) ? `${counts.get(s.id)}p` : '-'}</span>
                 </button>
                 <button
                   onClick={() => setOpen({ ...open, [s.id]: !ex })}
@@ -837,9 +1160,17 @@ function SidebarTree({ b }: { b: NotesBundle }) {
                 syl.modulesOf(s.id).map((m) => (
                   <div key={m.id}>
                     <button onClick={() => pick({ node: m.id, topic: null })} className={clsx(rowCls(node === m.id && !topic), 'h-7 pl-5 text-[13px]')}>
-                      <span className="w-6 shrink-0 font-mono text-[11px]">{m.code}</span>
+                      <span className="w-6 shrink-0 font-mono text-[12px]">{m.code}</span>
                       <span className="truncate">{m.name}</span>
-                      <Count n={counts.get(m.id)} />
+                      {/* In the exam portion: a small ink ring, and a hatched count when the module has no pages yet. */}
+                      {portion.has(m.id) && <span aria-hidden="true" title="In the exam portion" className="h-1.5 w-1.5 shrink-0 rounded-full border border-ink-3" />}
+                      {portion.has(m.id) && !counts.get(m.id) ? (
+                        <span title="In the exam portion, no pages yet" className="hatch ml-auto shrink-0 rounded px-1 font-mono text-[12px] text-ink-2">
+                          0p<span className="sr-only">, in the exam portion</span>
+                        </span>
+                      ) : (
+                        <Count n={counts.get(m.id)} />
+                      )}
                     </button>
                     {node === m.id &&
                       (m.topics ?? []).map((tp) => {
@@ -853,7 +1184,7 @@ function SidebarTree({ b }: { b: NotesBundle }) {
                             <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', n ? 'bg-ink-2' : 'border border-ink-3')} />
                             <span className="truncate">{tp}</span>
                             {timesAsked(m.id, tp) > 1 && (
-                              <span title={`Came ${timesAsked(m.id, tp)} times in past papers`} className="shrink-0 font-mono text-[11px] text-ink-2">
+                              <span title={`Asked ${timesAsked(m.id, tp)} times in past papers`} className="anim-appear shrink-0 font-mono text-[12px] text-ink-2">
                                 {timesAsked(m.id, tp)}×
                               </span>
                             )}

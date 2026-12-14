@@ -18,8 +18,15 @@ describe('file actions: whose file it is', () => {
   it('the confirm says who loses the file', () => {
     const shared = deleteCopy('M1 AI PECST522', { shared: true });
     expect(shared.title).toBe("Delete 'M1 AI PECST522'?");
-    expect(shared.body).toBe("It is removed for everyone in your class and from Peerhall's storage. This cannot be undone.");
+    expect(shared.body).toBe("It is removed for everyone in your class and from Peerhall's storage. You get a few seconds to undo, then it is gone for good.");
     expect(shared.button).toBe('Delete file');
     expect(deleteCopy('x', { shared: false }).button).toBe('Delete from this device');
+  });
+  it('never says "cannot be undone" while the toast offers Undo', () => {
+    for (const shared of [true, false]) {
+      const c = deleteCopy('x', { shared });
+      expect(c.body).not.toMatch(/cannot be undone/i);
+      expect(c.body).toMatch(/undo/i);
+    }
   });
 });

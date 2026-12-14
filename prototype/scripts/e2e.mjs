@@ -326,7 +326,7 @@ await step('messages: accept the request from another college and land in the ch
 await step('messages: a file from outside the class names nobody and offers no stranger request', async () => {
   await go('/notes/r-daa-qp24?page=1');
   await p.getByText(/Shared by a classmate/).first().waitFor();
-  expect(!(await p.getByRole('button', { name: /^Ask about this:/ }).count()), 'a stranger can be messaged through their file');
+  expect(!(await p.getByRole('button', { name: /^(Ask about this:|Message )/ }).count()), 'a stranger can be messaged through their file');
   expect(!/Devika/.test(await p.locator('body').innerText()), 'the uploader of a past paper is named');
 });
 
@@ -376,6 +376,38 @@ await step('library lists it as only on this device', async () => {
   return await link.innerText();
 });
 
+await step('notes: hide a file, the named toast takes it back, counts follow', async () => {
+  await go('/notes');
+  const sub = async () => (await p.getByText(/^\d+ files? · \d+ pages?/).first().innerText()).trim();
+  const before = await sub();
+  const card = p.locator('li', { has: p.getByRole('button', { name: /More actions for/ }) }).first();
+  const title = (await card.getByRole('button', { name: /More actions for/ }).getAttribute('aria-label')).replace('More actions for ', '');
+  await card.getByRole('button', { name: /More actions for/ }).click();
+  await p.getByRole('menuitem', { name: /Hide from my Notes/ }).click();
+  const toast = p.locator('.toast');
+  await toast.getByText('Hidden', { exact: true }).waitFor();
+  expect((await toast.innerText()).includes(title), `toast does not name "${title}"`);
+  await p.waitForTimeout(300);
+  expect((await sub()) !== before, `header count did not drop (${before})`);
+  await toast.getByRole('button', { name: /Undo/ }).click();
+  await p.waitForTimeout(300);
+  expect((await sub()) === before, 'undo did not bring it back');
+  return `${title}: ${before}`;
+});
+await step('notes on a phone: subject chip opens its modules, picking one narrows the list', async () => {
+  await go('/notes');
+  await p.getByRole('group', { name: 'Browse by subject' }).getByRole('button').first().click();
+  const sheet = p.getByRole('dialog');
+  await sheet.getByRole('button', { name: /^M3 / }).click();
+  await p.waitForURL(/node=/);
+  await p.getByRole('button', { name: /Show all files, not only/ }).waitFor();
+  await p.getByRole('button', { name: /^Where:/ }).click();
+  await p.getByRole('dialog').getByRole('radio', { name: 'Your college' }).click();
+  await p.waitForURL(/in=college/);
+  // Back to the whole class list: the review steps start from the uploaded file's card.
+  await go('/notes');
+});
+
 // ---------- Review and labels ----------
 const checked = async () => (await p.locator('[aria-label$="pages checked"]').getAttribute('aria-label')) ?? '';
 await step('review: confirm one page and fix a range', async () => {
@@ -383,6 +415,8 @@ await step('review: confirm one page and fix a range', async () => {
   await p.waitForURL(/\/review/);
   const start = await checked();
   await p.getByRole('button', { name: 'Looks right' }).first().click();
+  // The row says Checked for a beat, then leaves; the toast offers Undo.
+  await p.locator('.toast').getByText(/^Checked p /).waitFor();
   await p.getByRole('button', { name: 'Fix', exact: true }).first().click();
   const sheet = p.getByRole('dialog');
   await sheet.getByRole('radiogroup', { name: 'Module' }).getByRole('radio').first().click();
@@ -447,10 +481,13 @@ await step('an urgent report hides the named file at once, and its link says it 
 });
 await step('the reader names who shared a file only for a classmate\'s own notes', async () => {
   await go('/notes/r-daa-greedy');
-  await p.getByText(/Shared by Fathima Rasheed/).first().waitFor();
+  // uploaderName(): a first name in the byline, and the header offers to message her.
+  await p.getByText(/Shared by Fathima\b/).first().waitFor();
+  await p.getByRole('button', { name: /^Message Fathima/ }).first().waitFor();
   await go('/notes/r-cn-m3');
   await p.getByText(/Shared by a classmate/).first().waitFor();
   expect(!/Meera/.test(await p.locator('body').innerText()), "a teacher's file names its uploader");
+  expect(!(await p.getByRole('button', { name: /^Message / }).count()), "a teacher's file offers to message its uploader");
 });
 await step('Me: My reports, a correction and the grievance officer; the footer has no takedown log', async () => {
   await go('/me');

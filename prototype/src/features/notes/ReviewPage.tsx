@@ -11,6 +11,9 @@ import { StateView } from '../../ui/StateView';
 import { Sheet } from '../../ui/Sheet';
 import { Segmented, Tile } from '../../ui/Tile';
 import { Thumb } from './Thumb';
+import { showToast } from '../../ui/Toast';
+import { SuccessCheck } from '../../ui/Feedback';
+import { plural } from '../../ui/plural';
 
 /**
  * Page by page: where each page of a file added on this device was placed, how sure the reader is,
@@ -73,12 +76,35 @@ function Review({ f }: { f: LocalFile }) {
     setSaveError(false);
     setPages(f.id, next).catch(() => setSaveError(true));
   };
+  // Every placement change can be taken back: the toast holds the pages as they were.
+  const change = (next: PlacedPage[], text: string) => {
+    const before = useLocalFiles.getState().files.find((x) => x.id === f.id)?.pages ?? f.pages;
+    commit(next);
+    showToast({ text, undo: () => commit(before) });
+  };
+  // "Looks right" says Checked for a beat before the row leaves the To check list.
+  const [leaving, setLeaving] = useState<number | null>(null);
+  const looksRight = (page: number) => {
+    setLeaving(page);
+    window.setTimeout(() => {
+      setLeaving(null);
+      // Read the pages now, not at the tap: a fix made inside the beat must not be undone by it.
+      const latest = useLocalFiles.getState().files.find((x) => x.id === f.id)?.pages ?? f.pages;
+      change(confirmRange(latest, page, page), `Checked p ${page}`);
+    }, 260);
+  };
 
   const rows = useMemo(() => {
     const ordered = reviewOrder(f.pages);
     return view === 'all' ? [...f.pages] : ordered.filter((p) => !p.checked);
   }, [f.pages, view]);
   const toLook = f.pages.length - c.checked;
+  const save = () => {
+    const name = `${title}-labels.csv`;
+    download(name, labelsCsv(f.name, f.subjectId, f.pages));
+    // Downloads are silent on most systems: say it happened, and name the file.
+    showToast({ text: 'Downloaded', detail: name });
+  };
   const where = (p: PlacedPage) => (p.module ? `${subject?.code ?? ''} ${p.module}` : '');
 
   return (
@@ -109,36 +135,43 @@ function Review({ f }: { f: LocalFile }) {
           <ul className="mt-3 flex flex-wrap gap-2 text-[13px]" aria-label="How sure the reader is">
             {(
               [
-                ['High', c.high, 'border-verdigris text-verdigris-ink'],
+                ['High', c.high, 'border-rule text-ink'],
                 ['Medium', c.medium, 'border-rule text-ink'],
                 ['Low', c.low, 'border-dashed border-copper text-copper-ink'],
                 ['No text', c.noText, 'border-dashed border-copper text-copper-ink'],
               ] as const
             ).map(([k, n, tone]) => (
-              <li key={k} className={clsx('inline-flex h-8 items-center gap-2 rounded-full border px-3', tone)}>
+              <li key={k} className={clsx('inline-flex h-8 items-center gap-2 rounded-full border px-3', tone, n === 0 && 'opacity-50')}>
                 {k} <span className="font-mono text-[13px] font-medium">{n}</span>
               </li>
             ))}
           </ul>
           <p className="mt-3 text-[14px]">
-            <span className="font-mono">{c.checked}</span> of <span className="font-mono">{f.pages.length}</span> pages checked.
-            Pages you check or fix become labels. The rest are only the reader's guess, so they are left out. Pages with no text, such as photos, are never guessed.
+            <b className="font-mono font-semibold">{c.checked}</b> of <b className="font-mono font-semibold">{f.pages.length}</b> checked. Only checked pages become labels.
           </p>
+          <details className="mt-1 text-[13px] text-ink-2">
+            <summary className="hit inline-flex min-h-9 cursor-pointer items-center underline decoration-dotted underline-offset-[3px]">What are labels?</summary>
+            <p className="anim-appear mt-1 max-w-read leading-snug">
+              Pages you check or fix become labels: a page range with its module and topic. The rest are only the reader's guess, so they are left out. Pages with no text, such as photos, are never guessed.
+            </p>
+          </details>
+          {/* Checked pages fill in ink, not teal: progress is not the next thing to press. */}
           <span className="mt-3 flex h-2 w-full gap-[2px]" role="img" aria-label={`${c.checked} of ${f.pages.length} pages checked`}>
             {f.pages.map((p) => (
-              <span key={p.page} className={clsx('h-full flex-1 rounded-[1px]', p.checked ? 'bg-verdigris' : 'bg-rule')} />
+              <span key={p.page} title={`p ${p.page}`} className={clsx('h-full flex-1 rounded-[1px] transition-colors duration-200', p.checked ? 'bg-ink-2' : 'bg-rule')} />
             ))}
           </span>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => download(`${title}-labels.csv`, labelsCsv(f.name, f.subjectId, f.pages))}
-              disabled={c.checked === 0}
-              className="btn btn-primary"
-            >
-              Download labels (CSV)
+            <button onClick={save} disabled={c.checked === 0} className="btn btn-primary">
+              {c.checked === 0 ? 'Download labels (check a page first)' : 'Download labels (CSV)'}
             </button>
-            <button onClick={() => commit(confirmRange(f.pages, 1, f.pages.length))} disabled={toLook === 0} className="btn btn-secondary">
-              Mark every page as checked
+            {/* The bulk action turns every guess into a label, so it is quiet, and the toast can take it back. */}
+            <button
+              onClick={() => change(confirmRange(f.pages, 1, f.pages.length), `Marked ${plural(toLook, 'page')} as checked`)}
+              disabled={toLook === 0}
+              className="btn btn-tertiary disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Mark every page checked
             </button>
           </div>
           {saveError && (
@@ -167,30 +200,36 @@ function Review({ f }: { f: LocalFile }) {
           }
         >
           {rows.length === 0 ? (
-            <div className="mt-3 rounded-[18px] border border-rule bg-sunk/40 p-6 text-center">
-              <p className="text-[14px] text-ink-2">Every page is checked. Download the labels, or switch to all pages to change one.</p>
+            <div className="anim-appear mt-3 rounded-[18px] border border-rule bg-sunk/40">
+              <StateView
+                kind="empty"
+                compact
+                title={`All ${plural(f.pages.length, 'page')} checked`}
+                body="Your labels are ready. Switch to All pages to change one."
+                primary={{ label: 'Download labels (CSV)', onClick: save }}
+              />
             </div>
           ) : (
             <ul className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {rows.map((p) => (
-                <li key={p.page} className="flex gap-3 rounded-[18px] border border-rule bg-paper p-3">
+                <li key={p.page} className={clsx('flex gap-3 rounded-[18px] border border-rule bg-paper p-3', leaving === p.page && 'anim-exit')}>
                   <Link to={`/notes/${f.id}?page=${p.page}`} aria-label={`Open page ${p.page}`} className="hit shrink-0 self-start">
                     <Thumb fileId={f.id} page={p.page} label={`Page ${p.page}`} />
                   </Link>
                   <div className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-[12.5px]">p {p.page}</span>
-                      {p.checked ? (
-                        <span className="inline-flex items-center gap-1 text-[12px] text-verdigris-ink">
-                          <Icon name="check" size={13} /> Checked
+                      {p.checked || leaving === p.page ? (
+                        <span className="inline-flex items-center gap-1 text-[12px] text-ink">
+                          <SuccessCheck size={13} /> Checked
                         </span>
                       ) : p.needsVision ? (
-                        <span className="rounded-full border border-dashed border-copper px-2 py-0.5 text-[11.5px] text-copper-ink">No text</span>
+                        <span className="rounded-full border border-dashed border-copper px-2 py-0.5 text-[12px] text-copper-ink">No text</span>
                       ) : (
                         <span
                           className={clsx(
-                            'rounded-full border px-2 py-0.5 text-[11.5px]',
-                            p.confidence === 'high' && 'border-verdigris text-verdigris-ink',
+                            'rounded-full border px-2 py-0.5 text-[12px]',
+                            p.confidence === 'high' && 'border-rule text-ink',
                             p.confidence === 'medium' && 'border-rule text-ink-2',
                             p.confidence === 'low' && 'border-dashed border-copper text-copper-ink',
                           )}
@@ -199,7 +238,7 @@ function Review({ f }: { f: LocalFile }) {
                         </span>
                       )}
                       {p.textUnreadable && !p.checked && (
-                        <span className="rounded-full border border-dashed border-copper px-2 py-0.5 text-[11.5px] text-copper-ink">Text unreadable</span>
+                        <span className="rounded-full border border-dashed border-copper px-2 py-0.5 text-[12px] text-copper-ink">Text unreadable</span>
                       )}
                     </span>
                     <span className="mt-1 block text-[13.5px] leading-snug">
@@ -215,7 +254,7 @@ function Review({ f }: { f: LocalFile }) {
                     </span>
                     <span className="mt-2 flex flex-wrap gap-2">
                       {!p.checked && !(p.needsVision && !p.module) && (
-                        <button onClick={() => commit(confirmRange(f.pages, p.page, p.page))} className="btn btn-secondary h-8 px-3 text-[12.5px]">
+                        <button onClick={() => looksRight(p.page)} disabled={leaving === p.page} className="btn btn-secondary h-8 px-3 text-[12.5px]">
                           Looks right
                         </button>
                       )}
@@ -239,7 +278,8 @@ function Review({ f }: { f: LocalFile }) {
           subjectCode={subject?.code ?? ''}
           onClose={() => setFixing(null)}
           onApply={(from, to, fix) => {
-            commit(applyFix(f.pages, from, to, fix));
+            const range = from === to ? `p ${from}` : `pages ${from}-${to}`;
+            change(applyFix(f.pages, from, to, fix), fix === 'off' ? `Marked ${range} as not on the syllabus` : `Moved ${range} to ${fix.topic ?? `${subject?.code ?? ''} ${fix.module}`.trim()}`);
             setFixing(null);
           }}
         />
@@ -292,7 +332,7 @@ function FixSheet({
                 value={from}
                 onChange={(e) => setFrom(clamp(e.target.value))}
                 aria-label="First page"
-                className="h-10 w-20 rounded-field border border-rule bg-sunk px-3 font-mono text-[14px] outline-none focus:border-verdigris"
+                className="h-11 w-20 rounded-field border border-rule bg-sunk px-3 font-mono text-[14px] outline-none focus:border-ink-2"
               />
             </label>
             <label className="flex items-center gap-2">
@@ -305,7 +345,7 @@ function FixSheet({
                 value={to}
                 onChange={(e) => setTo(clamp(e.target.value))}
                 aria-label="Last page"
-                className="h-10 w-20 rounded-field border border-rule bg-sunk px-3 font-mono text-[14px] outline-none focus:border-verdigris"
+                className="h-11 w-20 rounded-field border border-rule bg-sunk px-3 font-mono text-[14px] outline-none focus:border-ink-2"
               />
             </label>
             <span className="font-mono text-[12px] text-ink-3">of {total}</span>
@@ -325,9 +365,10 @@ function FixSheet({
                 title={m.name}
                 className={clsx(
                   'hit inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[13px]',
-                  mod === m.code ? 'border-verdigris bg-paper text-ink' : 'border-rule text-ink-2 hoverable:border-ink-3',
+                  mod === m.code ? 'border-ink bg-sunk text-ink' : 'border-rule text-ink-2 hoverable:border-ink-3',
                 )}
               >
+                {mod === m.code && <Icon name="check" size={14} className="anim-digit" />}
                 <span className="font-mono text-[12px]">{subjectCode} {m.code}</span>
               </button>
             ))}
@@ -342,7 +383,7 @@ function FixSheet({
               <button
                 key={t}
                 onClick={() => onApply(lo, hi, { module: mod, topic: t })}
-                className="hit inline-flex h-9 items-center rounded-full border border-rule px-3.5 text-[13px] hoverable:border-verdigris"
+                className="hit inline-flex h-9 items-center rounded-full border border-rule px-3.5 text-[13px] hoverable:border-ink-3"
               >
                 {t}
               </button>

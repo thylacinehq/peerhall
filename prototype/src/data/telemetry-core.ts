@@ -177,6 +177,8 @@ function schedule(ms: number) {
       busy = true;
       void flush(sink).finally(() => (busy = false));
     };
+    // The window can be gone by the time this fires (a test environment torn down under a pending timer).
+    if (typeof window === 'undefined') return;
     const ric = (window as unknown as { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback;
     ric ? ric(run) : run();
   }, ms);

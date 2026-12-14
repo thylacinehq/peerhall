@@ -75,7 +75,7 @@ export async function uploadGate(sha256: string): Promise<void> {
  */
 export async function addPdf(
   file: File,
-  opts: { subjectId: string; ccBy?: boolean },
+  opts: { subjectId: string; ccBy?: boolean; /** The title the student typed; the file's own name when left out. */ name?: string },
   onProgress: (p: Progress) => void,
 ): Promise<LocalFile> {
   const bad = checkFile(file);
@@ -161,7 +161,7 @@ export async function addPdf(
   const duplicateOf = findMatch(sha256, hashes, known) ?? undefined;
   const meta: LocalFile = {
     id: `${LOCAL_PREFIX}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
-    name: file.name,
+    name: opts.name ?? file.name,
     subjectId: opts.subjectId,
     size: file.size,
     addedAt: new Date().toISOString(),
@@ -220,6 +220,28 @@ export async function shareLocal(
   // person about this with a permission prompt, so never ask for a file that is safely on the server.
   if (!out.serverId) void requestPersist();
   return out;
+}
+
+/** The subject most pages look like, when it is not the one picked ("Most pages look like CN, not DAA"). */
+export async function subjectCheck(file: LocalFile): Promise<{ id: string; code: string } | null> {
+  const { betterSubject } = await import('../../placement/subject-check');
+  const v = betterSubject(
+    file.pages.map((p) => p.text),
+    syllabusFromNodes(nodes),
+    file.subjectId,
+    keywords,
+  );
+  const n = v && nodes.find((x) => x.id === v.better);
+  return n ? { id: n.id, code: n.code ?? n.name } : null;
+}
+
+/** Places every page again under another subject and saves it; the tags and the student's answers stay. */
+export async function moveSubject(file: LocalFile, subjectId: string): Promise<LocalFile> {
+  const raw = file.pages.map((p) => ({ page: p.page, text: p.text, needsVision: p.needsVision }));
+  const placed = await placePages(raw, { subjects: syllabusFromNodes(nodes), subjectId, provider: noProvider, keywords });
+  const next: LocalFile = { ...file, subjectId, pages: fromPlacement(raw.map((r) => r.text), placed, file.pages.map((p) => !!p.textUnreadable)) };
+  await useLocalFiles.getState().update(next);
+  return next;
 }
 
 /** The bytes of a stored file, for the viewer. */

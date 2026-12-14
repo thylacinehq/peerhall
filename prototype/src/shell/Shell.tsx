@@ -382,7 +382,8 @@ export function Shell() {
   const signedIn = useContext(SignedInContext);
   // Reading a file folds the Notes sidebar to a thin strip so the page gets the room (founder's pick, layout E,
   // 2026-12-13). Each newly opened file starts folded; leaving the reader brings the full sidebar back.
-  const readingFile = /^\/notes\/[^/]+$/.test(pathname) ? pathname : null;
+  // The reader and its review page share the folded Notes strip, so going between them does not shift the layout.
+  const readingFile = /^\/notes\/[^/]+(\/review)?$/.test(pathname) ? pathname : null;
   const [notesOpen, setNotesOpen] = useState(false);
   useEffect(() => setNotesOpen(false), [readingFile]);
 

@@ -17,9 +17,12 @@ export function fileActions(f: FileFacts): FileActionId[] {
   return [...(!f.shared && f.onDevice ? (['rename'] as const) : []), 'hide', 'delete'];
 }
 
+/** The sentence about the undo window. The toast offers Undo, so the confirm never says "cannot be undone". */
+export const UNDO_SENTENCE = 'You get a few seconds to undo, then it is gone for good.';
+
 /** What the confirm sheet says. Plain about who loses the file. */
 export function deleteCopy(title: string, f: Pick<FileFacts, 'shared'>) {
   return f.shared
-    ? { title: `Delete '${title}'?`, body: `It is removed for everyone in your class and from Peerhall's storage. This cannot be undone.`, button: 'Delete file' }
-    : { title: `Delete '${title}' from this device?`, body: 'It is only on this device, so it is gone for good. This cannot be undone.', button: 'Delete from this device' };
+    ? { title: `Delete '${title}'?`, body: `It is removed for everyone in your class and from Peerhall's storage. ${UNDO_SENTENCE}`, button: 'Delete file' }
+    : { title: `Delete '${title}' from this device?`, body: `It is only on this device. ${UNDO_SENTENCE}`, button: 'Delete from this device' };
 }

@@ -75,7 +75,7 @@ export function Thumb({ fileId, page, label }: { fileId: string; page: number; l
       style={{ width: THUMB_W, aspectRatio: String(aspect) }}
       className="grid shrink-0 place-items-center overflow-hidden rounded-[3px] border border-rule bg-sunk"
     >
-      {state === 'fail' && <span className="font-mono text-[11px] text-ink-3">p {page}</span>}
+      {state === 'fail' && <span className="font-mono text-[12px] text-ink-3">p {page}</span>}
     </div>
   );
 }

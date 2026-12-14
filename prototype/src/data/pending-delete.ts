@@ -85,6 +85,17 @@ export function createPendingDeletes(d: Deps) {
       waiting.set(item.id, { item, timer: setTimer(() => void run(item), windowMs) });
       emit();
     },
+    /**
+     * Ends the window early and deletes now: the toast that offered Undo has run out. The toast's clock pauses while
+     * it is hovered, so the toast decides when the window ends and the timer here is only a backstop.
+     */
+    commit(id: string) {
+      const w = waiting.get(id);
+      if (!w) return false;
+      clearTimer(w.timer);
+      void run(w.item);
+      return true;
+    },
     /** Cancels a delete inside its window. False if it already ran or started. */
     undo(id: string) {
       const w = waiting.get(id);

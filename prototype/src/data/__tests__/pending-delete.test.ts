@@ -98,4 +98,18 @@ describe('pending delete queue', () => {
     r.storage.setItem(PENDING_KEY, '{nope');
     expect(readPending(r.storage)).toEqual([]);
   });
+
+  it('commit ends the window early: the toast ran out, so the delete runs now and undo is gone', async () => {
+    const perform = vi.fn(async () => {});
+    const r = rig(perform);
+    const q = r.make();
+    q.schedule(item);
+    expect(q.commit('f1')).toBe(true);
+    await flush();
+    expect(perform).toHaveBeenCalledTimes(1);
+    expect(r.timers[0].live).toBe(false);
+    expect(q.undo('f1')).toBe(false);
+    expect(q.snapshot()).toEqual([]);
+    expect(q.commit('f1')).toBe(false);
+  });
 });
