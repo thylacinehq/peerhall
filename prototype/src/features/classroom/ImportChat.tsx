@@ -11,6 +11,15 @@ import { readChatFile } from '../../ingest/zip';
 import { formatWhen, type ResolvedDate } from '../../ingest/dates';
 import { KIND_LABEL, noticeToCard, withDue, withSubject, type NoticeCard } from '../../ingest/notice';
 import { classCtx, classDateCtx, dateOptions, needsSubject } from './noticeCtx';
+import { dueLine } from './stream-logic';
+import { ErrorLine } from '../../ui/Feedback';
+
+/** Close the sheet this element sits in through its own close button, so it leaves with its exit instead of vanishing. */
+function closeSheetOf(el: HTMLElement, fallback: () => void) {
+  const close = el.closest('[role="dialog"]')?.querySelector<HTMLButtonElement>('header button[aria-label="Close"]');
+  if (close) close.click();
+  else fallback();
+}
 
 const day = (iso: string) => format(parseISO(iso), 'd MMM yyyy');
 const when = (iso: string) => format(parseISO(iso), 'd MMM, h:mm a');
@@ -125,7 +134,7 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       footer={
         done !== null ? (
-          <button onClick={onClose} className="btn btn-primary w-full">
+          <button onClick={(e) => closeSheetOf(e.currentTarget, onClose)} className="btn btn-primary w-full">
             Done
           </button>
         ) : loaded ? (
@@ -170,21 +179,19 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
               }}
               className={clsx(
                 'mt-4 grid place-items-center rounded-[16px] border border-dashed px-4 py-10 text-center transition-colors',
-                over ? 'border-verdigris bg-verdigris-soft' : 'border-rule bg-paper',
+                over ? 'border-ink-2 bg-sunk' : 'border-rule bg-paper',
               )}
             >
               <Icon name="share" size={22} className="text-ink-3" />
-              <p className="mt-2 text-[14px] font-semibold text-ink">{busy ? 'Reading the chat...' : 'Drop the chat export here'}</p>
+              <p className="mt-2 text-[14px] font-semibold text-ink">
+                {busy ? 'Reading the chat' : <><span className="lg:hidden">Choose the exported .txt or .zip</span><span className="hidden lg:inline">Drop the chat export here</span></>}
+              </p>
               <button onClick={() => input.current?.click()} disabled={busy} className="btn btn-secondary mt-3">
                 Choose a .txt or .zip
               </button>
               <input ref={input} type="file" accept=".txt,.zip,text/plain,application/zip" className="sr-only" onChange={(e) => void take(e.target.files?.[0])} aria-label="Choose a WhatsApp chat export" />
             </div>
-            {error && (
-              <p role="alert" className="mt-3 rounded-[12px] border border-copper bg-copper-soft px-3 py-2 text-[13px] text-copper-ink">
-                {error}
-              </p>
-            )}
+            <ErrorLine id="import-error" message={error} className="mt-3" />
           </>
         ) : (
           <>
@@ -207,7 +214,7 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
                   return (
                     <li key={f.index} className="border-b border-rule last:border-0">
                       <label htmlFor={id} className="flex cursor-pointer gap-3 py-3">
-                        <input id={id} type="checkbox" checked={ticked.has(f.index)} onChange={() => toggle(f.index)} className="mt-1 h-4 w-4 shrink-0 accent-verdigris" />
+                        <input id={id} type="checkbox" checked={ticked.has(f.index)} onChange={() => toggle(f.index)} className="tick-box mt-0.5" />
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-3">
                             <span className="text-[12.5px] font-semibold text-ink">{maskAuthor(f.message.author)}</span>
@@ -249,18 +256,19 @@ function CardLine({ card, onPick }: { card: NoticeCard; onPick: (v: { due?: Reso
   const options = dateOptions(card);
   const needSubject = needsSubject(card);
   const isReady = ready(card);
+  // A guessed date is never printed as fact: "Due 5 Jan or 1 May?" until the student picks.
+  const guess = dueLine(card.due ? formatWhen(card.due, year) : undefined, options.map((o) => formatWhen(o, year)), options.length > 0);
   return (
     <div className="mb-3 ml-7 rounded-[12px] border border-rule bg-paper px-3 py-2.5 text-[12.5px]">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="inline-flex h-5 items-center rounded-full bg-sunk px-2 text-[11.5px] font-semibold text-ink">{KIND_LABEL[card.kind]}</span>
         {subject && <span className="font-mono text-[11.5px] text-ink-2">{subject.code}</span>}
-        {card.due ? (
+        {isReady ? (
           <span className="text-ink-2">
-            {isReady ? 'Goes to Coming up: ' : 'Due '}
-            <span className="font-semibold text-ink">{formatWhen(card.due, year)}</span>
+            Goes to Coming up: <span className="font-semibold text-ink">{formatWhen(card.due!, year)}</span>
           </span>
         ) : (
-          <span className="text-ink-3">No date</span>
+          <span className={guess.guessed ? 'font-semibold text-copper-ink' : guess.text === 'No date' ? 'text-ink-3' : 'font-semibold text-ink'}>{guess.text}</span>
         )}
       </p>
       {!isReady && (
@@ -269,7 +277,7 @@ function CardLine({ card, onPick }: { card: NoticeCard; onPick: (v: { due?: Reso
           {options.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-2">
               {options.map((o) => (
-                <button key={o.start} type="button" onClick={() => onPick({ due: o })} className="btn btn-secondary h-auto min-h-8 whitespace-normal py-1 text-left text-[12.5px]">
+                <button key={o.start} type="button" onClick={() => onPick({ due: o })} className="btn btn-secondary h-auto min-h-11 whitespace-normal py-1 text-left text-[12.5px]">
                   {options.length === 1 ? `Yes, ${formatWhen(o, year)}` : formatWhen(o, year)}
                 </button>
               ))}
@@ -281,7 +289,7 @@ function CardLine({ card, onPick }: { card: NoticeCard; onPick: (v: { due?: Reso
               <select
                 value=""
                 onChange={(e) => e.target.value && onPick({ subject: e.target.value })}
-                className="h-8 w-full min-w-0 rounded-full border border-rule bg-sheet px-3 text-[12.5px] text-ink focus:border-verdigris focus:outline-none sm:w-auto"
+                className="h-11 w-full min-w-0 rounded-full border border-rule bg-sheet px-3 text-[12.5px] text-ink focus:border-verdigris focus:outline-none sm:w-auto"
               >
                 <option value="">Pick one</option>
                 {ctx.subjects.map((s) => (
