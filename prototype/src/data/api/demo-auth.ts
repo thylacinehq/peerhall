@@ -121,7 +121,9 @@ export function createDemoAuth(st: StorageLike | null = local()) {
     /** The demo holds nothing on a server; the Me page downloads the device's own data instead. */
     exportMyData: async () => ({ exportedAt: new Date().toISOString(), account: { id: 'demo', email: read()?.email }, data: {} as Record<string, unknown[]>, missing: [] as string[] }),
     /** The demo sends nothing anywhere. */
-    fileGrievance: async (_g: { category: 'content' | 'privacy' | 'account' | 'other'; body: string; contact?: string }): Promise<void> => undefined,
+    // The demo sends nothing; a made-up id still lets the screen show what a reference looks like.
+    fileGrievance: async (_g: { category: 'content' | 'privacy' | 'account' | 'other'; body: string; contact?: string }): Promise<string | null> =>
+      globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2),
     hasClass: async (_userId?: string) => read()?.joined ?? false,
     async joinClass(code: string) {
       const made = classes.classIdForCode(normalizeCode(code));

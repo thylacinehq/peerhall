@@ -1,45 +1,46 @@
 import { useState } from 'react';
 import clsx from 'clsx';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { auth } from '../../data/api';
 import { isDemoAuth } from '../../data/api/demo-auth';
 import { explain } from '../../data/api/errors';
 import { PageHeader } from '../../ui/Bento';
 import { Tile } from '../../ui/Tile';
-import { Fact, LegalLinks } from './LegalDoc';
+import { LegalLinks } from './LegalDoc';
+import { KINDS, kindFrom, type Kind } from './help-kinds';
+import { GRIEVANCE, grievanceRef } from '../../data/grievance';
+import { Icon } from '../../ui/Icon';
+import { ErrorLine, SuccessCheck, visibleError } from '../../ui/Feedback';
 
 const field =
   'w-full rounded-field border border-rule bg-paper px-3.5 text-[14px] text-ink placeholder:text-[var(--ph)] focus:border-verdigris focus:outline-none';
 
-const KINDS = [
-  { id: 'other', label: 'Something is broken or confusing' },
-  { id: 'account', label: 'My account or sign-in' },
-  { id: 'privacy', label: 'My data or privacy' },
-  { id: 'content', label: 'Content or a person that should not be here' },
-] as const;
-type Kind = (typeof KINDS)[number]['id'];
-
 /** A way to reach the people who run Peerhall without an email address: it lands in the grievances table, with due dates. */
 export function HelpPage() {
   const demo = !auth || isDemoAuth(auth);
-  const [kind, setKind] = useState<Kind>('other');
+  const [params] = useSearchParams();
+  const [kind, setKind] = useState<Kind>(() => kindFrom(params.get('about')));
+  const [seen, setSeen] = useState({ blurred: false, submitted: false });
   const [body, setBody] = useState('');
   const [contact, setContact] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [sent, setSent] = useState(false);
-  const ok = body.trim().length >= 10 && !busy;
+  const [sent, setSent] = useState<{ ref: string | null } | null>(null);
+  const short = body.trim().length < 10;
+  const ok = !short && !busy;
+  const shortError = visibleError(short ? 'A few words more, please.' : null, seen);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSeen((x) => ({ ...x, submitted: true }));
     if (!ok || !auth) return;
     setBusy(true);
     setError('');
     try {
-      await auth.fileGrievance({ category: kind, body, contact });
-      setSent(true);
+      const id = await auth.fileGrievance({ category: kind, body, contact });
+      setSent({ ref: id ? grievanceRef(id) : null });
     } catch (err) {
-      setError(err instanceof Error && /sign in/i.test(err.message) ? 'Sign in first, then send this. If you cannot sign in, write to the grievance officer on the privacy page.' : explain(err));
+      setError(err instanceof Error && /sign in/i.test(err.message) ? 'Sign in first, then send this. If you cannot sign in, see "Other ways" on this page.' : explain(err));
     } finally {
       setBusy(false);
     }
@@ -47,12 +48,23 @@ export function HelpPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
+      <Link to="/me" className="btn btn-tertiary -ml-2 mb-1 lg:hidden">
+        <Icon name="chevron" size={16} className="rotate-180" /> Notebook
+      </Link>
       <PageHeader title="Report a problem" sub="Tell us what went wrong or what worries you. A person reads it." />
       {sent ? (
-        <Tile className="mt-5 max-w-read" title="Sent">
-          <p role="status" className="mt-3 text-[15px] leading-relaxed">We have it. We acknowledge within 24 hours. Your message is kept with your account so you can be told what we did.</p>
+        <Tile className="anim-appear mt-5 max-w-read" title={<><SuccessCheck size={16} /> Sent</>}>
+          <div role="status">
+            {sent.ref && (
+              <p className="mt-3 text-[14px] text-ink-2">
+                Reference <span className="font-mono text-[15px] font-semibold tracking-[0.04em] text-ink">{sent.ref}</span>
+                {demo && <span className="text-ink-3"> (a sample: the demo sends nothing)</span>}
+              </p>
+            )}
+            <p className="mt-2 text-[15px] leading-relaxed">We have it. We reply within 24 hours. Your message is kept with your account so you can be told what we did{sent.ref ? '; quote the reference if you write again' : ''}.</p>
+          </div>
           <div className="mt-5">
-            <Link to="/" className="btn btn-secondary">Back</Link>
+            <Link to="/me" className="btn btn-secondary">Back to your notebook</Link>
           </div>
         </Tile>
       ) : (
@@ -72,7 +84,18 @@ export function HelpPage() {
             </fieldset>
             <label className="mt-5 block">
               <span className="text-[13px] font-semibold">What happened?</span>
-              <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5} maxLength={4000} placeholder="Say what you did, what you saw, and what you expected" className={clsx(field, 'mt-1.5 py-2.5')} />
+              <textarea
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                onBlur={() => setSeen((x) => ({ ...x, blurred: true }))}
+                rows={5}
+                maxLength={4000}
+                aria-invalid={!!shortError || undefined}
+                aria-describedby="help-body-err"
+                placeholder="Say what you did, what you saw, and what you expected"
+                className={clsx(field, 'mt-1.5 py-2.5')}
+              />
+              <ErrorLine id="help-body-err" message={shortError} className="mt-1.5" />
             </label>
             <label className="mt-5 block">
               <span className="text-[13px] font-semibold">
@@ -80,18 +103,28 @@ export function HelpPage() {
               </span>
               <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="An email address" autoComplete="email" className={clsx(field, 'mt-1.5 h-11')} />
             </label>
-            {error && <p role="alert" className="mt-4 text-[13px] font-semibold text-ink">{error}</p>}
+            <ErrorLine id="help-send-err" message={error || null} className="mt-4" />
             <div className="mt-5">
-              <button type="submit" disabled={!ok || !auth} className="btn btn-primary">
+              {/* Not disabled while short: pressing it says why, instead of a dead button. */}
+              <button type="submit" disabled={busy || !auth} aria-disabled={short || undefined} className="btn btn-primary">
                 {busy ? 'Sending' : 'Send'}
               </button>
-              {!ok && body.trim().length < 10 && <span className="ml-3 text-[12.5px] text-ink-3">A few words more, please.</span>}
             </div>
           </Tile>
           <Tile title="Other ways">
             <ul className="mt-3 list-disc space-y-2 pl-5 text-[14px] leading-snug text-ink-2">
               <li>A file or page that should not be here: <Link to="/takedown" className="underline">report content</Link>.</li>
-              <li>Cannot sign in at all: write to the grievance officer, <Fact of="officerEmail" />.</li>
+              <li>
+                Cannot sign in at all: write to the grievance officer.{' '}
+                {GRIEVANCE.email ? (
+                  <>
+                    Grievance officer: {GRIEVANCE.name ? `${GRIEVANCE.name}, ` : ''}
+                    <a href={`mailto:${GRIEVANCE.email}`} className="underline">{GRIEVANCE.email}</a>.
+                  </>
+                ) : (
+                  <>Grievance officer: being appointed. The <Link to="/privacy#grievance" className="underline">Privacy notice</Link> will name them.</>
+                )}
+              </li>
             </ul>
           </Tile>
         </form>
