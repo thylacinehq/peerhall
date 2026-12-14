@@ -1,7 +1,6 @@
 import { NEW_NOTE, unseen, type ItemId } from '../../data/reveal';
 import { useReveal, useRevealBoot } from './useReveal';
 import { useShelfSync } from './useShelf';
-import { Switch } from '../../ui/Switch';
 
 /** The one-time note beside something that has just appeared. Gone for good once dismissed. */
 export function NewNote({ id, className = '' }: { id: ItemId; className?: string }) {
@@ -32,25 +31,3 @@ export function RevealBoot() {
   return null;
 }
 
-/** In Me: the switch for people who want every tab and tile from the start. */
-export function ShowEverything() {
-  const rec = useReveal((s) => s.rec);
-  const showAll = useReveal((s) => s.showAll);
-  const restart = useReveal((s) => s.restart);
-  if (!rec) return null;
-  const on = rec.showAll || rec.legacy;
-  return (
-    <div className="mt-5 flex items-start justify-between gap-4 border-t border-rule pt-4">
-      <div className="min-w-0 max-w-read">
-        <p id="show-all-l" className="text-[14px] font-semibold">Show everything</p>
-        <p className="text-[12.5px] text-ink-2">Every tab and tile, even the ones with nothing in them yet. Otherwise things appear as you use Peerhall.</p>
-        {rec.legacy && (
-          <button onClick={restart} className="hit mt-1.5 text-[13px] font-semibold text-ink-2 hoverable:text-ink">
-            Start the calm first week
-          </button>
-        )}
-      </div>
-      <Switch on={on} onChange={(next) => showAll(next)} labelledBy="show-all-l" disabled={rec.legacy} title={rec.legacy ? 'Your account started before the calm first week, so everything is already shown.' : undefined} />
-    </div>
-  );
-}

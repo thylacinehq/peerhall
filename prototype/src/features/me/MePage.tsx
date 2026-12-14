@@ -20,7 +20,7 @@ import { MessagesEntry } from '../messages/MessagesEntry';
 import { api, auth } from '../../data/api';
 import { isDemoAuth } from '../../data/api/demo-auth';
 import { explain } from '../../data/api/errors';
-import { ShowEverything } from '../reveal/Reveal';
+import { ShowEverything } from './ShowEverything';
 import { WhatPeerhallUses } from './WhatPeerhallUses';
 import { DeleteAccountSheet } from '../legal/DeleteAccount';
 import { LegalLinks, NOT_AFFILIATED } from '../legal/LegalDoc';
