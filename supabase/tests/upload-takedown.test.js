@@ -97,7 +97,7 @@ describe('the 36-hour copyright lane', () => {
   });
 
   it('other reasons, and copyright with no file named, keep the general 24 hour / 7 day lane', async () => {
-    const a = await t.complain(await t.upload(), 'personal');
+    const a = await t.complain(await t.upload(), 'offensive');
     const b = (await t.q(U.dev, `insert into public.takedown_requests (requester_id, requester_name, reason)
                                   values ($1, 'Dev', 'copyright') returning id`, [U.dev])).rows[0].id;
     const rows = await t.one(`select lane, hide_due_at from public.takedown_requests where id = any($1) order by lane`, [[a, b]]);

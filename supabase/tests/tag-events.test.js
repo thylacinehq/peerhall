@@ -82,12 +82,15 @@ describe('file tags and tag_events', () => {
     expect(now.source).toBe('peer');
   });
 
-  it('the uploader\'s later word beats the peers, and a teacher beats everyone', async () => {
+  it('the uploader\'s later word beats the peers, and a teacher row outranks nobody (migration 20261214001300)', async () => {
     await q(U.ana, `update public.files set role = 'solutions' where id = $1`, [f]);
     expect((await cur(U.ana, f, 'role')).value).toBe('solutions');
+    // A 'teacher' row (service_role only) is one more person's word: it shows while it is the latest...
     await db.query(`insert into public.tag_events (file_id, axis, new_value, source, user_id) values ($1, 'role', 'syllabus', 'teacher', $2)`, [f, U.eli]);
-    await peer(U.ben, f, 'role', 'notes');
     expect((await cur(U.ana, f, 'role')).value).toBe('syllabus');
+    // ...and a later peer who narrows the claim replaces it, as it would replace anyone's.
+    await peer(U.ben, f, 'role', 'notes');
+    expect((await cur(U.ana, f, 'role')).value).toBe('notes');
   });
 
   it('a machine guess never overrides a person', async () => {

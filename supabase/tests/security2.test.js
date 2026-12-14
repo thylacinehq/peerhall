@@ -177,7 +177,7 @@ describe('groups: only people who share a class, or who accept', () => {
 describe('function privileges', () => {
   let db;
   beforeAll(async () => { db = await makeDb(); });
-  const ANON_ALLOWED = ['pages_for_topic_key', 'peek_class', 'search_all'];
+  const ANON_ALLOWED = ['note_age_refusal', 'pages_for_topic_key', 'peek_class', 'search_all'];
 
   it('anon can execute exactly the allowlisted functions in public', async () => {
     const r = await db.query(`

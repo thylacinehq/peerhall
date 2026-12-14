@@ -74,6 +74,10 @@ verify_jwt = true
 [functions.r2-sign]
 verify_jwt = true
 
+# The signed-out report form. No account, so no JWT to verify; limits and checks are in the function and the database.
+[functions.report-public]
+verify_jwt = false
+
 # Production project. Values here override the local ones above on `supabase config push`.
 [remotes.production]
 project_id = "hizpyulfrzhnzxitdscl"

@@ -26,7 +26,9 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'content-type': 'application/json' } });
 
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
-const FILE_COLS = 'id, uploader_id, class_id, size_bytes, storage_path, status, taken_down_at';
+// No uploader_id: clients (and so the caller's JWT) cannot read that column (migration 20261214001350). The owner
+// check reads it with the service role, after the caller's own read has shown the row is theirs to see.
+const FILE_COLS = 'id, class_id, size_bytes, storage_path, status, taken_down_at';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -51,12 +53,14 @@ Deno.serve(async (req) => {
   const err = (e: { message: string; code?: string }) => new StoreError(e.message, e.code);
   const store: Store = {
     async sweepStale() {
-      await user.from('files').delete().eq('uploader_id', who.user.id).eq('status', 'queued').lt('created_at', new Date(Date.now() - 3600_000).toISOString());
+      // RLS (files_delete_own) limits this to the caller's own rows; there is no uploader_id filter to read.
+      await user.from('files').delete().eq('status', 'queued').lt('created_at', new Date(Date.now() - 3600_000).toISOString());
     },
     async insertFile(row) {
-      const { data, error } = await user.from('files').insert(row).select('id, class_id, uploader_id').single();
+      const { data, error } = await user.from('files').insert(row).select('id, class_id').single();
       if (error) throw err(error);
-      return data;
+      // The insert policy made sure uploader_id is the caller.
+      return { ...data, uploader_id: who.user.id };
     },
     async reserve(id, storagePath) {
       const { error } = await admin.from('files').update({ storage_path: storagePath, status: 'queued' }).eq('id', id);
@@ -65,7 +69,10 @@ Deno.serve(async (req) => {
     async getFile(id) {
       const { data, error } = await user.from('files').select(FILE_COLS).eq('id', id).maybeSingle();
       if (error) throw err(error);
-      return (data as FileRec | null) ?? null;
+      if (!data) return null;
+      const owner = await admin.from('files').select('uploader_id').eq('id', id).maybeSingle();
+      if (owner.error) throw err(owner.error);
+      return { ...(data as Omit<FileRec, 'uploader_id'>), uploader_id: (owner.data?.uploader_id as string | null) ?? null };
     },
     async markReady(id) {
       const { error } = await admin.from('files').update({ status: 'ready' }).eq('id', id);

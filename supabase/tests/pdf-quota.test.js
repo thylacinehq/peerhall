@@ -59,7 +59,8 @@ describe('pdf size limits and quota', () => {
   it('50 uploads per day, and deleting a file does not give the upload back', async () => {
     for (let i = 0; i < 50; i++) await up(U.gus, i, 10);
     await expect(up(U.gus, 51, 10)).rejects.toThrow(/too many attempts/);
-    await q(U.gus, `delete from public.files where uploader_id = $1`, [U.gus]);
+    // No uploader_id filter: clients cannot read that column (migration 20261214001350); RLS limits the delete to own rows.
+    await q(U.gus, `delete from public.files`);
     await expect(up(U.gus, 52, 10)).rejects.toThrow(/too many attempts/);
     expect(Number((await q(U.gus, `select uploads_today from public.my_upload_usage()`)).rows[0].uploads_today)).toBe(50);
   });
