@@ -5,6 +5,10 @@ import { fileKey, KEY_OK } from '../_shared/r2.ts';
 export const MAX_BYTES = 150 * 1024 * 1024; // the same number as migration 20261214000101 and the app
 export const MAX_PAGES = 1500;
 export const KINDS = ['notes', 'question_paper', 'slides', 'lab_manual', 'other'];
+/** Who made the file (migration 20261214001200). A book or website stays in the class. */
+export const ORIGINS = ['own', 'teacher', 'past_paper', 'book'];
+/** The circles the upload step offers. Worldwide ('public') is not one of them yet. */
+export const UPLOAD_SHARES = ['class', 'ktu'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HEX64 = /^[0-9a-f]{64}$/;
 
@@ -73,6 +77,8 @@ export async function handle(body: unknown, userId: string, store: Store, r2: R2
 /** Database errors in plain words, with the status a client can act on. */
 export function storeFailure(e: StoreError): Reply {
   if (e.code === '42501') return fail(403, 'You are not in that class.');
+  if (e.code === 'PHBLK') return fail(409, 'This file was removed after a complaint, so it cannot be shared again.', { reason: 'blocked' });
+  if (e.code === 'PHUPL') return fail(403, 'Uploads are off for this account because 3 of your files were removed after copyright complaints.', { reason: 'upload_off' });
   // Both limits raise 54000: the daily count says "too many attempts", the space limit says "storage quota reached".
   if (e.code === '54000' && /too many/i.test(e.message)) return fail(429, 'Too many uploads today. Try again tomorrow.', { reason: 'rate' });
   if (e.code === '54000') return fail(413, 'You have used all your upload space (2 GiB).', { reason: 'quota' });
@@ -95,12 +101,19 @@ async function upload(b: Record<string, unknown>, uid: string, store: Store, r2:
   if (!HEX64.test(sha)) return fail(400, 'sha256 must be 64 hex characters');
   if (!KINDS.includes(kind)) return fail(400, 'unknown kind');
   if (classId === undefined || subjectId === undefined) return fail(400, 'classId and subjectId must be uuids');
+  const origin = typeof b.origin === 'string' && ORIGINS.includes(b.origin) ? b.origin : null;
+  if (!origin) return fail(400, 'say who made this file');
+  if (b.attest !== true) return fail(400, 'tick that you are allowed to share this file');
+  const share = typeof b.shareLevel === 'string' && UPLOAD_SHARES.includes(b.shareLevel) ? b.shareLevel : null;
+  if (!share) return fail(400, 'unknown share level');
+  if (origin === 'book' && share !== 'class') return fail(400, 'A book or website stays in your class.');
+  if (b.ccBy === true && origin !== 'own') return fail(400, 'Only your own notes can be licensed CC BY.');
   const tags = (b.tags && typeof b.tags === 'object' ? b.tags : {}) as Record<string, unknown>;
 
   await store.sweepStale();
   const row = await store.insertFile({
     uploader_id: uid, class_id: classId, subject_id: subjectId, title, kind, page_count: pages, size_bytes: size, sha256: sha,
-    cc_by: b.ccBy === true, share_level: 'class',
+    cc_by: b.ccBy === true, share_level: share, origin,
     ...(typeof tags.form === 'string' ? { form: tags.form } : {}),
     ...(typeof tags.role === 'string' ? { role: tags.role } : {}),
     ...(typeof tags.language === 'string' ? { language: tags.language } : {}),

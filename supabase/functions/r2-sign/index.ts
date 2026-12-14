@@ -1,6 +1,7 @@
 // r2-sign: presigned URLs for file bytes in Cloudflare R2 (Deno, Supabase Edge Function, verify_jwt = true).
 //
-//   POST { action: "upload",   classId, title, kind, subjectId, pageCount, sizeBytes, sha256, ccBy, tags }
+//   POST { action: "upload",   classId, title, kind, subjectId, pageCount, sizeBytes, sha256, ccBy, tags,
+//                              origin (own|teacher|past_paper|book), shareLevel (class|ktu), attest: true }
 //        -> { fileId, url, headers, expiresIn: 300 }     reserves the files row (membership + quota judged by the
 //                                                        database as the caller), then a 5 minute PUT URL for exactly
 //                                                        this content type and byte length

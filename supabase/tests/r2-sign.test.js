@@ -44,7 +44,7 @@ function world() {
   return w;
 }
 
-const up = (extra = {}) => ({ action: 'upload', classId: CLS, title: 'DAA notes', kind: 'notes', pageCount: 4, sizeBytes: 5000, sha256: SHA, ccBy: false, ...extra });
+const up = (extra = {}) => ({ action: 'upload', classId: CLS, title: 'DAA notes', kind: 'notes', pageCount: 4, sizeBytes: 5000, sha256: SHA, ccBy: false, origin: 'own', shareLevel: 'ktu', attest: true, ...extra });
 
 describe('r2-sign', () => {
   let w;
@@ -60,7 +60,7 @@ describe('r2-sign', () => {
     const row = w.rows.get(r.body.fileId);
     expect(row.storage_path).toBe(`r2:${r.body.key}`);
     expect(row.status).toBe('queued');
-    expect(row.row).toMatchObject({ uploader_id: ME, size_bytes: 5000, sha256: SHA, share_level: 'class' });
+    expect(row.row).toMatchObject({ uploader_id: ME, size_bytes: 5000, sha256: SHA, share_level: 'ktu', origin: 'own' });
   });
 
   it('upload validates what it was sent', async () => {
@@ -68,6 +68,33 @@ describe('r2-sign', () => {
       expect((await handle(up(bad), ME, w.store, w.r2)).status).toBe(400);
     }
     expect(w.rows.size).toBe(0);
+  });
+
+  it('upload needs who made it, the tick, and a share level the step offers', async () => {
+    for (const bad of [{ origin: undefined }, { origin: 'friend' }, { attest: undefined }, { attest: 'yes' }, { shareLevel: 'public' }, { shareLevel: undefined }]) {
+      expect((await handle(up(bad), ME, w.store, w.r2)).status).toBe(400);
+    }
+    expect(w.rows.size).toBe(0);
+  });
+
+  it('a book or website stays in the class, and only own notes can be CC BY', async () => {
+    const book = await handle(up({ origin: 'book', shareLevel: 'ktu' }), ME, w.store, w.r2);
+    expect(book.status).toBe(400);
+    expect(book.body.error).toMatch(/stays in your class/);
+    expect((await handle(up({ origin: 'teacher', ccBy: true }), ME, w.store, w.r2)).status).toBe(400);
+    const ok = await handle(up({ origin: 'book', shareLevel: 'class' }), ME, w.store, w.r2);
+    expect(ok.status).toBe(200);
+    expect(w.rows.get(ok.body.fileId).row).toMatchObject({ origin: 'book', share_level: 'class' });
+  });
+
+  it('a removed file and a lost upload right come back in plain words', async () => {
+    w.failInsert = new StoreError('this file was removed after a complaint and cannot be shared again', 'PHBLK');
+    const b = await handle(up(), ME, w.store, w.r2);
+    expect([b.status, b.body.reason]).toEqual([409, 'blocked']);
+    expect(b.body.error).toMatch(/cannot be shared again/);
+    w.failInsert = new StoreError('uploads are off for this account: 3 files were removed after copyright complaints', 'PHUPL');
+    const u = await handle(up(), ME, w.store, w.r2);
+    expect([u.status, u.body.reason]).toEqual([403, 'upload_off']);
   });
 
   it('maps membership, quota and rate refusals to plain statuses', async () => {
