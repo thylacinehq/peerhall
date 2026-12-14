@@ -3,6 +3,8 @@
 name: infisical-check
 on:
   push:
+    # Branches only: Infisical is bound to refs/heads, so a tag push would be refused by design.
+    branches: ['**']
     paths: ['.github/workflows/infisical-check.yml']
   workflow_dispatch:
 permissions:
