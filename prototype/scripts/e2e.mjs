@@ -330,6 +330,8 @@ await step('notes on a phone: subject chip opens its modules, picking one narrow
   await p.getByRole('button', { name: /^Where:/ }).click();
   await p.getByRole('dialog').getByRole('radio', { name: 'Your college' }).click();
   await p.waitForURL(/in=college/);
+  // Back to the whole class list: the review steps start from the uploaded file's card.
+  await go('/notes');
 });
 
 // ---------- Review and labels ----------

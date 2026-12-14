@@ -303,7 +303,7 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
                   />
                 </div>
               ) : (
-                <ul className={clsx('mt-3 grid items-start gap-3', list.length > 2 && 'md:grid-cols-2 xl:grid-cols-3')}>
+                <ul className={clsx('mt-3 grid grid-cols-1 items-start gap-3', list.length > 2 && 'md:grid-cols-2 xl:grid-cols-3')}>
                   {list.map(({ f, tags, all: placed }, i) => (
                     <FileCard key={f.id} b={b} f={f} tags={tags.length ? tags : placed} narrowed={!!(node || topic)} fresh={isNewSince(f.at, seen)} order={i} />
                   ))}

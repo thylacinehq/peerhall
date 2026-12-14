@@ -261,7 +261,7 @@ export function LibraryViews({ view, notes, card, onAdd }: { view: Exclude<Libra
             />
           </div>
         ) : (
-          <div className={`mt-3 grid items-start gap-3 ${shown.length > 2 ? 'md:grid-cols-2 xl:grid-cols-3' : ''}`}>
+          <div className={`mt-3 grid grid-cols-1 items-start gap-3 ${shown.length > 2 ? 'md:grid-cols-2 xl:grid-cols-3' : ''}`}>
             {shown.map((nf) => {
               const l = local.find((x) => x.id === nf.file.id);
               return (
