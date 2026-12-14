@@ -12,6 +12,8 @@ Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq
 - **A removed file says so.** Opening the link to a file taken down after a report says that, instead of "not found".
 - **My reports** (was the takedown log) moved to the Me page, with a way to ask for a correction and the grievance officer's contact.
 - **Chat imports keep only members.** Importing a WhatsApp chat now drops phone numbers, and names and @mentions of people who are not in your class on Peerhall, before anything is added.
+- **Links look right when shared.** Pasting a Peerhall link into WhatsApp, Telegram or Slack shows a card with the Peerhall image. An invite link shows "Join <your class> on Peerhall" with the college and how many classmates are in it (never anyone's name), or "Join your class on Peerhall" if the link is wrong.
+- **Findable in search.** The home page, terms, privacy, help and report pages have their own titles and descriptions and are listed for search engines. Classes, invite links and everything behind sign-in are kept out of search.
 - **Under 18** is still a hard stop; we now count how many people stop there (one number a day, nothing about them).
 
 ## 0.16.0 (2026-12-14)

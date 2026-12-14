@@ -82,8 +82,19 @@ export function buildHeadersFile(supabaseUrl: string = DEFAULT_SUPABASE_URL): st
 
 /
   Cache-Control: no-cache
-`;
+${NOINDEX_PATHS.map((p) => `\n${p}\n  X-Robots-Tag: noindex, nofollow\n`).join('')}`;
 }
+
+/**
+ * Kept out of search: the app behind sign-in, private invite links, developer pages and sample files. Not blocked in
+ * robots.txt, so a crawler can read this header (a blocked URL can still be listed bare). The public pages are
+ * the ones in src/seo/meta.ts PUBLIC_PAGES. /j/* is answered by a Function, which sets the same header itself;
+ * this line covers the static fallback. Preview deployments (staging, hash URLs) get noindex from Cloudflare too.
+ */
+export const NOINDEX_PATHS = [
+  '/j/*', '/welcome', '/today', '/classroom', '/classroom/*', '/me', '/messages', '/messages/*', '/notes', '/notes/*',
+  '/search', '/practice/*', '/mod', '/takedown/log', '/dev/*', '/samples/*', '/previews/*',
+];
 
 /** Emits _redirects (SPA fallback) and _headers into the Cloudflare build only. */
 export function cloudflarePlugin(supabaseUrl?: string): Plugin {
