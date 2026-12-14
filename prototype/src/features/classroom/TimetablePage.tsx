@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
 import clsx from 'clsx';
 import { format } from '../../ui/datefmt';
@@ -13,6 +13,22 @@ import { Crumbs } from '../../ui/Crumbs';
 import { Icon } from '../../ui/Icon';
 import { QueryView } from '../../ui/QueryView';
 import { Segmented, Tile } from '../../ui/Tile';
+import { Sheet } from '../../ui/Sheet';
+import { SuccessCheck } from '../../ui/Feedback';
+
+/** True from the laptop breakpoint up: there the period detail sits in the page; below it, it is a bottom sheet. */
+const WIDE = '(min-width: 1024px)';
+function useWide() {
+  return useSyncExternalStore(
+    (f) => {
+      const m = window.matchMedia(WIDE);
+      m.addEventListener('change', f);
+      return () => m.removeEventListener('change', f);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => true,
+  );
+}
 
 /**
  * The class week. Anyone in the class can set it for everyone; anyone can also change their own copy
@@ -57,13 +73,13 @@ function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex
             onChange={setMode}
             options={[
               { id: 'view', label: 'Week' },
-              { id: 'edit', label: 'Change' },
+              { id: 'edit', label: 'Edit my copy' },
             ]}
           />
         )}
       </header>
       {error && (
-        <p role="alert" className="mt-3 rounded-[14px] border border-rule bg-sheet px-4 py-2.5 text-[13px] text-copper-ink">
+        <p role="alert" className="mt-3 rounded-[14px] border border-rule bg-sheet px-4 py-2.5 text-[13px] text-bad-ink">
           {error}
         </p>
       )}
@@ -102,6 +118,9 @@ function WeekGrid({ td, syl, mode, run }: { td: TimetableData; syl: SyllabusInde
   const mins = now.getHours() * 60 + now.getMinutes();
   const days = tt.days;
   const editing = mode === 'edit';
+  const wide = useWide();
+  // A cell picked while viewing must not carry into editing, where an inverted cell reads as a placed one.
+  useEffect(() => setPicked(undefined), [mode]);
 
   // A lab that runs over consecutive periods is one tall cell when viewing.
   const spanAt = (day: Weekday, i: number) => {
@@ -129,7 +148,7 @@ function WeekGrid({ td, syl, mode, run }: { td: TimetableData; syl: SyllabusInde
   }
 
   return (
-    <Tile title={editing ? 'Change your copy' : 'This week'} className="max-sm:px-3" action={!editing && <span className="text-[12px] text-ink-3">Tap a period</span>}>
+    <Tile title={editing ? 'Edit your copy' : 'This week'} className="max-sm:px-3" action={!editing && <span className="text-[12px] text-ink-3">Tap a period</span>}>
       {editing && (
         <div className="mt-2">
           <p className="text-[13px] text-ink-2">Pick a subject, then tap the periods it goes in.</p>
@@ -237,12 +256,23 @@ function WeekGrid({ td, syl, mode, run }: { td: TimetableData; syl: SyllabusInde
         </p>
       </div>
 
-      {editing ? <CopyDay td={td} run={run} /> : pick && <PeriodDetail td={td} syl={syl} day={pick.day} period={pick.period} slot={pick.slot} onClose={() => setPicked(undefined)} />}
+      {editing ? (
+        <CopyDay td={td} run={run} />
+      ) : pick && wide ? (
+        <PeriodDetail td={td} syl={syl} day={pick.day} period={pick.period} slot={pick.slot} onClose={() => setPicked(undefined)} />
+      ) : pick ? (
+        // On a phone the detail would open under the grid, half behind the tab bar: it rises as a sheet instead.
+        <Sheet title={`${DAY_SHORT[pick.day]} · ${fmtTime(tt.periods[pick.period].start)} to ${fmtTime(tt.periods[pick.period].end)}`} onClose={() => setPicked(undefined)}>
+          <div className="px-5 pb-6 pt-2">
+            <PeriodDetail td={td} syl={syl} day={pick.day} period={pick.period} slot={pick.slot} onClose={() => setPicked(undefined)} bare />
+          </div>
+        </Sheet>
+      ) : null}
     </Tile>
   );
 }
 
-function PeriodDetail({ td, syl, day, period, slot, onClose }: { td: TimetableData; syl: SyllabusIndex; day: Weekday; period: number; slot: ID | null; onClose: () => void }) {
+function PeriodDetail({ td, syl, day, period, slot, onClose, bare = false }: { td: TimetableData; syl: SyllabusIndex; day: Weekday; period: number; slot: ID | null; onClose: () => void; bare?: boolean }) {
   const progress = useApp((s) => s.progress);
   const { run, error } = useAction();
   const [added, setAdded] = useState(false);
@@ -253,17 +283,19 @@ function PeriodDetail({ td, syl, day, period, slot, onClose }: { td: TimetableDa
   const wCode = weakest ? syl.where(weakest) : '';
 
   return (
-    <div className="anim-appear mt-4 rounded-[16px] border border-rule bg-paper p-4" aria-live="polite">
+    <div className={bare ? '' : 'anim-appear mt-4 rounded-[16px] border border-rule bg-paper p-4'} aria-live="polite">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-mono text-[12px] text-ink-3">
+          <p className={clsx('font-mono text-[12px] text-ink-3', bare && 'hidden')}>
             {DAY_NAMES[day]} · {fmtTime(p.start)} to {fmtTime(p.end)}
           </p>
           <p className="mt-1 text-[15px] font-semibold leading-snug">{info ? info.name : 'Free period'}</p>
         </div>
-        <button onClick={onClose} aria-label="Close" className="hit grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-3 hoverable:text-ink">
-          <Icon name="close" size={15} />
-        </button>
+        {!bare && (
+          <button onClick={onClose} aria-label="Close" className="hit grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-3 hoverable:text-ink">
+            <Icon name="close" size={15} />
+          </button>
+        )}
       </div>
       {info?.subjectId ? (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -276,7 +308,9 @@ function PeriodDetail({ td, syl, day, period, slot, onClose }: { td: TimetableDa
         </div>
       ) : !info ? (
         added ? (
-          <p className="mt-2 text-[13px] text-verdigris-ink">Planned. It is in your study blocks.</p>
+          <p role="status" className="anim-fade mt-2 flex items-center gap-1.5 text-[13px] text-ink">
+            <SuccessCheck /> Planned. It is in your study blocks.
+          </p>
         ) : (
           <div className="mt-2">
             <p className="text-[13px] text-ink-2">
@@ -293,7 +327,7 @@ function PeriodDetail({ td, syl, day, period, slot, onClose }: { td: TimetableDa
             >
               {weakest ? `Plan ${wCode} here` : 'Plan a study block here'}
             </button>
-            {error && <p role="alert" className="mt-2 text-[12.5px] text-copper-ink">{error}</p>}
+            {error && <p role="alert" className="mt-2 text-[12.5px] text-bad-ink">{error}</p>}
           </div>
         )
       ) : (
@@ -482,7 +516,7 @@ function MyBlocksBody({ blocks, syl }: { blocks: import('../../data/types').Stud
         </button>
       )}
       {error && (
-        <p role="alert" className="mt-2 text-[12.5px] text-copper-ink">
+        <p role="alert" className="mt-2 text-[12.5px] text-bad-ink">
           {error}
         </p>
       )}
