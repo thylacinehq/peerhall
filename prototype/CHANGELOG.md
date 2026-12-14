@@ -5,6 +5,12 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq.github.io/peerhall/
 
+## Unreleased
+- **Page or width, in sight.** The reader shows a Page / Width switch next to zoom, so fitting the whole page or the page width is one tap.
+- **Find in this file.** The search button or Ctrl+F finds a word in the open PDF: "3 of 12", up and down to jump, the line it is on. Scanned pages without text are named, not skipped silently.
+- **Links look right when shared.** Pasting a Peerhall link into WhatsApp, Telegram or Slack shows a card with the Peerhall image. An invite link shows "Join <your class> on Peerhall" with the college and how many classmates are in it (never anyone's name), or "Join your class on Peerhall" if the link is wrong.
+- **Findable in search.** The home page, terms, privacy, help and report pages have their own titles and descriptions and are listed for search engines. Classes, invite links and everything behind sign-in are kept out of search.
+
 ## 0.17.0 (2026-12-14)
 A big one: the whole app got a design pass, uploads say who made them, and anyone can report a file.
 
@@ -33,8 +39,6 @@ A big one: the whole app got a design pass, uploads say who made them, and anyon
 - **A removed file says so.** Opening the link to a file taken down after a report says that, instead of "not found".
 - **My reports** (was the takedown log) moved to the Me page, with a way to ask for a correction and the grievance officer's contact.
 - **Chat imports keep only members.** Importing a WhatsApp chat now drops phone numbers, and names and @mentions of people who are not in your class on Peerhall, before anything is added.
-- **Links look right when shared.** Pasting a Peerhall link into WhatsApp, Telegram or Slack shows a card with the Peerhall image. An invite link shows "Join <your class> on Peerhall" with the college and how many classmates are in it (never anyone's name), or "Join your class on Peerhall" if the link is wrong.
-- **Findable in search.** The home page, terms, privacy, help and report pages have their own titles and descriptions and are listed for search engines. Classes, invite links and everything behind sign-in are kept out of search.
 - **Under 18** is still a hard stop; we now count how many people stop there (one number a day, nothing about them).
 
 ## 0.16.0 (2026-12-14)
