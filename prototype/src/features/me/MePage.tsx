@@ -232,7 +232,8 @@ export function MePage() {
     : identityLine({ typed: myName, fallback: meP?.name, college: institutionsById.get(meP?.institutionId ?? '')?.short, group: meP?.cohort });
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7">
+    // relative: the sr-only error placeholders are absolute and would otherwise stretch the whole document.
+    <div className="relative mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Your notebook</h1>

@@ -47,7 +47,7 @@ export function HelpPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
+    <div className="relative mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
       <Link to="/me" className="btn btn-tertiary -ml-2 mb-1 lg:hidden">
         <Icon name="chevron" size={16} className="rotate-180" /> Notebook
       </Link>
@@ -115,15 +115,20 @@ export function HelpPage() {
             <ul className="mt-3 list-disc space-y-2 pl-5 text-[14px] leading-snug text-ink-2">
               <li>A file or page that should not be here: <Link to="/takedown" className="underline">report content</Link>.</li>
               <li>
-                Cannot sign in at all: write to the grievance officer.{' '}
+                Cannot sign in at all: write to the grievance officer named in the <Link to="/privacy#grievance" className="underline">Privacy notice</Link>.
+              </li>
+              {/* The officer comes from GRIEVANCE (data/grievance.ts) only: never a placeholder here. */}
+              <li>
+                Grievance officer:{' '}
                 {GRIEVANCE.email ? (
                   <>
-                    Grievance officer: {GRIEVANCE.name ? `${GRIEVANCE.name}, ` : ''}
-                    <a href={`mailto:${GRIEVANCE.email}`} className="underline">{GRIEVANCE.email}</a>.
+                    {GRIEVANCE.name ? `${GRIEVANCE.name}, ` : ''}
+                    <a href={`mailto:${GRIEVANCE.email}`} className="underline">{GRIEVANCE.email}</a>
                   </>
                 ) : (
-                  <>Grievance officer: being appointed. The <Link to="/privacy#grievance" className="underline">Privacy notice</Link> will name them.</>
+                  'being appointed'
                 )}
+                .
               </li>
             </ul>
           </Tile>
