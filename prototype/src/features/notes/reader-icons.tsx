@@ -18,6 +18,10 @@ const paths = {
   check: 'M5 12.5l4.5 4.5L19 7.5',
   down: 'M6 9l6 6 6-6',
   chevron: 'M9 6l6 6-6 6',
+  find: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20 20',
+  close: 'M6 6l12 12M18 6 6 18',
+  fitPage: 'M7 3.5h10v17H7zM12 7.5v9M10 9.5l2-2 2 2M10 14.5l2 2 2-2',
+  fitWidth: 'M3.5 5v14M20.5 5v14M7 12h10M9 10l-2 2 2 2M15 10l2 2-2 2',
 } as const;
 
 export type ReaderIcon = keyof typeof paths;

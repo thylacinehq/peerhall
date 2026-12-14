@@ -5,6 +5,7 @@ import type { Resource } from '../../data/types';
 import { ErrorState, LOADING, LoadProgress, guessAspect, usePdfDoc, type Doc, type Phase, type PdfCause } from './PdfPage';
 import { PageViewport, type ViewportApi } from './PageViewport';
 import { ReaderToolbar } from './ReaderToolbar';
+import { FindBar } from './FindBar';
 import { ThumbRail } from './ThumbRail';
 import { RIcon } from './reader-icons';
 import { clamp, clampZoom, frameHeight, type FitMode, type View, type ZoomPref } from './reader-math';
@@ -57,6 +58,9 @@ export function PdfReader({
   const [drawn, setDrawn] = useState(false);
   const [preview, setPreview] = useState<'loading' | 'shown' | 'none'>('loading');
   const [drawError, setDrawError] = useState(false);
+  const [finding, setFinding] = useState(false);
+  // The page a find just jumped to, outlined for a moment (there is no text layer to mark the words on).
+  const [flash, setFlash] = useState<{ page: number; n: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const api = useRef<ViewportApi>(null);
   const inside = useRef(false);
@@ -99,10 +103,40 @@ export function PdfReader({
     setFit(ft);
   }, []);
   const onDrawn = useCallback(() => setDrawn(true), []);
+  const found = useCallback(
+    (p: number) => {
+      go(p);
+      setFlash((f) => ({ page: p, n: (f?.n ?? 0) + 1 }));
+    },
+    [go],
+  );
+  useEffect(() => {
+    if (!flash) return;
+    const t = window.setTimeout(() => setFlash(null), 1400);
+    return () => window.clearTimeout(t);
+  }, [flash]);
+  const closeFind = useCallback(() => {
+    setFinding(false);
+    setFlash(null);
+    // Focus goes back to the button that opened it.
+    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[data-reader="find"]')?.focus());
+  }, []);
   const onError = useCallback(() => setDrawError(true), []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Ctrl/Cmd+F opens this file's find while the reader has the pointer or focus, or nothing else has focus.
+      // Anywhere else the browser keeps its own find.
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F') && !present && !e.defaultPrevented) {
+        const a = document.activeElement;
+        const mine = inside.current || !!root.current?.contains(a) || !a || a === document.body;
+        if (!mine || (a as HTMLElement | null)?.closest?.('[role=dialog]')) return;
+        e.preventDefault();
+        setFinding(true);
+        // Already open: Ctrl+F again selects what was typed, like the browser's own find.
+        root.current?.querySelector<HTMLInputElement>('[role=search] input')?.select();
+        return;
+      }
       if (typing(e.target) || e.defaultPrevented) return;
       if ((e.target as HTMLElement | null)?.closest?.('[role=dialog],[role=menu]')) return;
       if (e.ctrlKey || e.metaKey) {
@@ -191,7 +225,10 @@ export function PdfReader({
         onThumbs={() => setThumbs((v) => !v)}
         onPresent={() => setPresent(true)}
         measured={drawn}
+        onFind={() => (finding ? closeFind() : setFinding(true))}
+        finding={finding}
       />
+      {finding && <FindBar doc={doc} page={page} total={total} onJump={found} onClose={closeFind} />}
       {strip}
       <div style={{ height: wide ? stageH : frameHeight(stageH, natural) }} className="relative mt-3 flex overflow-hidden rounded-[18px] bg-paper">
         {thumbs && (
@@ -224,6 +261,7 @@ export function PdfReader({
             onDrawn={onDrawn}
             onPreview={setPreview}
             onError={onError}
+            flash={flash}
             className="absolute inset-0"
           />
           {covered && (

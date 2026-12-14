@@ -61,6 +61,8 @@ interface Props {
   onDrawn: () => void;
   onPreview: (s: 'shown' | 'none') => void;
   onError: () => void;
+  /** Outline this page for a moment (find jumped to it). `n` changes on every jump. */
+  flash?: { page: number; n: number } | null;
   className?: string;
 }
 
@@ -345,6 +347,7 @@ export const PageViewport = forwardRef<ViewportApi, Props>(function PageViewport
           onPreview={props.onPreview}
           onDrawn={props.onDrawn}
           onError={props.onError}
+          lit={props.flash?.page === pageNo}
         />,
       );
     }
@@ -383,6 +386,7 @@ interface SlotProps {
   onPreview: (s: 'shown' | 'none') => void;
   onDrawn: () => void;
   onError: () => void;
+  lit?: boolean;
 }
 
 /** One page: a canvas drawn at the size the page is shown at, redrawn when that size has changed for good. */
@@ -466,7 +470,7 @@ const PageSlot = memo(function PageSlot(p: SlotProps) {
 
   return (
     <div
-      className="absolute overflow-hidden rounded-[4px] bg-white shadow-[0_12px_40px_oklch(0_0_0/0.5)]"
+      className={clsx('absolute overflow-hidden rounded-[4px] bg-white shadow-[0_12px_40px_oklch(0_0_0/0.5)]', p.lit && 'ring-2 ring-ink ring-offset-2 ring-offset-sheet')}
       style={{ left: p.left, top: p.top, width: p.w, height: p.h }}
     >
       {!drawn && p.previewOk && (

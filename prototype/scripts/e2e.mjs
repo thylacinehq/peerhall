@@ -507,6 +507,38 @@ await step('the reader names who shared a file only for a classmate\'s own notes
   expect(!/Meera/.test(await p.locator('body').innerText()), "a teacher's file names its uploader");
   expect(!(await p.getByRole('button', { name: /^Message / }).count()), "a teacher's file offers to message its uploader");
 });
+await step('reader: the Page/Width switch is in sight, and find jumps from match to match', async () => {
+  await go('/notes/r-daa-greedy?page=1');
+  await p.locator('canvas[role=img]').first().waitFor({ timeout: 20000 });
+  // A phone gets one button named for the mode it switches to; a wide bar gets the two-way switch.
+  const fit = p.getByRole('toolbar', { name: 'PDF controls' }).getByRole('button', { name: /^Fit (page|width)/ }).first();
+  const before = await fit.getAttribute('aria-label');
+  await fit.click();
+  const after = await fit.getAttribute('aria-label');
+  expect(before !== after, `fit switch did not switch (${before})`);
+  expect(/Now fit/.test(after ?? ''), `fit switch does not say the mode now in use (${after})`);
+  await p.getByRole('button', { name: 'Zoom in' }).click();
+  expect(!/Now fit/.test((await fit.getAttribute('aria-label')) ?? ''), 'a zoom step left a fit mode selected');
+  // Ctrl+F opens this file's find, not the browser's.
+  await p.locator('body').click({ position: { x: 2, y: 2 } });
+  await p.keyboard.press('Control+f');
+  const box = p.getByRole('textbox', { name: 'Find in this PDF' });
+  await box.waitFor({ timeout: 3000 });
+  expect(await box.evaluate((el) => el === document.activeElement), 'find box not focused');
+  await box.fill('dijkstra');
+  const bar = p.getByRole('search', { name: 'Find in this PDF' });
+  await bar.getByText(/1 of 10/).first().waitFor({ timeout: 8000 });
+  await box.press('Enter');
+  await bar.getByText(/2 of 10/).first().waitFor();
+  await p.waitForURL(/page=4/);
+  expect(/Page 4/.test(await bar.innerText()), 'no page and snippet for the match');
+  await box.press('Shift+Enter');
+  await p.waitForURL(/page=1\b/);
+  await box.press('Escape');
+  expect(!(await box.count()), 'Esc left find open');
+  expect(await p.getByRole('button', { name: 'Find in this PDF', exact: true }).evaluate((el) => el === document.activeElement), 'focus did not return to the find button');
+  await p.evaluate(() => localStorage.removeItem('peerhall.reader.v1'));
+});
 await step('Me: My reports, a correction and the grievance officer; the footer has no takedown log', async () => {
   await go('/me');
   const rights = p.getByTestId('data-rights');

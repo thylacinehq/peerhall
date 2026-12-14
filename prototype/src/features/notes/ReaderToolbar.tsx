@@ -9,9 +9,9 @@ const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator
 const BTN =
   'hit grid h-9 w-9 shrink-0 place-items-center rounded-full border border-rule text-ink transition-colors hoverable:border-ink-3 disabled:opacity-40 disabled:hoverable:border-rule [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11';
 
-function IconBtn({ icon, label, tip, onClick, disabled, pressed, flip }: { icon: ReaderIcon; label: string; tip: string; onClick: () => void; disabled?: boolean; pressed?: boolean; flip?: boolean }) {
+export function IconBtn({ icon, label, tip, onClick, disabled, pressed, flip, keys, data }: { icon: ReaderIcon; label: string; tip: string; onClick: () => void; disabled?: boolean; pressed?: boolean; flip?: boolean; keys?: string; data?: string }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} aria-pressed={pressed} title={tip} className={clsx(BTN, pressed && 'border-ink-2 bg-paper')}>
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} aria-pressed={pressed} aria-keyshortcuts={keys} title={tip} data-reader={data} className={clsx(BTN, pressed && 'border-ink-2 bg-paper')}>
       <RIcon name={icon} size={16} className={flip ? 'rotate-180' : undefined} />
     </button>
   );
@@ -98,17 +98,67 @@ export interface ToolbarProps {
   onPresent: () => void;
   /** False until the first page is drawn: the zoom reads "Fit" instead of a number that is about to change. */
   measured?: boolean;
+  /** Opens or closes the find bar. */
+  onFind: () => void;
+  finding: boolean;
+}
+
+const FIT_TIP = { page: 'Fit page (whole page)', width: 'Fit width' } as const;
+
+/**
+ * Fit page / fit width, always in sight (founder 2026-12-14: the two lived only in the zoom menu and he could not
+ * find them). The one in use is filled with ink; pinch, wheel, +/- and a picked percent leave both unfilled.
+ * Narrow bars get one button that switches to the other mode, named for what it does.
+ */
+function FitSwitch({ fit, onPick, roomy }: { fit: FitMode | null; onPick: (m: FitMode) => void; roomy: boolean }) {
+  if (!roomy) {
+    const next: FitMode = fit === 'page' ? 'width' : 'page';
+    return (
+      <button
+        type="button"
+        onClick={() => onPick(next)}
+        aria-label={`${FIT_TIP[next]}${fit ? `. Now fit ${fit}` : ''}`}
+        title={FIT_TIP[next]}
+        className="hit flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-rule px-2.5 text-[12.5px] text-ink hoverable:border-ink-3 [@media(pointer:coarse)]:h-11"
+      >
+        <RIcon name={next === 'page' ? 'fitPage' : 'fitWidth'} size={16} />
+        {next === 'page' ? 'Page' : 'Width'}
+      </button>
+    );
+  }
+  return (
+    <div role="group" aria-label="Fit" className="flex h-9 shrink-0 items-center gap-0.5 rounded-full border border-rule p-0.5 [@media(pointer:coarse)]:h-11">
+      {(['page', 'width'] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={fit === m}
+          aria-label={`Fit ${m}`}
+          title={FIT_TIP[m]}
+          onClick={() => onPick(m)}
+          className={clsx('hit flex h-full items-center gap-1.5 rounded-full px-2.5 text-[12.5px]', fit === m ? 'bg-ink text-paper' : 'text-ink-2 hoverable:text-ink')}
+        >
+          <RIcon name={m === 'page' ? 'fitPage' : 'fitWidth'} size={14} />
+          {m === 'page' ? 'Page' : 'Width'}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function ReaderToolbar(t: ToolbarProps) {
   const bar = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(true);
+  const [roomy, setRoomy] = useState(true);
   const [menu, setMenu] = useState<'zoom' | 'more' | null>(null);
   const close = () => setMenu(null);
   useEffect(() => {
     const el = bar.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWide(el.clientWidth >= 520));
+    const ro = new ResizeObserver(() => {
+      setWide(el.clientWidth >= 520);
+      setRoomy(el.clientWidth >= 680);
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -124,7 +174,8 @@ export function ReaderToolbar(t: ToolbarProps) {
         <PageBox page={t.page} total={t.total} onPage={t.onPage} />
         <IconBtn icon="chevron" label="Next page" tip="Next page (Right arrow)" onClick={() => t.onPage(t.page + 1)} disabled={t.page >= t.total} />
       </div>
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+        <FitSwitch fit={t.fit} onPick={t.onPick} roomy={roomy} />
         <div className="flex items-center gap-1">
           <IconBtn icon="minus" label="Zoom out" tip={`Zoom out (${MOD} -)`} onClick={() => t.onStep(-1)} disabled={t.scale <= 0.251} />
           <div className="relative">
@@ -157,6 +208,7 @@ export function ReaderToolbar(t: ToolbarProps) {
           </div>
           <IconBtn icon="plus" label="Zoom in" tip={`Zoom in (${MOD} +)`} onClick={() => t.onStep(1)} disabled={t.scale >= 3.999} />
         </div>
+        <IconBtn icon="find" label="Find in this PDF" tip={`Find in this PDF (${MOD} F)`} keys="Control+F Meta+F" onClick={t.onFind} pressed={t.finding} data="find" />
         {wide ? (
           <div className="flex items-center gap-1">
             <IconBtn
