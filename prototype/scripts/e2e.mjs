@@ -212,14 +212,66 @@ await step('timetable: plan a free period', async () => {
   await p.getByRole('button', { name: /Tuesday 2 pm to 3 pm: free period/ }).click();
   await p.getByRole('button', { name: /^Plan .* here$/ }).click();
   expect((await p.locator('button[aria-label^="Remove"]').count()) === before + 1, 'block not added');
+  // On a phone the period detail is a bottom sheet; it closes with Escape.
+  if (await p.getByRole('dialog').count()) {
+    await p.keyboard.press('Escape');
+    await p.getByRole('dialog').waitFor({ state: 'detached' });
+  }
 });
-await step('timetable: change my copy, then undo', async () => {
-  await p.getByRole('button', { name: 'Change' }).click();
+await step('timetable: edit my copy, then undo', async () => {
+  await p.getByRole('button', { name: 'Edit my copy' }).click();
   await p.getByRole('radio', { name: 'CN' }).click();
   await p.getByRole('button', { name: /Tuesday 2 pm to 3 pm/ }).click();
   expect(await p.getByText('Your changes are only on your phone').count(), 'no banner');
   await p.getByRole('button', { name: 'Undo my changes' }).click();
   expect(/free period/.test((await p.getByRole('button', { name: /Tuesday 2 pm to 3 pm/ }).getAttribute('aria-label')) ?? ''), 'undo failed');
+});
+await step('classroom: notices come first, a pasted notice lands in the stream, adding can be undone', async () => {
+  await go('/classroom');
+  const stream = p.getByRole('heading', { name: 'From your class' });
+  const subj = p.getByRole('heading', { name: 'Subjects' });
+  const [ys, yj] = [await stream.boundingBox(), await subj.boundingBox()];
+  expect(ys && yj && ys.y < yj.y, 'notices are not above the subjects');
+  expect(!(await p.getByText(/new notices$/).count()), 'the fake notices pill is back');
+  await p.locator('#paste-notice').fill('Submit the CN assignment before Friday');
+  // "Before Friday" is read, then confirmed: an inferred date is never added on its own.
+  if (await p.getByRole('button', { name: /^Yes, / }).count()) await p.getByRole('button', { name: /^Yes, / }).click();
+  await p.getByRole('button', { name: /^Add (to class|without a date)$/ }).click();
+  const row = p.locator('[data-card]').first();
+  await row.waitFor();
+  expect(/CN assignment/i.test(await row.innerText()), 'added card not in the stream');
+  await p.getByRole('button', { name: /^Undo/ }).click();
+  await p.waitForTimeout(300);
+  expect(!(await p.locator('[data-card]').count()), 'undo did not take the card back');
+});
+await step('classroom: a guessed date is never printed as fact', async () => {
+  await p.locator('#paste-notice').fill('Lab record submission on 5/1');
+  const due = p.getByText(/^Due .* or .*\?$/);
+  await due.waitFor({ timeout: 5000 });
+  await p.getByRole('button', { name: 'Clear' }).click();
+});
+await step('search to practice: shaky topic offers Practise, Close returns to the search', async () => {
+  await go('/search?q=' + encodeURIComponent('Why does Dijkstra fail with negative edge weights?'));
+  const practise = p.getByRole('link', { name: /^Practise \d+ cards?$/ });
+  await practise.waitFor({ timeout: 10000 });
+  await practise.click();
+  await p.waitForURL(/\/practice\/daa-m3/);
+  await p.getByRole('radio').first().click();
+  await p.getByRole('button', { name: 'Check' }).click();
+  // The right answer is labelled; a wrong pick says so in words, not colour.
+  expect(await p.getByText('Right answer').count(), 'no right-answer label');
+  await p.getByRole('button', { name: 'Close practice' }).click();
+  await p.waitForURL(/\/search\?q=/);
+});
+await step('practice: a whole session ends in a per-card summary with return days', async () => {
+  await go('/practice/daa-m3');
+  for (let i = 0; i < 3; i++) {
+    await p.getByRole('button', { name: "I don't know" }).click();
+    await p.getByRole('button', { name: /^(Next|Finish)$/ }).click();
+  }
+  const t = await p.locator('main').last().innerText();
+  expect(/3 done · 0 right · 3 skipped/.test(t), `summary line: ${t.slice(0, 120)}`);
+  expect((t.match(/back /g) ?? []).length >= 3, 'no return day per card');
 });
 await step('heatmap: month view and a tapped cell', async () => {
   await go('/me');

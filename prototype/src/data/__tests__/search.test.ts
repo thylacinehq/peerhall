@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { docs, dropMissingLocalFiles, search, looksLikeQuestion, snippet, syncLocalFile, syncLocalFileSteps, syncLocalFiles, tokenize } from '../search';
+import { docs, dropMissingLocalFiles, editDistance, nearDuplicate, search, suggestionFits, looksLikeQuestion, snippet, syncLocalFile, syncLocalFileSteps, syncLocalFiles, tokenize } from '../search';
 import { channels, messages, nodes } from '../seed';
 import type { LocalFile } from '../local-db';
 
@@ -188,5 +188,43 @@ describe('query words', () => {
   it('a compound typed without its space finds the two words: linkstate for link state', () => {
     expect(groups('link state')).toBeGreaterThan(0);
     expect(groups('linkstate')).toBe(groups('link state'));
+  });
+});
+
+describe('search quality (Batch 2)', () => {
+  it('marks whole words, not the matched stem', () => {
+    const pieces = snippet('Dijkstra fails with negative edge weights.', ['weight']);
+    expect(pieces.filter((p) => p.hit).map((p) => p.t)).toEqual(['weights']);
+    expect(pieces.map((p) => p.t).join('')).toBe('Dijkstra fails with negative edge weights.');
+  });
+
+  it('edit distance tells a typo from another word', () => {
+    expect(editDistance('djikstra', 'dijkstra')).toBe(2);
+    expect(editDistance('knapsak', 'knapsack')).toBe(1);
+    expect(editDistance('zzqxv', 'block')).toBeGreaterThan(2);
+    expect(editDistance('same', 'same')).toBe(0);
+  });
+
+  it('offers a suggestion only when every word is a near miss', () => {
+    expect(suggestionFits('djikstra', 'dijkstra')).toBe(true);
+    expect(suggestionFits('zzqxv blorf', 'block')).toBe(false);
+    expect(search('zzqxv blorf', 'ktu').suggestion).toBeUndefined();
+  });
+
+  it('says when typo matching changed the query, and not when it did not', () => {
+    expect(search('djikstra', 'ktu').corrected).toBe('dijkstra');
+    expect(search('dijkstra', 'ktu').corrected).toBeUndefined();
+  });
+
+  it('a literal search skips typo matching', () => {
+    const r = search('djikstra', 'ktu', undefined, true);
+    expect(r.corrected).toBeUndefined();
+    expect(r.groups.length).toBeLessThanOrEqual(search('djikstra', 'ktu').groups.length);
+  });
+
+  it('near-duplicate snippets are caught, different ones are not', () => {
+    expect(nearDuplicate('Dijkstra finalises the closest vertex first', 'Dijkstra finalises the closest vertex first, always')).toBe(true);
+    expect(nearDuplicate('Dijkstra finalises the closest vertex', 'Bellman Ford relaxes every edge V-1 times')).toBe(false);
+    expect(nearDuplicate('', 'anything')).toBe(false);
   });
 });

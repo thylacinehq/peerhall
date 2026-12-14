@@ -74,6 +74,8 @@ interface AppState {
   /** Searches the student ran, newest first. Demo memory only. */
   recent: string[];
   remember: (q: string) => void;
+  /** Forget one recent search, or all of them when no query is given. */
+  forgetRecent: (q?: string) => void;
 
   /** The last page read in each subject, so a subject page can offer "pick up where you left off". */
   lastRead: Record<ID, { fileId: ID; page: number; at: string }>;
@@ -167,6 +169,7 @@ export const useApp = create<AppState>((set) => ({
       if (t.length < 3) return s;
       return { recent: [t, ...s.recent.filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, 6) };
     }),
+  forgetRecent: (q) => set((s) => ({ recent: q === undefined ? [] : s.recent.filter((x) => x !== q) })),
 
   // Seeded so the demo shows the resume row: Aditi was last on the Dijkstra counter-example.
   lastRead: REAL ? ({} as AppState['lastRead']) : {

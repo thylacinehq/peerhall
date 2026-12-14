@@ -332,20 +332,20 @@ const FEW = 3;
  * a query. Typos are only paid for when the exact pass finds almost nothing, which is when a student
  * has misspelt something.
  */
-function find(q: string, combineWith: 'AND' | 'OR'): SearchResult[] {
+function find(q: string, combineWith: 'AND' | 'OR', literal = false): SearchResult[] {
   // The cast: MiniSearch accepts nested query objects, its exported type for them is narrower.
   const query = expand(q, combineWith) as Parameters<typeof index.search>[0];
   const exact = index.search(query, { combineWith, fuzzy: false });
-  return exact.length >= FEW ? exact : index.search(query, { combineWith, fuzzy: FUZZY });
+  return exact.length >= FEW || literal ? exact : index.search(query, { combineWith, fuzzy: FUZZY });
 }
 
-function run(q: string): Hit[] {
+function run(q: string, literal = false): Hit[] {
   const question = looksLikeQuestion(q);
   const many = queryWords(q).length > 3;
   const mode = question || many ? 'OR' : 'AND';
   // Short queries must match every word; long ones (pasted questions) rank by how many match.
-  let res = find(q, mode);
-  if (!res.length && !question) res = find(q, 'OR');
+  let res = find(q, mode, literal);
+  if (!res.length && !question) res = find(q, 'OR', literal);
   if (question || many) {
     // OR on a long question matches half the library on "the" level words; keep the strong part.
     const top = res[0]?.score ?? 0;
@@ -403,14 +403,78 @@ export interface Results {
   topic?: TopicGuess;
   /** A spelling fix when nothing matched. */
   suggestion?: string;
+  /**
+   * When typo matching changed a word, the query as it was searched ("dijkstra negative" for "djikstra negative"),
+   * so the page can say so out loud instead of correcting in silence.
+   */
+  corrected?: string;
 }
 
 const EMPTY_KINDS: Record<Kind, number> = { page: 0, pyq: 0, kept: 0, message: 0 };
 
-export function search(q: string, circle: Circle, kind?: Kind): Results {
+/**
+ * Edit distance between two words, stopping early: anything over `cap` comes back as cap + 1. Enough to tell a typo
+ * ("djikstra", "dijkstra") from a different word.
+ */
+export function editDistance(a: string, b: string, cap = 3): number {
+  if (Math.abs(a.length - b.length) > cap) return cap + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      low = Math.min(low, cur[j]);
+    }
+    if (low > cap) return cap + 1;
+    prev = cur;
+  }
+  return Math.min(prev[b.length], cap + 1);
+}
+
+/** A suggestion is offered only when every query word is a near miss of one of its words: "zzqxv blorf" is not "block". */
+export function suggestionFits(query: string, suggestion: string): boolean {
+  const q = queryWords(query);
+  const s = queryWords(suggestion);
+  return q.length > 0 && q.every((w) => s.some((x) => editDistance(w, x, 2) <= 2));
+}
+
+/** The query with each word the typo pass replaced swapped for the word it matched, or undefined when nothing changed. */
+function correctionOf(query: string, hits: Hit[]): string | undefined {
+  const matched = new Map<string, number>();
+  for (const h of hits.slice(0, 25)) for (const t of h.terms) matched.set(t, (matched.get(t) ?? 0) + 1);
+  let changed = false;
+  const out = tokenize(query).map((tok) => {
+    const w = processTerm(tok);
+    if (!w || w.length < 5 || SHORT_FORMS[w] || vocab.has(w)) return tok;
+    // Found as typed, or as the start of a longer word: not a typo.
+    if ([...matched.keys()].some((t) => t === w || t.startsWith(w))) return tok;
+    const best = [...matched.entries()]
+      .filter(([t]) => editDistance(w, t, 2) <= 2)
+      .sort((a, b) => b[1] - a[1] || editDistance(w, a[0], 2) - editDistance(w, b[0], 2))[0];
+    if (!best) return tok;
+    changed = true;
+    return best[0];
+  });
+  return changed ? out.join(' ') : undefined;
+}
+
+/** Near-duplicate snippets: two texts whose word sets overlap by more than 60% of the smaller one. */
+export function nearDuplicate(a: string, b: string): boolean {
+  const x = new Set(tokenize(a.toLowerCase()));
+  const y = new Set(tokenize(b.toLowerCase()));
+  const small = Math.min(x.size, y.size);
+  if (!small) return false;
+  let shared = 0;
+  for (const w of x) if (y.has(w)) shared++;
+  return shared / small > 0.6;
+}
+
+/** `literal` searches the words as typed, with no typo matching ("Search djikstra instead"). */
+export function search(q: string, circle: Circle, kind?: Kind, literal = false): Results {
   const query = q.trim();
   if (!query) return { query, question: false, groups: [], counts: { class: 0, college: 0, ktu: 0 }, byKind: { ...EMPTY_KINDS } };
-  const all = run(query);
+  const all = run(query, literal);
   const counts = { class: 0, college: 0, ktu: 0 } as Record<Circle, number>;
   for (const c of ['class', 'college', 'ktu'] as Circle[]) counts[c] = group(all.filter((h) => RANK[h.doc.circle] <= RANK[c])).length;
   const visible = all.filter((h) => RANK[h.doc.circle] <= RANK[circle]);
@@ -421,7 +485,7 @@ export function search(q: string, circle: Circle, kind?: Kind): Results {
   let suggestion: string | undefined;
   if (!all.length) {
     const s = index.autoSuggest(query, { fuzzy: 0.3, prefix: true, combineWith: 'OR' })[0];
-    if (s && s.suggestion.toLowerCase() !== query.toLowerCase()) suggestion = s.suggestion;
+    if (s && s.suggestion.toLowerCase() !== query.toLowerCase() && suggestionFits(query, s.suggestion)) suggestion = s.suggestion;
   }
   return {
     query,
@@ -431,6 +495,7 @@ export function search(q: string, circle: Circle, kind?: Kind): Results {
     byKind,
     topic: question ? guessTopic(visible.length ? visible : all) : undefined,
     suggestion,
+    corrected: literal || !all.length ? undefined : correctionOf(query, all),
   };
 }
 
@@ -443,16 +508,20 @@ export interface Piece {
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** About `len` characters around the first matched word, with matches marked. */
+/** About `len` characters around the first matched word, with matches marked. A mark covers the whole word: "weights", not "weight|s". */
 export function snippet(text: string, terms: string[], len = 190): Piece[] {
   const words = [...new Set(terms)].filter((t) => t.length > 1).sort((a, b) => b.length - a.length);
   if (!words.length) return [{ t: text.length > len ? `${text.slice(0, len).replace(/\s\S*$/, '')}…` : text, hit: false }];
-  const re = new RegExp(`(${words.map(esc).join('|')})`, 'giu');
+  const re = new RegExp(`([\\p{L}\\p{M}\\p{N}]*(?:${words.map(esc).join('|')})[\\p{L}\\p{M}\\p{N}]*)`, 'giu');
   const first = text.search(re);
   let start = Math.max(0, first - 50);
   if (start > 0) start = text.indexOf(' ', start) + 1;
   let end = Math.min(text.length, start + len);
   if (end < text.length) end = text.lastIndexOf(' ', end);
   const cut = `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
-  return cut.split(re).filter(Boolean).map((t) => ({ t, hit: words.some((w) => w.toLowerCase() === t.toLowerCase()) }));
+  // split() with one capturing group puts the matches at the odd places.
+  return cut
+    .split(re)
+    .map((t, i) => ({ t, hit: i % 2 === 1 }))
+    .filter((p) => p.t);
 }
