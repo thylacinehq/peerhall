@@ -261,8 +261,29 @@ await step('add a PDF: place every page', async () => {
   await p.getByRole('button', { name: /Add a file|Share a file/ }).first().click();
   await p.locator('input[type=file]').setInputFiles(PDF.pathname.replace(/^\/([A-Za-z]:)/, '$1'));
   await p.getByRole('radiogroup', { name: 'Subject' }).getByRole('radio', { name: /CN/ }).first().click();
-  await p.locator('form#share-form input[type=checkbox]').first().check();
   await p.locator('button[form=share-form][type=submit]').click();
+  await p.getByText(/Placed on \d+ topic/).waitFor({ timeout: 30000 });
+  return (await p.getByText(/Placed on \d+ topic/).innerText()).replace(/\s+/g, ' ');
+});
+await step('who made this: defaults, the class switch, the book rule, the tick', async () => {
+  const dlg = p.getByRole('dialog');
+  const who = dlg.getByRole('radiogroup', { name: 'Who made this?' });
+  const share = dlg.getByRole('button', { name: 'Share it' });
+  expect(await share.isDisabled(), 'Share it enabled before an answer');
+  await who.getByRole('radio', { name: "My teacher's" }).click();
+  const wide = dlg.getByRole('button', { name: /^Everyone on / });
+  expect((await wide.getAttribute('aria-pressed')) === 'true', 'teacher slides did not default to the syllabus');
+  await dlg.getByText(/teacher gets the credit/).waitFor();
+  await dlg.getByRole('button', { name: 'My class only' }).click();
+  await dlg.getByText(/^Only your class can find this/).waitFor();
+  await who.getByRole('radio', { name: 'A book or another website' }).click();
+  expect(!(await wide.count()), 'a book could be widened');
+  await dlg.getByText(/stay in your class/).waitFor();
+  await who.getByRole('radio', { name: 'My own notes' }).click();
+  expect((await dlg.getByRole('button', { name: /^Everyone on / }).getAttribute('aria-pressed')) === 'true', 'own notes did not default to the syllabus');
+  expect(await share.isDisabled(), 'Share it enabled before the tick');
+  await dlg.getByLabel(/I'm allowed to share this/).check();
+  await share.click();
   await p.getByText(/Placed \d+ page/).waitFor({ timeout: 30000 });
   return (await p.getByText(/Placed \d+ page/).innerText()).replace(/\s+/g, ' ');
 });
@@ -337,6 +358,36 @@ await step('report a page from the viewer', async () => {
   await p.locator('form button[type=submit], form button:not([type=button])').last().click();
   await go('/takedown/log');
   expect(/Received/.test(await p.locator('body').innerText()), 'not in the log');
+});
+await step('copyright report on an uploaded file: 36-hour hide, uphold, objection, re-upload refused', async () => {
+  const id = /notes\/([^/?]+)\/review/.exec(reviewUrl)?.[1];
+  expect(id, `no local file id in ${reviewUrl}`);
+  await go(`/takedown?file=${id}&title=E2E%20copyright%20file`);
+  await p.getByRole('radio', { name: /Copyright/ }).check();
+  await p.getByPlaceholder('Email or phone').fill('owner@example.com');
+  await p.getByLabel(/I am telling the truth/).check();
+  await p.getByRole('button', { name: 'Send report' }).click();
+  await p.getByText(/hide the file within 36 hours/).waitFor();
+  await go('/takedown/log');
+  const row = p.locator('li', { hasText: 'E2E copyright file' });
+  await row.getByText('Hide the file by').waitFor();
+  await row.getByRole('button', { name: 'Demo: hide the file' }).click();
+  await row.getByText(/hidden /).waitFor();
+  await row.getByRole('button', { name: 'Demo: uphold it' }).click();
+  const removed = p.locator('li', { hasText: /Removed .* after a copyright report/ });
+  await removed.waitFor();
+  await removed.getByRole('textbox').fill('I wrote these notes myself in class.');
+  await removed.getByRole('button', { name: 'Object' }).click();
+  // The row's words change once the objection is in, so look for them on the page, not inside the old match.
+  await p.getByText(/Objection sent|You objected on/).first().waitFor();
+  // The same bytes again: refused before any reading.
+  await go('/notes');
+  await p.getByRole('button', { name: /Add a file|Share a file/ }).first().click();
+  await p.locator('input[type=file]').setInputFiles(PDF.pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+  await p.getByRole('radiogroup', { name: 'Subject' }).getByRole('radio', { name: /CN/ }).first().click();
+  await p.locator('button[form=share-form][type=submit]').click();
+  await p.getByRole('alert').filter({ hasText: /removed after a complaint/ }).waitFor({ timeout: 15000 });
+  await p.keyboard.press('Escape');
 });
 await step('delete account clears everything', async () => {
   await go('/me');

@@ -6,7 +6,11 @@ import { api } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
 import { explain } from '../../data/api/errors';
 import { useLegal } from '../../data/legal';
-import { REASONS, deadlineRule, dueDates, nextDue, statusOf, type ReasonId, type Takedown, type TakedownStatus } from '../../data/legal-rules';
+import {
+  ACK_HOURS, COPYRIGHT_HIDE_HOURS, REASONS, RESOLVE_DAYS, RESTORE_WAIT_DAYS, deadlineRule, dueDates, laneOf, nextDue, removalState, restoreFrom, statusOf,
+  type ReasonId, type Removal, type Takedown, type TakedownStatus,
+} from '../../data/legal-rules';
+import { useLocalFiles } from '../../data/local-files';
 import { PageHeader } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
 import { QueryView } from '../../ui/QueryView';
@@ -63,7 +67,10 @@ export function TakedownPage() {
         <PageHeader title="Report received" sub={`Reference ${sent}`} />
         <Tile className="mt-5 max-w-read" title="What happens next">
           <p role="status" className="mt-3 text-[15px] leading-relaxed">
-            We acknowledge your report within 24 hours and resolve it within 7 days. You can follow it in the takedown log.
+            {reason === 'copyright' && link
+              ? `We hide the file within ${COPYRIGHT_HIDE_HOURS} hours while we check, and resolve your report within ${RESOLVE_DAYS} days.`
+              : `We acknowledge your report within ${ACK_HOURS} hours and resolve it within ${RESOLVE_DAYS} days.`}{' '}
+            You can follow it in the takedown log.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             <Link to="/takedown/log" className="btn btn-primary">
@@ -144,9 +151,10 @@ export function TakedownPage() {
 
         <Tile title="What we do">
           <ul className="mt-3 list-disc space-y-2 pl-5 text-[14px] leading-snug text-ink-2">
-            <li>We acknowledge within 24 hours.</li>
-            <li>We resolve within 7 days.</li>
-            <li>We may hide the file while we look.</li>
+            <li>We acknowledge within {ACK_HOURS} hours.</li>
+            <li>A copyright report about a file: we hide the file within {COPYRIGHT_HIDE_HOURS} hours while we check.</li>
+            <li>We resolve within {RESOLVE_DAYS} days.</li>
+            <li>The person who shared it is told and can object. If no court order follows within {RESTORE_WAIT_DAYS} days, the file can come back.</li>
           </ul>
           <p className="mt-4 text-[13px] text-ink-2">
             Grievance officer: <Fact of="officerName" />, <Fact of="officerEmail" />
@@ -158,11 +166,12 @@ export function TakedownPage() {
   );
 }
 
-const STATUS: Record<TakedownStatus, string> = { received: 'Received', acknowledged: 'Acknowledged', resolved: 'Resolved' };
+const STATUS: Record<TakedownStatus, string> = { received: 'Received', acknowledged: 'Acknowledged', hidden: 'File hidden', resolved: 'Resolved' };
 
-function Steps({ status }: { status: TakedownStatus }) {
-  const order: TakedownStatus[] = ['received', 'acknowledged', 'resolved'];
-  const at = order.indexOf(status);
+function Steps({ status, copyright }: { status: TakedownStatus; copyright: boolean }) {
+  // The copyright lane hides the file first (that acknowledges it too); everything else is acknowledged first.
+  const order: TakedownStatus[] = copyright ? ['received', 'hidden', 'resolved'] : ['received', 'acknowledged', 'resolved'];
+  const at = status === 'hidden' && !copyright ? 1 : status === 'acknowledged' && copyright ? 0 : order.indexOf(status);
   return (
     <ol className="flex items-center gap-1.5" aria-label={`Status: ${STATUS[status]}`}>
       {order.map((s, i) => (
@@ -178,11 +187,26 @@ function Steps({ status }: { status: TakedownStatus }) {
 
 const when = (iso: string) => format(new Date(iso), 'd MMM yyyy, h:mm a');
 
+const STEP_WORDS = { hide: 'hide the file', acknowledge: 'acknowledge it', resolve: 'resolve it' } as const;
+
 function Row({ t }: { t: Takedown }) {
   const advance = useLegal((s) => s.advance);
   const status = statusOf(t);
-  const due = dueDates(t.receivedAt);
+  const lane = laneOf(t);
+  const due = dueDates(t.receivedAt, lane);
   const open = nextDue(t);
+  const demoStep = lane === 'copyright' && !t.hiddenAt ? 'hide the file' : !t.acknowledgedAt ? 'mark acknowledged' : 'uphold it';
+  const demoAdvance = async () => {
+    // A report about a file added on this device: the demo records its hash, so the same bytes are refused next time.
+    const id = t.link?.match(/\/notes\/([^?/]+)/)?.[1];
+    let file: { sha256?: string; title?: string } | undefined;
+    if (id) {
+      await useLocalFiles.getState().load().catch(() => {});
+      const f = useLocalFiles.getState().files.find((x) => x.id === id || x.serverId === id);
+      if (f) file = { sha256: f.sha256, title: f.name };
+    }
+    advance(t.id, file);
+  };
   const reason = REASONS.find((r) => r.id === t.reason)?.label;
   return (
     <li className="rounded-card border border-rule bg-paper p-4">
@@ -193,15 +217,27 @@ function Row({ t }: { t: Takedown }) {
             <span className="font-mono">{t.id}</span> · {reason} · received {when(t.receivedAt)}
           </p>
         </div>
-        <Steps status={status} />
+        <Steps status={status} copyright={lane === 'copyright'} />
       </div>
       <dl className="mt-3 grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-1 text-[13px]">
-        <dt className="text-ink-3">Acknowledge by</dt>
-        <dd className="font-mono text-[12.5px]">{when(due.acknowledgeBy)}</dd>
+        {due.hideBy ? (
+          <>
+            <dt className="text-ink-3">Hide the file by</dt>
+            <dd className="font-mono text-[12.5px]">
+              {when(due.hideBy)}
+              {t.hiddenAt ? <span className="font-sans text-ink-2"> · hidden {when(t.hiddenAt)}</span> : null}
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt className="text-ink-3">Acknowledge by</dt>
+            <dd className="font-mono text-[12.5px]">{when(due.acknowledgeBy)}</dd>
+          </>
+        )}
         <dt className="text-ink-3">Resolve by</dt>
         <dd className="font-mono text-[12.5px]">{format(new Date(due.resolveBy), 'd MMM yyyy')}</dd>
       </dl>
-      {open?.overdue && <p className="mt-2 text-[13px] font-semibold text-ink">Late. We were due to {open.step} by {when(open.by)}.</p>}
+      {open?.overdue && <p className="mt-2 text-[13px] font-semibold text-ink">Late. We were due to {STEP_WORDS[open.step]} by {when(open.by)}.</p>}
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {t.link && (
           <Link to={t.link} className="btn btn-tertiary h-8 px-2 text-[12.5px]">
@@ -209,8 +245,8 @@ function Row({ t }: { t: Takedown }) {
           </Link>
         )}
         {api.backend === 'demo' && status !== 'resolved' && (
-          <button onClick={() => advance(t.id)} className="btn btn-tertiary h-8 px-2 text-[12.5px]">
-            Demo: mark {status === 'received' ? 'acknowledged' : 'resolved'}
+          <button onClick={() => void demoAdvance()} className="btn btn-tertiary h-8 px-2 text-[12.5px]">
+            Demo: {demoStep}
           </button>
         )}
       </div>
@@ -252,7 +288,77 @@ export function TakedownLogPage() {
         )}
       </QueryView>
       )}
+      <Removals key={local.length} />
       <LegalLinks />
     </div>
+  );
+}
+
+const REMOVAL_WORDS = {
+  removed: (r: Removal) => `Removed ${format(new Date(r.removedAt), 'd MMM yyyy')} after a ${r.lane === 'copyright' ? 'copyright ' : ''}report. Others cannot find it; it is kept for the record. If the report is wrong, tell us why.`,
+  objected: (r: Removal) => `You objected on ${format(new Date(r.objectedAt ?? r.removedAt), 'd MMM yyyy')}. If no court order arrives by ${format(new Date(restoreFrom(r) ?? r.removedAt), 'd MMM yyyy')}, the file comes back.`,
+  restorable: () => `${RESTORE_WAIT_DAYS} days have passed with no court order. We will put the file back.`,
+  restored: (r: Removal) => `Back since ${format(new Date(r.restoredAt ?? r.removedAt), 'd MMM yyyy')}.`,
+};
+
+/** The uploader's side: files of theirs that were removed after a report, and where they object. Hidden when there are none. */
+function Removals() {
+  const removals = useLegal((s) => s.removals);
+  const restore = useLegal((s) => s.restore);
+  const q = useQuery(() => api.files.removals(), [removals]);
+  if (q.status !== 'ready' || !q.data.length) return null;
+  return (
+    <Tile className="mt-3.5" title={<>Your removed files <span className="font-mono text-[12px] font-medium text-ink-3">{q.data.length}</span></>}>
+      <ul className="mt-3 grid gap-2.5 lg:grid-cols-2">
+        {q.data.map((r) => (
+          <RemovalRow key={r.id} r={r} onDemoRestore={api.backend === 'demo' ? () => restore(r.id) : undefined} />
+        ))}
+      </ul>
+    </Tile>
+  );
+}
+
+function RemovalRow({ r, onDemoRestore }: { r: Removal; onDemoRestore?: () => void }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  const state = sent && !r.objectedAt ? 'objected' : removalState(r);
+  const object = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (text.trim().length < 10 || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api.files.object(r.id, text.trim());
+      setSent(true);
+    } catch (err) {
+      setError(`Your objection was not sent. ${explain(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <li className="rounded-card border border-rule bg-paper p-4">
+      <p className="break-all text-[14.5px] font-semibold leading-snug">{r.title}</p>
+      <p className="mt-1 text-[13px] leading-snug text-ink-2">{sent && !r.objectedAt ? 'Objection sent. We will tell you what happens.' : REMOVAL_WORDS[state](r)}</p>
+      {state === 'removed' && (
+        <form onSubmit={(e) => void object(e)} className="mt-3 space-y-2">
+          <label className="block">
+            <span className="text-[13px] font-semibold">Why should it come back?</span>
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={2000} placeholder="For example: I wrote these notes myself" className={clsx(field, 'mt-1.5 py-2.5')} />
+          </label>
+          {error && <p role="alert" className="text-[13px] font-semibold text-ink">{error}</p>}
+          <button type="submit" disabled={text.trim().length < 10 || busy} className="btn btn-secondary">
+            {busy ? 'Sending' : 'Object'}
+          </button>
+        </form>
+      )}
+      {onDemoRestore && (state === 'objected' || state === 'restorable') && (
+        <button onClick={onDemoRestore} className="btn btn-tertiary mt-2 h-8 px-2 text-[12.5px]">
+          Demo: {RESTORE_WAIT_DAYS} days pass with no court order
+        </button>
+      )}
+    </li>
   );
 }

@@ -50,7 +50,8 @@ const syllabus: Syllabus = {
 };
 const local = (o: Partial<LocalFile> = {}): LocalFile => ({
   id: 'up-1', name: 'Greedy notes.pdf', subjectId: 'daa', size: 3, addedAt: '2026-12-13T00:00:00Z', ccBy: true,
-  pages: [page(1), page(2)], timings: { text: 1, place: 1, total: 2 }, sha256: 'ab'.repeat(32), ...o,
+  pages: [page(1), page(2)], timings: { text: 1, place: 1, total: 2 }, sha256: 'ab'.repeat(32),
+  origin: 'own', share: 'ktu', attestedAt: '2026-12-13T00:00:00Z', ...o,
 });
 
 function setup(invoke: (name: string, opts: { body: Record<string, unknown> }) => Promise<{ data: unknown; error: unknown }>, fetchImpl?: typeof fetch) {
@@ -76,7 +77,7 @@ describe('publish', () => {
     expect(seen).toEqual(['upload', 'confirm']);
     expect(steps).toEqual(['reserve', 'send', 'confirm', 'pages']);
     const upload = invoke.mock.calls[0][1].body;
-    expect(upload).toMatchObject({ classId: 'class-1', subjectId: 's-daa', title: 'Greedy notes', pageCount: 2, sizeBytes: 3, ccBy: true, kind: 'notes' });
+    expect(upload).toMatchObject({ classId: 'class-1', subjectId: 's-daa', title: 'Greedy notes', pageCount: 2, sizeBytes: 3, ccBy: true, kind: 'notes', origin: 'own', shareLevel: 'ktu', attest: true });
     const [url, init] = put.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://r2.test/put');
     expect(init.method).toBe('PUT');
@@ -142,5 +143,34 @@ describe('url, setPlacements, remove', () => {
     const { api } = setup(invoke as never);
     await api.remove('f-1');
     expect(invoke).toHaveBeenCalledWith('r2-sign', { body: { action: 'delete', fileId: 'f-1' } });
+  });
+});
+
+describe('upload standing, reach, removals', () => {
+  const withRpc = (rpc: (fn: string, args: unknown) => { data: unknown; error: null }, tables: Record<string, unknown[]> = {}) => {
+    const { client, rpcCalls } = fakeClient({ syllabus_nodes: NODES, ...tables }, { rpc });
+    return { api: createFilesApi({ client, ctx: async () => ({ classId: 'class-1' }), syllabus: async () => syllabus }), rpcCalls };
+  };
+  it('reads upload_check, with and without a hash', async () => {
+    const { api, rpcCalls } = withRpc(() => ({ data: { can_upload: false, strikes: 3, limit: 3, blocked: true }, error: null }));
+    expect(await api.check('ab'.repeat(32))).toEqual({ canUpload: false, strikes: 3, limit: 3, blocked: true });
+    await api.check();
+    expect(rpcCalls.map((c) => c.args)).toEqual([{ p_sha256: 'ab'.repeat(32) }, {}]);
+  });
+  it('reads share_reach for the class it would go to', async () => {
+    const { api, rpcCalls } = withRpc(() => ({ data: { class_members: 61, syllabus_students: 312, label: 'KTU' }, error: null }));
+    expect(await api.reach()).toEqual({ classMembers: 61, syllabusStudents: 312, label: 'KTU' });
+    expect(rpcCalls[0]).toEqual({ fn: 'share_reach', args: { p_class: 'class-1' } });
+  });
+  it('objects through the one function', async () => {
+    const { api, rpcCalls } = withRpc(() => ({ data: null, error: null }));
+    await api.object('rm-1', 'I wrote these myself');
+    expect(rpcCalls[0]).toEqual({ fn: 'object_to_removal', args: { p_removal: 'rm-1', p_text: 'I wrote these myself' } });
+  });
+  it('maps a removal row', async () => {
+    const { toRemoval } = await import('../supabase-files');
+    expect(toRemoval({ id: 'r', file_id: 'f', lane: 'copyright', sha256: 'ab'.repeat(32), removed_at: 'x', objected_at: 'y', objection: 'mine', restored_at: null, files: { title: 'DAA' } }))
+      .toEqual({ id: 'r', fileId: 'f', title: 'DAA', lane: 'copyright', sha256: 'ab'.repeat(32), removedAt: 'x', objectedAt: 'y', objection: 'mine' });
+    expect(toRemoval({ id: 'r', file_id: null, lane: 'general', sha256: null, removed_at: 'x', objected_at: null, objection: null, restored_at: null }).title).toBe('A file you shared');
   });
 });

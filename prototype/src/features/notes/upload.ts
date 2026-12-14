@@ -16,6 +16,7 @@ import { checkPdfBytes, checkPdfDocument } from '../../ingest/pdf-active';
 import type { DuplicateMatch, Known } from '../../ingest/fingerprint';
 import type { Item } from '../../ingest/pdf-text';
 import { publishLocal } from './publish';
+import { BLOCKED_TEXT, UPLOAD_OFF_TEXT, ccByAllowed, shareFor, type Origin, type UploadShare } from '../../data/legal-rules';
 
 /** Hard cap per file. The server's bucket limit is the same number (migration 20261214000101). */
 export const MAX_BYTES = 150 * 1024 * 1024;
@@ -36,7 +37,7 @@ export class UploadError extends Error {
   /** 'storage-full' when the device ran out of room, so the sheet can say so and not blame the file. */
   constructor(
     message: string,
-    readonly kind: 'problem' | 'storage-full' = 'problem',
+    readonly kind: 'problem' | 'storage-full' | 'refused' = 'problem',
   ) {
     super(message);
   }
@@ -52,9 +53,29 @@ export function checkFile(file: { name: string; size: number; type: string }): s
 
 const now = () => performance.now();
 
+/**
+ * Refuses, before any reading, bytes that were removed after a complaint and accounts whose uploads are off. The
+ * server checks both again on send; if it cannot be asked now (offline), the read goes on.
+ */
+export async function uploadGate(sha256: string): Promise<void> {
+  const { api } = await import('../../data/api');
+  let s;
+  try {
+    s = await api.files.check(sha256);
+  } catch {
+    return;
+  }
+  if (!s.canUpload) throw new UploadError(UPLOAD_OFF_TEXT, 'refused');
+  if (s.blocked) throw new UploadError(BLOCKED_TEXT, 'refused');
+}
+
+/**
+ * Read, place and keep the file on this device. Nothing is sent: the student answers "Who made this?" first, and
+ * shareLocal sends it.
+ */
 export async function addPdf(
   file: File,
-  opts: { subjectId: string; ccBy: boolean },
+  opts: { subjectId: string; ccBy?: boolean },
   onProgress: (p: Progress) => void,
 ): Promise<LocalFile> {
   const bad = checkFile(file);
@@ -66,11 +87,13 @@ export async function addPdf(
   if (!new TextDecoder('latin1').decode(head).includes('%PDF-')) throw new UploadError('That file is not a PDF.');
   const active = await checkPdfBytes(new Uint8Array(buf));
   if (active) throw new UploadError(active);
+  const { findMatch, pageHashes, sha256Hex } = await import('../../ingest/fingerprint');
+  const sha256 = await sha256Hex(buf);
+  await uploadGate(sha256);
 
   const lib = await import('./pdf');
   // Loaded with the PDF reader, so the Home bundle does not carry the text rules.
   const { joinItems, judgePages, readMeta } = await import('../../ingest/pdf-text');
-  const { findMatch, pageHashes, sha256Hex } = await import('../../ingest/fingerprint');
   const { classify } = await import('../../ingest/classify');
   let doc;
   try {
@@ -131,7 +154,6 @@ export async function addPdf(
   });
 
   onProgress({ step: 'save' });
-  const sha256 = await sha256Hex(buf);
   const hashes = pageHashes(full);
   const store = useLocalFiles.getState();
   await store.load();
@@ -143,7 +165,7 @@ export async function addPdf(
     subjectId: opts.subjectId,
     size: file.size,
     addedAt: new Date().toISOString(),
-    ccBy: opts.ccBy,
+    ccBy: opts.ccBy ?? false,
     pages,
     timings: { text: Math.round(textMs), place: Math.round(placeMs * 10) / 10, total: Math.round(now() - t0) },
     sha256,
@@ -167,8 +189,33 @@ export async function addPdf(
     const value = tags[axis].value;
     if (value) void dbAddTagEvent({ id: `${meta.id}-${axis}-rule`, fileId: meta.id, axis, old: null, new: value, source: 'rule', at }).catch(() => {});
   }
-  // With a server, the file now goes up. A failure keeps the device copy and says why on the returned file.
-  const out = await publishLocal(meta, (part) => onProgress({ step: 'send', part }));
+  return meta;
+}
+
+/**
+ * The student's answer to "Who made this?", the circle and the tick, stored on the device copy, then the file goes up
+ * (with a server). A book or website is stored as class-only whatever was asked, and only own notes keep CC BY.
+ * A failure keeps the device copy and says why on the returned file.
+ */
+export async function shareLocal(
+  file: LocalFile,
+  choice: { origin: Origin; share: UploadShare; ccBy: boolean },
+  onProgress: (p: Progress) => void,
+): Promise<LocalFile> {
+  const next: LocalFile = {
+    ...file,
+    origin: choice.origin,
+    share: shareFor(choice.origin, choice.share),
+    ccBy: choice.ccBy && ccByAllowed(choice.origin),
+    attestedAt: new Date().toISOString(),
+  };
+  try {
+    await useLocalFiles.getState().update(next);
+  } catch (err) {
+    if (isStorageFull(err)) throw new UploadError('There is no space left on this device for this file.', 'storage-full');
+    throw new UploadError('This browser would not save your answer. It may be in private mode.');
+  }
+  const out = await publishLocal(next, (part) => onProgress({ step: 'send', part }));
   // Only a file that lives on this device alone needs the browser to keep it when space runs low. Firefox asks the
   // person about this with a permission prompt, so never ask for a file that is safely on the server.
   if (!out.serverId) void requestPersist();

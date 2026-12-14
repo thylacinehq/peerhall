@@ -10,6 +10,7 @@ import { arrivals, files as seedFiles, inCircle, pageTags, HOME_COLLEGE } from '
 import { pastQuestions } from '../seed-pyq';
 import { institutionsById, isLab, peopleById, slotIds, slotInfo, useApp } from '../store';
 import { useLegal } from '../legal';
+import { REPEAT_INFRINGER_LIMIT, canUpload, copyrightStrikes, isBlockedHash } from '../legal-rules';
 import { confirmersOf, createDemoGroups } from './demo-groups';
 import { onChatChange } from './chat-bus';
 import { lazyChat } from './lazy-chat';
@@ -133,6 +134,15 @@ export const demoApi: Api = {
     url: () => settled(null),
     setPlacements: () => settled(undefined),
     remove: () => settled(undefined),
+    // The demo keeps removals in this browser (useLegal), so the hash block and the strike count work offline too.
+    check: (sha) => {
+      const { removals } = useLegal.getState();
+      const strikes = copyrightStrikes(removals);
+      return settled({ canUpload: canUpload(strikes), strikes, limit: REPEAT_INFRINGER_LIMIT, blocked: isBlockedHash(sha, removals) });
+    },
+    reach: () => settled({ classMembers: classmates.length + 1, syllabusStudents: null, label: seed.nodes.find((n) => n.kind === 'board')?.code ?? '' }),
+    removals: () => settled(useLegal.getState().removals),
+    object: (id, text) => settled(useLegal.getState().object(id, text)),
   },
   search: { pages: () => settled(null) },
   ...demoGroups,

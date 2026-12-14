@@ -7,6 +7,7 @@ import type { PlacedPage } from '../placement/review';
 import type { DuplicateMatch } from '../ingest/fingerprint';
 import type { PdfMeta } from '../ingest/pdf-text';
 import type { FileTags, LocalTagEvent } from './tags';
+import type { Origin, UploadShare } from './legal-rules';
 
 export interface LocalFile {
   id: string;
@@ -31,6 +32,12 @@ export interface LocalFile {
   alsoAdded?: { fileId: string; kind: DuplicateMatch['kind']; at: string }[];
   /** What kind of file this is (form, role, language, scheme, modules, legibility). Absent before DB version 3. */
   tags?: FileTags;
+  /** "Who made this?" Absent on files added before the question existed; those are never sent. */
+  origin?: Origin;
+  /** The circle the student chose: the class, or everyone on the syllabus. */
+  share?: UploadShare;
+  /** When the student ticked "I'm allowed to share this, and the answer above is true". Nothing is sent without it. */
+  attestedAt?: string;
   /** Set once the file is on the server. The server's copy is the one other people see; this one is the offline cache. */
   serverId?: string;
   /** Why the last try to send it failed, in plain words. Cleared when it goes through. */

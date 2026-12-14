@@ -2,7 +2,7 @@ import type { NoticeCard } from '../../ingest/notice';
 import type { ClassItem } from './notices';
 import type { PlacedPage } from '../../placement/review';
 import type { LocalFile } from '../local-db';
-import type { AgeAnswer, Consent, OptionalConsent, OptionalConsents, ReasonId, Takedown } from '../legal-rules';
+import type { AgeAnswer, Consent, OptionalConsent, OptionalConsents, ReasonId, Removal, Takedown } from '../legal-rules';
 import type { ModApi } from './mod-types';
 import type {
   ClassTimetable,
@@ -117,6 +117,21 @@ export interface PublishInput {
   /** "DAA": the subject's short code, which is how the device's subject maps to the server's. */
   subjectCode: string;
   onStep?: (step: 'reserve' | 'send' | 'confirm' | 'pages') => void;
+}
+
+export interface UploadStanding {
+  canUpload: boolean;
+  strikes: number;
+  limit: number;
+  /** The bytes asked about were removed and the removal stands. */
+  blocked: boolean;
+}
+
+export interface ShareReach {
+  classMembers: number | null;
+  syllabusStudents: number | null;
+  /** "KTU": the syllabus's short name, from the data. */
+  label: string;
 }
 
 export interface PublishedFile {
@@ -305,6 +320,14 @@ export interface Api {
     setPlacements(fileId: ID, subjectCode: string, pages: PlacedPage[]): Promise<void>;
     /** Deletes a file the person uploaded, bytes included. */
     remove(fileId: ID): Promise<void>;
+    /** May this person upload, and (with a hash) were these bytes removed after a complaint? */
+    check(sha256?: string): Promise<UploadStanding>;
+    /** How many people a file could reach, and the syllabus name from the data. Counts are null when unknown. */
+    reach(): Promise<ShareReach>;
+    /** This person's files that were removed after a complaint: their notice, and where they object. */
+    removals(): Promise<Removal[]>;
+    /** Object to a removal, once. */
+    object(removalId: ID, text: string): Promise<void>;
   };
 
   /** Page-text search on the server (search_all). Null where the screen's own index does it. */

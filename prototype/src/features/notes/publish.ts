@@ -23,6 +23,8 @@ export async function publishLocal(file: LocalFile, onStep?: (s: Step) => void):
   if (!features.fileSharing) return file;
   const { api } = await import('../../data/api');
   if (api.backend !== 'supabase' || file.serverId || inFlight.has(file.id)) return file;
+  // Nothing leaves the device until the student has said who made it and ticked that they may share it.
+  if (!file.origin || !file.share || !file.attestedAt) return file;
   inFlight.add(file.id);
   const store = useLocalFiles.getState();
   try {
@@ -50,7 +52,7 @@ export async function retryUnsent(): Promise<number> {
   const store = useLocalFiles.getState();
   await store.load();
   let sent = 0;
-  for (const f of useLocalFiles.getState().files.filter((x) => x.syncError && !x.serverId)) {
+  for (const f of useLocalFiles.getState().files.filter((x) => x.syncError && !x.serverId && x.attestedAt)) {
     if ((await publishLocal(f)).serverId) sent++;
   }
   return sent;

@@ -6,6 +6,26 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PlacedPage } from '../../placement/review';
 import type { Api, PublishInput, Syllabus } from './types';
+import type { Removal } from '../legal-rules';
+
+export interface RemovalRow {
+  id: string; file_id: string | null; lane: string; sha256: string | null; removed_at: string;
+  objected_at: string | null; objection: string | null; restored_at: string | null; files?: { title: string } | null;
+}
+
+/** A file_removals row (with its file's title) to the app's shape. */
+export function toRemoval(r: RemovalRow): Removal {
+  return {
+    id: r.id,
+    title: r.files?.title ?? 'A file you shared',
+    lane: r.lane === 'copyright' ? 'copyright' : 'general',
+    removedAt: r.removed_at,
+    ...(r.file_id ? { fileId: r.file_id } : {}),
+    ...(r.sha256 ? { sha256: r.sha256 } : {}),
+    ...(r.objected_at ? { objectedAt: r.objected_at, objection: r.objection ?? '' } : {}),
+    ...(r.restored_at ? { restoredAt: r.restored_at } : {}),
+  };
+}
 
 export interface NodeRow { id: string; parent_id: string | null; ordinal: number; title: string }
 export interface PlacementInput { page: number; topic: string; confidence: number; source: 'bm25' | 'human' }
@@ -99,7 +119,10 @@ export function createFilesApi({ client, ctx, syllabus, fetch: doFetch = (...a) 
         pageCount: local.pages.length,
         sizeBytes: bytes.byteLength,
         sha256: local.sha256,
-        ccBy: local.ccBy,
+        ccBy: local.ccBy && local.origin === 'own',
+        origin: local.origin,
+        shareLevel: local.share,
+        attest: !!local.attestedAt,
         tags: t
           ? { form: t.form?.value, role: t.role?.value, language: t.language?.value, scheme: t.scheme?.value, modules: t.modules, legibility: t.legibility }
           : undefined,
@@ -139,6 +162,35 @@ export function createFilesApi({ client, ctx, syllabus, fetch: doFetch = (...a) 
     async remove(fileId) {
       urls.delete(fileId);
       await sign('delete', { fileId });
+    },
+
+    async check(sha256) {
+      const { data, error } = await client.rpc('upload_check', sha256 ? { p_sha256: sha256 } : {});
+      if (error) throw new FileError(error.message);
+      const d = (data ?? {}) as { can_upload?: boolean; strikes?: number; limit?: number; blocked?: boolean };
+      return { canUpload: d.can_upload !== false, strikes: d.strikes ?? 0, limit: d.limit ?? 3, blocked: d.blocked === true };
+    },
+
+    async reach() {
+      const { classId } = await ctx();
+      const { data, error } = await client.rpc('share_reach', { p_class: classId });
+      if (error) throw new FileError(error.message);
+      const d = (data ?? {}) as { class_members?: number | null; syllabus_students?: number | null; label?: string | null };
+      return { classMembers: d.class_members ?? null, syllabusStudents: d.syllabus_students ?? null, label: d.label ?? '' };
+    },
+
+    async removals() {
+      const { data, error } = await client
+        .from('file_removals')
+        .select('id,file_id,lane,sha256,removed_at,objected_at,objection,restored_at,files(title)')
+        .order('removed_at', { ascending: false });
+      if (error) throw new FileError(error.message);
+      return ((data ?? []) as unknown as RemovalRow[]).map(toRemoval);
+    },
+
+    async object(removalId, text) {
+      const { error } = await client.rpc('object_to_removal', { p_removal: removalId, p_text: text });
+      if (error) throw new FileError(error.message);
     },
   };
 }

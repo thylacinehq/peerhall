@@ -14,7 +14,8 @@ const { publishLocal, retryUnsent } = await import('../publish');
 const { useLocalFiles } = await import('../../../data/local-files');
 
 const file = (o: Partial<LocalFile> = {}): LocalFile => ({
-  id: 'up-1', name: 'a.pdf', subjectId: 'daa', size: 3, addedAt: '2026-12-13T00:00:00Z', ccBy: false, pages: [], timings: { text: 0, place: 0, total: 0 }, ...o,
+  id: 'up-1', name: 'a.pdf', subjectId: 'daa', size: 3, addedAt: '2026-12-13T00:00:00Z', ccBy: false, pages: [], timings: { text: 0, place: 0, total: 0 },
+  origin: 'own', share: 'ktu', attestedAt: '2026-12-13T00:00:00Z', ...o,
 });
 
 describe('publishLocal', () => {
@@ -44,6 +45,17 @@ describe('publishLocal', () => {
     publish.mockResolvedValue({ fileId: 'srv-2' });
     expect(await retryUnsent()).toBe(1);
     expect(useLocalFiles.getState().files[0]).toMatchObject({ serverId: 'srv-2', syncError: undefined });
+  });
+
+  it('sends nothing until the student has answered who made it and ticked that they may share it', async () => {
+    publish.mockResolvedValue({ fileId: 'srv-1' });
+    for (const o of [{ origin: undefined }, { share: undefined }, { attestedAt: undefined }]) {
+      const out = await publishLocal(file(o));
+      expect(out.serverId).toBeUndefined();
+    }
+    expect(publish).not.toHaveBeenCalled();
+    useLocalFiles.setState({ files: [file({ attestedAt: undefined, syncError: 'offline' })], ready: true });
+    expect(await retryUnsent()).toBe(0);
   });
 
   it('does not send a file twice, and never retries files the person did not try to share', async () => {

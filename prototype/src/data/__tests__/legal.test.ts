@@ -77,7 +77,7 @@ describe('sanitizeLegal (what comes back from localStorage)', () => {
   const consent = { version: CONSENT_VERSION, acceptedAt: new Date(2026, 11, 1).toISOString(), age: 'adult' };
   it('returns empty state for junk of any shape', () => {
     for (const junk of [null, undefined, 5, 'x', [], {}, { takedowns: null, shares: 'x', consent: 'yes' }]) {
-      expect(sanitizeLegal(junk)).toEqual({ consent: null, takedowns: [], shares: [], optional: { personalise: false, class_stats: false } });
+      expect(sanitizeLegal(junk)).toEqual({ consent: null, takedowns: [], shares: [], optional: { personalise: false, class_stats: false }, removals: [] });
     }
   });
   it('drops takedown records that would crash the log and fills in missing fields', () => {
@@ -88,18 +88,18 @@ describe('sanitizeLegal (what comes back from localStorage)', () => {
     });
     expect(r.consent).toEqual(consent);
     expect(r.takedowns).toEqual([
-      { id: 'c', target: '', link: undefined, reason: 'other', details: '', contact: '', receivedAt: base.receivedAt, acknowledgedAt: undefined, resolvedAt: undefined },
+      { id: 'c', target: '', link: undefined, reason: 'other', details: '', contact: '', receivedAt: base.receivedAt, acknowledgedAt: undefined, hiddenAt: undefined, resolvedAt: undefined },
     ]);
     expect(r.shares).toEqual([{ id: 's2', name: 'n', ccBy: false, at: base.receivedAt }]);
   });
   it('keeps a good record exactly', () => {
     const good = { ...base, acknowledgedAt: base.receivedAt, link: '/notes/x' };
-    expect(sanitizeLegal({ consent, takedowns: [good], shares: [] }).takedowns).toEqual([{ ...good, resolvedAt: undefined }]);
+    expect(sanitizeLegal({ consent, takedowns: [good], shares: [] }).takedowns).toEqual([{ ...good, hiddenAt: undefined, resolvedAt: undefined }]);
   });
 });
 
 describe('takedown copy', () => {
   it('quotes the rule from the constants (it once still said 15 days)', () => {
-    expect(deadlineRule()).toBe('24 hour and 7 day rule');
+    expect(deadlineRule()).toBe('24 hour and 7 day rule, and 36 hours to hide a file named in a copyright report');
   });
 });

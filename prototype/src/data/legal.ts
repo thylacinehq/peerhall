@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { CONSENT_VERSION, NO_OPTIONAL, sanitizeLegal, type AgeAnswer, type Consent, type OptionalConsent, type OptionalConsents, type ReasonId, type Takedown } from './legal-rules';
+import {
+  CONSENT_VERSION, NO_OPTIONAL, laneOf, sanitizeLegal,
+  type AgeAnswer, type Consent, type OptionalConsent, type OptionalConsents, type ReasonId, type Removal, type ShareRecord, type Takedown,
+} from './legal-rules';
 
 /**
  * Legal state, kept in this browser (localStorage) until there is a backend.
@@ -8,13 +11,8 @@ import { CONSENT_VERSION, NO_OPTIONAL, sanitizeLegal, type AgeAnswer, type Conse
  */
 export const LEGAL_KEY = 'peerhall-legal';
 
-export interface ShareLog {
-  id: string;
-  name: string;
-  /** Licensed CC BY 4.0 for reuse by other colleges. Default false. */
-  ccBy: boolean;
-  at: string;
-}
+/** One upload and what the student answered ("Who made this?", the circle, the tick). Licensed CC BY when ccBy. */
+export type ShareLog = ShareRecord;
 
 interface LegalState {
   consent: Consent | null;
@@ -27,15 +25,24 @@ interface LegalState {
 
   takedowns: Takedown[];
   fileTakedown: (t: { target: string; link?: string; reason: ReasonId; details: string; contact: string }) => string;
-  /** Prototype only: stands in for the grievance officer moving a report along. */
-  advance: (id: string) => void;
+  /**
+   * Prototype only: stands in for the grievance officer moving a report along. A copyright report about a file is
+   * hidden first; upholding a report about a file records a removal with the file's hash (`sha256`, when known).
+   */
+  advance: (id: string, file?: { sha256?: string; title?: string }) => void;
+  /** Demo stand-in for public.file_removals: what blocks re-uploads and counts strikes. */
+  removals: Removal[];
+  /** The uploader objects to a removal (once). */
+  object: (removalId: string, text: string) => void;
+  /** Prototype only: the 21 days have passed with no court order, and the file comes back. */
+  restore: (removalId: string) => void;
 
   /** Optional consents (personalise, class_stats). Off by default; this copy is what the on-device scoring reads. */
   optional: OptionalConsents;
   setOptional: (kind: OptionalConsent, on: boolean) => void;
 
   shares: ShareLog[];
-  logShare: (name: string, ccBy: boolean) => void;
+  logShare: (name: string, ccBy: boolean, extra?: Pick<ShareLog, 'fileId' | 'origin' | 'share' | 'attested'>) => void;
 
   /** Clears everything held for this person. Prototype: local data only. */
   wipe: () => void;
@@ -59,28 +66,49 @@ export const useLegal = create<LegalState>()(
         set((s) => ({ takedowns: [{ id, ...t, receivedAt: new Date().toISOString() }, ...s.takedowns] }));
         return id;
       },
-      advance: (id) =>
-        set((s) => ({
-          takedowns: s.takedowns.map((t) => {
+      advance: (id, file) =>
+        set((s) => {
+          const now = new Date().toISOString();
+          const found: Removal[] = [];
+          const takedowns = s.takedowns.map((t) => {
             if (t.id !== id || t.resolvedAt) return t;
-            const now = new Date().toISOString();
-            return t.acknowledgedAt ? { ...t, resolvedAt: now } : { ...t, acknowledgedAt: now };
-          }),
+            if (laneOf(t) === 'copyright' && !t.hiddenAt) return { ...t, hiddenAt: now, acknowledgedAt: t.acknowledgedAt ?? now };
+            if (!t.acknowledgedAt) return { ...t, acknowledgedAt: now };
+            if (t.link) {
+              found.push({
+                id: `RM-${Date.now().toString(36).toUpperCase()}${++seq}`,
+                fileId: t.link.match(/\/notes\/([^?/]+)/)?.[1],
+                title: file?.title ?? t.target,
+                lane: laneOf(t),
+                removedAt: now,
+                ...(file?.sha256 ? { sha256: file.sha256 } : {}),
+              });
+            }
+            return { ...t, resolvedAt: now };
+          });
+          return { takedowns, removals: [...found, ...s.removals] };
+        }),
+      removals: [],
+      object: (removalId, text) =>
+        set((s) => ({
+          removals: s.removals.map((r) => (r.id === removalId && !r.objectedAt && !r.restoredAt ? { ...r, objectedAt: new Date().toISOString(), objection: text } : r)),
         })),
+      restore: (removalId) =>
+        set((s) => ({ removals: s.removals.map((r) => (r.id === removalId && r.objectedAt && !r.restoredAt ? { ...r, restoredAt: new Date().toISOString() } : r)) })),
 
       optional: NO_OPTIONAL,
       setOptional: (kind, on) => set((s) => ({ optional: { ...s.optional, [kind]: on } })),
 
       shares: [],
-      logShare: (name, ccBy) => set((s) => ({ shares: [{ id: `sh-${Date.now()}-${++seq}`, name, ccBy, at: new Date().toISOString() }, ...s.shares] })),
+      logShare: (name, ccBy, extra) => set((s) => ({ shares: [{ id: `sh-${Date.now()}-${++seq}`, name, ccBy, at: new Date().toISOString(), ...extra }, ...s.shares] })),
 
-      wipe: () => set({ consent: null, takedowns: [], shares: [], optional: NO_OPTIONAL }),
+      wipe: () => set({ consent: null, takedowns: [], shares: [], optional: NO_OPTIONAL, removals: [] }),
     }),
     {
       name: LEGAL_KEY,
       version: 1,
       merge: (persisted, current) => ({ ...current, ...sanitizeLegal(persisted) }),
-      partialize: (s) => ({ consent: s.consent, takedowns: s.takedowns, shares: s.shares, optional: s.optional }),
+      partialize: (s) => ({ consent: s.consent, takedowns: s.takedowns, shares: s.shares, optional: s.optional, removals: s.removals }),
     },
   ),
 );

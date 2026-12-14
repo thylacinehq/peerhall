@@ -510,7 +510,7 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         const rows = must<TakedownRow[]>(
           await client
             .from('takedown_requests')
-            .select('id,reason,target_description,file_id,requester_email,created_at,acknowledged_at,resolved_at,resolution_note')
+            .select('id,reason,target_description,file_id,requester_email,created_at,acknowledged_at,hidden_at,resolved_at,resolution_note')
             .eq('requester_id', c.userId)
             .order('created_at', { ascending: false }),
         );

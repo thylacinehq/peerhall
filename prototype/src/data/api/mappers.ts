@@ -57,6 +57,8 @@ export interface StudySessionRow {
 export interface TakedownRow {
   id: string; reason: string; target_description: string | null; file_id: string | null; requester_email: string | null;
   created_at: string; acknowledged_at: string | null; resolved_at: string | null; resolution_note: string | null;
+  /** Migration 20261214001200. Absent on a server without it. */
+  hidden_at?: string | null;
 }
 export interface ConsentRow { kind: string; terms_version: string | null; granted: boolean; created_at: string }
 
@@ -332,6 +334,7 @@ export function toTakedown(r: TakedownRow): Takedown {
     contact: r.requester_email ?? '',
     receivedAt: r.created_at,
     acknowledgedAt: r.acknowledged_at ?? undefined,
+    hiddenAt: r.hidden_at ?? undefined,
     resolvedAt: r.resolved_at ?? undefined,
   };
 }
