@@ -1,17 +1,21 @@
+import { useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router';
 import type { Circle } from '../../data/seed-notes';
 import type { Kind } from '../../data/search';
 
-/** Search state lives in the URL (q, in, kind), so back, refresh and shared links all work. */
+/** Search state lives in the URL (q, in, kind, exact), so back, refresh and shared links all work. */
 
 export const CIRCLE_LABEL: Record<Circle, string> = { class: 'Your class', college: 'Your college', ktu: 'All KTU' };
+export const CIRCLES: Circle[] = ['class', 'college', 'ktu'];
 
 export function useSearchState() {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   const circle = (params.get('in') as Circle) || 'class';
   const kind = (params.get('kind') as Kind | null) ?? undefined;
-  const set = (next: { q?: string; in?: Circle; kind?: Kind | null }) => {
+  // "Search djikstra instead": the words as typed, no typo matching.
+  const exact = params.get('exact') === '1';
+  const set = (next: { q?: string; in?: Circle; kind?: Kind | null; exact?: '1' | null }) => {
     const p = new URLSearchParams(params);
     for (const [k, v] of Object.entries(next)) {
       if (v === null || v === undefined || v === '') p.delete(k);
@@ -19,5 +23,36 @@ export function useSearchState() {
     }
     setParams(p, { replace: true });
   };
-  return { q, circle, kind, set };
+  return { q, circle, kind, exact, set };
+}
+
+// The result counts per circle, published by the search page for the laptop sidebar. The sidebar loads with the
+// shell, so it cannot import the search index itself; null means no query yet.
+let counts: Record<Circle, number> | null = null;
+const subs = new Set<() => void>();
+
+export function publishCounts(next: Record<Circle, number> | null) {
+  if (counts === next || (counts && next && CIRCLES.every((c) => counts![c] === next[c]))) return;
+  counts = next;
+  subs.forEach((f) => f());
+}
+
+export function useScopeCounts() {
+  return useSyncExternalStore(
+    (f) => (subs.add(f), () => void subs.delete(f)),
+    () => counts,
+    () => null,
+  );
+}
+
+/**
+ * Arrow keys in a radiogroup: Up/Left go back, Down/Right go forward (wrapping), Home and End jump.
+ * Returns the index to select, or undefined for any other key.
+ */
+export function radioKey(key: string, at: number, n: number): number | undefined {
+  if (key === 'ArrowDown' || key === 'ArrowRight') return (at + 1) % n;
+  if (key === 'ArrowUp' || key === 'ArrowLeft') return (at - 1 + n) % n;
+  if (key === 'Home') return 0;
+  if (key === 'End') return n - 1;
+  return undefined;
 }
