@@ -213,7 +213,22 @@ await step('messages: open a classmate chat, send a normal message, get a reply'
   await p.getByRole('button', { name: 'Send', exact: true }).click();
   const log = p.getByRole('log');
   await log.getByText('Which page of the greedy notes covers Dijkstra?').waitFor();
-  await log.getByText(/matches how I understood|greedy notes\.|recurrence/).first().waitFor({ timeout: 5000 });
+  await log.getByText(/matches how I understood|page 6 of the greedy notes|recurrence first/).first().waitFor({ timeout: 5000 });
+  // The box went back to one line after sending.
+  const h = await box.evaluate((el) => el.getBoundingClientRect().height);
+  expect(h <= 48, `composer stayed ${h}px tall after send`);
+  // Day separators and an Intl clock (no hard-coded 12-hour pattern is asserted, only that one exists per run).
+  expect(await log.getByText('Today', { exact: true }).count() === 1, 'no Today separator');
+  expect(await log.getByText('Yesterday', { exact: true }).count() + (await log.locator('li .label-caps').count()) >= 2, 'no earlier-day separator');
+});
+await step('messages: a half-typed message survives leaving the chat, and shows as a draft', async () => {
+  await p.getByLabel(/^Message Fathima/).fill('half a question about relaxation');
+  await p.getByRole('link', { name: 'Back to messages' }).click();
+  await p.getByRole('link', { name: /Fathima Rasheed/ }).getByText(/Draft:/).waitFor();
+  await p.getByRole('link', { name: /Fathima Rasheed/ }).click();
+  const v = await p.getByLabel(/^Message Fathima/).inputValue();
+  expect(v === 'half a question about relaxation', `draft came back as "${v}"`);
+  await p.getByLabel(/^Message Fathima/).fill('');
 });
 await step('messages: a phone number is blocked with a plain reason, and is not delivered', async () => {
   await p.getByLabel(/^Message Fathima/).fill('call me on 98765 43210');
@@ -225,7 +240,10 @@ await step('messages: the seeded held message says it is held', async () => {
   expect(await p.getByText(/Held for review/).count() >= 1, 'no held note');
 });
 await step('messages: report a message through the sheet', async () => {
-  await p.getByRole('button', { name: /Report this message from Fathima/ }).first().click();
+  // Report is on demand: tap the message, then Report.
+  expect(!(await p.getByRole('button', { name: /Report this message from Fathima/ }).first().evaluate((el) => getComputedStyle(el).opacity === '1')), 'Report shows without a tap');
+  await p.getByRole('button', { name: /^Fathima Rasheed: Because once/ }).click();
+  await p.getByRole('button', { name: /Report this message from Fathima/ }).filter({ visible: true }).first().click();
   const sheet = p.getByRole('dialog');
   await sheet.getByRole('radio', { name: 'Not about studies' }).check();
   await sheet.getByRole('button', { name: 'Send report' }).click();
@@ -389,9 +407,33 @@ await step('copyright report on an uploaded file: 36-hour hide, uphold, objectio
   await p.getByRole('alert').filter({ hasText: /removed after a complaint/ }).waitFor({ timeout: 15000 });
   await p.keyboard.press('Escape');
 });
+await step('me: four regions in order, danger delete, demo download gives a receipt', async () => {
+  await go('/me');
+  const order = await p.locator('main section[aria-labelledby^="r-"]').evaluateAll((els) => els.map((e) => e.id));
+  expect(order.join(',') === 'notebook,people,settings,account', `regions: ${order}`);
+  expect(await p.getByRole('button', { name: 'Delete account' }).evaluate((el) => el.classList.contains('btn-danger')), 'delete is not danger');
+  const dl = p.waitForEvent('download');
+  await p.getByRole('button', { name: 'Download', exact: true }).click();
+  expect((await dl).suggestedFilename() === 'peerhall-my-data.json', 'file not named');
+  await p.getByRole('status').filter({ hasText: 'Saved peerhall-my-data.json' }).waitFor();
+});
+await step('help: ?about=account preselects, sending shows a reference', async () => {
+  await go('/help?about=account');
+  expect(await p.getByRole('radio', { name: 'My account or sign-in' }).isChecked(), 'about=account not preselected');
+  expect(!(await p.getByText(/to be added/).count()), 'placeholder shown');
+  // The short-text hint waits for a blur, so nobody is told off mid-word.
+  expect(!(await p.getByText('A few words more, please.').count()), 'hint shown before typing');
+  await p.getByLabel('What happened?').focus();
+  await p.keyboard.press('Tab');
+  await p.getByText('A few words more, please.').waitFor();
+  await p.getByLabel('What happened?').fill('The download button did nothing on my phone.');
+  await p.getByRole('button', { name: 'Send' }).click();
+  await p.getByText(/^PH-[0-9A-Z]{8}$/).waitFor();
+});
 await step('delete account clears everything', async () => {
   await go('/me');
-  await p.getByRole('button', { name: /Delete my account/i }).click();
+  await p.getByRole('button', { name: 'Delete account' }).click();
+  expect(await p.getByRole('dialog').getByRole('button', { name: 'Keep my account' }).evaluate((el) => el === document.activeElement), 'safe choice not focused');
   await p.getByRole('dialog').getByRole('button', { name: /Delete/i }).last().click();
   await p.getByRole('heading', { name: 'Your account is deleted' }).waitFor({ timeout: 8000 });
   await p.getByRole('button', { name: 'Back to the start' }).click();

@@ -42,7 +42,7 @@ const pages = [
   { name: 'takedown', path: '/takedown?file=r-daa-greedy&title=DAA%20greedy%20notes&page=5', full: true },
   { name: 'takedown-log', path: '/takedown/log', full: true, seed: true },
   { name: 'share-file', path: '/notes', click: 'button:text-is("Share a file")' },
-  { name: 'delete-account', path: '/me', click: 'button:text-is("Delete my account")' },
+  { name: 'delete-account', path: '/me', click: 'button:text-is("Delete account")' },
   { name: 'consent-gate', path: '/today?fresh=1' },
   { name: 'viewer-check', path: '/notes/r-cn-m2-notes?page=11', wait: 'canvas[role=img]', text: 'Wrong topic?' },
 ];
