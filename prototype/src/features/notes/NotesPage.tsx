@@ -96,11 +96,17 @@ function readLastVisit(): string | null {
   return lastVisit;
 }
 
-/** Pages per node, module and topic, leaving out files inside their undo window. Shared by the tree and the phone sheet. */
-function pageCounts(b: NotesBundle, gone: Set<string>) {
+/**
+ * Pages per node, module and topic, over the files this student sees: files inside their undo window, hidden and
+ * archived ones are left out, so the tree, the phone sheet and the header agree. Shared by all three.
+ */
+function usePageCounts(b: NotesBundle) {
+  const gone = usePendingIds();
+  const prefs = useLibrary((s) => s.prefs);
+  const keep = new Set(inMyView(b.notes.files.map((nf) => ({ id: nf.file.id, at: nf.file.at })), prefs).map((x) => x.id));
   const counts = new Map<string, number>();
   b.notes.files
-    .filter((nf) => !gone.has(nf.file.id))
+    .filter((nf) => keep.has(nf.file.id) && !gone.has(nf.file.id))
     .forEach((nf) =>
       nf.tags.forEach((t) => {
         const n = t.to - t.from + 1;
@@ -176,12 +182,11 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
     setParams(n, { replace: true });
   };
   const gone = usePendingIds();
-  const list = useMemo(() => {
-    const keep = new Set(inMyView(notes.files.map((nf) => ({ id: nf.file.id, at: nf.file.at })), prefs).map((x) => x.id));
-    return matching(notes.files, syl, node, topic).filter((x) => keep.has(x.f.id));
-  }, [notes.files, syl, node, topic, prefs]);
+  // What this student sees: hidden and archived files are out of the list and out of the header's counts.
+  const keep = useMemo(() => new Set(inMyView(notes.files.map((nf) => ({ id: nf.file.id, at: nf.file.at })), prefs).map((x) => x.id)), [notes.files, prefs]);
+  const list = useMemo(() => matching(notes.files, syl, node, topic).filter((x) => keep.has(x.f.id)), [notes.files, syl, node, topic, keep]);
   // A file waiting out its undo window is already out of every count.
-  const all = notes.files.filter((nf) => !gone.has(nf.file.id));
+  const all = notes.files.filter((nf) => keep.has(nf.file.id) && !gone.has(nf.file.id));
   const listCount = list.filter((x) => !gone.has(x.f.id)).length;
   const empty = useEmptyAfterExit(listCount);
   const pages = all.reduce((n, nf) => n + (nf.file.pages ?? 1), 0);
@@ -359,7 +364,7 @@ type BrowseRow = { id: string; label: string; n?: number; on: boolean; topic: st
 function SubjectStrip({ b, node, topic, onPick }: { b: NotesBundle; node?: string; topic?: string; onPick: (n: { node: string | null; topic: string | null }) => void }) {
   const { syl } = b;
   const [open, setOpen] = useState<string | null>(null);
-  const counts = pageCounts(b, usePendingIds());
+  const counts = usePageCounts(b);
   const here = syl.subjectOf(node);
   const sj = open ? syl.node(open) : undefined;
   const mod = node && syl.node(node)?.kind === 'module' ? node : undefined;
@@ -407,7 +412,7 @@ function SubjectStrip({ b, node, topic, onPick }: { b: NotesBundle; node?: strin
                   setOpen(null);
                 }}
                 className={clsx(
-                  'press flex min-h-11 items-center gap-2 rounded-[12px] pr-3 text-left hoverable:bg-paper',
+                  'press flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[12px] pr-3 text-left hoverable:bg-paper',
                   r.indent ? 'pl-8 text-[13.5px]' : 'pl-3 text-[14px]',
                   r.on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2',
                 )}
@@ -428,7 +433,7 @@ function ExamGap({ b, circle, board }: { b: NotesBundle; circle: Circle; board: 
   const { syl } = b;
   const openSheet = useApp((s) => s.openSheet);
   const { set } = useNotesFilter();
-  const counts = pageCounts(b, usePendingIds());
+  const counts = usePageCounts(b);
   const thin = syl.examPortion.filter((m) => !counts.get(m) && syl.node(m));
   if (thin.length === 0) return null;
   return (
@@ -1094,7 +1099,7 @@ function SidebarTree({ b }: { b: NotesBundle }) {
   const asked = useQuery(() => (node ? api.pastQuestions.list({ nodeId: node }) : Promise.resolve([])), [node]);
   const timesAsked = (m: string, tp: string) => (asked.status === 'ready' ? asked.data.filter((p) => p.nodeId === m && p.topic === tp).length : 0);
   // A file waiting out its undo window is already out of the counts (the header and the grid agree).
-  const counts = pageCounts(b, usePendingIds());
+  const counts = usePageCounts(b);
   const portion = new Set(syl.examPortion);
   const pick = (next: { node?: string | null; topic?: string | null }) => {
     if (fileId) navigate(`/notes?in=${circle}${next.node ? `&node=${next.node}` : ''}${next.topic ? `&topic=${encodeURIComponent(next.topic)}` : ''}`);

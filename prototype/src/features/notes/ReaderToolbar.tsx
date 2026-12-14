@@ -76,7 +76,7 @@ function Item({ children, onClick, checked, kbd }: { children: ReactNode; onClic
     >
       <span className="grid w-4 place-items-center">{checked && <RIcon name="check" size={14} />}</span>
       <span className="flex-1">{children}</span>
-      {kbd && <span className="font-mono text-[11px] text-ink-3">{kbd}</span>}
+      {kbd && <span className="font-mono text-[12px] text-ink-3">{kbd}</span>}
     </button>
   );
 }

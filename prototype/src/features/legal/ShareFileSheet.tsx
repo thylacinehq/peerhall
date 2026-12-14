@@ -266,7 +266,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
           </p>
           <PageStrip pages={done.pages} />
           <p className="text-[15px] leading-relaxed">
-            <b className="font-semibold">Placed {plural(done.pages.length, 'page')}.</b> {c.high} look sure, {unsure} {unsure === 1 ? 'is' : 'are'} not sure
+            Placed {plural(done.pages.length, 'page')}. {c.high} look sure, {unsure} {unsure === 1 ? 'is' : 'are'} not sure
             {c.noText ? `, ${c.noText} need${c.noText === 1 ? 's' : ''} a photo reader` : ''}.
             {unreadableCount ? ` ${unreadableCount} page${unreadableCount === 1 ? ' has' : 's have'} text this app cannot read, so ${unreadableCount === 1 ? 'it was' : 'they were'} placed from the pages around.` : ''}
           </p>
