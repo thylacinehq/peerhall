@@ -13,6 +13,11 @@ Peerhall runs as two sites built from one codebase.
 **Real preview** (for checking sign-in and anything that needs the real server before promotion):
 https://staging.peerhall.pages.dev, a Cloudflare preview of `proto/web` built with the real backend, not indexed,
 not the public address. Deploy: `wrangler pages deploy <real build> --project-name peerhall --branch staging`.
+Run it from `prototype/` so the invite-preview Function (`functions/j/[code].ts`) goes too. Not indexed because
+Cloudflare sends `X-Robots-Tag: noindex` on every preview address (branch and hash URLs); the Function sends it on
+`/j/` everywhere. Invite cards on staging need `SUPABASE_ANON_KEY` (and optionally `SUPABASE_URL`) in the Pages
+project's **Preview** variables (dashboard: Settings > Variables and Secrets); without them staging shows the
+generic card. Production gets them from `deploy-cf.mjs` (`wrangler pages secret bulk`) on every real deploy.
 
 ```mermaid
 flowchart TD
