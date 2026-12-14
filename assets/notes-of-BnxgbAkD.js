@@ -1,0 +1,1 @@
+import{ab as a,ac as d,af as f,ag as r}from"./index-BDYkkkql.js";function l(t){const n=a.filter(e=>e.institutionId===d&&f(t,e.nodeId)),i=n.reduce((e,o)=>e+(o.pages??1),0),s=new Set(n.map(e=>r(e.nodeId).find(o=>o.kind==="module")?.id).filter(Boolean));return{files:n,pages:i,covered:s}}export{l as n};
