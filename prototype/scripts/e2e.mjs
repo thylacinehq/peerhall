@@ -536,6 +536,8 @@ await step('reader: the Page/Width switch is in sight, and find jumps from match
   await p.waitForURL(/page=1\b/);
   await box.press('Escape');
   expect(!(await box.count()), 'Esc left find open');
+  // The reader hands focus back on the next animation frame; a slow runner may not have painted it yet.
+  await p.waitForFunction(() => document.activeElement?.getAttribute('data-reader') === 'find', null, { timeout: 3000 }).catch(() => {});
   expect(await p.getByRole('button', { name: 'Find in this PDF', exact: true }).evaluate((el) => el === document.activeElement), 'focus did not return to the find button');
   await p.evaluate(() => localStorage.removeItem('peerhall.reader.v1'));
 });

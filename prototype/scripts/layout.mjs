@@ -298,6 +298,8 @@ async function runViewport([w, h, dpr]) {
     const ctx = await browser.newContext(opts);
     const p = await ctx.newPage();
   p.setDefaultTimeout(4000);
+  // Page loads get longer than element waits: with six browsers at once a cold load can pass 4 s on a busy machine.
+  p.setDefaultNavigationTimeout(15000);
     const open = (path) => async () => { await p.goto(BASE + path, { waitUntil: 'load' }); await p.waitForTimeout(250); };
     for (const r of ['/welcome', '/j/DEMO1234', '/today']) {
       await open(r)();
@@ -320,6 +322,8 @@ async function runViewport([w, h, dpr]) {
   const ctx = await browser.newContext({ ...opts, storageState: state });
   const p = await ctx.newPage();
   p.setDefaultTimeout(4000);
+  // Page loads get longer than element waits: with six browsers at once a cold load can pass 4 s on a busy machine.
+  p.setDefaultNavigationTimeout(15000);
   for (const r of SIGNED_IN) {
     const open = async () => { await p.goto(BASE + r, { waitUntil: 'load' }); await p.waitForTimeout(350); };
     await open();
@@ -331,12 +335,20 @@ async function runViewport([w, h, dpr]) {
 
 const t0 = Date.now();
 const queue = [...VIEWPORTS];
+const crashed = [];
+// A crash is the checker failing (a slow load, a navigation mid-evaluate), not the page. Drop that size's partial
+// results and check it again on its own once the parallel pass is done; a second crash is reported.
+const drop = ([w, h, dpr]) => { const key = `${w}x${h}@${dpr}`; for (let i = failures.length - 1; i >= 0; i--) if (failures[i].vp === key) failures.splice(i, 1); };
 await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
   while (queue.length) {
     const v = queue.shift();
-    try { await runViewport(v); } catch (e) { failures.push({ route: '-', vp: v.join('x'), where: '', kind: 'checker-crashed', sel: '', text: String(e.message).split('\n')[0], detail: '' }); }
+    try { await runViewport(v); } catch (e) { drop(v); crashed.push([v, e]); }
   }
 }));
+for (const [v, first] of crashed) {
+  console.log(`retry @${v.join('x')} alone (first run: ${String(first.message).split('\n')[0].slice(0, 80)})`);
+  try { await runViewport(v); } catch (e) { drop(v); failures.push({ route: '-', vp: v.join('x'), where: '', kind: 'checker-crashed', sel: '', text: String(e.message).split('\n')[0], detail: '' }); }
+}
 await browser.close();
 
 failures.sort((a, b) => a.route.localeCompare(b.route) || a.vp.localeCompare(b.vp));
