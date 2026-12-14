@@ -10,6 +10,7 @@ import { useLibrary } from '../../data/library-store';
 import { isLocalId, useLocalFiles } from '../../data/local-files';
 import { describeTags } from '../../data/tags';
 import { Tile } from '../../ui/Tile';
+import { Icon } from '../../ui/Icon';
 import { plural } from '../../ui/plural';
 import { StateView } from '../../ui/StateView';
 import { showToast } from '../../ui/Toast';
@@ -44,7 +45,7 @@ function useDeviceUsage(): { used: number; quota: number } | null {
 function Bar({ frac, warn, label }: { frac: number; warn: boolean; label: string }) {
   return (
     <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(frac * 100)} className="h-2 w-full overflow-hidden rounded-full bg-rule">
-      <div className={`h-full rounded-full transition-[width] duration-300 ${warn ? 'bg-copper' : 'bg-verdigris'}`} style={{ width: `${Math.max(frac > 0 ? 2 : 0, frac * 100)}%` }} />
+      <div className={`h-full rounded-full transition-[width] duration-300 ${warn ? 'bg-copper' : 'bg-ink-2'}`} style={{ width: `${Math.max(frac > 0 ? 2 : 0, frac * 100)}%` }} />
     </div>
   );
 }
@@ -175,7 +176,7 @@ function Term({ prefs, count }: { prefs: LibraryPrefs; count: number }) {
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <p className="max-w-read text-[13.5px] leading-snug text-ink-2">
           {prefs.archivedBefore
-            ? `Archived: ${plural(count, 'file')} added before ${new Date(prefs.archivedBefore).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} are out of your Notes and your Read next list. Your class can still use everything you shared.`
+            ? `Archived: ${plural(count, 'file')} added before ${new Date(prefs.archivedBefore).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} are out of your Notes and your Read next list. Your class can still use everything you shared.`
             : 'Tidies your own Notes and Read next list: everything added until now is archived. Your class can still use everything you shared, and you can bring it back.'}
         </p>
         {prefs.archivedBefore ? (
@@ -189,10 +190,37 @@ function Term({ prefs, count }: { prefs: LibraryPrefs; count: number }) {
 }
 
 /**
- * Mine and Saved. Mine: what I added, with the two meters, the cleanup list and the term archive. Saved: what I
- * kept from others. Everything here changes only my own view; a classmate's copy is never deleted from here.
+ * The housekeeping, closed by default so your own files come first: the two meters, the cleanup list and the
+ * term archive. A native disclosure, so it opens with the keyboard and a screen reader with no extra code.
  */
-export function LibraryViews({ view, notes, card }: { view: Exclude<LibraryView, 'class'>; notes: NotesData; card: (nf: NoteFile) => ReactNode }) {
+function Tidying({ prefs, archivedCount }: { prefs: LibraryPrefs; archivedCount: number }) {
+  return (
+    <details className="group rounded-tile border border-rule bg-sheet">
+      <summary className="press press-wide flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-tile px-5 hoverable:bg-paper [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold">Storage and tidying</span>
+          <span className="block text-[12.5px] text-ink-3">How much is stored, copies to clear, and closing the term</span>
+        </span>
+        <Icon name="down" size={16} className="shrink-0 text-ink-2 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="anim-appear grid gap-4 p-3 pt-0 lg:grid-cols-3 lg:items-start">
+        <div className="lg:col-span-3">
+          <Meters />
+        </div>
+        <div className="lg:col-span-2">
+          <Cleanup prefs={prefs} />
+        </div>
+        <Term prefs={prefs} count={archivedCount} />
+      </div>
+    </details>
+  );
+}
+
+/**
+ * Mine and Saved. Mine: what I added first, then what I hid, then the housekeeping behind a disclosure. Saved:
+ * what I kept from others. Everything here changes only my own view; a classmate's copy is never deleted from here.
+ */
+export function LibraryViews({ view, notes, card, onAdd }: { view: Exclude<LibraryView, 'class'>; notes: NotesData; card: (nf: NoteFile) => ReactNode; onAdd: () => void }) {
   const me = useMyId();
   const prefs = useLibrary((s) => s.prefs);
   const [archived, setArchived] = useState(false);
@@ -210,20 +238,13 @@ export function LibraryViews({ view, notes, card }: { view: Exclude<LibraryView,
 
   return (
     <div className="mt-4 grid gap-4 lg:grid-cols-3 lg:items-start">
-      {view === 'mine' && (
-        <>
-          <div className="lg:col-span-3"><Meters /></div>
-          <div className="lg:col-span-2"><Cleanup prefs={prefs} /></div>
-          <Term prefs={prefs} count={archivedCount} />
-        </>
-      )}
       <Tile
         className="lg:col-span-3"
         title={<>{view === 'mine' ? 'Files I added' : 'Saved'} <span className="font-mono text-[12px] font-medium text-ink-3">{count}</span></>}
         action={
           archivedCount > 0 || archived ? (
-            <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-ink-2">
-              <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} className="h-4 w-4 accent-[var(--verdigris)]" />
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[12.5px] text-ink-2">
+              <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} className="tick-box" />
               Include archived{archivedCount ? ` (${archivedCount})` : ''}
             </label>
           ) : undefined
@@ -235,7 +256,8 @@ export function LibraryViews({ view, notes, card }: { view: Exclude<LibraryView,
               kind="empty"
               compact
               title={view === 'mine' ? 'Nothing added yet' : 'Nothing saved yet'}
-              body={view === 'mine' ? 'Files you add from your device show here, with what each one is.' : 'Save a file from the Class tab and it waits here.'}
+              body={view === 'mine' ? 'Add a PDF and every page lands on the syllabus, so your class finds it by topic.' : 'Tap Save on a file you will want again before the exam. It waits here.'}
+              primary={view === 'mine' ? { label: 'Add a file', onClick: onAdd } : undefined}
             />
           </div>
         ) : (
@@ -254,6 +276,7 @@ export function LibraryViews({ view, notes, card }: { view: Exclude<LibraryView,
         {missing > 0 && <p className="mt-3 text-[12.5px] text-ink-3">{missing} saved file{missing === 1 ? ' is' : 's are'} not in this circle. Widen the circle to see {missing === 1 ? 'it' : 'them'}.</p>}
       </Tile>
       {view === 'mine' && <div className="lg:col-span-3"><Hidden prefs={prefs} files={mine} /></div>}
+      {view === 'mine' && <div className="lg:col-span-3"><Tidying prefs={prefs} archivedCount={archivedCount} /></div>}
     </div>
   );
 }

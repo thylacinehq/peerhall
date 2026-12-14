@@ -79,6 +79,7 @@ export function FileMenu({ f, reading = false }: { f: Resource; reading?: boolea
   const mine = !!copy || f.uploaderId === me;
   const actions = fileActions({ mine, shared, onDevice: !!copy });
   const [open, setOpen] = useState(false);
+  const coarse = open && !!window.matchMedia?.('(pointer: coarse)').matches;
   const [sheet, setSheet] = useState<'delete' | 'rename' | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -89,6 +90,22 @@ export function FileMenu({ f, reading = false }: { f: Resource; reading?: boolea
     pendingDeletes.schedule({ id: f.id, title, serverId: shared ? (copy?.serverId ?? f.id) : undefined, localId: copy?.id });
     showToast({ text: 'Deleted', detail: title, undo: () => pendingDeletes.undo(f.id), onCommit: () => pendingDeletes.commit(f.id) });
     if (reading) navigate('/notes', { replace: true });
+  };
+  // Destructive items go last, under a 1px rule.
+  const items = (as: 'menu' | 'sheet') => {
+    const cls = as === 'menu' ? ITEM : SHEET_ITEM;
+    const role = as === 'menu' ? 'menuitem' : undefined;
+    return actions.map((a) =>
+      a === 'report' ? (
+        <Link key={a} role={role} to={`/takedown?file=${encodeURIComponent(f.id)}&title=${encodeURIComponent(title)}`} onClick={() => setOpen(false)} className={cls}>
+          {LABEL[a]}
+        </Link>
+      ) : (
+        <button key={a} type="button" role={role} onClick={() => pick(a)} className={a === 'delete' ? `${cls} mt-1 border-t border-rule text-bad-ink` : cls}>
+          {a === 'delete' && !shared ? 'Delete from this device' : LABEL[a]}
+        </button>
+      ),
+    );
   };
   const pick = (id: FileActionId) => {
     setOpen(false);
@@ -117,19 +134,20 @@ export function FileMenu({ f, reading = false }: { f: Resource; reading?: boolea
           <circle cx="18.5" cy="12" r="1.8" />
         </svg>
       </button>
-      {open && (
+      {open && coarse && (
+        // Touch: the same items as an action sheet titled with the file, rows a thumb can hit, and a Cancel row.
+        <Sheet title={<span className="line-clamp-1 [overflow-wrap:anywhere]">{title}</span>} onClose={() => setOpen(false)}>
+          <div className="grid gap-0.5 px-3 py-3">
+            {items('sheet')}
+            <button type="button" onClick={() => setOpen(false)} className={`${SHEET_ITEM} mt-1 justify-center border-t border-rule font-semibold`}>
+              Cancel
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {open && !coarse && (
         <Menu id={menuId} anchor={btn} onClose={() => { setOpen(false); btn.current?.focus(); }} label={`Actions for ${title}`}>
-          {actions.map((a) =>
-            a === 'report' ? (
-              <Link key={a} role="menuitem" to={`/takedown?file=${encodeURIComponent(f.id)}&title=${encodeURIComponent(title)}`} onClick={() => setOpen(false)} className={ITEM}>
-                {LABEL[a]}
-              </Link>
-            ) : (
-              <button key={a} type="button" role="menuitem" onClick={() => pick(a)} className={a === 'delete' ? `${ITEM} text-bad-ink` : ITEM}>
-                {a === 'delete' && !shared ? 'Delete from this device' : LABEL[a]}
-              </button>
-            ),
-          )}
+          {items('menu')}
         </Menu>
       )}
       {sheet === 'delete' && <DeleteSheet title={title} shared={shared} onCancel={() => setSheet(null)} onConfirm={confirmDelete} />}
@@ -138,6 +156,7 @@ export function FileMenu({ f, reading = false }: { f: Resource; reading?: boolea
   );
 }
 
+const SHEET_ITEM = 'press flex min-h-[52px] w-full items-center rounded-[12px] px-3 text-left text-[14px] hoverable:bg-paper';
 const ITEM = 'flex min-h-11 w-full items-center rounded-[10px] px-3 text-left text-[13.5px] hoverable:bg-paper focus-visible:bg-paper sm:min-h-9 [@media(pointer:coarse)]:min-h-11';
 
 /** A menu portaled to body, placed against its button. Arrow keys move, Esc and an outside press close. */
