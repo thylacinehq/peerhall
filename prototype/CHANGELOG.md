@@ -5,7 +5,28 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq.github.io/peerhall/
 
-## Unreleased: who sees what
+## 0.17.0 (2026-12-14)
+A big one: the whole app got a design pass, uploads say who made them, and anyone can report a file.
+
+**Getting in**
+- **Invite links ask once.** Opening an invite and signing in no longer asks "Is this your class?" twice.
+- **Your class card counts for real.** Once a classmate joins, it says how many of you there are instead of "You are the first one here".
+- Sign-in says "You're in", a pasted message with a class code in it just works, and Today, the 404 page and the offline bar were redone.
+
+**Notes and the reader**
+- **Who made this?** After an upload you say whose it is: your own notes, a teacher's, a past paper or a book. Books stay in your class; the rest can reach everyone on the same syllabus, or just your class.
+- **Add a file** takes a drop or a paste, asks for a name, and warns when the pages look like a different subject.
+- Delete and hide have an undo bar. In the reader, "Wrong topic?" moves pages with undo, and the readiness bars are split per subject.
+
+**The daily loop**
+- **Search, then practise.** A topic result offers "Practise N cards", and finishing brings you back to your search. Practice shows right and wrong with a mark and a word, not just colour, and tells you when each card comes back.
+- **Classroom** puts the class stream first; each subject row shows its marks and how much of it has notes. Add, Clear and Remove can be undone.
+
+**Me, messages, help**
+- Me is grouped into Notebook, People, Settings and Account. Sign out everywhere asks first.
+- Messages have day separators, grouped runs and a saved draft per chat. Help gives every message a reference number.
+
+**Who sees what**
 - **Report content without an account.** The report form works signed out: give your name and email, and a person reads it. A report sent without an account never hides anything by itself.
 - **Urgent reports.** An intimate image of you, someone pretending to be you, or a file about you: we act within 2 hours, and signed in, the one file you name is hidden as soon as you send. A government or court order: within 3 hours. Copyright stays 36 hours.
 - **Who shared it.** A file shows its sharer's name only to their own class, and never for a teacher's file or a past paper: everyone else sees "a classmate".
