@@ -42,12 +42,20 @@ const ErrorsPage = lazy(() => import('./features/dev/ErrorsPage').then((m) => ({
 const ModConsole = lazy(() => import('./features/mod/ModConsole').then((m) => ({ default: m.ModConsole })));
 const StatesGallery = lazy(() => import('./features/dev/StatesGallery').then((m) => ({ default: m.StatesGallery })));
 
+// Staging only: a pointer that walks the team through what a deploy added. The constant folds at build time, so
+// production builds drop the import and never ship the chunk.
+const WhatsNewTour =
+  import.meta.env.VITE_STAGING_TOUR === '1'
+    ? lazy(() => import('./features/staging/WhatsNewTour').then((m) => ({ default: m.WhatsNewTour })))
+    : null;
+
 export default function App() {
   return (
     <>
     <AuthGate>
     <ConsentWhenNeeded />
     <RevealBoot />
+    {WhatsNewTour && <Suspense fallback={null}><WhatsNewTour /></Suspense>}
     <Suspense fallback={null}>
     <Routes>
       <Route element={<Shell />}>
