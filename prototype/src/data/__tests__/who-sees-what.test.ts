@@ -154,7 +154,7 @@ describe('the grievance officer', () => {
 const fsName = 'node:fs';
 async function sql(name: string) {
   const fs = (await import(/* @vite-ignore */ fsName)) as { readFileSync: (u: URL, e: string) => string };
-  return fs.readFileSync(new URL(`../../../../supabase/migrations/${name}`, import.meta.url), 'utf8');
+  return fs.readFileSync(new URL(`../../../../supabase/migrations/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 }
 
 describe('the app and migration 20261214001310 agree', () => {
