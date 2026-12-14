@@ -192,7 +192,7 @@ export function PracticePage() {
                     className={clsx(
                       'anim-fill absolute inset-0 origin-left rounded-full',
                       r === 'right' && 'bg-ink',
-                      r === 'missed' && 'bg-ink-3 [mask-image:linear-gradient(to_right,black_calc(50%-1px),transparent_calc(50%-1px),transparent_calc(50%+1px),black_calc(50%+1px))]',
+                      r === 'missed' && 'bg-ink-3 opacity-50',
                       r === 'skipped' && 'bg-copper/70',
                     )}
                   />

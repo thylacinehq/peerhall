@@ -27,7 +27,7 @@ export function SearchSidebar() {
   const pick = (c: Circle) => set({ in: c });
 
   return (
-    <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk min-[1600px]:w-[300px]">
+    <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
         <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">Search</h2>
         <p className="mt-0.5 text-[12px] text-ink-3">Every page, past question and answer</p>
