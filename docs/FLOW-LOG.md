@@ -50,3 +50,12 @@ Branch `feat/batch1-first-run` (not merged to proto/web). Real preview: https://
 - Awaiting check: Home one hero, 2-column grid, first-run empty Today, 404 page, offline bar.
 - Later: 26 buttons drawn under 44px (tap area OK), Notes undo onto shared toast (Batch 3), group-hover pointer:fine guard, CSS at 14.5/15 KB, FirstRunToday not reachable in demo, DOM tests need jsdom.
 Gate: npm run ready READY, 1069 tests, e2e 40, layout 0, JS 112/125 KB.
+
+## Batch 4: Me, messages, help, Apple specs (2026-12-14)
+Branch `feat/batch4-me-messages` (not merged to proto/web). Status: built, awaiting check.
+- Awaiting check: /me in four regions (Notebook, People, Settings, Account and data), phone jump row that lights the region in view, sidebar jump list (Help uses it too), privacy said once.
+- Awaiting check: danger styling for Delete account, Delete everything, Block and Sign out everywhere; the safe choice takes focus; Sign out everywhere confirms in a sheet, not window.confirm.
+- Awaiting check: a chat sits on the composer, day separators, grouped runs with one time each, device clock, composer back to one line after send, quiet disabled Send, held messages neutral, Report only on tap/hover, Edit and resend, drafts per chat ("Draft: ...", cleared on sign-out).
+- Awaiting check: Help with no placeholder (officer from one constant, "being appointed" until named), `?about=` preselects, reference number on send, Notebook sidebar and back row.
+- Awaiting check: download toast names the file and size (demo too), switch says "Not saved. Try again." when refused, demo shows the typed name, empty inbox points to Classroom, "This device" storage row.
+- Later: storage row is read-only (no offline cache exists to clear, and clearing would delete the only copy of uploads); unread dots need server data; context line under the name waits for the single "time until exam" source; "Add a Series 2 mark" literal (Batch 5 curriculum pass); arrow nudge on Send; Terms/Privacy/Takedown still read FACTS in LegalDoc, so point FACTS at data/grievance.ts when the roles team lands.
