@@ -382,6 +382,8 @@ function SubjectStrip({ b, node, topic, onPick }: { b: NotesBundle; node?: strin
       <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6" role="group" aria-label="Browse by subject">
         {syl.subjects().map((s) => {
           const on = here?.id === s.id;
+          // Voice control users say what they see, so the name starts with the chip's own text.
+          const shown = on && node !== s.id ? syl.where(node) : s.code;
           return (
             <button
               key={s.id}
@@ -389,11 +391,11 @@ function SubjectStrip({ b, node, topic, onPick }: { b: NotesBundle; node?: strin
               onClick={() => setOpen(s.id)}
               aria-haspopup="dialog"
               aria-pressed={on}
-              aria-label={`${s.name}: modules and topics`}
+              aria-label={`${shown}, ${s.name}: modules and topics`}
               className={clsx('hit inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 font-mono text-[12.5px]', on ? 'border-ink bg-sheet text-ink' : 'border-rule text-ink-2')}
             >
               {on && <Icon name="check" size={14} className="anim-digit" />}
-              {on && node !== s.id ? syl.where(node) : s.code}
+              {shown}
             </button>
           );
         })}

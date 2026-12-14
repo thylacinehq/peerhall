@@ -194,7 +194,12 @@ function WeekGrid({ td, syl, mode, run }: { td: TimetableData; syl: SyllabusInde
                   <abbr title={DAY_NAMES[d]} className="no-underline">
                     {DAY_SHORT[d]}
                   </abbr>
-                  {d === today && <span className="mx-auto mt-1 block h-1 w-1 rounded-full bg-ink" aria-label="today" />}
+                  {d === today && (
+                    <>
+                      <span className="mx-auto mt-1 block h-1 w-1 rounded-full bg-ink" aria-hidden="true" />
+                      <span className="sr-only">today</span>
+                    </>
+                  )}
                 </th>
               ))}
             </tr>
