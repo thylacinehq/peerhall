@@ -408,6 +408,9 @@ input.code-input:focus-visible {
   .press-wide {
     --press-scale: 0.985;
   }
+  .switch-thumb {
+    transition: transform var(--dur-release) var(--ease-settle), background-color var(--dur-fast) linear;
+  }
 
   .btn {
     @apply inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold;
@@ -789,6 +792,9 @@ input.code-input:focus-visible {
     border-color: var(--ink-2);
   }
   .ring-radio::after {
+    transition: none;
+  }
+  .switch-thumb {
     transition: none;
   }
   .pencil-line,

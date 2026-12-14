@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { auth } from '../../data/api';
 import { wipeThisDevice } from '../../data/wipe';
 import { markAccountGone } from '../auth/onboarding';
+import { Link } from 'react-router';
 import { Sheet } from '../../ui/Sheet';
+import { ErrorLine } from '../../ui/Feedback';
 
 /** Confirm step for deleting the account. On a real account it asks the server first and, only if that works, clears this device too. If the server cannot do it, nothing is deleted and the message says so. */
 export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
@@ -33,10 +35,11 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       footer={
         <div className="flex gap-2">
-          <button onClick={onClose} disabled={busy} className="btn btn-secondary flex-1">
+          {/* The safe choice takes focus, so a tired Enter keeps the account. */}
+          <button onClick={onClose} disabled={busy} data-autofocus className="btn btn-secondary flex-1">
             Keep my account
           </button>
-          <button onClick={() => void go()} disabled={busy} className="btn btn-primary flex-1">
+          <button onClick={() => void go()} disabled={busy} className="btn btn-danger flex-1">
             {busy ? 'Deleting' : 'Delete everything'}
           </button>
         </div>
@@ -44,7 +47,12 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
     >
       <div className="space-y-4 px-5 py-4 text-[14px] leading-snug">
         <p>This cannot be undone. You will be signed out.</p>
-        {error && <p role="alert" className="text-[13px] font-semibold text-ink">{error}</p>}
+        {error && (
+          <div className="space-y-1.5">
+            <ErrorLine id="delete-err" message={error} />
+            <Link to="/help?about=account" className="btn btn-tertiary -ml-2 h-8 px-2 text-[13px]">Get help with this</Link>
+          </div>
+        )}
         <label className="flex items-start gap-3 rounded-[14px] border border-rule bg-paper p-3.5">
           <input type="checkbox" checked={deleteShared} onChange={(e) => setDeleteShared(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-[var(--verdigris)]" />
           <span>

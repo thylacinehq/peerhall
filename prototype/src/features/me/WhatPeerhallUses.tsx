@@ -1,7 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../data/api';
 import { useLegal } from '../../data/legal';
 import type { OptionalConsent } from '../../data/legal-rules';
+import { Switch } from '../../ui/Switch';
+import { ErrorLine } from '../../ui/Feedback';
+
+/** How long "Not saved. Try again." stays under a switch the server refused. */
+export const NOT_SAVED_MS = 4000;
 
 const ROWS: { kind: OptionalConsent; title: string; body: string }[] = [
   {
@@ -39,35 +44,39 @@ export function WhatPeerhallUses() {
     };
   }, [set]);
 
+  // Optimistic: the switch flips at once. If the account cannot record it, it flips back and says so for 4s.
+  const [failed, setFailed] = useState<OptionalConsent | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const flip = (kind: OptionalConsent, next: boolean) => {
+    set(kind, next);
+    setFailed(null);
+    void api.consent.setOptional(kind, next).catch(() => {
+      set(kind, !next);
+      setFailed(kind);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setFailed(null), NOT_SAVED_MS);
+    });
+  };
+
   return (
-    <div className="mt-5 space-y-4 border-t border-rule pt-4">
+    <div className="space-y-4">
       <div>
         <h3 className="text-[14px] font-semibold">What Peerhall uses</h3>
         <p className="mt-0.5 max-w-read text-[12.5px] text-ink-2">Your marks, attendance and college portal are never used. These two are off until you switch them on.</p>
       </div>
-      {ROWS.map((r) => {
-        const on = optional[r.kind];
-        return (
-          <div key={r.kind} className="flex items-start justify-between gap-4">
+      {ROWS.map((r) => (
+        <div key={r.kind}>
+          <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 max-w-read">
               <p id={`opt-${r.kind}`} className="text-[14px] font-semibold">{r.title}</p>
               <p className="text-[12.5px] text-ink-2">{r.body}</p>
             </div>
-            <button
-              role="switch"
-              aria-checked={on}
-              aria-labelledby={`opt-${r.kind}`}
-              onClick={() => {
-                set(r.kind, !on);
-                void api.consent.setOptional(r.kind, !on).catch(() => {});
-              }}
-              className={`hit relative mt-0.5 h-7 w-12 shrink-0 rounded-full border transition-colors ${on ? 'border-verdigris bg-verdigris' : 'border-rule bg-sunk'}`}
-            >
-              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-paper transition-all ${on ? 'left-[26px]' : 'left-0.5'}`} />
-            </button>
+            <Switch on={optional[r.kind]} onChange={(next) => flip(r.kind, next)} labelledBy={`opt-${r.kind}`} />
           </div>
-        );
-      })}
+          <ErrorLine id={`opt-${r.kind}-err`} message={failed === r.kind ? 'Not saved. Try again.' : null} className="mt-1.5" />
+        </div>
+      ))}
     </div>
   );
 }

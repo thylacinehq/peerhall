@@ -1,6 +1,7 @@
 import { NEW_NOTE, unseen, type ItemId } from '../../data/reveal';
 import { useReveal, useRevealBoot } from './useReveal';
 import { useShelfSync } from './useShelf';
+import { Switch } from '../../ui/Switch';
 
 /** The one-time note beside something that has just appeared. Gone for good once dismissed. */
 export function NewNote({ id, className = '' }: { id: ItemId; className?: string }) {
@@ -39,28 +40,17 @@ export function ShowEverything() {
   if (!rec) return null;
   const on = rec.showAll || rec.legacy;
   return (
-    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4">
+    <div className="mt-5 flex items-start justify-between gap-4 border-t border-rule pt-4">
       <div className="min-w-0 max-w-read">
         <p id="show-all-l" className="text-[14px] font-semibold">Show everything</p>
         <p className="text-[12.5px] text-ink-2">Every tab and tile, even the ones with nothing in them yet. Otherwise things appear as you use Peerhall.</p>
-      </div>
-      <div className="flex items-center gap-3">
         {rec.legacy && (
-          <button onClick={restart} className="hit text-[13px] font-semibold text-ink-2 hoverable:text-ink">
+          <button onClick={restart} className="hit mt-1.5 text-[13px] font-semibold text-ink-2 hoverable:text-ink">
             Start the calm first week
           </button>
         )}
-        <button
-          role="switch"
-          aria-checked={on}
-          aria-labelledby="show-all-l"
-          disabled={rec.legacy}
-          onClick={() => showAll(!rec.showAll)}
-          className={`hit relative h-7 w-12 shrink-0 rounded-full border transition-colors ${on ? 'border-verdigris bg-verdigris' : 'border-rule bg-sunk'} disabled:opacity-60`}
-        >
-          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-paper transition-all ${on ? 'left-[26px]' : 'left-0.5'}`} />
-        </button>
       </div>
+      <Switch on={on} onChange={(next) => showAll(next)} labelledBy="show-all-l" disabled={rec.legacy} title={rec.legacy ? 'Your account started before the calm first week, so everything is already shown.' : undefined} />
     </div>
   );
 }
