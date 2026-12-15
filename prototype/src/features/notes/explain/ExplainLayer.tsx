@@ -6,7 +6,9 @@ import { supabaseClient } from '../../../data/api';
 import { REAL } from '../../../data/mode';
 import { RIcon } from '../reader-icons';
 import type { Doc } from '../PdfPage';
-import type { Explanation } from './explain-core';
+import type { Explanation, Focus } from './explain-core';
+import { offText, runFocused } from './lasso/ask-region';
+import { FocusAnswer } from './lasso/FocusAnswer';
 import { union, type Rect } from './geometry';
 import { marginPrims, markedLine, paceSteps, pageMarks, sayFor, stepRects } from './player';
 import { OFF_TEXT, PHASE_TEXT, runExplain, type DocLike, type Invoke, type Outcome, type Phase } from './explain-source';
@@ -73,13 +75,15 @@ export interface ExplainLayerProps {
   onPage: (p: number) => void;
   /** A platform voice for Read aloud, once that is switched back on. */
   voice?: Voice | null;
+  /** Lasso-to-ask: the part of the page the student looped and their question. The answer stays on that part. */
+  focus?: Focus;
 }
 
 type View = { kind: 'loading'; phases: Phase[] } | { kind: 'done'; out: Outcome };
 
 const TYPING = /^(INPUT|TEXTAREA|SELECT)$/;
 
-export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin, onClose, onPage, voice: voiceIn }: ExplainLayerProps) {
+export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin, onClose, onPage, voice: voiceIn, focus }: ExplainLayerProps) {
   const [view, setView] = useState<View>({ kind: 'loading', phases: [] });
   const [step, setStep] = useState(0);
   const [run, setRun] = useState(0);
@@ -145,6 +149,14 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     setView({ kind: 'loading', phases: [] });
     setStep(0);
     setSaved('no');
+    // A looped part (lasso): the answer stays on that part, and a follow-up question too.
+    if (focus) {
+      const onPhase = (p: Phase) => live && setView((v) => (v.kind === 'loading' ? { kind: 'loading', phases: [...v.phases.filter((x) => x !== p), p] } : v));
+      void runFocused({ doc: doc as unknown as DocLike, fileId, page, topic, invoke, onPhase, focus: asked ? { ...focus, question: asked } : focus }).then((out) => live && setView({ kind: 'done', out }));
+      return () => {
+        live = false;
+      };
+    }
     runExplain({
       doc: doc as unknown as DocLike,
       fileId,
@@ -157,7 +169,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     return () => {
       live = false;
     };
-  }, [doc, fileId, page, topic, asked, run, invoke]);
+  }, [doc, fileId, page, topic, asked, run, invoke, focus]);
 
   const out = view.kind === 'done' ? view.out : null;
   // Paced: one idea a step, at most three marks. The classic look plays the steps as they came.
@@ -244,6 +256,8 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
+      // The lasso's surface and ask box handle their own keys (Escape closes them first).
+      if (t?.closest?.('[data-lasso]') || document.querySelector('[data-lasso-active]')) return;
       if (t && (TYPING.test(t.tagName) || t.isContentEditable) && e.key !== 'Escape') return;
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -589,7 +603,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
           {summary ? 'Summary' : `Step ${step + 1} of ${n}`}
         </span>
       ) : (
-        <h2 className="min-w-0 flex-1 text-[14px] font-semibold text-ink">Explain this page</h2>
+        <h2 className="min-w-0 flex-1 text-[14px] font-semibold text-ink">{focus ? 'About the part you looped' : 'Explain this page'}</h2>
       )}
       {ex && speedMenu}
       <button type="button" onClick={onClose} aria-label="Close the explanation" title="Close (Esc)" className="hit grid h-11 w-11 shrink-0 place-items-center rounded-full border border-rule text-ink hoverable:border-ink-3">
@@ -597,6 +611,9 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       </button>
     </div>
   );
+
+  // A looped question: its answer in words first, above the sheet.
+  const focusAnswer = focus && ex && !summary ? <FocusAnswer question={asked ?? focus.question} answer={ex.explanation} phone={!margin} /> : null;
 
   // The notebook sheet: one continuous page down the margin, scrolling on its own.
   const sheet = ex && (
@@ -674,7 +691,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       )}
       {out && out.state !== 'ok' && (
         <div className="flex flex-col gap-2" role="status">
-          <p className="text-[14px] text-ink">{OFF_TEXT[out.state]}</p>
+          <p className="text-[14px] text-ink">{focus ? offText(out.state) : OFF_TEXT[out.state]}</p>
           {out.state === 'demo_page' && (fileId === DEMO_FILE ? (
             <button type="button" className="btn btn-secondary self-start" onClick={() => onPage(DEMO_PAGE)}>
               Go to page {DEMO_PAGE}
@@ -714,7 +731,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
           <input
             value={question}
             onChange={(e) => setQuestion(e.target.value.slice(0, 300))}
-            placeholder="Ask about this page"
+            placeholder={focus ? 'Ask more about this part' : 'Ask about this page'}
             aria-label="Ask the tutor about this page"
             className="h-11 min-w-0 flex-1 rounded-ctl border border-rule bg-paper px-3 text-[13px] text-ink outline-none focus:border-ink-2"
           />
@@ -733,6 +750,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
         {createPortal(
           <div ref={panel} tabIndex={-1} role="region" aria-label="Explain this page" data-explain-panel="" className="flex h-full flex-col gap-3 p-3 outline-none">
             {head}
+            {focusAnswer}
             {sheet || <div className="min-h-0 flex-1" />}
             {saveRow}
             {foot}
@@ -758,6 +776,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
           style={{ height: ex ? sheetMax : undefined, maxHeight: sheetMax, borderRadius: '22px 22px 0 0', boxShadow: '0 -12px 32px oklch(0 0 0 / 0.45)', paddingTop: 10, paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}
         >
           {head}
+          {focusAnswer}
           {sheet}
           {saveRow}
           {foot}

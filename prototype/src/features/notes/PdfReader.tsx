@@ -16,6 +16,10 @@ import { checkTeam } from './explain/team';
 
 // "Explain this page" loads only when it is opened.
 const ExplainLayer = lazy(() => import('./explain/ExplainLayer').then((m) => ({ default: m.ExplainLayer })));
+// Lasso-to-ask, also its own chunk: loaded when the Lasso is turned on, or up front on touch screens (long press).
+const LassoLayer = lazy(() => import('./explain/lasso/LassoLayer').then((m) => ({ default: m.LassoLayer })));
+type LassoAsk = import('./explain/lasso/LassoLayer').AskRequest & { n: number };
+const COARSE = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
 /** Real builds show it only with VITE_FEATURE_EXPLAIN=1 AND to the team (the server checks again); the demo always. */
 const EXPLAIN_FLAG = import.meta.env.VITE_FEATURE_EXPLAIN === '1';
 
@@ -82,6 +86,10 @@ export function PdfReader({
   const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null);
   const [marginEl, setMarginEl] = useState<HTMLDivElement | null>(null);
   const keepExplaining = useRef(false);
+  const [lasso, setLasso] = useState(false);
+  const [lassoAsk, setLassoAsk] = useState<LassoAsk | null>(null);
+  const lassoAskRef = useRef(lassoAsk);
+  lassoAskRef.current = lassoAsk;
   const canExplain = !REAL || (EXPLAIN_FLAG && team);
   useEffect(() => {
     if (!REAL || !EXPLAIN_FLAG || !supabaseClient) return;
@@ -94,12 +102,33 @@ export function PdfReader({
   // A new page closes the explanation (it belongs to the page it was asked on), unless the tutor itself moved there.
   useEffect(() => {
     if (keepExplaining.current) keepExplaining.current = false;
-    else setExplaining(false);
+    else {
+      setExplaining(false);
+      setLassoAsk(null);
+    }
   }, [page]);
   const closeExplain = useCallback(() => {
+    // A looped question hands focus back to the Lasso button it came from.
+    const from = lassoAskRef.current ? 'lasso' : 'explain';
     setExplaining(false);
-    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[data-reader="explain"]')?.focus());
+    setLassoAsk(null);
+    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-reader="${from}"]`)?.focus());
   }, []);
+  const setLassoOn = useCallback((on: boolean) => {
+    setLasso(on);
+    if (!on) requestAnimationFrame(() => {
+      const a = document.activeElement;
+      if (!a || a === document.body || !!root.current?.contains(a)) root.current?.querySelector<HTMLElement>('[data-reader="lasso"]')?.focus();
+    });
+  }, []);
+  const askLoop = useCallback((a: import('./explain/lasso/LassoLayer').AskRequest) => {
+    setLassoAsk((cur) => ({ ...a, n: (cur?.n ?? 0) + 1 }));
+    setExplaining(true);
+    if (a.page !== page) {
+      keepExplaining.current = true;
+      onPage(a.page);
+    }
+  }, [page, onPage]);
   const api = useRef<ViewportApi>(null);
   const inside = useRef(false);
   const aspect = guessAspect(f, page);
@@ -235,6 +264,11 @@ export function PdfReader({
           if (!canExplain || present) return;
           setExplaining((v) => !v);
           break;
+        case 'l':
+        case 'L':
+          if (!canExplain || present) return;
+          setLasso((v) => !v);
+          break;
         case 'Escape':
           if (!present) return;
           setPresent(false);
@@ -247,6 +281,9 @@ export function PdfReader({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [go, page, total, present, view, fit, prefs.zoom, canExplain]);
+  useEffect(() => {
+    if (present) setLasso(false);
+  }, [present]);
 
   const err: PdfCause | null = phase.step === 'error' ? phase.cause : drawError ? 'draw' : null;
   const shown: Phase = err ? { step: 'error', cause: err } : !doc ? phase : drawn ? { step: 'ready' } : { step: 'page' };
@@ -277,8 +314,10 @@ export function PdfReader({
         measured={drawn}
         onFind={() => (finding ? closeFind() : setFinding(true))}
         finding={finding}
-        onExplain={canExplain ? () => (explaining ? closeExplain() : setExplaining(true)) : undefined}
+        onExplain={canExplain ? () => (explaining ? closeExplain() : (setLassoAsk(null), setExplaining(true))) : undefined}
         explaining={explaining}
+        onLasso={canExplain ? () => setLassoOn(!lasso) : undefined}
+        lassoing={lasso}
       />
       {finding && <FindBar doc={doc} page={page} total={total} onJump={found} onClose={closeFind} />}
       {strip}
@@ -334,9 +373,11 @@ export function PdfReader({
         {/* About 60:40 page to margin: the side panel beside the reader folds away while it is open. */}
         {explaining && wide && <div ref={setMarginEl} className="relative shrink-0 bg-sheet" style={{ width: 'clamp(290px, 40%, 540px)', borderLeft: '1px solid var(--rule)' }} />}
       </div>
-      {explaining && stageEl && (!wide || marginEl) && (
+      {explaining && stageEl && (!wide || marginEl) && (!lassoAsk || lassoAsk.page === page) && (
         <Suspense fallback={null}>
           <ExplainLayer
+            key={lassoAsk?.n ?? 0}
+            focus={lassoAsk?.page === page ? lassoAsk.focus : undefined}
             doc={doc}
             fileId={f.id}
             page={page}
@@ -349,6 +390,21 @@ export function PdfReader({
               keepExplaining.current = true;
               go(p);
             }}
+          />
+        </Suspense>
+      )}
+      {canExplain && stageEl && (lasso || COARSE || !!lassoAsk) && (
+        <Suspense fallback={null}>
+          <LassoLayer
+            stage={stageEl}
+            doc={doc}
+            page={page}
+            quarter={quarter}
+            active={lasso && !present}
+            onActive={setLassoOn}
+            onAsk={askLoop}
+            kept={explaining && lassoAsk ? lassoAsk.loop : null}
+            touch={COARSE && !present}
           />
         </Suspense>
       )}

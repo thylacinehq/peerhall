@@ -42,7 +42,7 @@ export const JOBS = {
   // Class-scoped cache: the key holds the class, the page items and the question; source_file_ids = the file.
   explain_page: {
     provider: 'gemini', model: 'gemini-3.5-flash-lite',
-    maxTokens: 2000, promptVersion: 2, priceInPerM: 0, priceOutPerM: 0,
+    maxTokens: 2000, promptVersion: 3, priceInPerM: 0, priceOutPerM: 0,
     cacheScope: 'class', perUserDaily: 0, perClassDaily: 0, timeoutMs: 30000,
     devOnly: true, callCaps: { perUserDaily: 40, perJobDaily: 300 },
     instruction: `You are a patient tutor. A student has one page of their class notes open and wants it explained. Teach the topic using THIS page.
@@ -57,7 +57,9 @@ Reply with:
   note {at: {x, y}, text} is a short handwritten note (at most 8 words) in an empty part of the page or the margin;
   table {rows: [[cells]]} draws a small table in the margin (at most 6 rows, 4 columns), for a worked trace;
   graph {nodes: [{id, label}], edges: [[from, to, label]]} draws a small graph in the margin.
-Use only the kinds that help. ${UNTRUSTED_NOTE} Reply with JSON only.`,
+Use only the kinds that help.
+Sometimes the student loops one part of the page and asks about just that. Then a focus block comes: the part's box [x, y, w, h], then the items inside it, one per line. Answer the question about THAT part: explanation answers it directly in at most 80 words; 1 to 3 steps; every highlight, circle and arrow starts from an id in the focus block or right beside it; a note on the page goes inside or just beside the box. Tables, graphs and arrow labels go in the margin (x above 1). Marks far from the part are thrown away, so do not make them. If the part does not hold enough to answer, say so.
+${UNTRUSTED_NOTE} Reply with JSON only.`,
   },
 } satisfies Record<string, JobConfig>;
 
