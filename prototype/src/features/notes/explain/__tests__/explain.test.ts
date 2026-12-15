@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pageItems, textLength } from '../page-items';
-import { arrowPath, edgePoint, itemRect, leaderRoute, placePt, ringPath, turnPt, union, type Rect } from '../geometry';
+import { arrowPath, edgePoint, itemRect, placePt, ringPath, tagSpot, turnPt, union, type Rect } from '../geometry';
 import { blockText, marginPrims, markedLine, paceSteps, pageMarks, stackLane, stepRects } from '../player';
 import { cleanExplanation } from '../explain-core';
 import { plan } from '../ink/plan';
@@ -139,57 +139,82 @@ describe('demo playback (no backend)', () => {
   });
 });
 
-describe('leaders keep off the text', () => {
+describe('step tags and short arrows keep off the text', () => {
   const inside = (p: number[], b: Rect, pad: number) => p[0] > b.x - pad && p[0] < b.x + b.w + pad && p[1] > b.y - pad && p[1] < b.y + b.h + pad;
+  /** The longest run of a path that stays level or upright (within 0.5 px), px: a right-angled route has long ones. */
+  const longestAxisRun = (pts: number[][]) => {
+    let best = 0;
+    for (const k of [0, 1]) {
+      let from = 0;
+      for (let i = 1; i < pts.length; i++) {
+        if (Math.abs(pts[i][k] - pts[from][k]) > 0.5) from = i;
+        else best = Math.max(best, Math.hypot(pts[i][0] - pts[from][0], pts[i][1] - pts[from][1]));
+      }
+    }
+    return best;
+  };
 
-  it('routes out level from the end of the line, round a longer line below, bending only in the gutter', () => {
-    const from: Rect = { x: 100, y: 100, w: 60, h: 12 };
-    const texts: Rect[] = [from, { x: 170, y: 101, w: 80, h: 12 }, { x: 100, y: 130, w: 300, h: 12 }, { x: 100, y: 160, w: 120, h: 12 }];
-    const [a, b, c, d] = leaderRoute(from, texts, { x: 520, y: 170 }, 516);
-    // Starts after the words that share its line, not after its own.
-    expect(a.x).toBeGreaterThanOrEqual(254);
-    expect(a.y).toBe(b.y);
-    // The gutter is right of every line between the two heights (the 300 px one).
-    expect(b.x).toBeGreaterThanOrEqual(412);
-    expect(b.x).toBe(c.x);
-    expect(c.y).toBe(170);
-    expect(d).toEqual({ x: 520, y: 170 });
-    // Never into the sheet.
-    expect(leaderRoute(from, [...texts, { x: 0, y: 140, w: 600, h: 10 }], { x: 520, y: 170 }, 516)[1].x).toBeLessThanOrEqual(506);
+  it('a tag goes right of the line end, else in the left margin, else a line up or down; never on text', () => {
+    const page: Rect = { x: 0, y: 0, w: 500, h: 400 };
+    const word: Rect = { x: 100, y: 100, w: 60, h: 12 };
+    const texts: Rect[] = [word, { x: 170, y: 101, w: 80, h: 12 }, { x: 100, y: 130, w: 300, h: 12 }];
+    const r = tagSpot(word, texts, page, 20)!;
+    expect(r.x).toBeGreaterThanOrEqual(250);
+    expect(Math.abs(r.y + 10 - 106)).toBeLessThan(1);
+    // The line runs to the page edge: the left margin.
+    const full = [word, { x: 170, y: 101, w: 325, h: 12 }];
+    const l = tagSpot(word, full, page, 20)!;
+    expect(l.x + l.w).toBeLessThanOrEqual(100);
+    // No margin either: a line up or down, still off every text box.
+    const wall = [{ x: 4, y: 100, w: 492, h: 12 }];
+    const u = tagSpot(wall[0], wall, page, 20)!;
+    expect(u.y + u.h <= 100 || u.y >= 112).toBe(true);
   });
 
-  it('on the real sample page, at two sizes and with the sheet scrolled: no point of a leader is inside a text box', async () => {
+  it('on the real sample page, at two sizes: no tag on text, its number matches the sheet, no right-angled leader', async () => {
     const doc = await sample();
     const its = await readItems(doc, DEMO_PAGE);
     const map = new Map(its.map((i) => [i.id, i]));
     const ex = paceSteps(cleanExplanation(DEMO_EXPLANATION, new Set(its.map((i) => i.id))));
-    let checked = 0;
+    let tags = 0;
+    let arrows = 0;
     for (const page of [{ x: 20, y: -60, w: 720, h: 1018 }, { x: 16, y: 40, w: 470, h: 665 }]) {
-      for (const scroll of [0, 90]) {
-        const sheet = { x: page.x + page.w + 28, y: 12, w: 420, h: 640, scroll };
-        const boxes = its.map((i) => itemRect(i.box, page, 0));
-        for (const s of [0, 2]) {
+      const local = { x: 0, y: 0, w: page.w, h: page.h };
+      const boxes = its.map((i) => itemRect(i.box, local, 0));
+      const stageBoxes = its.map((i) => itemRect(i.box, page, 0));
+      // Far (the usual laptop), close (the sheet just past the line ends), and a phone.
+      for (const sheetX of [page.x + page.w + 28, page.x + page.w * 0.72, null]) {
+        for (const s of [0, 1, 2, 3, 4]) {
+          const sheet = sheetX === null ? null : { x: sheetX, y: 12, w: 420, h: 640, scroll: 0 };
           const p = plan({ ex, step: s, summary: false, items: map, page, quarter: 0, sheetW: 420, sheet, font, durs: new Map() });
-          const lead = p.marks.find((m) => m.kind === 'arrow' && !m.quiet)!;
-          expect(lead.strokes.every((x) => x.layer === 'cross')).toBe(true);
-          const pad = lead.strokes[0].w / 2;
-          for (const st of lead.strokes) for (const pt of st.pts) for (const b of boxes) expect(inside(pt, b, pad)).toBe(false);
-          // It leaves level, from the end of the words it explains.
-          const arr = ex.steps[s].draw.find((d) => d.kind === 'arrow');
-          const src = itemRect(map.get(arr?.kind === 'arrow' ? arr.fromItem : '')!.box, page, 0);
-          const shaft = lead.strokes[0].pts;
-          expect(shaft[0][0]).toBeGreaterThanOrEqual(src.x + src.w);
-          expect(Math.abs(shaft[3][1] - shaft[0][1])).toBeLessThan(1);
-          // And lands on the sheet, at its note.
-          const end = shaft[shaft.length - 1];
-          expect(end[0]).toBeGreaterThanOrEqual(sheet.x);
-          expect(end[1]).toBeGreaterThanOrEqual(sheet.y);
-          expect(end[1]).toBeLessThanOrEqual(sheet.y + sheet.h);
-          checked++;
+          for (const m of p.marks.filter((x) => x.kind === 'tag')) {
+            tags++;
+            const pad = m.strokes[m.strokes.length - 1].w / 2;
+            for (const st of m.strokes) for (const pt of st.pts) for (const b of boxes) expect(inside(pt, b, pad)).toBe(false);
+            // Its numeral is the step number written beside the step's first note on the sheet.
+            expect(p.blocks.some((b) => b.first && b.step === m.step)).toBe(true);
+          }
+          // Every step that has a note on the sheet has a tag on the page.
+          expect(new Set(p.marks.filter((x) => x.kind === 'tag').map((x) => x.step))).toEqual(new Set(p.blocks.map((b) => b.step)));
+          for (const m of p.marks.filter((x) => x.strokes.some((st) => st.layer === 'cross'))) {
+            arrows++;
+            expect(sheet).not.toBeNull();
+            expect(m.step).toBe(s);
+            const pad = m.strokes[0].w / 2;
+            for (const st of m.strokes) for (const pt of st.pts) for (const b of stageBoxes) expect(inside(pt, b, pad)).toBe(false);
+            // Short and curved: within reach of the sheet, no level or upright run longer than 30 px.
+            const shaft = m.strokes[0].pts;
+            expect(sheet!.x - shaft[0][0]).toBeLessThanOrEqual(120);
+            expect(longestAxisRun(shaft)).toBeLessThan(30);
+            // One smooth bend, not a corner: the heading turns less than 60 degrees from end to end.
+            const head = (i: number) => Math.atan2(shaft[i + 1][1] - shaft[i][1], shaft[i + 1][0] - shaft[i][0]);
+            expect(Math.abs(head(shaft.length - 2) - head(0))).toBeLessThan(Math.PI / 3);
+          }
         }
       }
     }
-    expect(checked).toBe(8);
+    expect(tags).toBeGreaterThan(20);
+    expect(arrows).toBeGreaterThan(0);
   });
 });
 

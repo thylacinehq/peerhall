@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fontJson from '../ink/hershey-simplex.json';
 import { streams } from '../ink/rand';
-import { arrow, circle, highlight, leader, length, underline, type P } from '../ink/strokes';
+import { arrow, circle, highlight, length, underline, type P } from '../ink/strokes';
 import { gestureMs, sampleTimes, speeds, travelMs, CM, GESTURE_MAX, GESTURE_MIN } from '../ink/timing';
 import { write, writable, type Font } from '../ink/hand';
 import { plan, pathCount, type PlanIn } from '../ink/plan';
@@ -84,21 +84,6 @@ describe('pen gestures', () => {
       // "Graph" and "(u, v)" hang below the baseline: the line goes under them.
       for (const s of underline(word, streams(`ud${i}`).geo, 'Graph G(V, E)')) for (const p of s.pts) expect(p[1]).toBeGreaterThan(word.y + word.h);
     }
-  });
-
-  it('a leader is one pen line out of the gutter with rounded bends, and a small head pointing into the sheet', () => {
-    const g = leader([[100, 50], [300, 50], [300, 200], [400, 200]], streams('lead').geo);
-    expect(g.map((s) => s.lift ?? 0)).toEqual([0, 60, 60]);
-    const shaft = g[0].pts;
-    // Level out of the words, level into the sheet.
-    expect(shaft[0]).toEqual([100, 50]);
-    expect(shaft.filter((p) => p[0] < 285).every((p) => Math.abs(p[1] - 50) < 1.5)).toBe(true);
-    expect(shaft.filter((p) => p[0] > 315).every((p) => Math.abs(p[1] - 200) < 1.5)).toBe(true);
-    // The bends stay in the gutter.
-    expect(shaft.filter((p) => p[1] > 62 && p[1] < 188).every((p) => Math.abs(p[0] - 300) < 1.5)).toBe(true);
-    expect(shaft[shaft.length - 1][0]).toBeCloseTo(400, 0);
-    // The head's barbs point back to the left.
-    expect(g[1].pts[0][0]).toBeLessThan(400);
   });
 
   it('an arrow is a bowed shaft, then two head strokes after a 60 ms lift, about 30 degrees off', () => {
@@ -278,28 +263,55 @@ describe('the plan', () => {
     expect(sum.sheetH).toBeLessThan(sum.blocks.reduce((a, b) => a + b.h, 0) + 80);
   });
 
-  it('laptop: the current arrow is a leader into the sheet; compact: no leaders, a numbered tag on the page', () => {
-    const a0 = demoPlan(0).marks.find((m) => m.kind === 'arrow')!;
-    expect(a0.strokes[0].layer).toBe('cross');
-    // Earlier steps' leaders go (the hover and the step number link them now).
-    expect(demoPlan(1).marks.find((m) => m.kind === 'arrow')).toBeUndefined();
-    const phone = demoPlan(0, { sheet: null, sheetW: 340 });
-    expect(phone.marks.some((m) => m.strokes.some((s) => s.layer === 'cross'))).toBe(false);
-    expect(phone.marks.find((m) => m.kind === 'arrow')).toBeUndefined();
-    const tag = phone.marks.find((m) => m.kind === 'tag')!;
-    expect(tag.step).toBe(0);
-    expect(tag.strokes.every((s) => s.layer === 'page')).toBe(true);
-    // It sits just after the words the arrow left from (t14), on their line.
-    const from = ITEMS[14].box;
-    const xs = tag.strokes.flatMap((s) => s.pts.map((p) => p[0]));
-    const ys = tag.strokes.flatMap((s) => s.pts.map((p) => p[1]));
-    expect(Math.min(...xs)).toBeGreaterThan((from[0] + from[2]) * 540);
-    expect(Math.min(...xs)).toBeLessThan((from[0] + from[2]) * 540 + 30);
-    expect(Math.abs((Math.min(...ys) + Math.max(...ys)) / 2 - (from[1] + from[3] / 2) * 760)).toBeLessThan(8);
-    // A step with a table gets its tag too, and earlier steps keep theirs (dim), like their notes on the sheet.
-    const p2 = demoPlan(1, { sheet: null, sheetW: 340 });
-    expect(p2.marks.filter((m) => m.kind === 'tag').map((m) => [m.step, m.dim])).toEqual([[0, true], [1, false]]);
-    expect(demoPlan(0).marks.find((m) => m.kind === 'tag')).toBeUndefined();
+  it('every width: no leader across the page; a circled step number beside the mark, matching its note', () => {
+    for (const over of [{}, { sheet: null, sheetW: 340 }] as Partial<PlanIn>[]) {
+      // The demo's sheet sits far from the line ends: no arrow at all, only the tag.
+      const p = demoPlan(0, over);
+      expect(p.marks.some((m) => m.strokes.some((s) => s.layer === 'cross'))).toBe(false);
+      expect(p.marks.find((m) => m.kind === 'arrow')).toBeUndefined();
+      const tag = p.marks.find((m) => m.kind === 'tag')!;
+      expect(tag.step).toBe(0);
+      expect(tag.strokes.every((s) => s.layer === 'page')).toBe(true);
+      // It sits just after the words the arrow left from (t14), on their line, about 16..22 px across.
+      const from = ITEMS[14].box;
+      const xs = tag.strokes.flatMap((s) => s.pts.map((q) => q[0]));
+      const ys = tag.strokes.flatMap((s) => s.pts.map((q) => q[1]));
+      expect(Math.min(...xs)).toBeGreaterThan((from[0] + from[2]) * 540);
+      expect(Math.min(...xs)).toBeLessThan((from[0] + from[2]) * 540 + 30);
+      expect(Math.abs((Math.min(...ys) + Math.max(...ys)) / 2 - (from[1] + from[3] / 2) * 760)).toBeLessThan(8);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThanOrEqual(14);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(22);
+      // The numeral is written first, then ringed.
+      expect(tag.strokes[tag.strokes.length - 1].key).toBe('0.tag.ring.pen');
+      // Earlier steps keep theirs (dim), like their notes on the sheet; the tag's number is its note's step number.
+      const p2 = demoPlan(1, over);
+      expect(p2.marks.filter((m) => m.kind === 'tag').map((m) => [m.step, m.dim])).toEqual([[0, true], [1, false]]);
+      for (const m of p2.marks.filter((x) => x.kind === 'tag')) expect(p2.blocks.find((b) => b.first && b.step === m.step)).toBeTruthy();
+    }
+    // A step with nothing on the sheet (step 5's note is on the page) gets no tag.
+    expect(demoPlan(4).marks.filter((m) => m.kind === 'tag' && m.step === 4)).toEqual([]);
+  });
+
+  it('a short curved arrow only when the note sits close and the way is clear; never a right angle', () => {
+    // The sheet just right of the page and the line's end within reach: one short arrow from the tag to the note.
+    const near = (x: number, scroll = 0) => demoPlan(0, { sheet: { x, y: 300, w: 280, h: 640, scroll } });
+    const lineEnd = 20 + (ITEMS[14].box[0] + ITEMS[14].box[2]) * 540;
+    const a = near(lineEnd + 90).marks.find((m) => m.kind === 'arrow')!;
+    expect(a.strokes.map((s) => s.layer)).toEqual(['cross', 'cross', 'cross']);
+    expect(a.strokes.map((s) => s.lift)).toEqual([0, 60, 60]);
+    const shaft = a.strokes[0].pts;
+    const tag = near(lineEnd + 90).marks.find((m) => m.kind === 'tag')!;
+    const tagRight = 20 + Math.max(...tag.strokes.flatMap((s) => s.pts.map((q) => q[0])));
+    expect(shaft[0][0]).toBeGreaterThanOrEqual(tagRight - 2);
+    expect(length(shaft)).toBeLessThan(200);
+    // Drawn after the tag, in the timeline's order.
+    const ids = near(lineEnd + 90).marks.map((m) => m.id);
+    expect(ids.indexOf('0.2')).toBeGreaterThan(ids.indexOf('0.tag'));
+    // Too far, or its note scrolled out of the sheet's view: no arrow.
+    expect(near(lineEnd + 200).marks.find((m) => m.kind === 'arrow')).toBeUndefined();
+    expect(near(lineEnd + 90, 400).marks.find((m) => m.kind === 'arrow')).toBeUndefined();
+    // Never on an earlier step.
+    expect(demoPlan(1, { sheet: { x: lineEnd + 90, y: 60, w: 280, h: 640, scroll: 0 } }).marks.find((m) => m.kind === 'arrow')).toBeUndefined();
   });
 
   it('a zoom re-plans the shapes but keeps every duration of the step', () => {

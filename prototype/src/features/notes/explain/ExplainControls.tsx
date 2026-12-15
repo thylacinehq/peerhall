@@ -116,7 +116,8 @@ export function BlockText({ p, n }: { p: Prim; n: number }) {
 
 /**
  * The sheet's blocks as a list over the ink: each is a hover and focus target that lights up its marks on the page,
- * carries its step number in the notebook's margin (dimmed with its step) and its text equivalent.
+ * carries its step number in the notebook's margin, circled like the number beside its marks on the page (dimmed
+ * with its step), and its text equivalent.
  */
 export function SheetList({ blocks, step, summary, hot, more, onHot, listRef }: { blocks: readonly SheetBlock[]; step: number; summary: boolean; hot: number | null; more: boolean; onHot: (s: number | null) => void; listRef?: Ref<HTMLOListElement> }) {
   const quiet = more ? INK_MORE.sheetQuiet : INK.sheetQuiet;
@@ -142,7 +143,7 @@ export function SheetList({ blocks, step, summary, hot, more, onHot, listRef }: 
             {b.first && (
               <span
                 aria-hidden="true"
-                style={{ ...UI_NUM, position: 'absolute', left: 0, width: SHEET_MARGIN - 4, top: 9, textAlign: 'center', fontSize: 12, fontWeight: 700, lineHeight: '16px', color: more ? 'oklch(0.3 0.08 258)' : 'oklch(0.48 0.09 258)', opacity: dim ? quiet : 1, transition: 'opacity 200ms linear' }}
+                style={{ ...UI_NUM, position: 'absolute', left: (SHEET_MARGIN - 4 - 20) / 2, width: 20, height: 20, top: 7, boxSizing: 'border-box', border: '1.5px solid currentColor', borderRadius: 999, textAlign: 'center', fontSize: 12, fontWeight: 700, lineHeight: '17px', color: more ? 'oklch(0.3 0.08 258)' : 'oklch(0.48 0.09 258)', opacity: dim ? quiet : 1, transition: 'opacity 200ms linear' }}
               >
                 {b.step + 1}
               </span>

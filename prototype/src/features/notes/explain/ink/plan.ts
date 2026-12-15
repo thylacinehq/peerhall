@@ -1,22 +1,23 @@
 /**
  * From an explanation step to ink: which strokes, where, and how long each takes. Page marks are planned in the
  * page card's own pixels (so scrolling only moves them), the notebook sheet's blocks in the sheet's pixels, and a
- * leader that crosses from the page to the sheet in stage pixels. Every mark's shape and pace come from its own
+ * short arrow that crosses from the page to the sheet in stage pixels. Every mark's shape and pace come from its own
  * seeded streams, and every duration is kept in `durs` for the step, so a zoom (which re-plans the shapes) never
  * changes the pace mid-stroke. Pure, for tests.
  *
  * The sheet is one continuous notebook page down the margin: every step's notes, tables and graphs stay on it,
  * stacked top to bottom in step order. Earlier steps are dim; the current step draws in at full strength; at the
- * end it is the summary. On a laptop the current step's arrow becomes a leader routed round the text to its note;
- * on compact widths there are no leaders: a small numbered tag goes beside the page mark instead, and the same
- * number sits beside the note on the sheet.
+ * end it is the summary. Nothing is routed across the page to the sheet: each step's page mark gets a small circled
+ * step number, written with the pen in white space beside it, the same number that sits beside its note on the
+ * sheet. Only when the note is close (the line's end within ARROW_REACH of the sheet, on a laptop) and the way is
+ * clear of text does the pen add one short curved arrow from the number to the note.
  */
 import type { Explanation, Prim } from '../explain-core';
 import type { PageItem } from '../page-items';
-import { itemRect, leaderRoute, placePt, union, type Rect } from '../geometry';
+import { itemRect, overlaps, placePt, tagSpot, union, type Rect } from '../geometry';
 import { inMargin, onSheet } from '../player';
 import { streams, type Rng } from './rand';
-import { arrow, box, bracket, check, circle, cross, highlight, leader, length, line, underline, resample, type Gesture, type P, type Tool } from './strokes';
+import { arrow, box, bracket, check, circle, cross, highlight, length, line, underline, resample, type Gesture, type P, type Tool } from './strokes';
 import { gestureMs, pressures, sampleTimes, writeMs } from './timing';
 import { measure, write, type Font } from './hand';
 
@@ -88,8 +89,8 @@ export interface PlanIn {
   quarter: number;
   /** Width of the notebook sheet, px. */
   sheetW: number;
-  /** Laptop: where the sheet's visible box is on the stage and how far it has scrolled, for the leaders. Null on
-   * compact widths: numbered tags instead of leaders. */
+  /** Laptop: where the sheet's visible box is on the stage and how far it has scrolled, for a short arrow to a
+   * note that sits close. Null on compact widths (no arrows across, the numbered tags link note and page). */
   sheet: (Rect & { scroll: number }) | null;
   font: Font | null;
   /** Durations kept for the step (key -> ms). */
@@ -114,6 +115,10 @@ export const SHEET_MARGIN = 32;
 const SHEET_TOP = 10;
 const BLOCK_GAP = 2;
 const STEP_GAP = 12;
+/** A short arrow to the sheet only when the line's end (or its number) is this close to the sheet's left edge, px. */
+export const ARROW_REACH = 120;
+/** ...and the whole arrow is no longer than this, px. */
+const ARROW_MAX = 180;
 
 interface Ctx {
   durs: Map<string, number>;
@@ -353,24 +358,62 @@ function pageInk(c: Ctx, id: string, p: Prim, rect: (ids: string[]) => Boxed[], 
   }
 }
 
-/** Where a step's numbered tag goes on a compact screen: after the words its arrow leaves, else after the last
- * words it marks. */
-function tagAnchor(draw: readonly Prim[], rect: (ids: string[]) => Boxed[]): Rect | null {
+/** Where a step's numbered tag goes: after the words its arrow leaves, else after the last words it marks. */
+function tagAnchor(draw: readonly Prim[], rect: (ids: string[]) => Boxed[]): Boxed | null {
   for (const p of draw) if (p.kind === 'arrow') {
     const b = rect([p.fromItem])[0];
-    if (b) return b.r;
+    if (b) return b;
   }
   for (const p of draw) if (p.kind === 'highlight' || p.kind === 'circle') {
     const bs = rect(p.items);
-    if (bs.length) return bs[bs.length - 1].r;
+    if (bs.length) return bs[bs.length - 1];
   }
   return null;
 }
 
-/** The leader's end on the sheet: just inside its left edge, level with the top of the block, kept on screen. */
+/** Room between the words and their tag, px. A label of one or two characters is most likely inside a figure (a
+ * vertex in its circle, an edge weight): the tag keeps well clear of the drawing round it. */
+const tagGap = (b: Boxed) => (b.str.trim().length <= 2 ? Math.max(10, b.r.h * 1.5) : 10);
+
+/** Numeral size of a step's tag on a page shown `w` px wide, and the side of the square its ring needs. */
+export const tagSize = (w: number) => {
+  const s = Math.min(12, Math.max(9, pageWriting(w) * 0.8));
+  return { s, d: Math.ceil((s * 1.32 + 5) * 1.1) };
+};
+
+/** Where a short arrow lands on the sheet: just inside its left edge, level with the top of the block, kept on screen. */
 export function sheetPoint(sheet: Rect & { scroll: number }, b: { y: number; h: number }): P {
   const y = sheet.y + b.y - sheet.scroll + Math.min(16, b.h / 2);
   return [sheet.x + 4, Math.min(sheet.y + sheet.h - 10, Math.max(sheet.y + 10, y))];
+}
+
+/**
+ * A short curved arrow from the end of a line (or from its circled number, when that sits at the line's end) to the
+ * note on the sheet, in stage pixels: one bowed shaft and two head strokes. Null when the note is not close, its top
+ * is scrolled out of the sheet's view, or every bow tried would cross text.
+ */
+function shortArrow(c: Ctx, id: string, from: Rect, tag: Rect | null, texts: readonly Rect[], page: Rect, sheet: Rect & { scroll: number }, b: SheetBlock): InkStroke[] | null {
+  const top = sheet.y + b.y - sheet.scroll;
+  if (top < sheet.y || top > sheet.y + sheet.h - 16) return null;
+  const cy = from.y + from.h / 2;
+  const band = texts.filter((t) => t.y < cy + 2 && t.y + t.h > cy - 2 && t.x + t.w > from.x);
+  let sx = Math.max(from.x + from.w, ...band.map((t) => t.x + t.w)) + 5;
+  let sy = cy;
+  if (tag && tag.x >= from.x + from.w && Math.abs(tag.y + tag.h / 2 - cy) < tag.h / 2) {
+    sx = tag.x + tag.w + 3;
+    sy = tag.y + tag.h / 2;
+  }
+  const start: P = [page.x + sx, page.y + sy];
+  const end = sheetPoint(sheet, b);
+  if (end[0] - start[0] > ARROW_REACH || end[0] - start[0] < 16 || Math.hypot(end[0] - start[0], end[1] - start[1]) > ARROW_MAX) return null;
+  const onStage = texts.map((t) => ({ x: t.x + page.x - 1.5, y: t.y + page.y - 1.5, w: t.w + 3, h: t.h + 3 }));
+  const { geo, time } = streams(id);
+  for (const bow of [1, -1]) {
+    const gs = arrow(start, end, geo, bow);
+    const hits = gs.some((g) => g.pts.some(([x, y]) => onStage.some((t) => overlaps({ x, y, w: 0.01, h: 0.01 }, t))));
+    if (!hits) return gestures(c, id, 'cross', gs, time);
+  }
+  return null;
 }
 
 export function plan(a: PlanIn): Plan {
@@ -386,7 +429,7 @@ export function plan(a: PlanIn): Plan {
   const quietOf = (s: number) => summary || s < step;
   const dimOf = (s: number) => !summary && s < step;
 
-  // The sheet first: every step's blocks, stacked in order, so leaders know where they land.
+  // The sheet first: every step's blocks, stacked in order, so a short arrow knows where it lands.
   const cardX = SHEET_MARGIN + 4;
   const cardW = Math.max(0, a.sheetW - cardX - 6);
   const blocks: SheetBlock[] = [];
@@ -408,8 +451,9 @@ export function plan(a: PlanIn): Plan {
   }
   const sheetH = blocks.length ? y + SHEET_TOP : 0;
 
-  // Every text box on the page, stage pixels: a leader is routed round them.
-  const texts = sheet ? [...items.values()].map((i) => itemRect(i.box, page, quarter)) : [];
+  // Every text box on the page, page pixels: the numbered tags and the short arrows keep off them.
+  const texts = [...items.values()].map((i) => itemRect(i.box, local, quarter));
+  const { s: tagS, d: tagD } = tagSize(page.w);
 
   const marks: InkMark[] = [];
   for (let s = 0; s <= last; s++) {
@@ -417,40 +461,45 @@ export function plan(a: PlanIn): Plan {
     const quiet = quietOf(s);
     const dim = dimOf(s);
     const mine = blocks.filter((b) => b.step === s);
+    let toSheet: { id: string; p: Extract<Prim, { kind: 'arrow' }> } | null = null;
     draw.forEach((p, order) => {
       if (inMargin(p)) return;
       const id = `${s}.${order}`;
-      const { geo, time } = streams(id);
-      let strokes: InkStroke[];
       if (p.kind === 'arrow' && p.to.x > 1) {
-        // Into the margin: on a laptop the current step's arrow is a leader to its note; earlier steps' leaders and
-        // every leader on a compact screen are left out (hover and the numbered tags link note and page instead).
-        const lb = blocks.find((b) => b.id === `${id}.label`);
-        const from = items.get(p.fromItem);
-        if (!sheet || quiet || !lb || !from) return;
-        const to = sheetPoint(sheet, lb);
-        const route = leaderRoute(itemRect(from.box, page, quarter), texts, { x: to[0], y: to[1] }, sheet.x);
-        strokes = gestures(c, id, 'cross', leader(route.map((q) => [q.x, q.y] as P), geo), time);
-      } else {
-        strokes = pageInk(c, id, p, rect, geo, time, page, quarter);
+        // Into the margin: its words are a note on the sheet; at most a short arrow points there (after the tag).
+        toSheet = { id, p };
+        return;
       }
+      const { geo, time } = streams(id);
+      const strokes = pageInk(c, id, p, rect, geo, time, page, quarter);
       if (strokes.length) marks.push({ id, step: s, kind: p.kind, quiet, dim, strokes, dwell: time.range(150, 300) });
     });
-    // Compact: a numbered tag beside the page mark, the same number as beside its note on the sheet.
-    if (!sheet && mine.length) {
+    // A small circled step number beside the page mark, the same number as beside its note on the sheet.
+    let tag: Rect | null = null;
+    if (mine.length) {
       const r = tagAnchor(draw, rect);
-      if (r) {
+      const spot = r && tagSpot(r.r, texts, local, tagD, tagGap(r));
+      if (spot) {
+        tag = spot;
         const id = `${s}.tag`;
         const { geo, time } = streams(id);
-        const size = Math.max(8, pageWriting(page.w) * 0.78);
         const text = String(s + 1);
-        const m = measure(text, c.font, size, 40, 1);
-        const tx = Math.min(page.w - m.w - 8, r.x + r.w + 12);
-        const base = r.y + r.h * 0.5 + size * 0.5;
-        const ring = gestures(c, `${id}.ring`, 'page', circle({ x: tx - 1, y: base - size - 1, w: m.w + 2, h: size + 2 }, geo, 2.5), time);
-        const num = writing(c, id, 'page', text, tx, base, size, 40, geo, time, 1).strokes;
+        const m = measure(text, c.font, tagS, 40, 1);
+        const cx = spot.x + spot.w / 2;
+        const cy = spot.y + spot.h / 2;
+        const bw = Math.max(tagS, m.w + 2);
+        const num = writing(c, id, 'page', text, cx - m.w / 2, cy + tagS / 2, tagS, 40, geo, time, 1).strokes;
+        const ring = gestures(c, `${id}.ring`, 'page', circle({ x: cx - bw / 2, y: cy - tagS / 2, w: bw, h: tagS }, geo, 2.5), time);
         marks.push({ id, step: s, kind: 'tag', quiet, dim, strokes: [...num, ...ring], dwell: time.range(120, 200) });
       }
+    }
+    // The current step's short arrow, only when its note sits close and the way is clear.
+    const ts = toSheet as { id: string; p: Extract<Prim, { kind: 'arrow' }> } | null;
+    if (ts && sheet && !quiet) {
+      const lb = blocks.find((b) => b.id === `${ts.id}.label`);
+      const from = items.get(ts.p.fromItem);
+      const strokes = lb && from ? shortArrow(c, ts.id, itemRect(from.box, local, quarter), tag, texts, page, sheet, lb) : null;
+      if (strokes) marks.push({ id: ts.id, step: s, kind: 'arrow', quiet, dim, strokes, dwell: streams(ts.id).time.range(150, 300) });
     }
     // The step's blocks on the sheet.
     for (const b of mine) {

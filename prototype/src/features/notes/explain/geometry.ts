@@ -65,27 +65,41 @@ export function placePt(p: Pt, page: Rect, margin: Rect | null, quarter = 0): Pt
   return { x: page.x + page.w * 0.96, y: clampY(y, page) };
 }
 
+/** Two rectangles overlap (touching edges do not). */
+export const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
 /**
- * The route of a leader from words on the page to a point on the notebook sheet, as a teacher's pen would take it
- * without crossing any text: level out from the END of the line the words sit on, through the white space to a
- * gutter right of every line between the two heights, along the gutter, and level into the sheet. The only bends are
- * in the gutter. `texts`: every text box on the page; `limitX`: the sheet's left edge (the gutter stops short of it).
- * Returns [start, bend, bend, end].
+ * Where a step's small circled number goes beside the words it marks: a square of side `d` in white space, never on
+ * text. First right of the END of the line (past every word level with it), then in the page's left margin before
+ * the line's first word, then the same a line above or below. `texts`: every text box on the page; `page`: the page
+ * in the same pixels. Returns the square, or null when nowhere near is free.
  */
-export function leaderRoute(from: Rect, texts: readonly Rect[], to: Pt, limitX: number): [Pt, Pt, Pt, Pt] {
-  const y0 = from.y + from.h * 0.55;
-  const onLine = texts.filter((t) => t.y <= y0 && y0 <= t.y + t.h && t.x + t.w > from.x);
-  const x0 = Math.max(from.x + from.w, ...onLine.map((t) => t.x + t.w)) + 4;
-  const lo = Math.min(y0, to.y) - 4;
-  const hi = Math.max(y0, to.y) + 4;
-  const across = texts.filter((t) => t.y < hi && t.y + t.h > lo);
-  const gx = Math.min(limitX - 10, Math.max(x0 + 10, ...across.map((t) => t.x + t.w + 12)));
-  return [
-    { x: x0, y: y0 },
-    { x: gx, y: y0 },
-    { x: gx, y: to.y },
-    { x: Math.max(to.x, gx + 4), y: to.y },
-  ];
+export function tagSpot(anchor: Rect, texts: readonly Rect[], page: Rect, d: number, gap = 10): Rect | null {
+  const cy0 = anchor.y + anchor.h / 2;
+  const step = Math.max(anchor.h, d) * 1.1;
+  for (const dy of [0, -step, step, -2 * step, 2 * step]) {
+    const y = cy0 + dy - d / 2;
+    const band = texts.filter((t) => t.y < y + d + 2 && t.y + t.h > y - 2);
+    const tries: Rect[] = [];
+    if (dy) {
+      // A line up or down: over (or under) the end of the words, as near them as is free.
+      const right = anchor.x + anchor.w;
+      tries.push({ x: Math.min(right + gap, page.x + page.w - 4 - d), y, w: d, h: d }, { x: right - d, y, w: d, h: d });
+    }
+    // Right of the line's end.
+    const level = dy ? band : [anchor, ...band];
+    const end = Math.max(...level.filter((t) => t.x + t.w > anchor.x).map((t) => t.x + t.w), -Infinity);
+    if (end > -Infinity) tries.push({ x: end + gap, y, w: d, h: d });
+    // The left margin, before the line's first word.
+    const start = Math.min(...level.filter((t) => t.x < anchor.x + anchor.w).map((t) => t.x), Infinity);
+    if (start < Infinity) tries.push({ x: start - gap - d, y, w: d, h: d });
+    for (const r of tries) {
+      if (r.x < page.x + 4 || r.x + r.w > page.x + page.w - 4 || r.y < page.y + 4 || r.y + r.h > page.y + page.h - 4) continue;
+      const pad = { x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 };
+      if (!texts.some((t) => overlaps(pad, t))) return r;
+    }
+  }
+  return null;
 }
 
 const f1 = (n: number) => Math.round(n * 10) / 10;

@@ -30,8 +30,9 @@ import { saveSheet, sheetEntry } from './saved';
  *
  * Layout: an SVG layer over the reader's stage (no pointer events, aria-hidden) holds the page ink; the caption is
  * the aria-live text and every sheet block carries its own text equivalent. On a laptop the margin column beside the
- * page holds the sheet, the caption and the controls; the current step's arrow is a leader routed round the text to
- * its note. On a phone the same sheet sits in a bottom sheet and numbered tags stand in for the leaders.
+ * page holds the sheet, the caption and the controls; on a phone the same sheet sits in a bottom sheet. Each step's
+ * page mark carries a small circled step number, the same one beside its note on the sheet; a short curved arrow
+ * joins them only when the note sits close to the line (see ink/plan.ts).
  *
  * Read aloud is built (the Voice interface and its timing below) but switched off: the browser's built-in voice
  * sounds robotic. A better voice plugs in by setting READ_ALOUD and handing one in.
@@ -314,14 +315,14 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
   const durs = useMemo(() => new Map<string, number>(), [k]);
   const geoRef = useRef(geo);
   geoRef.current = geo;
-  // The current step's leader runs in stage pixels to the sheet: re-plan when the page or the sheet moves under it.
+  // A short arrow runs in stage pixels to the sheet: re-plan when the page or the sheet moves under it.
   const leads = ink && !!margin && !summary && !!ex?.steps[step]?.draw.some((p) => p.kind === 'arrow' && p.to.x > 1 && !!p.label);
   const crossKey = leads && geo?.lane ? `${Math.round(geo.page.x - geo.lane.x)},${Math.round(geo.page.y - geo.lane.y)},${geo.scroll},${geo.lane.h}` : '';
   const inkPlan = useMemo(() => {
     const g = geoRef.current;
     if (!ink || !ex || !g || sheetW < 40) return null;
     return planInk({ ex, step: summary ? n - 1 : step, summary, items, page: { ...g.page }, quarter, sheetW, sheet: margin && g.lane ? { ...g.lane, scroll: g.scroll } : null, font, durs });
-    // Geometry enters by size (and, for a leader, by crossKey); scrolling alone only moves the layers.
+    // Geometry enters by size (and, for a short arrow, by crossKey); scrolling alone only moves the layers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ink, ex, step, summary, items, geo?.page.w, geo?.page.h, !!geo, quarter, sheetW, margin, font, durs, crossKey]);
   const blocks: SheetBlock[] = inkPlan?.blocks ?? [];
@@ -434,13 +435,10 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       const smooth: ScrollBehavior = reduced() ? 'auto' : 'smooth';
       const vp = stage.querySelector<HTMLElement>('[data-reader-viewport]');
       const s = stage.getBoundingClientRect();
-      let moved = 0;
       if (u && vp && (u.y < g.view.y + 8 || u.y + u.h > g.view.y + g.view.h - 8)) {
         const room = Math.max(0, g.view.h - u.h);
         const want = u.y - g.view.y - Math.min(room / 2, 80);
-        const before = vp.scrollTop;
         vp.scrollBy({ top: want, behavior: smooth });
-        moved = Math.max(-before, Math.min(want, vp.scrollHeight - vp.clientHeight - before));
       }
       const sc = scroller;
       const mine = blocksRef.current.filter((b) => b.step === step);
@@ -449,13 +447,9 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       else if (sc && mine.length) {
         const top = mine[0].y;
         const bottom = mine[mine.length - 1].y + mine[mine.length - 1].h;
-        const max = sc.scrollHeight - sc.clientHeight;
-        if (margin && g.lane && u) {
-          // Level with the marks it explains, as far as the sheet can scroll; a scroll here re-plans the leader.
-          const mid = u.y - moved + Math.min(u.h, 40) / 2;
-          sc.scrollTop = Math.max(0, Math.min(max, top + 16 - (mid - g.lane.y), top - 8));
-          if (bottom - sc.scrollTop > sc.clientHeight) sc.scrollTop = Math.min(max, Math.max(0, Math.min(top - 8, bottom + 8 - sc.clientHeight)));
-        } else if (top < sc.scrollTop || bottom > sc.scrollTop + sc.clientHeight) {
+        // Only as far as the step's notes need to be seen: earlier notes stay in view above them while there is room
+        // (the circled step numbers tie note and page; the sheet is never scrolled to line up with the marks).
+        if (top < sc.scrollTop || bottom > sc.scrollTop + sc.clientHeight) {
           sc.scrollTo({ top: Math.max(0, Math.min(top - 8, bottom + 8 - sc.clientHeight)), behavior: smooth });
         }
       }
@@ -614,9 +608,9 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       style={{
         minHeight: margin ? 0 : 96,
         borderRadius: 12,
-        background: INK.paper,
-        // The notebook's margin rule, scrolling with the paper.
-        backgroundImage: `linear-gradient(to right, transparent ${SHEET_MARGIN}px, oklch(0.7 0.11 22 / 0.42) ${SHEET_MARGIN}px, oklch(0.7 0.11 22 / 0.42) ${SHEET_MARGIN + 1}px, transparent ${SHEET_MARGIN + 1}px)`,
+        background: classic ? 'transparent' : INK.paper,
+        // The notebook's margin rule, scrolling with the paper (the classic comparison keeps its old dark lane).
+        backgroundImage: classic ? 'none' : `linear-gradient(to right, transparent ${SHEET_MARGIN}px, oklch(0.7 0.11 22 / 0.42) ${SHEET_MARGIN}px, oklch(0.7 0.11 22 / 0.42) ${SHEET_MARGIN + 1}px, transparent ${SHEET_MARGIN + 1}px)`,
         backgroundAttachment: 'local',
         color: 'oklch(0.3 0.02 260)',
         overscrollBehavior: 'contain',
