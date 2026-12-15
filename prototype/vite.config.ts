@@ -10,11 +10,15 @@ import { seoPlugin } from './vite-seo';
 const CF = !!process.env.CF || process.env.DEPLOY_TARGET === 'cloudflare';
 
 export default defineConfig(({ mode }) => {
-  const supabaseUrl = loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL;
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  const supabaseUrl = env.VITE_SUPABASE_URL;
+  // Dev demo only: the local explain proxy (VITE_EXPLAIN_PROXY, a loopback http origin) may be called. Never with a
+  // backend or on Cloudflare, and never anything but 127.0.0.1 / localhost.
+  const devProxy = !CF && !supabaseUrl && /^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}$/.test(env.VITE_EXPLAIN_PROXY ?? '') ? env.VITE_EXPLAIN_PROXY : undefined;
   return {
   base: process.env.PAGES && !CF ? '/peerhall/' : '/',
   build: CF ? { outDir: 'dist-cf' } : undefined,
-  plugins: [react(), cspPlugin(CF ? supabaseUrl || DEFAULT_SUPABASE_URL : supabaseUrl, CF ? { connect: [R2_ORIGIN] } : undefined), ...(CF ? [cloudflarePlugin(supabaseUrl)] : []), seoPlugin(CF)],
+  plugins: [react(), cspPlugin(CF ? supabaseUrl || DEFAULT_SUPABASE_URL : supabaseUrl, CF ? { connect: [R2_ORIGIN] } : devProxy ? { connect: [devProxy] } : undefined), ...(CF ? [cloudflarePlugin(supabaseUrl)] : []), seoPlugin(CF)],
   // Shown on the Me page so the team can say which version they looked at.
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   // Same localStorage on every Node version the tests run on (src/test-setup/storage.ts).

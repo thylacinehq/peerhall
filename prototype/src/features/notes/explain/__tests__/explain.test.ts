@@ -137,6 +137,24 @@ describe('demo playback (no backend)', () => {
     expect(await runExplain({ doc, fileId: DEMO_FILE, page: 5, onPhase: () => {}, demoPauseMs: 0 })).toEqual({ state: 'demo_page' });
     expect(await runExplain({ doc, fileId: 'r-cn-m3', page: DEMO_PAGE, onPhase: () => {}, demoPauseMs: 0 })).toEqual({ state: 'demo_page' });
   });
+  it('the ten saved AI plans point only at ids their real sample page has, and one plays in the demo', async () => {
+    const fs = (await import(/* @vite-ignore */ fsName)) as { readFileSync: (u: URL) => Uint8Array };
+    const { default: fx } = await import('../fixtures/examples.json');
+    const plans = fx.plans as Record<string, unknown>;
+    expect(Object.keys(plans)).toHaveLength(10);
+    for (const [key, plan] of Object.entries(plans)) {
+      const [file, page] = key.split('#');
+      const data = new Uint8Array(fs.readFileSync(new URL(`../../../../../public/samples/${file}.pdf`, import.meta.url)));
+      const doc = (await getDocument({ data, verbosity: 0 }).promise) as unknown as DocLike;
+      const items = await readItems(doc, Number(page));
+      expect(items.some((i) => i.str.startsWith('Peerhall demo sample.')), `${key} is not a demo sample page`).toBe(true);
+      // Nothing is lost to the cleaner: every id is on that page.
+      expect(cleanExplanation(plan, new Set(items.map((i) => i.id))), key).toEqual(plan);
+    }
+    const out = await runExplain({ doc: await sample(), fileId: DEMO_FILE, page: 1, onPhase: () => {}, demoPauseMs: 0 });
+    expect(out.state).toBe('ok');
+    if (out.state === 'ok') expect(out.ex).toEqual(plans['r-daa-greedy#1']);
+  });
 });
 
 describe('step tags and short arrows keep off the text', () => {

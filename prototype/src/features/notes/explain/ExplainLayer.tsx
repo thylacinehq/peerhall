@@ -75,7 +75,8 @@ export interface ExplainLayerProps {
   voice?: Voice | null;
 }
 
-type View = { kind: 'loading'; phases: Phase[] } | { kind: 'done'; out: Outcome };
+/** `partial`: a live answer still streaming in (dev proxy); its first steps are drawn while the rest arrives. */
+type View = { kind: 'loading'; phases: Phase[] } | { kind: 'done'; out: Outcome; partial?: boolean };
 
 const TYPING = /^(INPUT|TEXTAREA|SELECT)$/;
 
@@ -153,6 +154,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       question: asked,
       invoke,
       onPhase: (p) => live && setView((v) => (v.kind === 'loading' ? { kind: 'loading', phases: [...v.phases.filter((x) => x !== p), p] } : v)),
+      onPartial: (out) => live && setView({ kind: 'done', out, partial: true }),
     }).then((out) => live && setView({ kind: 'done', out }));
     return () => {
       live = false;
@@ -164,7 +166,8 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
   const ex: Explanation | null = useMemo(() => (out?.state === 'ok' ? (classic ? out.ex : paceSteps(out.ex)) : null), [out, classic]);
   const ink = !!ex && !classic && fontTried;
   const n = ex?.steps.length ?? 0;
-  const summary = !!ex && step >= n;
+  const pending = view.kind === 'done' && !!view.partial;
+  const summary = !!ex && !pending && step >= n;
 
   // ---- The pen: one clock, one renderer, driven from the one frame loop below.
   const clock = useRef(new Clock());
@@ -219,7 +222,8 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     };
   }, [stage, margin, scroller, page, still]);
 
-  const next = useCallback(() => setStep((s) => Math.min(n, s + 1)), [n]);
+  // While steps are still arriving, Next waits for the next one instead of jumping to the summary.
+  const next = useCallback(() => setStep((s) => Math.min(pending ? n - 1 : n, s + 1)), [n, pending]);
   const back = useCallback(() => setStep((s) => Math.max(0, s - 1)), []);
   const again = useCallback(() => setReplay((r) => r + 1), []);
   const fromTop = useCallback(() => {
@@ -586,7 +590,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     <div className="flex items-center gap-2">
       {ex ? (
         <span className="min-w-0 flex-1 text-[13px] font-semibold text-ink-2" style={UI_NUM} data-explain-step={summary ? 'summary' : step + 1}>
-          {summary ? 'Summary' : `Step ${step + 1} of ${n}`}
+          {summary ? 'Summary' : pending ? `Step ${step + 1}` : `Step ${step + 1} of ${n}`}
         </span>
       ) : (
         <h2 className="min-w-0 flex-1 text-[14px] font-semibold text-ink">Explain this page</h2>
@@ -706,7 +710,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
             )}
           </div>
           {/* One fixed row: nothing in it appears, disappears or changes width between drawing and done. */}
-          <Transport step={step} n={n} summary={summary} drawing={drawing} onBack={back} onFinish={skip} onReplay={summary ? fromTop : again} onNext={next} onDone={onClose} />
+          <Transport step={step} n={pending ? n + 1 : n} summary={summary} drawing={drawing} onBack={back} onFinish={skip} onReplay={summary ? fromTop : again} onNext={next} onDone={onClose} />
         </>
       )}
       {(ex || (out && out.state === 'error')) && (
