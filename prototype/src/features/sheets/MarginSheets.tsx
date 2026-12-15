@@ -19,7 +19,8 @@ import { Stamp } from '../../ui/Stamp';
 import { SourceTag } from '../../ui/SourceTag';
 import { Icon } from '../../ui/Icon';
 import { StateView } from '../../ui/StateView';
-import { LayerTabs, MarginBody, keptAt, type Scope } from '../margin/Margin';
+import { LayerTabs, MarginBody, ModuleFiles, keptAt, type Scope } from '../margin/Margin';
+import { REAL } from '../../data/mode';
 
 /** A sheet opened on an id that no longer exists (a stale link or a removed item). Says so and closes. */
 export function GoneSheet({ what, onClose }: { what: 'module' | 'answer'; onClose: () => void }) {
@@ -53,13 +54,16 @@ export function MarginSheet({ nodeId, initial, onClose }: { nodeId: string; init
       kicker={<span className="font-mono text-[12px] text-ink-3">{subject?.code} · Module {node.code?.replace('M', '')}</span>}
       title={node.name}
       footer={
+        REAL && !hasCards ? undefined : (
         <div className="flex gap-2">
-          <button
-            onClick={() => openSheet({ kind: 'ask', nodeId })}
-            className="btn btn-secondary flex-1"
-          >
-            Ask about this module
-          </button>
+          {!REAL && (
+            <button
+              onClick={() => openSheet({ kind: 'ask', nodeId })}
+              className="btn btn-secondary flex-1"
+            >
+              Ask about this module
+            </button>
+          )}
           {hasCards && (
             <Link
               to={`/practice/${nodeId}`}
@@ -70,15 +74,24 @@ export function MarginSheet({ nodeId, initial, onClose }: { nodeId: string; init
             </Link>
           )}
         </div>
+        )
       }
     >
-      <div className="sticky top-0 z-10 space-y-2.5 bg-sheet px-5 pb-2 pt-3">
-        <LayerTabs value={layer} onChange={setLayer} counts={counts} />
-        {layer === 'kept' && <ScopeSwitch value={scope} onChange={setScope} />}
-      </div>
-      <div className="px-5 pb-4">
-        <MarginBody nodeId={nodeId} layer={layer} scope={scope} />
-      </div>
+      {REAL ? (
+        <div className="px-5 pb-4">
+          <ModuleFiles nodeId={nodeId} />
+        </div>
+      ) : (
+        <>
+          <div className="sticky top-0 z-10 space-y-2.5 bg-sheet px-5 pb-2 pt-3">
+            <LayerTabs value={layer} onChange={setLayer} counts={counts} />
+            {layer === 'kept' && <ScopeSwitch value={scope} onChange={setScope} />}
+          </div>
+          <div className="px-5 pb-4">
+            <MarginBody nodeId={nodeId} layer={layer} scope={scope} />
+          </div>
+        </>
+      )}
     </Sheet>
   );
 }

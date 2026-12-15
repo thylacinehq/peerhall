@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fakeClient, callsTo, ops } from './fake-client';
-import { createAuthApi, DELETE_SLOW, DELETE_UNAVAILABLE, deleteFailure } from '../auth';
+import { createAuthApi, DELETE_DROPPED, DELETE_PART_WAY, DELETE_SLOW, DELETE_UNAVAILABLE, deleteFailure } from '../auth';
+import { GRIEVANCE } from '../../grievance';
 import { EXPORT_TABLES, exportMyData } from '../export-data';
 import { FACTS, LEGAL_COMPLETE } from '../../../features/legal/LegalDoc';
 
@@ -16,8 +17,49 @@ describe('delete account fails honestly', () => {
     expect(msg).toBe(DELETE_UNAVAILABLE);
     expect(msg).toMatch(/Nothing was deleted/);
   });
-  it('says so when the network is down', async () => {
-    expect(await deleteFailure({ name: 'FunctionsFetchError', message: 'Failed to send a request to the Edge Function' })).toMatch(/Could not reach the server.*Nothing was deleted/);
+  it('a dropped connection may have been part-way, so it never says nothing was deleted', async () => {
+    const msg = await deleteFailure({ name: 'FunctionsFetchError', message: 'Failed to send a request to the Edge Function' });
+    expect(msg).toBe(DELETE_DROPPED);
+    expect(msg).toMatch(/part-way/);
+    expect(msg).not.toMatch(/Nothing was deleted/);
+  });
+  it('only the first step (one SQL call, all or nothing) can promise that nothing was deleted', async () => {
+    const res = (status: number, body?: unknown) => ({ name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: { status, json: async () => body ?? Promise.reject(new Error('no body')) } });
+    expect(await deleteFailure(res(500, { error: 'could not erase your data', step: 'data' }))).toMatch(/Nothing was deleted/);
+    for (const r of [res(500, { step: 'queue' }), res(502, { step: 'storage' }), res(500, { step: 'auth' }), res(503), res(500, {})]) {
+      const msg = await deleteFailure(r);
+      expect(msg).toBe(DELETE_PART_WAY);
+      expect(msg).not.toMatch(/Nothing was deleted/);
+    }
+    // The function checks the sign-in before it erases anything.
+    expect(await deleteFailure(res(401, { error: 'not signed in' }))).toMatch(/sign-in has expired, so nothing was deleted/);
+  });
+  it('the slow message does not claim nothing was deleted, because the server may still be working', () => {
+    expect(DELETE_SLOW).toMatch(/part-way/);
+    expect(DELETE_SLOW).not.toMatch(/Nothing was deleted/);
+  });
+  it('never points at an address that does not exist while no grievance officer is named', () => {
+    if (GRIEVANCE.email) return;
+    expect(DELETE_UNAVAILABLE).not.toMatch(/grievance officer|address/);
+    expect(DELETE_UNAVAILABLE).toMatch(/Report a problem/);
+  });
+  it('a retry after a delete that did finish counts as done: the session is dropped, no error', async () => {
+    vi.stubGlobal('window', { location: { origin: 'https://x.test' } });
+    const signOut = vi.fn().mockResolvedValue({ error: null });
+    const getUser = vi.fn().mockResolvedValue({ data: { user: null }, error: { code: 'user_not_found', message: 'User from sub claim in JWT does not exist', status: 403 } });
+    const invoke = vi.fn().mockResolvedValue({ data: null, error: { name: 'FunctionsHttpError', message: 'non-2xx', context: { status: 401, json: async () => ({ error: 'not signed in' }) } } });
+    const api = createAuthApi({ functions: { invoke }, auth: { signOut, getUser } } as unknown as SupabaseClient);
+    await expect(api.deleteAccount()).resolves.toBeUndefined();
+    expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+  it('a 401 for a user who still exists (an expired sign-in) is still an error and keeps the session', async () => {
+    vi.stubGlobal('window', { location: { origin: 'https://x.test' } });
+    const signOut = vi.fn().mockResolvedValue({ error: null });
+    const getUser = vi.fn().mockResolvedValue({ data: { user: null }, error: { code: 'session_expired', message: 'JWT expired', status: 401 } });
+    const invoke = vi.fn().mockResolvedValue({ data: null, error: { name: 'FunctionsHttpError', message: 'non-2xx', context: { status: 401, json: async () => ({ error: 'not signed in' }) } } });
+    const api = createAuthApi({ functions: { invoke }, auth: { signOut, getUser } } as unknown as SupabaseClient);
+    await expect(api.deleteAccount()).rejects.toThrow(/sign-in has expired/);
+    expect(signOut).not.toHaveBeenCalled();
   });
   it('never shows the library words "non-2xx"', async () => {
     expect(await deleteFailure({ message: 'Edge Function returned a non-2xx status code' })).not.toMatch(/non-2xx/);

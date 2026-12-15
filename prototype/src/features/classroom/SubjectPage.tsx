@@ -12,7 +12,7 @@ import { StateView } from '../../ui/StateView';
 import { Tile } from '../../ui/Tile';
 import { Notch } from '../../ui/Notch';
 import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';
-import { LayerTabs, MarginBody, keptAt, marginCounts, type Scope } from '../margin/Margin';
+import { LayerTabs, MarginBody, ModuleFiles, keptAt, marginCounts, type Scope } from '../margin/Margin';
 import { ScopeSwitch } from '../sheets/MarginSheets';
 import { TEACHER } from './classNotices';
 import { askedIn, timesAsked } from '../../data/seed-pyq';
@@ -191,11 +191,11 @@ export function SubjectPage() {
             <Link to={`/practice/${weakest.id}`} className="btn btn-primary">
               Practise {weakCards} cards
             </Link>
-          ) : (
+          ) : !REAL ? (
             <button onClick={() => openSheet({ kind: 'ask', nodeId: weakest.id })} className="btn btn-primary">
               Ask about it
             </button>
-          )}
+          ) : null}
         </div>
       )}
       {resumeFile && resume && (
@@ -403,6 +403,12 @@ export function SubjectPage() {
                   Margin · Module {activeNode.code?.replace('M', '')}
                 </p>
                 <h2 className="mt-0.5 text-[15px] font-semibold leading-snug">{activeNode.name}</h2>
+                {REAL ? (
+                  <div className="mt-1 max-h-[calc(100dvh/var(--zoom)-13rem)] overflow-y-auto pr-1">
+                    <ModuleFiles nodeId={activeNode.id} />
+                  </div>
+                ) : (
+                <>
                 <div className="mt-3 space-y-2.5">
                   <LayerTabs
                     value={layer}
@@ -418,6 +424,8 @@ export function SubjectPage() {
                 <div className="mt-1 max-h-[calc(100dvh/var(--zoom)-13rem)] overflow-y-auto pr-1">
                   <MarginBody nodeId={activeNode.id} layer={layer} scope={scope} />
                 </div>
+                </>
+                )}
               </div>
             )}
           </div>

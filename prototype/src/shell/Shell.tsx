@@ -345,7 +345,7 @@ function MeSidebar() {
     { id: 'noted', label: 'What the guide noted', icon: 'me', demoOnly: true },
     { id: 'next', label: 'Next note and tone', icon: 'ask', demoOnly: true },
     { id: 'marks', label: 'Marks', icon: 'file', demoOnly: true },
-    { id: 'week', label: 'This week', icon: 'library' },
+    { id: 'week', label: 'This week', icon: 'library', demoOnly: true },
     { id: 'people', label: 'People', icon: 'people' },
     { id: 'settings', label: 'Settings', icon: 'menu' },
     { id: 'account', label: 'Account and data', icon: 'lock' },

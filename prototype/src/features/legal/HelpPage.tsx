@@ -8,7 +8,7 @@ import { PageHeader } from '../../ui/Bento';
 import { Tile } from '../../ui/Tile';
 import { GrievanceContact, LegalLinks } from './LegalDoc';
 import { KINDS, kindFrom, type Kind } from './help-kinds';
-import { grievanceRef } from '../../data/grievance';
+import { GRIEVANCE, grievanceRef } from '../../data/grievance';
 import { Icon } from '../../ui/Icon';
 import { ErrorLine, SuccessCheck, visibleError } from '../../ui/Feedback';
 
@@ -61,7 +61,7 @@ export function HelpPage() {
                 {demo && <span className="text-ink-3"> (a sample: the demo sends nothing)</span>}
               </p>
             )}
-            <p className="mt-2 text-[15px] leading-relaxed">We have it. We reply within 24 hours. Your message is kept with your account so you can be told what we did{sent.ref ? '; quote the reference if you write again' : ''}.</p>
+            <p className="mt-2 text-[15px] leading-relaxed">We have it. {GRIEVANCE.email ? 'We reply within 24 hours.' : 'The Peerhall team answers as soon as it can.'} Your message is kept with your account so you can be told what we did{sent.ref ? '; quote the reference if you write again' : ''}.</p>
           </div>
           <div className="mt-5">
             <Link to="/me" className="btn btn-secondary">Back to your notebook</Link>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GRIEVANCE, grievanceRef } from '../grievance';
+import { GRIEVANCE, REPLY_PROMISE, grievanceRef, reachTheTeam } from '../grievance';
+import { joinMessage } from '../api/auth';
 
 describe('grievance officer and references', () => {
   it('a reference is PH- and eight readable characters from the row id', () => {
@@ -15,5 +16,13 @@ describe('grievance officer and references', () => {
     const help = fs.readFileSync(new URL('../../features/legal/HelpPage.tsx', import.meta.url), 'utf8');
     expect(help).not.toMatch(/to be added|<Fact /);
     expect(help).toContain('<GrievanceContact');
+  });
+  it('with no officer named, nothing promises a reply time or points at an address that does not exist', () => {
+    if (GRIEVANCE.email) return;
+    expect(REPLY_PROMISE).not.toMatch(/\d+ hours?/);
+    expect(REPLY_PROMISE).toMatch(/Peerhall team/);
+    expect(reachTheTeam()).not.toMatch(/grievance officer|address|@/);
+    expect(joinMessage({ code: 'PH002' })).not.toMatch(/grievance officer|address/);
+    expect(joinMessage({ code: 'PH002' })).toMatch(/Report a problem/);
   });
 });

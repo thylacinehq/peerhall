@@ -1,6 +1,8 @@
 import clsx from 'clsx';
+import { Link } from 'react-router';
 import { format } from '../../ui/datefmt';
 import { ME } from '../../data/seed';
+import { REAL } from '../../data/mode';
 import {
   daysUntil,
   institutionsById,
@@ -10,7 +12,7 @@ import {
   useApp,
   type Layer,
 } from '../../data/store';
-import type { ID, KnowledgeEntry } from '../../data/types';
+import type { ID, KnowledgeEntry, Resource } from '../../data/types';
 import { Stamp } from '../../ui/Stamp';
 import { SourceTag } from '../../ui/SourceTag';
 import { Icon } from '../../ui/Icon';
@@ -109,20 +111,7 @@ export function MarginBody({ nodeId, layer, scope }: { nodeId: ID; layer: Layer;
           );
         })}
         {m.files.map((r) => (
-          <div key={r.id} className="flex items-start gap-3 py-3">
-            <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center text-ink-3">
-              <Icon name="file" size={17} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[14.5px] font-medium leading-snug">{r.title}</p>
-              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-ink-3">
-                {r.source.kind !== 'native' && <SourceTag kind={r.source.kind} />}
-                <span>
-                  {r.pages} pages · {institutionsById.get(r.institutionId)?.short} · {ago(r.at)}
-                </span>
-              </p>
-            </div>
-          </div>
+          <FileRow key={r.id} r={r} />
         ))}
         {!dated.length && !m.files.length && <Empty nodeId={nodeId}>Nothing dated on this module. Deadlines and files land here when your class shares them.</Empty>}
       </div>
@@ -177,6 +166,43 @@ export function MarginBody({ nodeId, layer, scope }: { nodeId: ID; layer: Layer;
   );
 }
 
+/** One file placed on a module, as the margin lists it. */
+function FileRow({ r }: { r: Resource }) {
+  return (
+    <div className="flex items-start gap-3 py-3">
+      <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center text-ink-3">
+        <Icon name="file" size={17} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[14.5px] font-medium leading-snug">{r.title}</p>
+        <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-ink-3">
+          {r.source.kind !== 'native' && <SourceTag kind={r.source.kind} />}
+          <span>{[r.pages && `${r.pages} pages`, institutionsById.get(r.institutionId)?.short, ago(r.at)].filter(Boolean).join(' · ')}</span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The margin of a real class: only the files placed on this module. Dated, Kept and Doubts have nothing behind them
+ * yet (no deadlines, kept answers or questions are stored for a class), so showing their zero tabs would read as
+ * "we looked and found nothing". Each file opens in the reader.
+ */
+export function ModuleFiles({ nodeId }: { nodeId: ID }) {
+  const files = marginOf(nodeId).files;
+  if (!files.length) return <Empty>No files on this module yet. Add a PDF and its pages get placed here.</Empty>;
+  return (
+    <div className="divide-y divide-rule">
+      {files.map((r) => (
+        <Link key={r.id} to={`/notes/${r.id}`} className="block hoverable:text-verdigris-ink">
+          <FileRow r={r} />
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export function KeptCard({ k, onOpen }: { k: KnowledgeEntry; onOpen: () => void }) {
   const who = peopleById.get(k.authorId);
   const inst = institutionsById.get(k.institutionId);
@@ -207,7 +233,7 @@ function Empty({ children, nodeId }: { children: React.ReactNode; nodeId?: ID })
         <Icon name="ask" size={18} className="text-ink-2" />
       </span>
       <p className="mt-3 text-[13.5px] leading-relaxed text-ink-2">{children}</p>
-      {nodeId && (
+      {nodeId && !REAL && (
         <button
           onClick={() => openSheet({ kind: 'ask', nodeId })}
           className="btn btn-secondary mt-4"
