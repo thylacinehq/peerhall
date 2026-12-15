@@ -541,6 +541,28 @@ await step('reader: the Page/Width switch is in sight, and find jumps from match
   expect(await p.getByRole('button', { name: 'Find in this PDF', exact: true }).evaluate((el) => el === document.activeElement), 'focus did not return to the find button');
   await p.evaluate(() => localStorage.removeItem('peerhall.reader.v1'));
 });
+await step('explain this page: the demo tutor draws step 1, Next draws step 2, Esc closes', async () => {
+  await go('/notes/r-daa-greedy?page=4');
+  await p.locator('[data-page-slot="4"] canvas[role=img]').first().waitFor({ timeout: 20000 });
+  await p.getByRole('button', { name: 'Explain this page' }).click();
+  const panel = p.getByRole('region', { name: 'Explain this page' });
+  await panel.waitFor({ timeout: 5000 });
+  await panel.locator('[data-explain-step="1"]').waitFor({ timeout: 8000 });
+  expect(/single start vertex/.test(await panel.locator('[data-explain-caption]').innerText()), 'step 1 caption');
+  const marks = (s) => p.locator(`[data-explain-overlay] [data-step="${s}"]`).count();
+  expect((await marks(0)) >= 2, `step 1 drew ${await marks(0)} marks`);
+  // The ring around "Dijkstra" sits on the word: inside the page card, near its top.
+  const ring = await p.locator('[data-explain-overlay] [data-mark="circle"] path').first().boundingBox();
+  const slot = await p.locator('[data-page-slot="4"]').boundingBox();
+  expect(ring && slot && ring.x > slot.x && ring.y > slot.y && ring.y < slot.y + slot.height * 0.2, 'ring is not on the title');
+  await panel.getByRole('button', { name: 'Next' }).click();
+  await panel.locator('[data-explain-step="2"]').waitFor({ timeout: 3000 });
+  expect((await marks(1)) >= 1, 'step 2 drew nothing');
+  expect((await marks(0)) >= 1, 'step 1 marks did not stay');
+  await p.keyboard.press('Escape');
+  await panel.waitFor({ state: 'detached', timeout: 3000 });
+  expect(!(await p.locator('[data-explain-overlay]').count()), 'overlay left behind');
+});
 await step('Me: My reports, a correction and the grievance officer; the footer has no takedown log', async () => {
   await go('/me');
   const rights = p.getByTestId('data-rights');

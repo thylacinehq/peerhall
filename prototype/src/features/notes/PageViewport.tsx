@@ -472,6 +472,7 @@ const PageSlot = memo(function PageSlot(p: SlotProps) {
     <div
       className={clsx('absolute overflow-hidden rounded-[4px] bg-white shadow-[0_12px_40px_oklch(0_0_0/0.5)]', p.lit && 'ring-2 ring-ink ring-offset-2 ring-offset-sheet')}
       style={{ left: p.left, top: p.top, width: p.w, height: p.h }}
+      data-page-slot={p.pageNo}
     >
       {!drawn && p.previewOk && (
         <img

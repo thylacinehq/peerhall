@@ -22,6 +22,7 @@ const paths = {
   close: 'M6 6l12 12M18 6 6 18',
   fitPage: 'M7 3.5h10v17H7zM12 7.5v9M10 9.5l2-2 2 2M10 14.5l2 2 2-2',
   fitWidth: 'M3.5 5v14M20.5 5v14M7 12h10M9 10l-2 2 2 2M15 10l2 2-2 2',
+  explain: 'M4 20l3.5-.8L18 8.7a2 2 0 0 0-2.8-2.8L4.8 16.5zM14 7l3 3M13 20h7',
 } as const;
 
 export type ReaderIcon = keyof typeof paths;

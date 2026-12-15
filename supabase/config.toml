@@ -74,6 +74,10 @@ verify_jwt = true
 [functions.r2-sign]
 verify_jwt = true
 
+# Explain this page: team only (devOnly job on the free Gemini dev key); the gateway checks the team role.
+[functions.explain-page]
+verify_jwt = true
+
 # The signed-out report form. No account, so no JWT to verify; limits and checks are in the function and the database.
 [functions.report-public]
 verify_jwt = false
