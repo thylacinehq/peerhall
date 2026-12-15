@@ -5,7 +5,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { makeDb, as, U, F, C } from './setup.js';
 import { createGateway } from '../functions/_shared/ai/gateway.ts';
 import { fakeProvider } from '../functions/_shared/ai/providers.ts';
-import { rpcStore } from '../functions/_shared/ai/store.ts';
+import { rpcStore, rpcTeamCheck } from '../functions/_shared/ai/store.ts';
 import { sweep } from '../functions/ai-sweeper/logic.ts';
 
 const TABLES = ['ai_usage', 'ai_cache', 'ai_spend', 'ai_limits', 'ai_jobs'];
@@ -13,6 +13,7 @@ const FUNCS = [
   'ai_reserve(text, text, text, uuid, uuid, bigint, bigint, bigint)', 'ai_settle(uuid, integer, integer, bigint, text)',
   'ai_record(text, text, text, uuid, uuid, text)', 'ai_cache_put(text, text, text, jsonb, uuid[])', 'ai_cache_get(text, text, text)',
   'ai_enqueue(text, text, uuid, integer, uuid)', 'ai_claim_jobs(integer, integer)', 'ai_finish_job(uuid, text, text, integer)',
+  'ai_is_team(uuid)', 'ai_reserve_calls(text, text, text, uuid, uuid, integer, integer)',
 ];
 const KEY = (n) => String(n).padStart(64, '0');
 const BIG = 1e12;
@@ -156,6 +157,63 @@ describe('gateway end to end over SQL', () => {
     expect(await state()).toEqual({ status: 'failed', attempts: 2 });
     const src = (await db.query(`select prosrc from pg_proc where proname = 'ai_claim_jobs'`)).rows[0].prosrc;
     expect(src).toMatch(/for update skip locked/);
+  });
+});
+
+describe('dev-only jobs (migration 20261215000200)', () => {
+  beforeEach(reset);
+  const resCalls = (user, o = {}) => rpc('ai_reserve_calls', { p_job: o.job ?? 'dev', p_provider: 'gemini', p_model: 'm', p_user: user, p_class: null,
+    p_user_daily_calls: o.mine ?? 3, p_job_daily_calls: o.all ?? 100 }).then((r) => r.data);
+
+  it('ai_is_team is false for everyone until private.is_team exists (feat/team-roles), then asks it', async () => {
+    const isTeam = rpcTeamCheck(rpc);
+    expect(await isTeam(U.eli)).toBe(false);
+    expect(await isTeam(U.ana)).toBe(false);
+    await db.exec(`create function private.is_team(p uuid) returns boolean language sql as $$ select p = '${U.eli}'::uuid $$`);
+    try {
+      expect(await isTeam(U.eli)).toBe(true);
+      expect(await isTeam(U.ana)).toBe(false);
+    } finally {
+      await db.exec(`drop function private.is_team(uuid)`);
+    }
+    expect(await isTeam(U.eli)).toBe(false);
+  });
+
+  it('counted caps: per user per day and per job per day, 20 in parallel never overshoot, refusals are logged', async () => {
+    const mine = await Promise.all(Array.from({ length: 20 }, () => resCalls(U.ana)));
+    expect(mine.filter(Boolean).length).toBe(3);
+    expect(await resCalls(U.ben, { all: 4 })).toBeTruthy();
+    expect(await resCalls(U.cai, { all: 4 })).toBeNull();
+    expect(await resCalls(U.cai, { job: 'other', all: 4 })).toBeTruthy();
+    const o = (await db.query(`select outcome, count(*)::int n from public.ai_usage where job = 'dev' group by 1 order by 1`)).rows;
+    expect(o).toEqual([{ outcome: 'over_cap', n: 18 }, { outcome: 'reserved', n: 4 }]);
+    expect(await spent('global')).toBe(0);
+  });
+
+  it('a counted call settles at 0 and keeps its ledger line; a refusal does not use up the cap', async () => {
+    const id = await resCalls(U.ana, { mine: 1 });
+    await rpc('ai_settle', { p_usage: id, p_tokens_in: 900, p_tokens_out: 200, p_cost_micros: 0, p_outcome: 'ok' });
+    expect((await db.query(`select outcome, tokens_in, cost_micros::int c from public.ai_usage where id = $1`, [id])).rows).toEqual([{ outcome: 'ok', tokens_in: 900, c: 0 }]);
+    expect(await resCalls(U.ana, { mine: 1 })).toBeNull();
+    expect(await resCalls(U.ana, { mine: 2 })).toBeTruthy();
+  });
+
+  it('end to end: a devOnly job over SQL refuses a student and serves a team member', async () => {
+    const jobs = { dev: { provider: 'fake', model: 'fake-1', maxTokens: 50, promptVersion: 1, priceInPerM: 0, priceOutPerM: 0, cacheScope: 'class',
+      perUserDaily: 0, perClassDaily: 0, instruction: 'Pick.', timeoutMs: 1000, devOnly: true, callCaps: { perUserDaily: 2, perJobDaily: 10 } } };
+    const p = fakeProvider({ reply: { choice: 1 } });
+    const callAI = createGateway({ env: { get: (n) => ({ AI_ENABLED: '1', FAKE_FREE_DEV_KEY: 'k' })[n] }, store: rpcStore(rpc), isTeam: rpcTeamCheck(rpc), providers: { fake: p }, jobs, log: () => {} });
+    const a = { job: 'dev', input: { untrusted: { page: 'x' } }, schema: { type: 'object' }, userId: U.eli, classId: C(1), sourceFileIds: [F(1)] };
+    expect((await callAI(a)).outcome).toBe('not_team');
+    await db.exec(`create function private.is_team(p uuid) returns boolean language sql as $$ select p = '${U.eli}'::uuid $$`);
+    try {
+      expect(await callAI(a)).toEqual({ outcome: 'ok', data: { choice: 1 }, cached: false });
+      expect((await callAI({ ...a, userId: U.ana })).outcome).toBe('not_team');
+    } finally {
+      await db.exec(`drop function private.is_team(uuid)`);
+    }
+    expect(p.calls.length).toBe(1);
+    expect((await db.query(`select outcome, user_id from public.ai_usage`)).rows).toEqual([{ outcome: 'ok', user_id: U.eli }]);
   });
 });
 

@@ -1,8 +1,9 @@
 // callAI with the fake provider and an in-memory store. The database half (caps race, dedupe, purge, RLS) is in
 // ai-gateway-db.test.js.
 import { describe, it, expect } from 'vitest';
-import { createGateway, aiSwitch, normalizeInput } from '../functions/_shared/ai/gateway.ts';
-import { fakeProvider, PROVIDERS } from '../functions/_shared/ai/providers.ts';
+import { createGateway, aiSwitch, normalizeInput, IMAGE_TOKENS, MAX_IMAGE_CHARS } from '../functions/_shared/ai/gateway.ts';
+import { fakeProvider, gemini, toGeminiSchema, PROVIDERS } from '../functions/_shared/ai/providers.ts';
+import { ProviderError } from '../functions/_shared/ai/types.ts';
 import { JOBS } from '../functions/_shared/ai/jobs.ts';
 import { UNTRUSTED_SYSTEM_RULE, defuse } from '../functions/_shared/ai/prompt.ts';
 import { validate } from '../functions/_shared/ai/schema.ts';
@@ -76,14 +77,219 @@ describe('kill switch', () => {
     expect(g.env.reads).not.toContain('GEMINI_API_KEY');
     expect(g.provider.calls[0].key).toBe('test-key');
   });
-  it('every shipped job is off: no provider is chosen yet, and no real adapter exists', async () => {
-    expect(Object.keys(PROVIDERS)).toEqual([]);
+  it('every paid job is still off: no provider chosen; the one real adapter (gemini) serves only the devOnly job', async () => {
+    expect(Object.keys(PROVIDERS)).toEqual(['gemini']);
     const g = gw({ jobs: JOBS, vars: { AI_ENABLED: '1', GEMINI_PAID_KEY: 'k', ANTHROPIC_PAID_KEY: 'k' } });
     for (const job of Object.keys(JOBS)) {
+      if (JOBS[job].devOnly) continue;
       expect(JOBS[job].provider).toBeNull();
       const r = await g.callAI({ ...args(), job, classId: CLASS_A });
       expect(r).toEqual({ outcome: 'ai_off', reason: 'no provider chosen for this job' });
     }
+    // The devOnly job is the only one with a provider, and it is pinned, free and counted.
+    const dev = Object.entries(JOBS).filter(([, j]) => j.provider);
+    expect(dev.map(([n]) => n)).toEqual(['explain_page']);
+    expect(JOBS.explain_page).toMatchObject({ provider: 'gemini', model: 'gemini-3.5-flash-lite', devOnly: true, priceInPerM: 0, priceOutPerM: 0, cacheScope: 'class' });
+    expect(JOBS.explain_page.model).not.toMatch(/latest/);
+    expect(JOBS.explain_page.callCaps.perUserDaily).toBeGreaterThan(0);
+  });
+});
+
+describe('devOnly jobs: team only, free dev key, counted caps (enforced in callAI, not in callers)', () => {
+  const DEV_JOBS = {
+    dev: { ...base, cacheScope: 'class', devOnly: true, priceInPerM: 0, priceOutPerM: 0, callCaps: { perUserDaily: 5, perJobDaily: 50 } },
+    paid: { ...base, cacheScope: 'none' },
+  };
+  const DEV_ON = { AI_ENABLED: '1', FAKE_FREE_DEV_KEY: 'free-dev-key' };
+  function counted(store, left = Infinity) {
+    store.callsLeft = left;
+    store.reserveCalls = async (a) => {
+      if (store.callsLeft <= 0) return null;
+      store.callsLeft--;
+      const id = `c${++store.n}`;
+      store.usage.set(id, { ...a, outcome: 'reserved', counted: true });
+      return id;
+    };
+    return store;
+  }
+  function dgw({ vars = DEV_ON, isTeam = async () => true, store = counted(memStore()), provider = fakeProvider({ reply: { choice: 2 } }) } = {}) {
+    const e = env(vars);
+    const teamCalls = [];
+    const check = isTeam && (async (u) => { teamCalls.push(u); return isTeam(u); });
+    const callAI = createGateway({ env: e, store, providers: { fake: provider }, jobs: DEV_JOBS, isTeam: check || undefined, sleep: async () => {}, random: () => 0, log: () => {} });
+    return { callAI, provider, store, env: e, teamCalls };
+  }
+  const dargs = (over = {}) => args({ job: 'dev', classId: CLASS_A, ...over });
+
+  it('a team member gets an answer, on the free dev key, counted (no money reservation)', async () => {
+    const g = dgw();
+    expect(await g.callAI(dargs())).toEqual({ outcome: 'ok', data: { choice: 2 }, cached: false });
+    expect(g.provider.calls[0].key).toBe('free-dev-key');
+    expect(g.teamCalls).toEqual([USER]);
+    expect([...g.store.usage.values()]).toEqual([expect.objectContaining({ counted: true, userDailyCalls: 5, jobDailyCalls: 50, outcome: 'ok', costMicros: 0 })]);
+    expect(g.env.reads).toEqual(['AI_ENABLED', 'FAKE_FREE_DEV_KEY']);
+  });
+
+  it('anyone the check does not clear is refused before the cache, the ledger or the provider', async () => {
+    const cases = [
+      { isTeam: async () => false },
+      { isTeam: async () => { throw new Error('no such function private.is_team'); } },
+      { isTeam: async () => 'yes' },
+      { isTeam: async () => 1 },
+      { isTeam: null },
+    ];
+    for (const c of cases) {
+      const store = counted(memStore());
+      let looked = 0;
+      const get = store.cacheGet;
+      store.cacheGet = (...a) => { looked++; return get(...a); };
+      const g = dgw({ ...c, store });
+      expect(await g.callAI(dargs())).toEqual({ outcome: 'not_team', reason: 'this job is for the team only' });
+      expect(g.provider.calls.length).toBe(0);
+      expect(store.usage.size).toBe(0);
+      expect(looked).toBe(0);
+    }
+  });
+
+  it('a cached answer is not handed to someone outside the team either', async () => {
+    const store = counted(memStore());
+    let team = true;
+    const g = dgw({ store, isTeam: async () => team });
+    expect((await g.callAI(dargs())).outcome).toBe('ok');
+    team = false;
+    expect((await g.callAI(dargs())).outcome).toBe('not_team');
+    team = true;
+    expect(await g.callAI(dargs())).toMatchObject({ outcome: 'ok', cached: true });
+  });
+
+  it('no signed-in user is not_team; the check never sees a null', async () => {
+    const g = dgw();
+    expect((await g.callAI(dargs({ userId: null }))).outcome).toBe('not_team');
+    expect(g.teamCalls).toEqual([]);
+  });
+
+  it('the kill switch for devOnly is AI_ENABLED=1 AND the free dev key: a paid key does not turn it on', async () => {
+    for (const vars of [{}, { FAKE_FREE_DEV_KEY: 'k' }, { AI_ENABLED: '1' }, { AI_ENABLED: '1', FAKE_PAID_KEY: 'paid' }, { AI_ENABLED: 'true', FAKE_FREE_DEV_KEY: 'k' }]) {
+      const g = dgw({ vars });
+      expect((await g.callAI(dargs())).outcome).toBe('ai_off');
+      expect(g.teamCalls).toEqual([]);
+      expect(g.provider.calls.length).toBe(0);
+    }
+    expect(aiSwitch(env({ AI_ENABLED: '1', GEMINI_FREE_DEV_KEY: 'k' }), 'gemini', true)).toEqual({ on: true, key: 'k' });
+  });
+
+  it('a paid job never reads the free dev key, even when it is set', async () => {
+    const g = dgw({ vars: { AI_ENABLED: '1', FAKE_FREE_DEV_KEY: 'free' } });
+    expect((await g.callAI(args({ job: 'paid' }))).outcome).toBe('ai_off');
+    expect(g.env.reads).not.toContain('FAKE_FREE_DEV_KEY');
+    const e = env({ AI_ENABLED: '1', GEMINI_FREE_DEV_KEY: 'free', GEMINI_API_KEY: 'personal' });
+    expect(aiSwitch(e, 'gemini')).toEqual({ on: false, reason: 'GEMINI_PAID_KEY is not set' });
+    expect(e.reads).toEqual(['AI_ENABLED', 'GEMINI_PAID_KEY']);
+  });
+
+  it('the shipped devOnly job never reads GEMINI_API_KEY or GEMINI_PAID_KEY', async () => {
+    const e = env({ AI_ENABLED: '1', GEMINI_API_KEY: 'personal', GEMINI_PAID_KEY: 'paid' });
+    const callAI = createGateway({ env: e, store: counted(memStore()), providers: { gemini: fakeProvider({ reply: { explanation: 'x', steps: [] } }) }, jobs: JOBS, isTeam: async () => true, log: () => {} });
+    expect((await callAI({ job: 'explain_page', input: { untrusted: { page_items: 't0 [0, 0, 1, 1] x' } }, schema: {}, userId: USER, classId: CLASS_A })).outcome).toBe('ai_off');
+    expect(e.reads).toEqual(['AI_ENABLED', 'GEMINI_FREE_DEV_KEY']);
+  });
+
+  it('the daily call cap refuses with over_cap; a devOnly job with no call caps is an error', async () => {
+    const g = dgw({ store: counted(memStore(), 1) });
+    expect((await g.callAI(dargs())).outcome).toBe('ok');
+    expect((await g.callAI(dargs({ input: { untrusted: { page: 'other page' } } }))).outcome).toBe('over_cap');
+    expect(g.provider.calls.length).toBe(1);
+    const e = env(DEV_ON);
+    const noCaps = createGateway({ env: e, store: memStore(), providers: { fake: fakeProvider() }, jobs: { dev: { ...DEV_JOBS.dev, callCaps: undefined } }, isTeam: async () => true, log: () => {} });
+    expect(await noCaps(dargs())).toEqual({ outcome: 'error', reason: 'a devOnly job needs call caps' });
+  });
+});
+
+describe('pictures', () => {
+  const JPEG = Buffer.from('fake jpeg bytes here!').toString('base64');
+  it('go to the provider, count in the worst case, and are part of the cache key', async () => {
+    const g = gw();
+    const withImg = (data) => args({ input: { untrusted: { page: 'p' }, images: [{ mime: 'image/jpeg', data }] } });
+    await g.callAI(args({ input: { untrusted: { page: 'p' } } }));
+    await g.callAI(withImg(JPEG));
+    await g.callAI(withImg(Buffer.from('another picture....').toString('base64')));
+    await g.callAI(withImg(JPEG));
+    expect(g.provider.calls.length).toBe(3);
+    expect(g.provider.calls[1].images).toEqual([{ mime: 'image/jpeg', data: JPEG }]);
+    expect(g.provider.calls[0].images).toBeUndefined();
+    const [plain, img] = [...g.store.usage.values()];
+    expect(img.reserveMicros - plain.reserveMicros).toBe(2 * IMAGE_TOKENS * 1);
+  });
+  it('a wrong type, bad base64, too many or too large is refused before any call', async () => {
+    const g = gw();
+    for (const images of [
+      [{ mime: 'image/svg+xml', data: JPEG }],
+      [{ mime: 'image/jpeg', data: 'not base64!' }],
+      [{ mime: 'image/jpeg', data: JPEG }, { mime: 'image/jpeg', data: JPEG }, { mime: 'image/jpeg', data: JPEG }],
+      [{ mime: 'image/jpeg', data: 'A'.repeat(MAX_IMAGE_CHARS + 4) }],
+    ]) {
+      expect(await g.callAI(args({ input: { untrusted: { page: 'p' }, images } }))).toEqual({ outcome: 'error', reason: 'bad input' });
+    }
+    expect(g.provider.calls.length).toBe(0);
+  });
+});
+
+describe('gemini adapter', () => {
+  const realFetch = globalThis.fetch;
+  const req = (over = {}) => ({ model: 'gemini-3.5-flash-lite', system: 'SYS', user: 'USER', maxTokens: 300, key: 'the-key', signal: new AbortController().signal,
+    schema: { type: 'object', required: ['a'], additionalProperties: false, properties: { a: { type: 'array', maxItems: 3, items: { type: 'number', minimum: 0, maximum: 1 } }, k: { enum: ['x', 'y'] } } }, ...over });
+  function stub(res) {
+    const seen = [];
+    globalThis.fetch = async (url, init) => { seen.push({ url, init }); if (res instanceof Error) throw res; return new Response(JSON.stringify(res.body), { status: res.status ?? 200 }); };
+    return seen;
+  }
+  const ok = (text, extra = {}) => ({ body: { candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 11, candidatesTokenCount: 5, thoughtsTokenCount: 2 }, ...extra } });
+  const restore = () => { globalThis.fetch = realFetch; };
+
+  it('sends system, user text and pictures, JSON mode with a schema Gemini accepts, and the key as a header', async () => {
+    const seen = stub(ok('{"a":[1]}'));
+    try {
+      const r = await gemini.call(req({ images: [{ mime: 'image/jpeg', data: 'QUJD' }] }));
+      expect(r).toEqual({ text: '{"a":[1]}', tokensIn: 11, tokensOut: 7 });
+      const { url, init } = seen[0];
+      expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
+      expect(url).not.toContain('the-key');
+      expect(init.headers['x-goog-api-key']).toBe('the-key');
+      const body = JSON.parse(init.body);
+      expect(body.systemInstruction.parts[0].text).toBe('SYS');
+      expect(body.contents[0].parts).toEqual([{ text: 'USER' }, { inline_data: { mime_type: 'image/jpeg', data: 'QUJD' } }]);
+      expect(body.generationConfig).toMatchObject({ responseMimeType: 'application/json', maxOutputTokens: 300 });
+      expect(body.generationConfig.responseSchema).toEqual({ type: 'OBJECT', properties: { a: { type: 'ARRAY', items: { type: 'NUMBER' } }, k: { type: 'STRING', enum: ['x', 'y'] } }, propertyOrdering: ['a', 'k'], required: ['a'] });
+    } finally { restore(); }
+  });
+  it('429 and 5xx and network errors are transient; 400 and a cut-off reply are fatal; no body text leaks into the error', async () => {
+    const cases = [
+      [{ status: 429, body: { error: { message: 'quota' } } }, true],
+      [{ status: 503, body: {} }, true],
+      [new TypeError('fetch failed'), true],
+      [{ status: 400, body: { error: { message: 'secret page text' } } }, false],
+      [ok('{"a":', { candidates: [{ content: { parts: [{ text: '{"a":' }] }, finishReason: 'MAX_TOKENS' }] }), false],
+      [{ body: { promptFeedback: { blockReason: 'SAFETY' } } }, false],
+    ];
+    try {
+      for (const [res, transient] of cases) {
+        stub(res);
+        const e = await gemini.call(req()).catch((x) => x);
+        expect(e).toBeInstanceOf(ProviderError);
+        expect([e.message, e.transient]).toEqual([e.message, transient]);
+        expect(e.message).not.toMatch(/secret|quota/);
+      }
+    } finally { restore(); }
+  });
+  it('drops thought parts and refuses a model id that could change the URL', async () => {
+    stub({ body: { candidates: [{ content: { parts: [{ text: 'thinking...', thought: true }, { text: '{"a":[]}' }] }, finishReason: 'STOP' }] } });
+    try {
+      expect((await gemini.call(req())).text).toBe('{"a":[]}');
+      await expect(gemini.call(req({ model: '../x?key=1' }))).rejects.toThrow(/bad model id/);
+    } finally { restore(); }
+  });
+  it('maps our schema without the bounds Gemini refuses', () => {
+    expect(toGeminiSchema({ type: 'integer', minimum: -1 })).toEqual({ type: 'INTEGER' });
   });
 });
 

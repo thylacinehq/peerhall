@@ -1,15 +1,16 @@
 # AI gateway
 
-Every model call from an Edge Function goes through `callAI` in `index.ts`. It's switched off, and nothing calls it yet.
+Every model call from an Edge Function goes through `callAI` in `index.ts`. It's switched off. The only caller is
+`explain-page`, a dev-only job for the team (see "Dev-only jobs" below).
 
 ```ts
 import { callAI } from '../_shared/ai/index.ts';
 const r = await callAI({ job: 'placement', input: { trusted: candidates, untrusted: { page: text } },
   cacheKey: syllabusVersion, sourceFileIds: [fileId], classId, userId, schema });
-if (r.outcome !== 'ok') return nonAiFallback();   // 'ai_off' | 'over_cap' | 'error'
+if (r.outcome !== 'ok') return nonAiFallback();   // 'ai_off' | 'not_team' | 'over_cap' | 'error'
 ```
 
-The order inside is fixed: job, kill switch, cache, a reservation of the worst-case cost against the caps, the call
+The order inside is fixed: job, kill switch, team check (dev-only jobs), cache, a reservation of the worst-case cost against the caps, the call
 (timeout, then one retry with jitter on a transient error, to the same provider), a check against the schema,
 settling the reservation to the real cost, and finally the cache write. Output that fails the schema becomes
 `'error'`. It isn't stored and it isn't shown. Nothing is ever published automatically.
@@ -19,7 +20,8 @@ settling the reservation to the real cost, and finally the cache write. Output t
 | File | What |
 |---|---|
 | `jobs.ts` | The job table. Every provider, pinned model id, price, cap, cache scope and prompt version lives here and only here. |
-| `providers.ts` | The adapters. Real ones go in the marked block. `fakeProvider` is for tests. |
+| `providers.ts` | The adapters. Real ones go in the marked block (`gemini` today). `fakeProvider` is for tests. |
+| `explain-core.ts` | "Explain this page": output schema and the cleaner that keeps only ids on the page. Copied byte for byte to the reader; a test fails if the copies differ. |
 | `gateway.ts` | `createGateway`: the logic, with no Deno or network inside (vitest runs it). |
 | `prompt.ts` | Fences uploaded or typed text as `<untrusted_NAME>` data and defuses smuggled tags. |
 | `schema.ts` | The output check. |
@@ -65,6 +67,35 @@ Set these as project secrets. None of them is set today.
 - For the sweeper, also set `AI_SWEEPER_SECRET`, deploy `ai-sweeper`, and enable the pg_cron block in the migration.
 
 To turn AI off, unset `AI_ENABLED`. Every call then returns `'ai_off'` before it touches the database.
+
+## Dev-only jobs
+
+Founder decision 2026-12-15: until production moves to Claude Haiku 5.5 on a paid key, "Explain this page" runs on the
+founder's Gemini **free-tier** key, for **team members only** (roles admin and developer). Google may use free-tier
+prompts for training and lets people review them, so a real student's content must never reach it.
+
+- A job with `devOnly: true` reads `<PROVIDER>_FREE_DEV_KEY` (here `GEMINI_FREE_DEV_KEY`), never a paid key, and no
+  other job ever reads that secret. Its kill switch is `AI_ENABLED=1` AND `GEMINI_FREE_DEV_KEY` set.
+- `callAI` itself enforces the team: a devOnly job needs a signed-in user, and that user must pass the injected
+  `isTeam` check before the cache, the ledger or the provider is touched. A missing check, a throw or anything but
+  `true` is `'not_team'`. The real check is SQL `ai_is_team(uid)` (migration `20261215000200`), which asks
+  `private.is_team(uid)` from branch `feat/team-roles`. Until that function exists, `ai_is_team` is false for everyone.
+- Price is 0, so the money caps cannot bind. `callCaps` counts calls instead (`ai_reserve_calls`: per user per UTC
+  day, per job per UTC day, on an advisory lock). Each call is still a line in `ai_usage`, settled at 0 micros.
+- The model is pinned in `jobs.ts` (`gemini-3.5-flash-lite`, chosen 2026-12-15 from `models.list` on that key plus
+  two test calls on the public sample `r-daa-greedy` page 4).
+
+To turn it on for the team on staging, in order:
+
+1. Merge `feat/team-roles` (it creates the roles and `private.is_team`), then this branch.
+2. Apply migrations `20261215000100_ai_gateway.sql` and `20261215000200_ai_dev_only.sql`.
+3. Give the team their roles (admin or developer) in the roles table.
+4. Set secrets `AI_ENABLED=1` and `GEMINI_FREE_DEV_KEY` (a free-tier key made for this, not `GEMINI_API_KEY`).
+5. Deploy `explain-page` (`verify_jwt = true` is in `config.toml`).
+6. Build the staging reader with `VITE_FEATURE_EXPLAIN=1`. The button shows only to a session whose
+   `app_metadata.role` (or `roles`) holds admin or developer; the server checks again.
+
+To turn it off, unset `AI_ENABLED` or `GEMINI_FREE_DEV_KEY`.
 
 ## What never goes in the ledger
 

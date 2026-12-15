@@ -33,6 +33,31 @@ export const JOBS = {
     cacheScope: 'class', perUserDaily: 0, perClassDaily: 0, timeoutMs: 20000,
     instruction: `Answer the question using only the numbered sources. Cite every claim with a source number. If the sources do not answer it, say so. ${UNTRUSTED_NOTE} Reply with JSON only: {"answer": string, "citations": integer[]}.`,
   },
+  // "Explain this page" (devOnly, founder decision 2026-12-15): the tutor that draws on the page. Runs on the founder's
+  // Gemini FREE-tier key (GEMINI_FREE_DEV_KEY) for team members only: free-tier prompts may be used for training and
+  // read by people, so a student's content must never reach it. callAI enforces the team check.
+  // Model: gemini-3.5-flash-lite, picked 2026-12-15 from models.list on that key (image input, JSON output) and two
+  // test calls on the public sample r-daa-greedy page 4. The free tier bills nothing: price 0, and the caps count
+  // calls instead of money. Production moves to Claude Haiku 5.5 on a paid key, as a new non-devOnly job.
+  // Class-scoped cache: the key holds the class, the page items and the question; source_file_ids = the file.
+  explain_page: {
+    provider: 'gemini', model: 'gemini-3.5-flash-lite',
+    maxTokens: 2000, promptVersion: 1, priceInPerM: 0, priceOutPerM: 0,
+    cacheScope: 'class', perUserDaily: 0, perClassDaily: 0, timeoutMs: 30000,
+    devOnly: true, callCaps: { perUserDaily: 40, perJobDaily: 300 },
+    instruction: `You are a patient tutor. A student has one page of their class notes open and wants it explained. Teach the topic using THIS page.
+The page arrives as text items, one per line: \`id [x, y, w, h] text\`. The box is in page coordinates from 0 to 1, origin top left. A picture of the page may come too.
+Never invent page content: point at the page only through the ids given, and never claim the page says something it does not. If the page does not cover the topic or the question, say so plainly.
+Reply with:
+- explanation: the whole idea in plain words, at most 120 words. If the student asked a question, answer it here.
+- steps: 2 to 5 steps that walk through the page in order. Each step has say (one or two short sentences, spoken to the student) and draw (the marks for that step, at most 4):
+  highlight {items: [ids]} marks words; circle {items: [ids]} rings a symbol or a small group;
+  arrow {fromItem: id, to: {x, y}, label} points from an item to a spot: x from 0 to 1 is on the page, x from 1.05 to 2 is the margin to the right of the page, so a label there does not cover the page;
+  note {at: {x, y}, text} is a short handwritten note (at most 8 words) in an empty part of the page or the margin;
+  table {rows: [[cells]]} draws a small table in the margin (at most 6 rows, 4 columns), for a worked trace;
+  graph {nodes: [{id, label}], edges: [[from, to, label]]} draws a small graph in the margin.
+Use only the kinds that help. ${UNTRUSTED_NOTE} Reply with JSON only.`,
+  },
 } satisfies Record<string, JobConfig>;
 
 export type JobName = keyof typeof JOBS;

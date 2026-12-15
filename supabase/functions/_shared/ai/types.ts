@@ -35,6 +35,12 @@ export interface JobConfig {
   /** The fixed, trusted instruction. Uploaded or typed text never goes here. */
   instruction: string;
   timeoutMs?: number;
+  /** Team only, on the provider's FREE dev key (`<PROVIDER>_FREE_DEV_KEY`), never a paid key and never a student.
+   * callAI refuses it ('not_team') unless the caller passes the injected team check. Needs `callCaps`. */
+  devOnly?: boolean;
+  /** Caps by number of calls per UTC day, for a job that costs 0 USD (the money caps cannot bind at price 0). Used
+   * instead of the money reservation when set. Every call is still a line in ai_usage. */
+  callCaps?: { perUserDaily: number; perJobDaily: number };
 }
 
 /** What a caller hands over. `trusted` is text the caller wrote (e.g. a candidate list); `untrusted` is anything from
@@ -42,12 +48,19 @@ export interface JobConfig {
 export interface AIInput {
   trusted?: string;
   untrusted: Record<string, string>;
+  /** Pictures sent with the text (a rendered page). Untrusted like any upload. Base64, no data: prefix. */
+  images?: AIImage[];
 }
 
-export type Outcome = 'ok' | 'ai_off' | 'over_cap' | 'error';
+export interface AIImage {
+  mime: 'image/jpeg' | 'image/png' | 'image/webp';
+  data: string;
+}
+
+export type Outcome = 'ok' | 'ai_off' | 'not_team' | 'over_cap' | 'error';
 export type AIResult<T> =
   | { outcome: 'ok'; data: T; cached: boolean }
-  | { outcome: 'ai_off' | 'over_cap' | 'error'; reason: string };
+  | { outcome: 'ai_off' | 'not_team' | 'over_cap' | 'error'; reason: string };
 
 export interface ProviderRequest {
   model: string;
@@ -55,7 +68,8 @@ export interface ProviderRequest {
   user: string;
   maxTokens: number;
   schema: JsonSchema;
-  /** The paid key, read by the gateway. Providers never read the environment themselves. */
+  images?: AIImage[];
+  /** The paid key (or, for a devOnly job, the free dev key), read by the gateway. Providers never read the environment themselves. */
   key: string;
   signal: AbortSignal;
 }
@@ -88,9 +102,18 @@ export interface AIStore {
   }): Promise<string | null>;
   settle(usageId: string, a: { tokensIn: number; tokensOut: number; costMicros: number; outcome: 'ok' | 'error' | 'invalid_output' | 'timeout' }): Promise<void>;
   record(a: { job: string; provider: string; model: string; userId: string | null; classId: string | null; outcome: 'cache_hit' }): Promise<void>;
+  /** Counted caps (jobs with `callCaps`): the ai_usage id, or null when a cap would be passed. */
+  reserveCalls?(a: {
+    job: string; provider: string; model: string; userId: string; classId: string | null; userDailyCalls: number; jobDailyCalls: number;
+  }): Promise<string | null>;
 }
 
-/** Read-only view of the environment. The gateway reads only AI_ENABLED and <PROVIDER>_PAID_KEY through it. */
+/** Is this user on the team (roles admin or developer)? The real one asks SQL private.is_team through ai_is_team;
+ * tests pass a stub. Anything but a plain true is treated as no. */
+export type TeamCheck = (userId: string) => Promise<boolean>;
+
+/** Read-only view of the environment. The gateway reads only AI_ENABLED and <PROVIDER>_PAID_KEY through it, and
+ * <PROVIDER>_FREE_DEV_KEY for a devOnly job. */
 export interface Env {
   get(name: string): string | undefined;
 }
