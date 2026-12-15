@@ -3,8 +3,9 @@ import pageText from './page-text.json';
 import { files, pageTags, HOME_COLLEGE, type Circle } from './seed-notes';
 import { pastQuestions } from './seed-pyq';
 import { channels, knowledge, messages, nodes, people } from './seed';
-import type { ID } from './types';
+import type { ID, Resource } from './types';
 import type { LocalFile } from './local-db';
+import type { ServerHit } from './api/types';
 
 /**
  * L4 search. One record per PDF page (so a hit opens on that page), plus past exam questions,
@@ -30,6 +31,8 @@ export interface Doc {
   text: string;
   nodeId?: ID;
   circle: Circle;
+  /** A page found by the server search: the file as the server sent it, for a file this device has no copy of. */
+  file?: Resource;
 }
 
 export const RANK: Record<Circle, number> = { class: 0, college: 1, ktu: 2 };
@@ -361,11 +364,14 @@ export interface Group {
   score: number;
 }
 
+/** A file added on this device that has since been shared answers to its server id, so both copies are one file. */
+export const sharedId = (ref: ID) => syncedFrom.get(ref)?.serverId ?? ref;
+
 /** Page hits of one file sit together; everything else stands alone. */
 function group(hits: Hit[]): Group[] {
   const m = new Map<string, Group>();
   for (const h of hits) {
-    const key = h.doc.kind === 'page' ? `file:${h.doc.ref}` : h.doc.id;
+    const key = h.doc.kind === 'page' ? `file:${sharedId(h.doc.ref)}` : h.doc.id;
     const g = m.get(key) ?? { key, kind: h.doc.kind, hits: [], score: 0 };
     g.hits.push(h);
     g.score = Math.max(g.score, h.score);
@@ -470,15 +476,76 @@ export function nearDuplicate(a: string, b: string): boolean {
   return shared / small > 0.6;
 }
 
+// ---------- Server hits ----------
+
+/** The server's ring (0 class, 1 college, 2 university, 3 elsewhere) as a search circle. */
+export const circleOfRing = (ring: number): Circle => (ring <= 0 ? 'class' : ring === 1 ? 'college' : 'ktu');
+
+/** ts_headline marks matches with <b></b>. The text without the tags, and the marked words, so `snippet` can mark them again. */
+export function readHeadline(h: string): { text: string; terms: string[] } {
+  const terms = [...h.matchAll(/<b>(.*?)<\/b>/g)].map((m) => m[1].toLowerCase()).filter(Boolean);
+  return { text: h.replace(/<\/?b>/g, '').replace(/\s+/g, ' ').trim(), terms: [...new Set(terms)] };
+}
+
+/** Page hits from the server as search hits. Only pages: the screen has nothing to show other kinds from other classes with. */
+export function serverHits(hits: ServerHit[]): Hit[] {
+  return hits
+    .filter((h) => h.kind === 'page' && h.page)
+    .map((h) => {
+      const { text, terms } = readHeadline(h.snippet);
+      const doc: Doc = {
+        id: `page:${h.refId}:${h.page}`, kind: 'page', ref: h.refId, page: h.page, title: h.file?.title ?? '', topic: '', where: '',
+        text, nodeId: h.file?.nodeId || undefined, circle: circleOfRing(h.ring), file: h.file,
+      };
+      return { doc, score: h.rank, terms };
+    });
+}
+
+/**
+ * This device's hits and the server's as one list. Each side is scaled to its own best hit (MiniSearch and ts_rank
+ * scores are not on one scale), then a page found by both is kept once with the better score. A page of a file shared
+ * from this device is the same page as the server's, so the device copy answers to the server id.
+ */
+export function mergeHits(local: Hit[], server: Hit[]): Hit[] {
+  const scale = (hs: Hit[]) => {
+    const top = Math.max(0, ...hs.map((h) => h.score));
+    return hs.map((h) => ({ ...h, score: top > 0 ? h.score / top : 0 }));
+  };
+  const key = (d: Doc) => (d.kind === 'page' ? `page:${sharedId(d.ref)}:${d.page}` : d.id);
+  const out = new Map<string, Hit>();
+  // The device's copy first: it carries the topic and the full page text, so on a tie it is the one kept.
+  for (const h of [...scale(local), ...scale(server)]) {
+    const k = key(h.doc);
+    const had = out.get(k);
+    if (!had) out.set(k, h);
+    else {
+      // One page, two finds: the device's text, the better score, both sets of marked words, and the server's file record.
+      const doc = had.doc.file || !h.doc.file ? had.doc : { ...had.doc, file: h.doc.file };
+      out.set(k, { doc, score: Math.max(had.score, h.score), terms: [...new Set([...had.terms, ...h.terms])] });
+    }
+  }
+  return [...out.values()].sort((a, b) => b.score - a.score);
+}
+
+export interface SearchExtra {
+  /** Page hits from the server's search, for files this device has no copy of. */
+  server?: ServerHit[];
+  /** True for a subject of the class's current stage: those results come first. */
+  preferred?: (nodeId?: ID) => boolean;
+}
+
 /** `literal` searches the words as typed, with no typo matching ("Search djikstra instead"). */
-export function search(q: string, circle: Circle, kind?: Kind, literal = false): Results {
+export function search(q: string, circle: Circle, kind?: Kind, literal = false, extra: SearchExtra = {}): Results {
   const query = q.trim();
   if (!query) return { query, question: false, groups: [], counts: { class: 0, college: 0, ktu: 0 }, byKind: { ...EMPTY_KINDS } };
-  const all = run(query, literal);
+  const local = run(query, literal);
+  const all = extra.server?.length ? mergeHits(local, serverHits(extra.server)) : local;
   const counts = { class: 0, college: 0, ktu: 0 } as Record<Circle, number>;
   for (const c of ['class', 'college', 'ktu'] as Circle[]) counts[c] = group(all.filter((h) => RANK[h.doc.circle] <= RANK[c])).length;
   const visible = all.filter((h) => RANK[h.doc.circle] <= RANK[circle]);
-  const groups = group(visible);
+  const pref = extra.preferred;
+  // Stable sort: within each half the order by score stays.
+  const groups = pref ? group(visible).sort((a, b) => Number(pref(b.hits[0].doc.nodeId)) - Number(pref(a.hits[0].doc.nodeId))) : group(visible);
   const byKind = { ...EMPTY_KINDS };
   groups.forEach((g) => byKind[g.kind]++);
   const question = looksLikeQuestion(query);
@@ -495,7 +562,7 @@ export function search(q: string, circle: Circle, kind?: Kind, literal = false):
     byKind,
     topic: question ? guessTopic(visible.length ? visible : all) : undefined,
     suggestion,
-    corrected: literal || !all.length ? undefined : correctionOf(query, all),
+    corrected: literal || !local.length ? undefined : correctionOf(query, local),
   };
 }
 

@@ -6,11 +6,19 @@ import type { Circle } from '../../data/seed-notes';
 import { Icon } from '../../ui/Icon';
 import { CIRCLES, CIRCLE_LABEL, radioKey, useScopeCounts, useSearchState } from './state';
 
-const WHAT: Record<Circle, string> = {
-  class: REAL ? 'Files, answers and messages from your class.' : 'Files, answers and messages from S5 CSE B and its teachers.',
-  college: REAL ? 'Adds the rest of your college: notices and old series papers.' : 'Adds the rest of Periyar College: notices and old series papers.',
-  ktu: 'Adds what other colleges chose to share: notes, papers, answers.',
-};
+// The real build searches the pages of shared files and of files on this device. Messages and notices are not indexed
+// there, so its copy does not promise them.
+const WHAT: Record<Circle, string> = REAL
+  ? {
+      class: 'Files your class shared, and files on this device.',
+      college: 'Adds files shared with your whole college.',
+      ktu: 'Adds files other colleges chose to share.',
+    }
+  : {
+      class: 'Files, answers and messages from S5 CSE B and its teachers.',
+      college: 'Adds the rest of Periyar College: notices and old series papers.',
+      ktu: 'Adds what other colleges chose to share: notes, papers, answers.',
+    };
 
 /**
  * Laptop sidebar for search: the one place scope is chosen (the in-page row hides at this width), and the recent
@@ -30,7 +38,7 @@ export function SearchSidebar() {
     <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
         <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">Search</h2>
-        <p className="mt-0.5 text-[12px] text-ink-3">Every page, past question and answer</p>
+        <p className="mt-0.5 text-[12px] text-ink-3">{REAL ? 'Every page of every file shared with you' : 'Every page, past question and answer'}</p>
       </header>
       <div className="flex-1 overflow-y-auto px-4 pb-6 pt-4">
         <p id="scope-h" className="label-caps text-ink-3">Where to look</p>
@@ -112,7 +120,7 @@ export function SearchSidebar() {
         )}
 
         <p className="mt-6 text-[12px] leading-snug text-ink-3">
-          Private groups and direct messages never show up in search. Press <kbd className="rounded border border-rule px-1 font-mono text-[12px]">/</kbd> anywhere to search.
+          {REAL ? 'Messages and notices are not searched yet.' : 'Private groups and direct messages never show up in search.'} Press <kbd className="rounded border border-rule px-1 font-mono text-[12px]">/</kbd> anywhere to search.
         </p>
       </div>
     </aside>

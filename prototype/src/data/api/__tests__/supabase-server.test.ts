@@ -71,4 +71,37 @@ describe('page search on the server', () => {
     expect(await api.search.pages('dijkstra', 10)).toEqual([{ kind: 'page', refId: 'f-1', page: 4, ring: 0, rank: 0.5, snippet: 'a <b>dijkstra</b>' }]);
     expect(rpcCalls[0]).toEqual({ fn: 'search_all', args: { p_query: 'dijkstra', p_limit: 10 } });
   });
+
+  const S1 = '40000000-0000-4000-8000-000000000001';
+  const fileRow = { id: 'f-1', uploader_id: null, class_id: 'c-9', college_id: 'col-2', subject_id: S1, title: 'Shortest paths', kind: 'notes', share_level: 'ktu', page_count: 9, created_at: '2026-12-01' };
+
+  it('passes the current subjects and kinds, and attaches each page hit to its file', async () => {
+    const rows = [
+      { kind: 'page', ref_id: 'f-1', page_no: 4, ring: 2, rank: 0.5, snippet: 'a <b>dijkstra</b>' },
+      { kind: 'message', ref_id: 'm-1', page_no: null, ring: 0, rank: 0.4, snippet: 'x' },
+    ];
+    const { client, rpcCalls, calls } = fakeClient({ files_shown: [fileRow] }, { rpc: () => ({ data: rows, error: null }) });
+    const hits = await createSupabaseApi(client).search.pages('dijkstra', 60, { subjects: [S1, 'daa'], kinds: ['page'] });
+    // A demo-style id is dropped before the uuid[] cast could fail on it.
+    expect(rpcCalls[0].args).toEqual({ p_query: 'dijkstra', p_limit: 60, p_subjects: [S1], p_kinds: ['page'] });
+    expect(hits).toHaveLength(1);
+    expect(hits![0]).toMatchObject({ kind: 'page', refId: 'f-1', page: 4, ring: 2, file: { id: 'f-1', title: 'Shortest paths', nodeId: S1, institutionId: 'col-2' } });
+    expect(ops(callsTo(calls, 'files_shown')[0])).toContain('in("id",["f-1"])');
+  });
+
+  it('falls back to the two-argument call on a server without the filter migration', async () => {
+    const { client, rpcCalls } = fakeClient({ files_shown: [fileRow] }, {
+      rpc: (_fn, args) => ('p_kinds' in (args as object)
+        ? { data: null, error: { message: 'Could not find the function', code: 'PGRST202' } }
+        : { data: [{ kind: 'message', ref_id: 'm-1', page_no: null, ring: 0, rank: 0.9, snippet: 'x' }, { kind: 'page', ref_id: 'f-1', page_no: 1, ring: 0, rank: 0.2, snippet: 'y' }], error: null }),
+    });
+    const hits = await createSupabaseApi(client).search.pages('dijkstra', 30, { kinds: ['page'] });
+    expect(rpcCalls.map((c) => c.args)).toEqual([{ p_query: 'dijkstra', p_limit: 30, p_kinds: ['page'] }, { p_query: 'dijkstra', p_limit: 30 }]);
+    expect(hits!.map((h) => h.refId)).toEqual(['f-1']);
+  });
+
+  it('any other server error is thrown, so the screen can say so', async () => {
+    const { client } = fakeClient({}, { rpc: () => ({ data: null, error: { message: 'boom', code: '500' } }) });
+    await expect(createSupabaseApi(client).search.pages('dijkstra', 30, { kinds: ['page'] })).rejects.toThrow('boom');
+  });
 });

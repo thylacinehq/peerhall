@@ -99,7 +99,8 @@ export function asResource(f: LocalFile): Resource {
     at: f.addedAt,
     scope: 'private',
     pages: f.pages.length,
-    source: { kind: 'native', label: 'Only on this device' },
+    // A file that went to the server is not only here any more.
+    source: { kind: 'native', label: f.serverId ? undefined : 'Only on this device' },
     excerpt: '',
   };
 }

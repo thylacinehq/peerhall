@@ -54,6 +54,7 @@ interface Loaded {
 // uploader_id null unless this person may know who shared the file. The base table's uploader_id is not readable.
 const FILES = 'files_shown';
 const FILE_COLS = 'id,uploader_id,class_id,college_id,subject_id,title,kind,share_level,page_count,created_at';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PQ_COLS = 'id,subject_id,module_id,topic_id,year,exam,marks,body,source_college_id,file_id,page_no';
 const KEPT_COLS = 'id,author_id,college_id,subject_id,topic_id,title,body,share_level,licence,created_at';
 const TT_COLS = 'id,weekday,starts_at,ends_at,subject_id,room,set_by,created_at';
@@ -360,13 +361,28 @@ export function createSupabaseApi(client: SupabaseClient): Api {
     files: createFilesApi({ client, ctx, syllabus: async () => (await loaded()).syllabus }),
 
     search: {
-      async pages(query, limit = 30) {
+      async pages(query, limit = 30, opts = {}) {
         const q = query.trim();
         if (!q) return [];
-        const rows = must<{ kind: ServerHit['kind']; ref_id: string; page_no: number | null; ring: number; rank: number; snippet: string }[]>(
-          await client.rpc('search_all', { p_query: q, p_limit: limit }),
-        );
-        return rows.map((r) => ({ kind: r.kind, refId: r.ref_id, page: r.page_no ?? undefined, ring: r.ring, rank: r.rank, snippet: r.snippet }));
+        type HitRow = { kind: ServerHit['kind']; ref_id: string; page_no: number | null; ring: number; rank: number; snippet: string };
+        const base = { p_query: q, p_limit: limit };
+        // Only ids the server can hold: a demo id like 'daa' would make the uuid[] cast fail.
+        const subjects = (opts.subjects ?? []).filter((id) => UUID.test(id));
+        const extra = { ...(subjects.length ? { p_subjects: subjects } : {}), ...(opts.kinds?.length ? { p_kinds: opts.kinds } : {}) };
+        let res = await client.rpc('search_all', { ...base, ...extra });
+        // A server without migration 20261216000100 has only (p_query, p_limit): ask again the old way, filter here.
+        if (res.error?.code === 'PGRST202' && Object.keys(extra).length) res = await client.rpc('search_all', base);
+        const rows = must<HitRow[]>(res).filter((r) => !opts.kinds?.length || opts.kinds.includes(r.kind));
+        // A page hit names only its file id; the card needs the title, subject and college. RLS gives the same rows.
+        const fileIds = [...new Set(rows.filter((r) => r.kind === 'page').map((r) => r.ref_id))];
+        const byId = new Map<string, FileRow>();
+        for (const part of chunks(fileIds)) {
+          for (const f of must<FileRow[]>(await client.from(FILES).select(FILE_COLS).in('id', part))) byId.set(f.id, f);
+        }
+        return rows.map((r) => {
+          const f = r.kind === 'page' ? byId.get(r.ref_id) : undefined;
+          return { kind: r.kind, refId: r.ref_id, page: r.page_no ?? undefined, ring: r.ring, rank: r.rank, snippet: r.snippet, ...(f ? { file: toResource(f) } : {}) };
+        });
       },
     },
 
