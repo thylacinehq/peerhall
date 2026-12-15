@@ -1,0 +1,971 @@
+{
+ "curriculum": "KTU B.Tech 2024",
+ "programme": "CSE",
+ "stage": 8,
+ "groups": [
+  {
+   "name": "PE-6",
+   "slot": "A",
+   "pick": 1,
+   "kind": "programme-elective"
+  }
+ ],
+ "courses": [
+  {
+   "code": "PECST861",
+   "short": "SA",
+   "name": "Software Architectures",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-6",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel College copy of KTU pages, carmelcet.in/documents/curriculum_syllabus/1763036078_2024 KTU Syllabus-CSE.pdf, PDF p.527-529); slot/credits from KTU B.Tech Curriculum-2024 V26 (tkmit.ac.in copy)",
+   "note": "L-T-P-R 3:0:0:0, CIE 40 / ESE 60. 2024-scheme theory courses have 4 modules, not 5.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Software Architecture",
+     "topics": [
+      "Definition and Importance",
+      "Architecture in the Life Cycle",
+      "Role of the Architect vs. Engineer",
+      "Requirements engineering: Stakeholders, Concerns, and Types of Requirements",
+      "Use Cases and Tactics"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Architectural Patterns and Styles",
+     "topics": [
+      "Architectural Patterns - Overview of Patterns and Styles",
+      "Applying Patterns and Choosing a Style",
+      "Patterns for Enterprise Applications: Enterprise Applications and Layered Patterns",
+      "Concurrency Problems"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Components, Contracts, and Service-Oriented Architectures",
+     "topics": [
+      "Component Software - Nature of Components and Reuse",
+      "UML and Components",
+      "Design by Contract - Contracts, Polymorphism, Inheritance, and Delegation",
+      "Service-Oriented Architectures - Standards, Technologies, and Security"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Architecture Evaluation and Description",
+     "topics": [
+      "Describing Architectures and Viewpoints",
+      "Evaluating Architectures",
+      "Architectural Description Languages (ADLs) - Overview and Applications"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST862",
+   "short": "NLP",
+   "name": "Natural Language Processing",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-6",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel copy, PDF p.530-532)",
+   "note": "Common to CS/CA/CD. 3:0:0:0.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to NLP",
+     "topics": [
+      "Introduction to Natural Language Processing",
+      "Various stages of traditional NLP",
+      "Challenges",
+      "Basic Text Processing techniques",
+      "Common NLP Tasks",
+      "N-gram Language Models",
+      "Naive Bayes for Text Classification",
+      "Sentiment Analysis",
+      "Evaluation - Precision, Recall and F-measure",
+      "Test sets and cross validation"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Traditional NLP Techniques",
+     "topics": [
+      "Annotating Linguistic Structures",
+      "Context-Free Grammars",
+      "Constituency Parsing",
+      "Ambiguity",
+      "CYK Parsing",
+      "Dependency Parsing",
+      "Transition-Based Dependency Parsing",
+      "Graph-Based Dependency Parsing",
+      "Evaluation"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Neural Networks for NLP",
+     "topics": [
+      "Word representations - Lexical Semantics",
+      "Vector Semantics",
+      "TF-IDF",
+      "Pointwise Mutual Information (PMI)",
+      "Neural Word embeddings - Word2vec, GloVe",
+      "Contextual Word Embeddings",
+      "Evaluating Vector Models",
+      "Feedforward Neural Networks for Text Classification"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Advanced NLP and Applications",
+     "topics": [
+      "Sequence Modelling - Recurrent Neural Networks",
+      "RNNs as Language Models",
+      "RNNs for NLP tasks",
+      "Stacked and Bidirectional RNN architectures",
+      "Recursive Neural Networks",
+      "LSTM & GRU",
+      "Common RNN NLP Architectures",
+      "Encoder-Decoder Model with RNNs",
+      "Attention models",
+      "Transformers",
+      "Machine Translation",
+      "Question Answering and Information Retrieval",
+      "Introduction to Large Language Models"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST863",
+   "short": "TIS",
+   "name": "Topics in Security",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-6",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel copy, PDF p.535-537)",
+   "note": "Common to CS/CM/AM/CB/CN/CU/CI. 3:0:0:0.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Fundamentals of Security and Threat Management; Web Security; Privacy",
+     "topics": [
+      "Computer Security, Threats, Harm, Vulnerabilities",
+      "Authentication",
+      "Access Control",
+      "Web Security - Browser Attacks",
+      "Web Attacks Targeting Users",
+      "Obtaining User or Website Data",
+      "Privacy Concepts, Principles and Policies",
+      "Privacy on the Web",
+      "Email Security"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Cryptography in Network Security; Intrusion Detection and Prevention Systems",
+     "topics": [
+      "Network Encryption",
+      "Browser Encryption",
+      "Onion Routing",
+      "IPSEC",
+      "VPN",
+      "Types of IDSs",
+      "Other Intrusion Detection Technology",
+      "Intrusion Prevention Systems",
+      "Intrusion Response",
+      "Goals for Intrusion Detection Systems",
+      "IDS Strengths and Limitations"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Database Security",
+     "topics": [
+      "Machine Learning for Malware detection",
+      "Supervised Learning for Misuse/Signature Detection",
+      "Anomaly Detection using ML",
+      "Spam detection based on Machine Learning approach",
+      "Adversarial Machine Learning",
+      "Security Requirements of Databases",
+      "Reliability and Integrity of Databases",
+      "Database Disclosure"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Security policies and models; Management and Incidents",
+     "topics": [
+      "Confidentiality Policies",
+      "Bell-LaPadula model",
+      "Integrity policies",
+      "Biba model",
+      "Clark-Wilson models",
+      "Chinese wall model",
+      "Waterfall model",
+      "Security Planning",
+      "Business Continuity Planning",
+      "Handling Incidents",
+      "Risk Analysis",
+      "Dealing with Disaster"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST864",
+   "short": "CCX",
+   "name": "Computational Complexity",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-6",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel copy, PDF p.538-540)",
+   "note": "Common to CS/CM/AD/CB/CN/CU/CR/CI. 3:0:0:0. Prerequisites PCCST302, PCCST502.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Complexity Theory; P and NP; Reductions",
+     "topics": [
+      "Basic concepts and motivations",
+      "Deterministic and nondeterministic models",
+      "Turing machines and computational models",
+      "Definitions and examples of P and NP",
+      "Polynomial-time algorithms",
+      "NP-completeness and the Cook-Levin theorem",
+      "Polynomial-time reductions",
+      "NP-complete problems and their significance",
+      "Examples of NP-complete problems"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Space Complexity; Polynomial Hierarchy and Alternation",
+     "topics": [
+      "Space complexity classes: L, NL, PSPACE",
+      "Savitch's theorem",
+      "NL-completeness",
+      "PSPACE-completeness",
+      "Definition of the polynomial hierarchy (PH)",
+      "Complete problems for each level of PH",
+      "Relationship between PH and other classes"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Interactive Proofs; Probabilistically Checkable Proofs",
+     "topics": [
+      "Definition and examples of interactive proofs",
+      "IP = PSPACE theorem",
+      "Zero-knowledge proofs",
+      "Introduction to PCPs",
+      "PCP theorem and implications",
+      "Applications in hardness of approximation"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Circuit Complexity; Quantum Complexity",
+     "topics": [
+      "Boolean circuits and circuit complexity",
+      "Circuit lower bounds",
+      "Complexity of specific functions",
+      "Basics of quantum computation",
+      "Quantum complexity classes: BQP, QMA",
+      "Quantum algorithms and their complexity"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST865",
+   "short": "NGID",
+   "name": "Next Generation Interaction Design",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-6",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel copy, PDF p.556-558)",
+   "note": "Common to CS/CR/CM/CA/CD/AM/AD/CN/CC/CI/CG. L-T-P-R 3:0:0:0. Credits cell is printed as '5/3' in the source (likely a typo); 3 credits per the PE-6 slot in the curriculum framework.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Interaction Design and AR/VR",
+     "topics": [
+      "Principles of interaction design",
+      "Human-computer interaction (HCI) basics",
+      "User experience (UX) design principles",
+      "Overview of AR and VR technologies (Key differences and Application)",
+      "Overview of AR/VR hardware (headsets, controllers, sensors)",
+      "Software tools and platforms for AR/VR development"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "User-Centered Design and Prototyping",
+     "topics": [
+      "User research methods",
+      "Personas and user journey mapping",
+      "Contextual inquiry for AR/VR",
+      "Designing for AR/VR Environments",
+      "Spatial design principles",
+      "Immersion and presence in AR/VR",
+      "User interface (UI) design for AR/VR",
+      "Rapid prototyping technique",
+      "Usability testing methods",
+      "Iterative design and feedback loops"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Advanced Interaction Techniques",
+     "topics": [
+      "Designing for gesture-based interaction",
+      "Implementing gesture controls in AR/VR applications",
+      "Voice recognition technologies",
+      "Integrating voice commands in AR/VR",
+      "Haptic Feedback and Sensory Augmentation",
+      "Designing and integrating Eye Gaze in VR",
+      "Spatial Audio",
+      "Microinteraction",
+      "Motion capture and tracking technologies",
+      "Natural Language Interaction and conversational interfaces",
+      "Type of IoT sensors and uses"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Implementation, Evaluation, and Future Trends",
+     "topics": [
+      "Project planning and management",
+      "Collaborative design and development",
+      "Case studies of successful AR/VR projects",
+      "Evaluation methods and metrics",
+      "Analyzing user feedback",
+      "Refining and improving AR/VR applications",
+      "Emerging technologies in AR/VR",
+      "Ethical implications of AR/VR",
+      "Future directions in interaction design for AR/VR"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST866",
+   "short": "SAP",
+   "name": "Speech and Audio Processing",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-6",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel copy, PDF p.542-544)",
+   "note": "Common to CS/CA/CM/CD/CR/AD/CC/CG. 3:0:0:0.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Speech Production",
+     "topics": [
+      "Acoustic theory of speech production",
+      "Source/Filter model - Pitch, Formant",
+      "Spectrogram - Wide and narrow band spectrogram",
+      "Discrete model for speech production",
+      "Short-Time Speech Analysis",
+      "Windowing",
+      "STFT",
+      "Time domain parameters (Short time energy, short time zero crossing Rate, ACF)",
+      "Frequency domain parameters - Filter bank analysis",
+      "STFT Analysis"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "MFCC, Pitch Estimation, Cepstral and LPC Analysis",
+     "topics": [
+      "Mel-frequency cepstral coefficient (MFCC) - Computation",
+      "Pitch Estimation - ACF/AMDF approaches",
+      "Cepstral analysis - Pitch and Formant estimation using cepstral analysis",
+      "LPC Analysis - LPC model",
+      "Auto correlation method - Levinson Durbin Algorithm"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Speech Enhancement, Speech Coding, Speaker Recognition",
+     "topics": [
+      "Spectral subtraction and Filtering",
+      "Harmonic filtering",
+      "Parametric resynthesis",
+      "Speech coding fundamentals",
+      "Class of coders: Time domain/spectral domain/vocoders",
+      "Sub band coding",
+      "Adaptive transform coding",
+      "Phase vocoder",
+      "Speaker verification and speaker identification",
+      "Log-likelihood",
+      "Language identification - Implicit and explicit models",
+      "Machine learning models in Speaker Recognition"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Signal Processing models of audio perception",
+     "topics": [
+      "Basic anatomy of hearing System",
+      "Basilar membrane behaviour",
+      "Auditory Filter Banks",
+      "Critical Band Structure",
+      "Absolute Threshold of Hearing",
+      "Simultaneous Masking",
+      "Temporal Masking",
+      "Models of speech perception"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST867",
+   "short": "STS",
+   "name": "Storage Systems",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-6",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel copy, PDF p.545-547)",
+   "note": "Common to CS/CM/CR/CD/AM/AD. 3:0:0:0.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Storage technologies",
+     "topics": [
+      "Magnetic bubble memories",
+      "Charged Coupled Devices - CCDs",
+      "Micro-Electro-Mechanical Systems - MEMS",
+      "Flash memories",
+      "Processing In Memory - PIM",
+      "Optical storage",
+      "Data deduplication in storage systems",
+      "Storage Arrays - Architectural Principles, Replication, Local Snapshot",
+      "RAID - RAID0, RAID2, RAID3, RAID4, RAID5, RAID6, Hybrid RAID"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Data Storage Networking",
+     "topics": [
+      "Fibre Channel SAN - FC SAN Components",
+      "SAN Topologies",
+      "iSCSI SAN - iSCSI names, Sessions, iSNS",
+      "Network Attached Storage - NAS Protocols, NAS Arrays, NAS Performance",
+      "Object Storage - Objects and Object IDs, metadata, API Access"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Business Continuity, Backup and Recovery",
+     "topics": [
+      "Synchronous Replication",
+      "Asynchronous Replication",
+      "Application Layer Replication",
+      "Logical Volume Manager-Based Replication",
+      "Backup Methods - Hot Backups, Offline Backups, LAN-Based Backups, LAN-Free Backups (SAN Based), Serverless Backups, NDMP",
+      "Backup Types - Full, Incremental, Differential, Synthetic Full, Application-Aware Backups"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Storage Management",
+     "topics": [
+      "Capacity Reporting",
+      "Thin Provisioning Considerations",
+      "Deduplication and Compression",
+      "Quotas and Archiving",
+      "Showback and Chargeback",
+      "Performance Management - Latency/Response Time, IOPS, MBps and Transfer Rate",
+      "Factors Affecting Storage Performance",
+      "Management Protocols and Interfaces"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST868",
+   "short": "PE",
+   "name": "Prompt Engineering",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-6",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel copy, PDF p.549-551)",
+   "note": "Common to CS/CM/CR/CD/AD/AM. 3:0:0:0. Each module has a 'Handson' component, listed as the last topic.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Prompt Engineering and Language Models",
+     "topics": [
+      "Fundamentals of Natural Language Processing (NLP)",
+      "Overview of Language Models: From Rule-Based Systems to Transformer Architectures (e.g., GPT, BERT)",
+      "Understanding Prompts: Definition, Importance, and Applications",
+      "Introduction to Prompt Engineering: Techniques and Use Cases",
+      "Ethical Considerations in Prompt Engineering",
+      "Handson: Explore language models (OpenAI, Hugging Face, Google Colab); experimenting with basic prompts"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Techniques and Strategies in Prompt Engineering",
+     "topics": [
+      "Designing Effective Prompts - Best Practices and Common Pitfalls",
+      "Prompt Tuning and Fine-Tuning Language Model",
+      "Using Zero-Shot, Few-Shot, and Multi-Shot Learning in Prompts",
+      "Role of Context, Repetition, and Specificity in Prompt Responses",
+      "Advanced Prompt Engineering Techniques: Prompt Chaining, Iterative Prompting",
+      "Handson: Crafting and optimizing prompts for specific tasks; fine-tuning pre-trained models"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Applications of Prompt Engineering",
+     "topics": [
+      "Prompt Engineering in Chatbots and Conversational AI",
+      "Content Generation: Creative Writing, Code Generation, and Data Augmentation",
+      "Prompt Engineering for Sentiment Analysis, Classification, and Translation",
+      "Integration of Prompt Engineering with Other AI Technologies (e.g., Computer Vision, Data Science)",
+      "Real-World Case Studies and Industry Applications",
+      "Handson: Developing a simple chatbot; case study analysis"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Challenges, Future Trends, and Research in Prompt Engineering",
+     "topics": [
+      "Challenges in Prompt Engineering: Ambiguity, Bias, and Misinterpretation",
+      "Evaluating and Improving Prompt Performance: Metrics and Benchmarks",
+      "Future Trends: Emerging Techniques and the Evolution of Language Models",
+      "Handson: Capstone project using prompt engineering"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST869",
+   "short": "CNT",
+   "name": "Computational Number Theory",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-6",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel copy, PDF p.553-555)",
+   "note": "Common to CS/CM. 3:0:0:0. Modules 2 and 3 overlap (RSA and ECC appear in both) exactly as printed in the source.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Number Theory; Modular Arithmetic; Integer Factorization; Basic Algorithms",
+     "topics": [
+      "Basic concepts and definitions",
+      "Greatest common divisor (GCD) and Euclidean algorithm",
+      "Congruences and modular arithmetic",
+      "Applications of modular arithmetic",
+      "Prime numbers and factorization",
+      "Algorithms for integer factorization",
+      "Algorithms for modular arithmetic",
+      "Fast exponentiation techniques"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Advanced Factorization Algorithms; Public-Key Cryptography; Elliptic Curve Cryptography",
+     "topics": [
+      "Pollard's rho algorithm",
+      "Elliptic curve factorization",
+      "RSA algorithm",
+      "Security analysis of RSA",
+      "Introduction to elliptic curves",
+      "Algorithms for elliptic curve cryptosystems"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Public Key Cryptography; Elliptic Curve Cryptography; Cryptographic Protocols",
+     "topics": [
+      "RSA algorithm and its implementation",
+      "Security aspects and cryptanalysis",
+      "Basics of elliptic curves",
+      "Elliptic curve cryptosystems",
+      "Key exchange protocols",
+      "Digital signatures and authentication"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Algebraic Number Theory; Computational Methods; Recent Developments",
+     "topics": [
+      "Algebraic integers and number fields",
+      "Factorization in number fields",
+      "Algorithms for solving Diophantine equations",
+      "Applications in computational algebra",
+      "Applications in modern cryptography and coding theory"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UEHUT803",
+   "short": "OBBC",
+   "name": "Organizational Behavior and Business Communication",
+   "category": "mandatory_noncredit",
+   "credits": 1,
+   "slot": "I",
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 S8 table (UEHUT803 / UEHUM803, HMC, L-T-P-R 2:0:0:0, CIE 50 / ESE 50, 1 credit)",
+   "note": "HMC course; 'No Grade Points will be awarded for the I slot courses'. Code from the scheme table (MOOC variant UEHUM803 for internship students). Syllabus/module text not found in any source checked; topics left empty.",
+   "modules": []
+  },
+  {
+   "code": "PCCSP806",
+   "short": "PRJ8",
+   "name": "Major Project / Internship / Major Project Phase II",
+   "category": "project",
+   "credits": 4,
+   "slot": "P",
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 S8 table (PCXXP806 / PCXXI806 / PCXXJ806, 0:0:0:12, CIE 100)",
+   "note": "Code derived from scheme template PCXX by substituting CS; not confirmed in a CSE syllabus. Option 1 Major Project (PCCSP806), Option 2 Internship 4-6 months (PCCSI806), Option 3 Major Project Phase II for students who did not take internship in S7/S8 (PCCSJ806). No module syllabus.",
+   "modules": []
+  }
+ ],
+ "openSlots": [
+  {
+   "slot": "O",
+   "name": "Open Elective 3 (from another department)",
+   "category": "open_elective",
+   "credits": 3,
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 S8 table (slot O, OEXXT82N / IEXXT82N / OEXXM82N, OE/ILE-3)",
+   "note": "CSE students must pick OE-3 from another branch's OE list (ECE/ME/EEE etc.); those lists are not in any source checked. Internship students may take it as self-study/MOOC. Placeholder only."
+  },
+  {
+   "slot": "R/H",
+   "name": "Project: Honours Course",
+   "category": "honours",
+   "credits": 4,
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 S8 table (R/H slot, VAC, 0:0:0:4)",
+   "note": "Only for honours students; 4 extra credits. No course code or syllabus found. S8 has no minor (M) course in the table (slot is R/H only)."
+  }
+ ],
+ "offeredToOtherBranches": [
+  {
+   "code": "OECST831",
+   "name": "Introduction to Algorithm",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel copy, PDF p.560-562)",
+   "note": "Common to CS/CA/CM/CD/CR/AD/AM. Offered BY CSE to other branches; per the curriculum framework CSE students take OE-3 from another department, so this is NOT selectable by a CSE student. Source prints no module number for module 3; inferred from order.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Algorithm Analysis",
+     "topics": [
+      "Time and Space Complexity - Asymptotic notation",
+      "Elementary operations and Computation of Time Complexity",
+      "Best, worst and Average Case Complexities",
+      "Complexity Calculation of simple algorithms",
+      "Recurrence Equations - Iteration Method and Recursion Tree Methods"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Trees and Graphs",
+     "topics": [
+      "Binary Trees - level and height of the tree",
+      "Complete-binary tree representation using array",
+      "Tree traversals (Recursive and non-recursive), applications",
+      "Binary search tree - creation, insertion, deletion and search operations, applications",
+      "Representation of graphs",
+      "BFS and DFS (analysis not required)",
+      "Topological Sorting"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Divide and Conquer; Greedy Strategy",
+     "topics": [
+      "Divide and Conquer - Control Abstraction",
+      "Finding Maximum and Minimum - element comparisons and index comparisons",
+      "Binary Search",
+      "Quick Sort",
+      "Merge Sort - Refinements",
+      "Greedy Strategy - Control Abstraction",
+      "Fractional Knapsack Problem",
+      "Minimum Cost Spanning Trees - Prim's Algorithm, Kruskal's Algorithm",
+      "Single Source Shortest Path - Dijkstra's Algorithm"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Dynamic Programming; Backtracking; Branch and Bound",
+     "topics": [
+      "Dynamic Programming - The Control Abstraction, The Optimality Principle",
+      "Matrix Chain Multiplication, Analysis",
+      "All Pairs Shortest Path - Floyd-Warshall Algorithm",
+      "Control Abstraction of Backtracking - The N-Queens Problem",
+      "Branch and Bound Algorithm for Travelling Salesman Problem"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "OECST832",
+   "name": "Web Programming",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel copy, PDF p.563-566)",
+   "note": "Prerequisite GXEST203. Offered BY CSE to other branches; not selectable by CSE students. Distinct from S7 PE-4 PECST742 Web Programming.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "HTML5, CSS and XML",
+     "topics": [
+      "Creating Web Page using HTML5 - Headings, Linking, Images, Special Characters and Horizontal Rules, Lists, Tables, Forms, Internal Linking, meta Elements",
+      "HTML5 Form input Types, input and datalist Elements and autocomplete Attribute",
+      "Page-Structure Elements",
+      "Styling Web Page using CSS - Inline Styles, Embedded Style Sheets, Linking External Style Sheets",
+      "Positioning Elements: Absolute Positioning, z-index, Relative Positioning, span",
+      "Backgrounds, Element Dimensions, Box Model and Text Flow",
+      "Media Types and Media Queries, Drop-Down Menus",
+      "Extensible Markup Language - XML Basics, Structuring Data, XML Namespaces, Document Type Definitions (DTDs), XML Vocabularies"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Client-side scripting, DOM, AJAX and jQuery",
+     "topics": [
+      "Client-Side Scripting - Data Types, Conditionals, Loops, Arrays, Objects",
+      "Function Declarations vs. Function Expressions, Nested Functions",
+      "The Document Object Model (DOM) - Nodes and NodeLists, Document Object, Selection Methods, Element Node Object, Event Types",
+      "AJAX: Making Asynchronous Requests, Complete Control over AJAX, Cross-Origin Resource Sharing",
+      "jQuery Foundations - Including jQuery, jQuery Selectors, Common Element Manipulations, Event Handling in jQuery"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Node.js, PHP and React",
+     "topics": [
+      "The Architecture of Node.js, Working with Node.js, Adding Express to Node.js",
+      "What Is Server-Side Development? Quick tour of PHP",
+      "PHP Program Control, Functions, Arrays, Classes and Objects, Object-Oriented Design",
+      "ReactJS Foundations: The Philosophy of React",
+      "What is a component? Built-in components, User-defined components",
+      "Function Components, Differences between Function and Class Components"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "SPA, Databases, Web Application Design, Web Services",
+     "topics": [
+      "SPA - Basics, Angular JS",
+      "Databases and Web Development, SQL, Database APIs, Accessing MySQL in PHP",
+      "Real World Web Software Design, Principle of Layering",
+      "Software Design Patterns in the Web Context, Testing",
+      "Overview of Web Services - SOAP Services, REST Services, An Example Web Service",
+      "Web server - hosting options"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "OECST833",
+   "name": "Software Testing",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel copy, PDF p.567-570)",
+   "note": "Offered BY CSE to other branches; not selectable by CSE students. Distinct from S6 PE-3 PECST631 Software Testing.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Software Testing & Automation",
+     "topics": [
+      "Concepts, importance of testing, software quality, and real-world failures (e.g., Ariane 5, Therac 25)",
+      "Software Testing Processes - Levels of thinking in testing",
+      "Testing Terminologies - Verification, validation, fault, error, bug, test cases, and coverage criteria",
+      "Types of Testing - Unit, Integration, System, Acceptance, Performance (stress, usability, regression), and Security Testing",
+      "Industry Trends - AI in test case automation, Introduction to GenAI in testing",
+      "Testing Methods - Black-Box, White-Box, and Grey-Box Testing",
+      "Automation tools (e.g., Selenium, Cypress, JUnit)",
+      "Case Study - Automation of Unit Testing and Mutation Testing using JUnit"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Unit Testing, Mutation Testing & AI-Driven Automation",
+     "topics": [
+      "Static and Dynamic Unit Testing",
+      "Control flow testing, data flow testing, domain testing",
+      "Mutation operators, mutants, mutation score, and modern mutation testing tools (e.g., Muclipse)",
+      "JUnit Framework - Automation of unit testing",
+      "GenAI for test case generation and optimization",
+      "AI-driven testing tools in automation and predictive testing",
+      "Case Study - Mutation testing using JUnit, AI-enhanced test case automation"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Advanced White Box Testing & Security Testing",
+     "topics": [
+      "Graph Coverage Criteria - Node, edge, and path coverage; prime path and round trip coverage",
+      "Data Flow Criteria - du paths, du pairs, subsumption relationships",
+      "Graph Coverage for Code - Control flow graphs (CFGs) for complex structures",
+      "Graph Coverage for Design Elements - Call graphs, class inheritance testing, coupling data-flow pairs",
+      "Security Testing - Fundamentals, tools (OWASP, Burp Suite)",
+      "Case Study - graph based testing and security testing"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Black Box Testing, Grey Box Testing, and Responsive Testing",
+     "topics": [
+      "Black Box Testing - Input space partitioning, domain testing, functional testing (equivalence class partitioning, boundary value analysis, decision tables, random testing)",
+      "Grey Box Testing - matrix testing, regression testing, orthogonal array testing",
+      "Performance Testing - Network latency testing, browser compatibility, responsive testing (e.g., BrowserStack, LambdaTest)",
+      "Introduction to PEX - Symbolic execution, parameterized unit testing, symbolic execution trees",
+      "GenAI in Testing - predictive and responsive testing",
+      "Case Study - black-box, grey-box, and responsive testing using PEX and AI-driven tools"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "OECST834",
+   "name": "Internet of Things",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel copy, PDF p.571-573)",
+   "note": "Offered BY CSE to other branches; not selectable by CSE students.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to IoT",
+     "topics": [
+      "Physical Design of IoT",
+      "Logical Design of IoT",
+      "IoT levels and Deployment templates",
+      "Domain Specific IoT - Home automation, Energy, Agriculture, Health and lifestyle"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "IoT and M2M; LPWAN",
+     "topics": [
+      "M2M, Difference between IoT and M2M",
+      "Software Defined Networking",
+      "Network Function virtualization",
+      "Need for IoT System Management",
+      "Simple Network Management Protocol (SNMP), NETCONF, YANG",
+      "LPWAN applications and technologies",
+      "Cellular (3GPP) and Non 3GPP standards",
+      "Comparison of Sigfox, LoRA, LoRAWAN, Weightless, NB-IoT, LTE-M"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Developing IoT",
+     "topics": [
+      "IoT design methodology",
+      "Case study on IoT system for weather monitoring",
+      "Motivations for using python",
+      "IoT-system Logical design using python",
+      "Python Packages of Interest for IoT - JSON, XML, HTTPlib & URLLib, SMTPLib"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Programming Raspberry Pi with Python",
+     "topics": [
+      "Controlling LED with Raspberry Pi",
+      "Interfacing an LED and switch with Raspberry Pi",
+      "Other IoT devices - PcDino, Beagle bone Black, Cubieboard",
+      "Data Analytics for IoT"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "OECST835",
+   "name": "Computer Graphics",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel copy, PDF p.574-576)",
+   "note": "Offered BY CSE to other branches; not selectable by CSE students.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Basics of Computer graphics; Line and Circle drawing Algorithms",
+     "topics": [
+      "Basics of Computer Graphics and its applications",
+      "Video Display devices - LED, OLED, LCD, PDP and FED and reflective displays",
+      "Random and Raster scan displays and systems",
+      "Bresenham's line drawing algorithm",
+      "Liang-Barsky Algorithm",
+      "Midpoint Circle generation algorithm",
+      "Bresenham's Circle drawing algorithm"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Geometric transformations; Filled Area Primitives",
+     "topics": [
+      "2D and 3D basic transformations - Translation, Rotation, Scaling, Reflection and Shearing",
+      "Matrix representations and homogeneous coordinates",
+      "Scan line polygon filling",
+      "Boundary filling and flood filling"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Transformations and Clipping Algorithms",
+     "topics": [
+      "Window to viewport transformation",
+      "Cohen Sutherland line clipping",
+      "Midpoint subdivision line clipping",
+      "Sutherland Hodgeman Polygon clipping",
+      "Weiler Atherton Polygon clipping"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Three dimensional graphics",
+     "topics": [
+      "Three dimensional viewing pipeline",
+      "Parallel and Perspective projections",
+      "Back face detection",
+      "Depth buffer algorithm",
+      "Scan line algorithm",
+      "A buffer algorithm"
+     ]
+    }
+   ]
+  }
+ ],
+ "gaps": [
+  "ktu.edu.in itself was not used (Turnstile CAPTCHA); all S8 module text comes from the Carmel College copy of the KTU CSE 2024 syllabus (carmelcet.in), which reproduces KTU syllabus pages but is not a ktu.edu.in URL.",
+  "2024-scheme S8 theory courses have 4 modules each, not 5.",
+  "S8 has no core theory courses and no labs: slots are PE-6 (A), OE-3 (O), HMC (I), project (P), honours project (R/H). Total 24/28 credits per the scheme.",
+  "PE-6 basket = PECST861-869 (9 courses). No PECST8xx 'M' (MOOC) variants listed, though the scheme allows PEXXM86N for internship students.",
+  "PECST865 credits printed as '5/3' in the source; treated as 3 (PE slot).",
+  "OE-3 for CSE students comes from other departments' OE lists, which no checked source has. OECST831-835 are CSE's offerings TO other branches and are included only for completeness.",
+  "UEHUT803 Organizational Behavior and Business Communication: code and credits from the scheme table; syllabus not found.",
+  "Project codes PCCSP806/PCCSI806/PCCSJ806 are template-derived (PCXX -> PCCS), unverified.",
+  "Honours project in S8 has no code or syllabus; minor/honours course baskets for S3-S8 not found in any source. Free electives are not defined in the 2024 scheme tables checked."
+ ]
+}

@@ -10,6 +10,7 @@ import type {
   KnowledgeEntry,
   KNode,
   Message,
+  OtherCourse,
   Resource,
   ResourceKind,
   Scope,
@@ -17,7 +18,7 @@ import type {
   StudySession,
   Weekday,
 } from '../types';
-import type { PageTag, PastQuestion, SlotInfo } from './types';
+import type { ElectiveGroup, PageTag, PastQuestion, SlotInfo } from './types';
 
 // ---------- Row shapes ----------
 
@@ -27,8 +28,12 @@ export interface TopicRow { id: string; module_id: string; name: string }
 /** Rows of the academic model (curriculum_courses joined to courses, and syllabus_nodes). */
 export interface CurriculumCourseRow {
   stage: number | null;
-  course: { id: string; code: string | null; short_code: string | null; title: string; credits: number | string | null };
+  /** False for an option of a pick-one basket (group_id). Absent in rows read before baskets existed: required. */
+  required?: boolean;
+  group_id?: string | null;
+  course: { id: string; code: string | null; short_code: string | null; title: string; credits: number | string | null; category?: string | null };
 }
+export interface GroupRow { id: string; name: string; n: number | null; stage: number | null }
 export interface NodeRow { id: string; course_id: string; parent_id: string | null; ordinal: number; title: string }
 export interface FileRow {
   id: string; uploader_id: string | null; class_id: string | null; college_id: string; subject_id: string | null;
@@ -101,15 +106,66 @@ export const toModuleRows = (rows: NodeRow[]): ModuleRow[] => rows.map((n) => ({
 export const toTopicRows = (rows: NodeRow[]): TopicRow[] => rows.map((n) => ({ id: n.id, module_id: n.parent_id ?? '', name: n.title }));
 
 
+/**
+ * Course kinds with modules to file notes under. A course with no category (rows older than categories) counts as one,
+ * so a curriculum that never set them shows every course as before. Labs, projects, MOOCs and the rest are "other".
+ */
+const STUDYABLE = new Set(['core', 'program_elective', 'open_elective', 'elective']);
+export const studyable = (category: string | null | undefined) => category == null || STUDYABLE.has(category);
+
+const HOW: Record<string, string> = {
+  lab: 'Lab', project: 'Project', seminar: 'Seminar', internship: 'Internship', mooc: 'MOOC',
+  mandatory_noncredit: 'No grade points', minor: 'Minor', honours: 'Honours',
+};
+
+/**
+ * One stage of a curriculum as the student lives it: which courses are theirs (every required one, plus what they
+ * picked from each pick-one basket), the baskets with their options, and the courses with nothing to study here.
+ * `picks` are the course ids of the student's enrolments in this curriculum.
+ */
+export function toTerm(rows: CurriculumCourseRow[], groups: GroupRow[], picks: string[], stage: number) {
+  const here = rows.filter((r) => r.stage === stage);
+  const picked = new Set(picks);
+  const inGroup = new Set(groups.map((g) => g.id));
+  const mine = (r: CurriculumCourseRow) => (r.group_id && inGroup.has(r.group_id) ? picked.has(r.course.id) : r.required !== false);
+  const electives: ElectiveGroup[] = groups
+    .map((g) => {
+      const opts = here.filter((r) => r.group_id === g.id);
+      return {
+        id: g.id,
+        name: g.name,
+        pick: g.n ?? 1,
+        options: opts
+          .map((r) => ({ id: r.course.id, code: r.course.short_code ?? r.course.code ?? '', courseCode: r.course.code ?? undefined, name: r.course.title }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+        chosen: opts.filter((r) => picked.has(r.course.id)).map((r) => r.course.id),
+      };
+    })
+    .filter((g) => g.options.length > 0)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const otherCourses: OtherCourse[] = here
+    .filter((r) => !studyable(r.course.category) && mine(r))
+    .map((r) => ({
+      code: r.course.code ?? undefined,
+      name: r.course.title,
+      credits: r.course.credits == null ? 0 : Number(r.course.credits),
+      how: HOW[r.course.category ?? ''] ?? 'Other',
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const groupName = new Map(groups.map((g) => [g.id, g.name]));
+  const electiveOf = new Map(here.filter((r) => r.group_id && groupName.has(r.group_id)).map((r) => [r.course.id, groupName.get(r.group_id!)!]));
+  return { mine: new Set(here.filter(mine).map((r) => r.course.id)), electives, otherCourses, electiveOf };
+}
+
 /** Subjects and modules (with their topic names) to the app's node list. Module codes are "M1", "M2"... */
-export function toNodes(subjects: SubjectRow[], modules: ModuleRow[], topics: TopicRow[]): KNode[] {
+export function toNodes(subjects: SubjectRow[], modules: ModuleRow[], topics: TopicRow[], electiveOf?: Map<string, string>): KNode[] {
   const topicsOf = new Map<string, string[]>();
   for (const t of topics) topicsOf.set(t.module_id, [...(topicsOf.get(t.module_id) ?? []), t.name]);
   const out: KNode[] = [];
   for (const s of subjects) {
     out.push({
       id: s.id, kind: 'subject', name: s.name, code: s.code, parentId: null,
-      course: { code: s.course_code ?? s.code, credits: s.credits ?? '', slot: '' },
+      course: { code: s.course_code ?? s.code, credits: s.credits ?? '', slot: '', ...(electiveOf?.has(s.id) ? { elective: electiveOf.get(s.id) } : {}) },
     });
     for (const m of modules.filter((x) => x.subject_id === s.id).sort((a, b) => a.position - b.position)) {
       out.push({ id: m.id, kind: 'module', name: m.name, code: `M${m.position}`, parentId: s.id, topics: topicsOf.get(m.id) ?? [] });

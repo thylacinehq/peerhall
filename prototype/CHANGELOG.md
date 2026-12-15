@@ -5,6 +5,13 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq.github.io/peerhall/
 
+## Unreleased
+Every semester of KTU B.Tech CSE, not just the fifth.
+
+- **Semesters 1 to 8.** A class in any semester of the KTU 2024 CSE scheme gets its subjects, modules and topics, taken from the KTU scheme and college-hosted copies of the KTU syllabus. Courses the sources could not confirm are marked as unconfirmed. Goes live when migration `20261215000100` is applied.
+- **Pick your elective.** Classroom asks once for each choice the semester has (PE-3, or Physics or Chemistry) and shows that course in your subjects. You can change it later. Nobody gets the whole basket.
+- **Labs and projects listed.** A signed-in class sees its labs, project and MOOC under Other courses.
+
 ## 0.17.1 (2026-12-15)
 The reader gets find and a visible fit switch, and shared links look right.
 

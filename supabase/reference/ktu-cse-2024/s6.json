@@ -1,0 +1,1304 @@
+{
+ "curriculum": "KTU B.Tech 2024",
+ "programme": "CSE",
+ "stage": 6,
+ "groups": [
+  {
+   "name": "PE-3",
+   "slot": "C",
+   "pick": 1,
+   "kind": "programme-elective"
+  }
+ ],
+ "courses": [
+  {
+   "code": "PCCST601",
+   "short": "CD",
+   "name": "Compiler Design",
+   "category": "core",
+   "credits": 4,
+   "slot": "A",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy https://vidyaacademy.ac.in/admin/upload/pdf/926424287sixth2024scheme.pdf (same text as the Carmel full-CSE copy https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf); college-hosted reproductions of the KTU PDF, not ktu.edu.in",
+   "note": "L-T-P-R 3:1:0:0, CIE 40 / ESE 60, prerequisite PCCST302. Common to CS/CD/CU/CC/CN/CB. 4 modules (not 5). Contact hours M1 6, M2 10, M3 16, M4 14.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction and Scanners",
+     "topics": [
+      "Compiler Structure",
+      "Overview of Translation: The Front End; The Optimizer; The Back End",
+      "Scanners - Recognizing Words",
+      "Regular Expressions",
+      "From Regular Expression to Scanner: FSA (Brush-up only)",
+      "Implementing Scanners",
+      "Hands-on: Recognizing Words with Lex, Regular Expressions in Lex"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Parsing and Top-Down Parsing",
+     "topics": [
+      "Parsing - Introduction, Expressing Syntax",
+      "Transforming A Grammar: Eliminating Left Recursion",
+      "Backtrack-free Parsing",
+      "Left-Factoring To Eliminate Backtracking",
+      "Recursive Descent Parsers",
+      "Table-Driven LL(1) Parsers"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Bottom-Up Parsing, Intermediate Representations and Syntax-Driven Translation",
+     "topics": [
+      "Shift Reduce Parser",
+      "The LR(1) Parsing Algorithm",
+      "Building LR(1) Tables",
+      "Errors in the Table Construction",
+      "Reducing the Size of LR(1) Tables",
+      "Hands-on: Building a calculator with YACC",
+      "Intermediate Representations: An IR Taxonomy",
+      "Graphical IRs - Syntax-Related Trees, Graphs",
+      "Linear IRs - Stack-Machine Code, Three-Address Code, Representing Linear Codes",
+      "Syntax-Driven Translation: Introduction",
+      "Translating Expressions",
+      "Translating Control-Flow Statements"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Code Generation and Code Optimization",
+     "topics": [
+      "Code Shape - Arithmetic Operators, Boolean and Relational Operators",
+      "Control-Flow Constructs (Conditional Execution, Loops and Iteration, Case Statements only)",
+      "Procedure Calls",
+      "Code Optimization - Introduction, Opportunities for Optimization, Scope Of Optimization",
+      "Local Optimization: Local Value Numbering, Tree-Height Balancing",
+      "Regional Optimization: Superlocal Value Numbering, Loop Unrolling",
+      "Global Optimization: Finding Uninitialized Variables with Live Sets, Global Code Placement"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCST602",
+   "short": "ACS",
+   "name": "Advanced Computing Systems",
+   "category": "core",
+   "credits": 3,
+   "slot": "B",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy https://vidyaacademy.ac.in/admin/upload/pdf/926424287sixth2024scheme.pdf (matches Carmel full-CSE copy)",
+   "note": "L-T-P-R 3:0:0:0, CIE 40 / ESE 60, prerequisites GAEST203, PBCST404, PCCST403. 4 modules.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Distributed System Models and Enabling Technologies",
+     "topics": [
+      "The age of internet computing - High performance and high throughput computing",
+      "Centralized, Parallel, Distributed and Cloud Computing",
+      "Design objectives of HPC and HTC",
+      "IoT and Cyber Physical systems",
+      "Technologies for Network-Based systems - Multicore CPUs and Multithreading Technologies",
+      "GPU Computing",
+      "Virtual Machines",
+      "System models for distributed and cloud computing - Clusters, Grids, P2P Systems, Clouds"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Computer Clusters",
+     "topics": [
+      "Clustering for massive parallelism - Design objectives",
+      "Design Issues - Ensuring high availability",
+      "Cluster families",
+      "Cluster Architecture",
+      "GPU Clusters - Components",
+      "Computer Clusters - Design principles - Single System Image features",
+      "High availability through redundancy",
+      "Fault tolerant cluster configurations",
+      "Checkpoint and recovery techniques",
+      "Cluster Job and Resource Management - Job Scheduling methods",
+      "Job management system - administration, job types, migration schemes"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Virtualization",
+     "topics": [
+      "Virtualization - Introduction",
+      "Virtualization at different levels and their comparison",
+      "VMM design requirements",
+      "OS level virtualization",
+      "Virtualization structures and mechanisms",
+      "CPU, Memory and I/O Virtualization",
+      "Virtual clusters and resource management",
+      "Live VM migration steps",
+      "Migration of memory, files and network resources"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Cloud Computing, Microservices and Containers",
+     "topics": [
+      "Cloud Computing and Service models - Private, Public and Hybrid clouds",
+      "Cloud Design objectives and Cost Model",
+      "Infrastructure-as-a-Service, Platform-as-a-Service, Software-as-a-Service",
+      "Microservices - Introduction, advantages and disadvantages",
+      "Interprocess Communication - Types of interactions, Protocol, Standard and Message Format",
+      "Discovery Service, API Gateway, Service Registry",
+      "Containers - Comparison of Virtual Machines and Containers",
+      "Introduction to Docker",
+      "Case Study - Docker Containers - Architecture, Components, Examples"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PBCST604",
+   "short": "FCS",
+   "name": "Fundamentals of Cyber Security",
+   "category": "core",
+   "credits": 4,
+   "slot": "D",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy https://vidyaacademy.ac.in/admin/upload/pdf/926424287sixth2024scheme.pdf (matches Carmel full-CSE copy)",
+   "note": "Project-based core (PBL-4). L-T-P-R 3:0:0:1, CIE 60 / ESE 40. 4 modules. Syllabus also lists suggested project topics: Network Traffic Monitoring and Analysis using Wireshark; OWASP ZAP Security Testing Framework; Web Application Vulnerability Identification Using Burp Suite; Penetration Testing Framework Using Metasploit.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Information Security",
+     "topics": [
+      "Introduction",
+      "Threats to Information Systems",
+      "Cyber Security and Security risk analysis",
+      "Information Gathering - Reconnaissance, Reco-ng",
+      "Software Vulnerabilities - Buffer Overflow, Stack Overflow, Format String",
+      "Vulnerability Assessment and Penetration Testing - Burpsuite, Metasploit"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Web Security",
+     "topics": [
+      "Web Attacks - SQL Injection Attacks",
+      "Cross-Site Scripting (XSS)",
+      "Cross-Site Request Forgery (CSRF)",
+      "Domain Name System - Security Issues with DNS, DNS attacks, DNSSEC",
+      "OWASP ZAP, WebGoat, Damn Vulnerable Web Application (DVWA)",
+      "Website Mirroring, HTTRACK",
+      "Email Security - Email risks, Protocols, Operating safely when using email"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Network Security",
+     "topics": [
+      "Network Security Terminologies",
+      "DoS, DDoS",
+      "ARP Spoofing and Session Hijacking",
+      "Capturing the Network Traffic - Promiscuous Mode, Flooding, DHCP Redirection",
+      "Redirection and Interception with ICMP",
+      "Port Scanning - TCP and UDP",
+      "Port Scanning Tools - Nmap, SuperScan",
+      "Wireshark - Analysing and Filtering Traffic"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "System Security",
+     "topics": [
+      "Windows Security: Attacks against windows system, Installing applications",
+      "Windows: Authentication and access control, Upgrades and Patches",
+      "Operating Windows safely, Windows Defender Firewall",
+      "Linux Security - Attacks in Linux system, Physical security, Controlling the configuration",
+      "Linux: Authentication and access control, Upgrades and Patches",
+      "Operating Linux safely, SELinux"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "GAEST605",
+   "short": "DTPD",
+   "name": "Design Thinking and Product Development",
+   "category": "core",
+   "credits": 2,
+   "slot": "F",
+   "aliases": [
+    "GYEST605"
+   ],
+   "unverified": true,
+   "source": "Scheme slot: KTU B.Tech Curriculum-2024 V26 (TKM copy https://tkmit.ac.in/uploads/2024/07/1-KTU-_B-Tech_Curriculum-2024-V-26_240515_231126.pdf) lists 'GYEST605 Design Thinking and Product Development (Group Specific Syllabus)'. Modules from SJCET Palai autonomous syllabus (24SJGAEST605) https://sjcetpalai.ac.in/wp-content/uploads/2026/02/Appendix-9-Syllabus-for-S5-and-S6-for-B.-Tech-program-in-Computer-Science-and-Engineering.pdf",
+   "note": "ESC, L-T-P-R 2:0:0:0, CIE 40 / ESE 60. Not present in the KTU CSE S6 syllabus copies (Vidya/Carmel). Code GAEST605 inferred from scheme template GYEST605 + SJCET's 24SJGAEST605; module text is from an AUTONOMOUS college and may differ from KTU's group-specific syllabus. Verify against official KTU PDF before shipping.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Fundamentals of design thinking and product development",
+     "topics": [
+      "Overview of stages of product development lifecycle",
+      "Design thinking - Definition - Design thinking for product innovation",
+      "Bringing social impact in ideation - Identifying societal needs, community engagement and empathetic design",
+      "Understanding and Bridging the divide using Human Centered Design (HCD)",
+      "Designing for inclusivity in product development - embracing user diversity",
+      "Long term impact - sustainability encompassing environmental, economic and social dimensions",
+      "Technology Readiness Level in the Innovation Life-cycle",
+      "Performing a self-check on innovative ideas - Originality of idea, innovation landscape, patentability, economic landscape",
+      "Unique Selling Proposition (USP), Repeatability and Manufacturability, Sustainability",
+      "Leveraging business models for comprehensive analysis"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Empathize and Define",
+     "topics": [
+      "Design thinking phases",
+      "Role of empathy in design thinking",
+      "Methods of empathize phase - Ask 5 Why / 5 W+H questions",
+      "Empathy maps",
+      "Understanding empathy tools - Customer Journey Map - Personas",
+      "Methods of Define Phase: Storytelling, Critical items diagrams, Define success"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Ideation and Proof of Concept",
+     "topics": [
+      "Stages of ideation",
+      "Techniques and tools - Divergent thinking tools, Convergent thinking tools, Idea capturing tools",
+      "Cross-industry inspiration",
+      "Role of research in ideation - Market research, consumer research",
+      "Technological trends - Integrating emerging technologies",
+      "Feasibility studies - technical, economic, market, operational, legal, and ethical feasibility",
+      "Ideation session - techniques and tips",
+      "Proof of Concept (PoC): Setting objectives, Risk assessment, Technology scouting",
+      "Document and process management, Change management, Knowledge Capture",
+      "Validating PoC, Story telling in PoC presentation"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Design, Prototyping and Pilot build",
+     "topics": [
+      "Navigating from PoC to detailed design",
+      "Developing Specification Requirement Document (SRD) / Software Requirement Specification (SRS)",
+      "Design for manufacturability, Industrial standards and readability of code",
+      "Design to cost, Pre-compliance, Optimized code",
+      "Design Failure Mode and Effects Analysis (DFMEA)",
+      "Forecasting future design changes",
+      "Prototyping: Alpha prototypes, Beta prototypes, Transition from design to prototype",
+      "Testing and refining Alpha prototypes, Transitioning to Beta prototypes",
+      "Pilot build: Definition and purpose, Identification and selection of manufacturing partner, Testing procedures",
+      "Scaling from pilot build to full-scale production / implementation",
+      "Experiential Innovation Platforms: Hackathons and Ideathons"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCSL607",
+   "short": "SL",
+   "name": "Systems Lab",
+   "category": "lab",
+   "credits": 2,
+   "slot": "L",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy https://vidyaacademy.ac.in/admin/upload/pdf/926424287sixth2024scheme.pdf (matches Carmel full-CSE copy)",
+   "note": "L-T-P-R 0:0:3:0, CIE 50 / ESE 50. Experiments listed as topics in one pseudo-module (the syllabus has no modules for labs); 15 experiments.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Experiments",
+     "topics": [
+      "Lexical analyzer in C recognizing all valid tokens, ignoring redundant spaces, tabs, newlines and comments",
+      "Lex program to display the number of lines, words and characters in an input text",
+      "YACC specification to recognize a valid arithmetic expression using +, -, *, / and parenthesis",
+      "Implementation of Calculator using LEX and YACC",
+      "Convert BNF rules into YACC form and generate abstract syntax tree",
+      "Program to find First and Follow of any given grammar",
+      "Recursive descent parser for a given grammar",
+      "Shift Reduce Parser for a given language",
+      "Program to perform constant propagation",
+      "Intermediate code generation for simple expressions",
+      "Back end of the compiler: three address code to assembly language instructions",
+      "Instantiation of VMs with image file using open-source hypervisors / public cloud platforms",
+      "Virtual machine Cluster set up using open-source hypervisors / public cloud platforms",
+      "Setting host name for virtual machine nodes in cluster and ssh set up for remote login",
+      "Copy a file from one virtual machine to another virtual machine"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCSP608",
+   "short": "MP",
+   "name": "Mini Project: Socially Relevant Project",
+   "category": "project",
+   "credits": 2,
+   "slot": "P",
+   "unverified": true,
+   "source": "Scheme: KTU B.Tech Curriculum-2024 V26 (TKM copy) lists 'PCXXP608 Lab-8/ Mini Project: Socially Relevant Project', 0:0:3:0, CIE 50 / ESE 50, 2 credits. Course plan text from SJCET Palai autonomous (24SJPCCSP608).",
+   "note": "Code PCCSP608 inferred from scheme template PCXXP608 and SJCET's 24SJPCCSP608; not in the KTU CSE S6 syllabus copies. No modules: groups of 3-4 pick a socially relevant topic with a guide, minimum two reviews, report (min 30 pages) and demonstration. ESE split (SJCET): presentation 20, demonstration 20, viva 10.",
+   "modules": []
+  },
+  {
+   "code": "PECST631",
+   "short": "ST",
+   "name": "Software Testing",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "C",
+   "group": "PE-3",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy https://vidyaacademy.ac.in/admin/upload/pdf/926424287sixth2024scheme.pdf (matches Carmel full-CSE copy)",
+   "note": "3:0:0:0, CIE 40 / ESE 60. Common to CS/CA/CM/CD/CR/AM/AD. Pick 1 from PE-3.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Software Testing & Automation",
+     "topics": [
+      "Introduction to Software Testing - Concepts, importance of testing, software quality, and real-world failures (e.g., Ariane 5, Therac 25)",
+      "Software Testing Processes - Levels of thinking in testing",
+      "Testing Terminologies - Verification, validation, fault, error, bug, test cases, and coverage criteria",
+      "Types of Testing - Unit, Integration, System, Acceptance, Performance (stress, usability, regression), and Security Testing",
+      "Industry Trends - AI in test case automation, Introduction to GenAI in testing",
+      "Testing Methods - Black-Box, White-Box, and Grey-Box Testing",
+      "Automation in Testing - Introduction to automation tools (e.g., Selenium, Cypress, JUnit)",
+      "Case Study - Automation of Unit Testing and Mutation Testing using JUnit"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Unit Testing, Mutation Testing & AI-Driven Automation",
+     "topics": [
+      "Unit Testing - Static and Dynamic Unit Testing, control flow testing, data flow testing, domain testing",
+      "Mutation Testing - Mutation operators, mutants, mutation score, and modern mutation testing tools (e.g., Muclipse)",
+      "JUnit Framework - Automation of unit testing, frameworks for testing in real-world projects",
+      "AI in Testing - GenAI for test case generation and optimization, impact on automation",
+      "Industry Tools - Application of AI-driven testing tools in automation and predictive testing",
+      "Case Study - Mutation testing using JUnit, AI-enhanced test case automation"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Advanced White Box Testing & Security Testing",
+     "topics": [
+      "Graph Coverage Criteria - Node, edge, and path coverage; prime path and round trip coverage",
+      "Data Flow Criteria - du paths, du pairs, subsumption relationships",
+      "Graph Coverage for Code - Control flow graphs (CFGs) for complex structures (e.g., loops, exceptions)",
+      "Graph Coverage for Design Elements - Call graphs, class inheritance testing, and coupling data-flow pairs",
+      "Security Testing - Fundamentals, tools (OWASP, Burp Suite)",
+      "Case Study - Application of graph based testing and security testing using industry standard tools"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Black Box Testing, Grey Box Testing, and Responsive Testing",
+     "topics": [
+      "Black Box Testing - Input space partitioning, domain testing, functional testing (equivalence class partitioning, boundary value analysis, decision tables, random testing)",
+      "Grey Box Testing - Introduction, advantages, and methodologies (matrix testing, regression testing, orthogonal array testing)",
+      "Performance Testing - Network latency testing, browser compatibility, responsive testing across multiple devices (e.g., BrowserStack, LambdaTest)",
+      "Introduction to PEX - Symbolic execution, parameterized unit testing, symbolic execution trees",
+      "GenAI in Testing - Advanced use cases for predictive and responsive testing",
+      "Case Study - Implementation of black-box, grey-box, and responsive testing using PEX and AI-driven tools"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST632",
+   "short": "DL",
+   "name": "Deep Learning",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "C",
+   "group": "PE-3",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy (matches Carmel full-CSE copy)",
+   "note": "3:0:0:0, CIE 40 / ESE 60. Module titles are not given in the syllabus; titles here are descriptive.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Neural Networks",
+     "topics": [
+      "Multilayer Perceptron",
+      "Back-propagation algorithm and its variants",
+      "Stochastic gradient descent",
+      "Curse of Dimensionality",
+      "Deep feedforward networks"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Deep Learning and Unsupervised Training",
+     "topics": [
+      "Machine Learning and Deep learning",
+      "Representation Learning",
+      "Width and Depth of Neural Networks",
+      "Activation Functions: RELU, LRELU, ERELU",
+      "Unsupervised Training of Neural Networks",
+      "Restricted Boltzmann Machines",
+      "Auto Encoders",
+      "Deep Learning Applications"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "CNN and RNN",
+     "topics": [
+      "CNN - Architectural Overview, Motivation",
+      "Layers, Filters, Parameter sharing, Regularization",
+      "Popular CNN Architectures: ResNet, Alexnet - Applications",
+      "Recurrent Neural Networks",
+      "Bidirectional RNNs",
+      "Encoder-decoder sequence to sequence architectures",
+      "BPTT for training RNN",
+      "Long Short Term Memory Networks"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Applications, Autoencoders and GANs",
+     "topics": [
+      "Computer Vision",
+      "Speech Recognition",
+      "Natural language Processing",
+      "Case studies in classification, Regression and deep networks",
+      "Regularized Autoencoder",
+      "Stochastic Encoders and Decoders",
+      "Contractive Encoders",
+      "GAN and its variants"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST633",
+   "short": "WMC",
+   "name": "Wireless & Mobile Computing",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "C",
+   "group": "PE-3",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy (matches Carmel full-CSE copy)",
+   "note": "3:0:0:0, CIE 40 / ESE 60. Common to CS/CM/AM. Module titles descriptive.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Wireless LAN",
+     "topics": [
+      "Wireless LAN - Advantages, Design goals, Applications",
+      "Infrastructure Vs Ad-hoc mode",
+      "IEEE 802.11 System Architecture, Protocol Architecture",
+      "Physical layer, Medium Access Control layer",
+      "HIPERLAN-1",
+      "Bluetooth"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Introduction to mobile computing",
+     "topics": [
+      "Introduction to mobile computing - Functions, Middleware and Gateways, Application and services",
+      "Mobile computing architecture - Internet: The Ubiquitous network",
+      "Three-tier architecture for Mobile Computing",
+      "Design considerations for mobile computing"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Spread spectrum, MAC, Satellite and Telecommunication Systems",
+     "topics": [
+      "Spread spectrum - Direct sequence, Frequency hopping",
+      "Medium Access Control - SDMA, FDMA, TDMA, CDMA",
+      "Satellite Systems - Basics, Applications, GEO, LEO, MEO",
+      "Satellite Routing, Localization, Handover",
+      "Telecommunication Systems - Global System for Mobile Communication (GSM)"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Mobile network and transport layers, Security",
+     "topics": [
+      "Mobile network layer - Mobile Internet Protocol (IP), Dynamic Host Configuration Protocol (DHCP)",
+      "Mobile ad-hoc networks - Routing, Dynamic Source Routing (DSR), Destination Sequenced Distance Vector (DSDV), Ad-hoc routing protocols",
+      "Mobile transport layer - Traditional TCP, Improvements in Classical TCP",
+      "Security issues in mobile computing - Information security, Security techniques and algorithms, Security models"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST634",
+   "short": "ADBS",
+   "name": "Advanced Database Systems",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "C",
+   "group": "PE-3",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy (matches Carmel full-CSE copy)",
+   "note": "3:0:0:0, CIE 40 / ESE 60. Common to CS/CM/CR/AM/AD.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Query Processing, Optimization and Tuning",
+     "topics": [
+      "Query Processing and Optimization - Measures of query cost",
+      "Algorithms for Selection with cost analysis",
+      "Algorithms for Join with cost analysis",
+      "Evaluation of expressions",
+      "Heuristics in Query Optimization - Optimization of Relational Algebra expressions",
+      "Physical Database Design and Tuning - Introduction to Physical Database Design, Overview of Database Tuning",
+      "Tuning the Conceptual Schema, Tuning Queries and Views",
+      "Impact of Concurrency"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Distributed Databases",
+     "topics": [
+      "Distributed Systems, Introduction, Architecture",
+      "Distributed Database Concepts",
+      "Distributed Data Storage",
+      "Distributed Transactions",
+      "Commit Protocols",
+      "Concurrency Control",
+      "Query Processing and Decomposition - Query Processing Objectives, Characterization of Query Processors",
+      "Layers of Query Processing, Query Decomposition",
+      "Localization of Distributed Data"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "XML and Non Relational Databases",
+     "topics": [
+      "Introduction to Semi Structured Data and XML Databases",
+      "XML Data Model - XSD, XML: DTD and XML Schema, XML Presentation",
+      "XPath Queries, XQuery",
+      "NoSQL Databases - CAP Theorem, Document based",
+      "MongoDB Operation - Insert, Update, Delete, Query, Indexing, Application, Replication, Sharding, Deployment",
+      "Cassandra - Data Model, Key Space, Table Operations, CRUD Operations"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Graph database",
+     "topics": [
+      "Graph database - Introduction",
+      "Data Modelling with Graphs",
+      "Building a Graph Database application",
+      "Predictive Analysis with Graph Theory",
+      "Depth and Breadth First Search",
+      "Path-Finding with Dijkstra's Algorithm",
+      "Graph Theory and Predictive Modeling"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST635",
+   "short": "CC",
+   "name": "Cloud Computing",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "C",
+   "group": "PE-3",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy (matches Carmel full-CSE copy)",
+   "note": "3:0:0:0, CIE 40 / ESE 60. Common to CS/CA/CM/AM. Credits printed as '5/3' in the source (meaning unclear; scheme gives PE-3 = 3 credits). Each module has a hands-on component.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction, Fundamental Concepts and Models",
+     "topics": [
+      "Limitations of Traditional Computing & solution",
+      "Three Layers of Computing",
+      "Factors behind Cloud Service Adoption",
+      "Evolution and Enabling Technologies of Cloud",
+      "Benefits and Challenges",
+      "Roles and Boundaries, Cloud Characteristics",
+      "Cloud Delivery Models, Cloud Deployment Models",
+      "Introduction to Cloud Providers (AWS, Azure, Google Cloud)",
+      "Hands-on - Cloud Account Setup and Virtual Machine Deployment"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Cloud-Enabling Technology and Containerization",
+     "topics": [
+      "Networks and Internet Architecture",
+      "Cloud Data Center Technology",
+      "Modern Virtualization",
+      "Multitenant Technology",
+      "Service Technology and Service APIs",
+      "Understanding Containerization - Influencers, Fundamental Virtualization and Containerization",
+      "Understanding Containers, Understanding Container Images",
+      "Multi-Container Types",
+      "Hands-on - Hypervisor and Containers installation"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Resource Management and Storage",
+     "topics": [
+      "Resource Pooling, Sharing, Provisioning",
+      "Scaling in Cloud and the Strategies",
+      "Capacity Planning in Cloud Computing",
+      "Storage and File System - Challenges",
+      "Cloud Native File System, Deployment models, Storage Types, Popular Cloud Storages",
+      "High performance Computing Models",
+      "Hands-on - Use Map-reduce to implement basic big data applications such as word count"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Understanding Cloud Security",
+     "topics": [
+      "Basic Security Terminology",
+      "Basic Threat Terminology, Threat Agents, Common Threats",
+      "Other Considerations - Flawed Implementations, Security Policy Disparity, Contracts, Risk Management",
+      "Hands-on: Identify possible attacks of any selected cloud applications and suggest/implement mitigation"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST636",
+   "short": "DIP",
+   "name": "Digital Image Processing",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "C",
+   "group": "PE-3",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy (matches Carmel full-CSE copy)",
+   "note": "3:0:0:0, CIE 40 / ESE 60. Common to CS/CM/CA/AM.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "The image, its representation and properties",
+     "topics": [
+      "Image representations, Image digitization, Sampling, Quantization",
+      "Digital image properties, Metric and topological properties of digital images",
+      "Histograms, Entropy",
+      "Visual perception of the image, Image quality, Noise in images",
+      "Color images - Physics of color, Color perceived by humans, Color spaces, Color constancy",
+      "Data structures for image analysis - Levels of image data representation",
+      "Traditional image data structures - matrices, Chains, Topological data structures, Relational structures",
+      "Hierarchical Data Structures - Pyramids, Quadtrees, Other pyramidal structures"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Image pre-processing and Restoration",
+     "topics": [
+      "Pixel brightness transformations - Position-dependent brightness correction, Gray-scale transformation",
+      "Geometric Transformations - Pixel coordinate transformations, Brightness interpolation",
+      "Local pre-processing, Image Smoothing",
+      "Edge detectors, Zero-crossings of the second derivative",
+      "Scale in Image Processing, Canny Edge Detection",
+      "Parametric Edge Models, Edges in Multi-spectral images",
+      "Line detection by local pre-processing operators",
+      "Detection of corners (interest points)",
+      "Image Restoration - Degradations that are easy to restore, Inverse Filtering, Wiener Filtering"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Image Segmentation",
+     "topics": [
+      "Thresholding, Threshold Detection Methods - Optimal thresholding, Multi-spectral thresholding",
+      "Edge-based segmentation, Edge Image Thresholding, Edge Relaxation",
+      "Border Tracing, Border Detection As Graph Searching, Border Detection As Dynamic Programming",
+      "Hough Transforms",
+      "Border Detection Using Border location information, Region construction from borders",
+      "Region-based segmentation - Region merging, Region Splitting, Splitting And Merging",
+      "Watershed segmentation",
+      "Matching, Template Matching, Control Strategies of Templating",
+      "Evaluation Issues In Segmentation"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Image Transforms and Image Compression",
+     "topics": [
+      "Discrete Cosine Transform, Wavelet transform",
+      "Eigen-analysis, Singular value decomposition, Principal component analysis",
+      "Radon Transform",
+      "Image Compression - Image data Properties, Discrete Image Transforms In Image data compression",
+      "Predictive compression methods, Vector quantization",
+      "Hierarchical and Progressive Compression methods, Comparison Of Compression Methods",
+      "JPEG still image compression, JPEG-2000 compression",
+      "MPEG full-motion video compression"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST637",
+   "short": "FOCR",
+   "name": "Fundamentals of Cryptography",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "C",
+   "group": "PE-3",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy (matches Carmel full-CSE copy)",
+   "note": "3:0:0:0, CIE 40 / ESE 60. Common to CS/CM/CR/AM/AD.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Number Theory",
+     "topics": [
+      "Divisibility and The Division Algorithm",
+      "The Euclidean Algorithm",
+      "Modular Arithmetic: The Modulus, Properties of Congruences, Modular Arithmetic Operations",
+      "The Extended Euclidean Algorithm",
+      "Primitive Roots, Existence of Primitive Roots for Primes",
+      "Fermat's Theorem, Euler's Totient Function, Euler's Theorem",
+      "Testing for Primality: Miller-Rabin Algorithm, A Deterministic Primality Algorithm",
+      "Discrete Logarithms",
+      "Chinese Remainder Theorem"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Security concepts and classical cryptography",
+     "topics": [
+      "Security Attacks; Security Services; Security Mechanisms",
+      "Fundamental Security Design Principles",
+      "Cryptography - Symmetric Cipher Model",
+      "Substitution Techniques, Transposition techniques",
+      "Traditional Block Cipher Structure"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "DES, AES, Stream Ciphers and Public-Key Cryptography",
+     "topics": [
+      "The Data Encryption Standard - DES Encryption & Decryption, Avalanche Effect, Strength of DES",
+      "Advanced Encryption Standard - AES Structure",
+      "Stream Ciphers; RC4",
+      "Principles of Public-Key Cryptosystems - Applications, Requirements for Public-Key Cryptography",
+      "The RSA Algorithm",
+      "Diffie-Hellman Key Exchange"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Hash Functions, Signatures and Key Management",
+     "topics": [
+      "Cryptographic Hash Functions - Applications",
+      "Secure Hash Algorithm (SHA), SHA-3",
+      "MAC; MD5",
+      "Digital Signatures",
+      "Key Management and Distribution - Symmetric Key Distribution",
+      "X.509 certificates; PKI"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST638",
+   "short": "QC",
+   "name": "Quantum Computing",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "C",
+   "group": "PE-3",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy (matches Carmel full-CSE copy)",
+   "note": "3:0:0:0, CIE 40 / ESE 60. Common to CS/CM/CR/AD/AM.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Review of Basics Concepts",
+     "topics": [
+      "Review of linear algebra",
+      "Principles of quantum mechanics",
+      "Review of Information theory",
+      "Review of Theory of Computation"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Introduction to Quantum Information",
+     "topics": [
+      "Qubit - Bloch sphere representation",
+      "Multiple qubit states",
+      "Quantum logic gates - single qubit and multi-qubit",
+      "Quantum circuits",
+      "Density matrix",
+      "Quantum entanglement"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Quantum Algorithms",
+     "topics": [
+      "Simple Quantum Algorithms",
+      "Quantum Integral Transforms",
+      "Grover's Search Algorithm",
+      "Shor's Factorization Algorithm"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Quantum Communication",
+     "topics": [
+      "Von Neumann entropy",
+      "Holevo Bound",
+      "Data compression",
+      "Classical information over noisy quantum channels",
+      "Quantum information over noisy quantum channels",
+      "Quantum Key Distribution",
+      "Quantum Communication protocols"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST639",
+   "short": "RA",
+   "name": "Randomized Algorithms",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "C",
+   "group": "PE-3",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy (matches Carmel full-CSE copy)",
+   "note": "3:0:0:0, CIE 40 / ESE 60. Prerequisites GAMAT301, PCCST302, PCCST303, PCCST502.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Basics of Randomization, Probability Review, Basic Randomized Algorithms",
+     "topics": [
+      "Introduction to randomized algorithms",
+      "Probabilistic analysis and expectations",
+      "Benefits and applications of randomization",
+      "Basic probability theory, Random variables and distributions, Linearity of expectation",
+      "Randomized quicksort",
+      "Randomized selection",
+      "Randomized data structures"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Randomized Graph Algorithms, Hashing, Markov Chains",
+     "topics": [
+      "Randomized algorithms for graph problems",
+      "Minimum cut problems",
+      "Randomized algorithms for network flows",
+      "Universal and perfect hashing",
+      "Skip lists",
+      "Bloom filters",
+      "Introduction to Markov chains",
+      "Random walks on graphs, Applications in randomized algorithms"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "The Probabilistic Method and Concentration Inequalities",
+     "topics": [
+      "Basics of the probabilistic method",
+      "Linearity of expectation",
+      "First and second-moment methods",
+      "Markov's inequality",
+      "Chebyshev's inequality",
+      "Chernoff bounds",
+      "Applications of concentration inequalities"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Randomized Rounding, Martingales and Complexity Classes",
+     "topics": [
+      "Randomized rounding techniques",
+      "Applications in approximation algorithms",
+      "Introduction to martingales",
+      "Azuma's inequality",
+      "Randomized Complexity Classes - RP, ZPP, and BPP",
+      "Relationships between complexity classes",
+      "Amplification and derandomization techniques"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST695",
+   "short": "MAD",
+   "name": "Mobile Application Development",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "C",
+   "group": "PE-3",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy (matches Carmel full-CSE copy)",
+   "note": "3:0:0:0, CIE 40 / ESE 60. Common to CS/CA/CB/CN. Credits printed as '5/3' in the source (meaning unclear; PE-3 = 3 per scheme). Each module has assignments and a project milestone.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Fundamentals of Mobile Application Development",
+     "topics": [
+      "Introduction to Mobile Application Development",
+      "Overview of Mobile Platforms: iOS and Android",
+      "Introduction to Flutter: History, Features, and Benefits",
+      "Setting Up the Flutter Development Environment",
+      "Mobile App Architectures (MVC, MVVM, and BLoC)",
+      "Basics of Dart Programming Language",
+      "Introduction to Git and Version Control"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "User Interface Design and User Experience",
+     "topics": [
+      "Principles of Mobile UI/UX Design",
+      "Designing Responsive UIs with Flutter",
+      "Using Flutter Widgets: StatelessWidget and StatefulWidget",
+      "Layouts in Flutter: Container, Column, Row, Stack",
+      "Navigation and Routing in Flutter",
+      "Customizing UI with Themes and Styles",
+      "Introduction to Material Design and Cupertino Widgets"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Advanced Flutter Development",
+     "topics": [
+      "State Management in Flutter: Provider, Riverpod, and BLoC",
+      "Networking in Flutter: HTTP Requests, JSON Parsing, RESTful APIs",
+      "Data Persistence: SQLite, SharedPreferences, Hive",
+      "Asynchronous Programming with Dart: Futures, async/await, and Streams",
+      "Integrating Device Features: Camera, GPS, Sensors",
+      "Working with Firebase: Authentication, Firestore, Cloud Functions"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Industry Practices and App Deployment",
+     "topics": [
+      "Advanced UI Components and Animations",
+      "App Security Best Practices",
+      "Testing and Debugging Flutter Applications",
+      "Continuous Integration/Continuous Deployment (CI/CD) with Flutter",
+      "Publishing Apps to Google Play Store and Apple App Store",
+      "Industry Trends and Future of Mobile Development with Flutter"
+     ]
+    }
+   ]
+  }
+ ],
+ "openSlots": [
+  {
+   "slot": "O",
+   "name": "Open Elective 1 (from ECE/ME/EEE or other non-CSE department)",
+   "category": "open_elective",
+   "credits": 3,
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 scheme table (TKM copy): slot O, OEXXT61N / IEXXT61N, OE/ILE-1, 3:0:0:0, CIE 40 / ESE 60; note: 'CSE department students have to opt open electives from ECE/ME/EEE etc.'",
+   "note": "Placeholder: the actual OE-1 basket a CSE student picks from lives in other branches' S6 syllabi (codes OEECT61N, OEMET61N, etc. not verified). Scheme also allows an Industry Linked Elective (IEXXT61N) in this slot. No course list or modules confirmed."
+  },
+  {
+   "slot": "R/M/H",
+   "name": "Remedial / Minor / Honours Course (S6)",
+   "category": "minor",
+   "credits": 4,
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 scheme table (TKM copy): 'R/M/H VAC Remedial/Minor/Honours Course 3 1 0 0, 4* credits' in S6",
+   "note": "Extra 4 credits (not counted in the 23 regular credits; total shown as 23/27*). No minor or honours basket, course codes or syllabus found in any source. Placeholder only."
+  },
+  {
+   "slot": null,
+   "name": "Industrial Visit / Industrial Training",
+   "category": "mandatory_noncredit",
+   "credits": null,
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 scheme table (TKM copy): 'S5/S6 Industrial Visit (Maximum 10 Days are permitted, Not Exceeding more than 5 Working Days) /Industrial Training'",
+   "note": "No course code or credits in the scheme; code here is a placeholder, not an official KTU code. No syllabus."
+  }
+ ],
+ "offeredToOtherBranches": [
+  {
+   "code": "OECST611",
+   "name": "Data Structures",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy (matches Carmel full-CSE copy)",
+   "note": "Open elective CSE OFFERS to other branches; per the scheme note, CSE students take OE-1 from ECE/ME/EEE etc., so this is NOT selectable by CSE students. Include only if non-CSE classes are onboarded.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Basic Concepts of Data Structures",
+     "topics": [
+      "Definitions; Data Abstraction",
+      "Performance Analysis - Time & Space Complexity, Asymptotic Notations",
+      "Polynomial representation using Arrays",
+      "Sparse matrix (Tuple representation)",
+      "Stacks and Queues - Stacks, Multi-Stacks, Queues, Circular Queues"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Linked List and Memory Management",
+     "topics": [
+      "Singly Linked List - Operations on Linked List",
+      "Stacks and Queues using Linked List",
+      "Polynomial representation using Linked List",
+      "Doubly Linked List"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Trees and Graphs",
+     "topics": [
+      "Representation Of Trees",
+      "Binary Trees - Types and Properties, Binary Tree Representation, Tree Operations, Tree Traversals",
+      "Binary Search Trees - Binary Search Tree Operations",
+      "Graphs - Definitions, Representation of Graphs",
+      "Depth First Search and Breadth First Search"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Sorting and Searching",
+     "topics": [
+      "Selection Sort, Insertion Sort, Quick Sort, Merge Sort",
+      "Linear Search, Binary Search",
+      "Hashing - Hashing functions: Division",
+      "Collision Resolution: Linear probing, Open hashing"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "OECST612",
+   "name": "Data Communication",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy (matches Carmel full-CSE copy)",
+   "note": "Common to CS/CM/CD/CA. Offered by CSE to other branches; not for CSE students' own OE-1.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Communication model, signals and transmission media",
+     "topics": [
+      "Communication model - Simplex, Half duplex, Full duplex transmission",
+      "Periodic analog signals - Sine wave, Amplitude, Phase, Wavelength, Time and frequency domain, Bandwidth",
+      "Analog & digital data and signals",
+      "Transmission impairments - Attenuation, Delay distortion, Noise",
+      "Data rate limits - Noiseless channel, Nyquist bandwidth, Noisy channel, Shannon's capacity formula",
+      "Guided transmission media - Twisted pair, Coaxial cable, Optical fiber",
+      "Unguided media - Radio waves, Terrestrial microwave, Satellite microwave, Infrared",
+      "Wireless propagation - Ground wave, Sky wave, Line-of-Sight (LoS) propagation"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Encoding and modulation",
+     "topics": [
+      "Digital data to digital signal - NRZ, RZ, Multilevel binary, Biphase",
+      "Analog data to digital signal - Sampling theorem, Pulse Code Modulation (PCM), Delta Modulation (DM)",
+      "Digital data to analog signal - ASK, FSK, PSK",
+      "Analog data to analog signal - AM, FM, PM"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Multiplexing and spread spectrum",
+     "topics": [
+      "Frequency Division Multiplexing (FDM), Wavelength Division Multiplexing (WDM)",
+      "Time Division Multiplexing (TDM) - Characteristics, Synchronous TDM, Statistical TDM",
+      "Spread spectrum - Direct Sequence Spread Spectrum (DSSS), Frequency Hopping Spread Spectrum (FHSS)",
+      "Code Division Multiplexing, Code Division Multiple Access (CDMA)"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Digital data communication, error control and switching",
+     "topics": [
+      "Asynchronous transmission, Synchronous transmission",
+      "Types of errors, Parity check, Checksum, Cyclic Redundancy Check (CRC)",
+      "Forward Error Correction (FEC), Hamming distance, Hamming code",
+      "Basic principles of switching - Circuit switching, Packet switching, Message switching"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "OECST613",
+   "name": "Foundations of Cryptography",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy (matches Carmel full-CSE copy)",
+   "note": "Offered by CSE to other branches; not for CSE students' own OE-1. Distinct from PECST637 Fundamentals of Cryptography.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Integer Arithmetic and Algebraic Structures",
+     "topics": [
+      "Divisibility, Greatest Common Divisor",
+      "Euclid's and Extended Euclid's Algorithm for GCD",
+      "Modular Arithmetic - Operations, Properties",
+      "Polynomial Arithmetic",
+      "Algebraic Structures - Group, Ring, Field"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Prime numbers and Prime Factorisation",
+     "topics": [
+      "Primitive Roots, Existence of Primitive Roots for Primes",
+      "Fermat's Theorem",
+      "Primality Testing",
+      "Euler's Theorem, Euler's Totient Function",
+      "Discrete Logarithms",
+      "Modular Arithmetic",
+      "Chinese Remainder Theorem"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Principles of security and classical cryptography",
+     "topics": [
+      "Types of Security attacks, Security services, Security Mechanisms",
+      "Cryptography - Introduction, cryptographic notations",
+      "Substitution techniques, Transposition Techniques",
+      "Limitations of classical cryptography"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Symmetric and Asymmetric Key Ciphers, Hash Functions",
+     "topics": [
+      "Block Cipher principles & Algorithms - DES, AES",
+      "Differential and Linear Cryptanalysis",
+      "Asymmetric Key Ciphers - RSA, ECC",
+      "Hash Functions - MD5, SHA-1"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "OECST614",
+   "name": "Machine Learning for Engineers",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy (matches Carmel full-CSE copy)",
+   "note": "Common to CS/CA/CD/CM/CR/AD/AM/AI. Offered by CSE to other branches; not for CSE students' own OE-1.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to ML and Supervised Learning",
+     "topics": [
+      "Machine Learning vs. Traditional Programming",
+      "Machine learning paradigms - supervised, semi-supervised, unsupervised, reinforcement learning",
+      "Basics of parameter estimation - MLE and MAP, Bayesian formulation",
+      "Feature Representation and Problem Formulation, Role of loss functions and optimization",
+      "Linear regression with one variable, Linear regression with multiple variables - gradient descent and matrix method"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Classification, Generalisation and Evaluation",
+     "topics": [
+      "Classification - Naive Bayes, KNN",
+      "Generalisation and Overfitting - Idea of overfitting, LASSO and RIDGE regularization",
+      "Idea of Training, Testing, Validation",
+      "Classification measures - Precision, Recall, Accuracy, F-Measure, ROC, AUC",
+      "Regression measures - MAE, RMSE, R Squared/Coefficient of Determination"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Neural Networks and Decision Trees",
+     "topics": [
+      "Perceptron",
+      "Multilayer feed-forward network",
+      "Activation functions (Sigmoid, ReLU, Tanh)",
+      "Back propagation algorithm",
+      "Decision Trees - Information Gain, Gain Ratio, ID3 algorithm"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Unsupervised Learning",
+     "topics": [
+      "Clustering - Similarity measures",
+      "Hierarchical Clustering - Agglomerative Clustering, partitional clustering",
+      "K-means clustering",
+      "Dimensionality reduction - Principal Component Analysis, Multidimensional scaling",
+      "Ensemble methods - bagging, boosting",
+      "Resampling methods - Bootstrapping, Cross Validation",
+      "Bias-Variance trade-off"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "OECST615",
+   "name": "Object Oriented Programming",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE S6 syllabus, Vidya Academy copy (matches Carmel full-CSE copy)",
+   "note": "Common to CS/CA/CD/CM/AM/AD. Offered by CSE to other branches; not for CSE students' own OE-1. Distinct from S3 PBCST304.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Java and OOP",
+     "topics": [
+      "Java programming Environment and Runtime Environment (Command Line & IDE); Java compiler; Java Virtual Machine",
+      "Primitive Data types and Wrapper Types; Casting and Autoboxing",
+      "Arrays; Strings; Vector class",
+      "Operators and Operator Precedence",
+      "Control Statements - Selection, Iteration and Jump Statements",
+      "Functions; Command Line Arguments; Variable Length Arguments",
+      "Classes; Abstract Classes; Interfaces",
+      "OOP Concepts - Data abstraction, encapsulation, inheritance, polymorphism; Procedural and object oriented paradigm",
+      "Microservices",
+      "Declaring Objects; Object Reference; Methods; Constructors; Access Modifiers; this keyword"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Polymorphism and Inheritance",
+     "topics": [
+      "Method Overloading, Using Objects as Parameters, Returning Objects, Recursion",
+      "Static Members, Final Variables, Inner Classes",
+      "Inheritance - Super Class, Sub Class, Types of Inheritance, The super keyword, protected Members",
+      "Calling Order of Constructors",
+      "Method Overriding, Dynamic Method Dispatch, Using final with Inheritance"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Packages, Interfaces and Exception Handling",
+     "topics": [
+      "Packages - Defining a Package, CLASSPATH, Access Protection, Importing Packages",
+      "Interfaces - Interfaces v/s Abstract classes, defining, implementing, extending interfaces",
+      "Exception Handling - Checked and Unchecked Exceptions",
+      "try Block and catch Clause, Multiple catch Clauses, Nested try Statements",
+      "throw, throws and finally",
+      "Java Built-in Exceptions, Custom Exceptions"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Swings, Event handling and JDBC",
+     "topics": [
+      "Overview of AWT, Swing v/s AWT, Swing Key Features",
+      "Swing Controls, Components and Containers, Swing Packages, Layout Managers",
+      "Exploring Swings - JFrame, JLabel, The Swing Buttons, JTextField",
+      "Event Handling Mechanisms, Delegation Event Model, Event Classes, Sources of Events, Event Listener Interfaces",
+      "Developing Database Applications using JDBC - overview, Types, Steps, Common JDBC Components, Connection Establishment"
+     ]
+    }
+   ]
+  }
+ ],
+ "gaps": [
+  "ktu.edu.in itself was not used (Turnstile CAPTCHA; API access blocked). All S6 syllabus text comes from college-hosted reproductions: Vidya Academy S6 PDF and the Carmel full-CSE PDF, which agree course-for-course (19 codes). Someone needs to download the official KTU PDF and confirm.",
+  "Both core theory courses and all PE/OE courses in S6 have 4 modules, not 5. Module titles for Deep Learning, Wireless & Mobile Computing, OECST612/613/614 and parts of others are not printed in the syllabus; the titles given are descriptive, but the topics are verbatim. PDF line-break artefacts (e.g. 'F ront') were cleaned up.",
+  "GAEST605 Design Thinking and Product Development (slot F, 2 credits) is NOT in the KTU CSE S6 syllabus copies. The scheme gives the template code GYEST605 and says 'Group Specific Syllabus'. The module text is from SJCET Palai, an autonomous college (24SJGAEST605), so it is marked unverified.",
+  "PCCSP608 Mini Project: Socially Relevant Project (slot P, 2 credits) code is inferred from the scheme template PCXXP608 plus SJCET's 24SJPCCSP608. It is not in the KTU CSE copies. The scheme calls the slot 'Lab-8/Mini Project', so some colleges may run a lab here instead.",
+  "PECST635 Cloud Computing and PECST695 Mobile Application Development print 'Credits 5/3' with an L-T-P-R of 3:0:0:0. The meaning is unclear, possibly honours or extended credits for the x95 courses. Recorded as 3 per the scheme's PE-3 = 3 credits.",
+  "OE-1 for CSE students: the scheme says CSE students must take open electives from other departments (ECE/ME/EEE etc.). Those baskets and their syllabi were not found. OECST611-615 are what CSE offers TO other branches and should not appear as CSE students' choices. The slot may also be filled by an Industry Linked Elective (IEXXT61N); no list was found.",
+  "No minor or honours course baskets, codes or syllabi were found for S6 (R/M/H slot, 4 extra credits). The placeholder is unverified with empty modules.",
+  "No free electives or MOOC/mandatory non-credit courses exist in the S6 scheme, apart from the S5/S6 Industrial Visit/Training line. It has no code, and the code given here is a placeholder.",
+  "Program core S6 credits per scheme: A 4 + B 3 + C 3 + D 4 + F 2 + O 3 + L 2 + P 2 = 23 (27 with R/M/H). Codes for slot F and slot P are unverified.",
+  "Collision risks for the app's data model: PECST637 'Fundamentals of Cryptography' vs OECST613 'Foundations of Cryptography'; OECST611 Data Structures vs S3 PCCST303; OECST615 OOP vs S3 PBCST304; OECST614 vs S5 PCCST503 Machine Learning; PECST635 Cloud Computing vs the PCCST602 M4 topic 'Cloud Computing'. Topic names such as 'Chinese Remainder Theorem', 'Euler's Theorem' and 'Depth First Search and Breadth First Search' repeat across courses, so the global keywords.json and topic_keys could merge them."
+ ]
+}

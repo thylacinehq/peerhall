@@ -1,0 +1,808 @@
+{
+ "curriculum": "KTU B.Tech 2024",
+ "programme": "CSE",
+ "stage": 2,
+ "groups": [
+  {
+   "name": "Physics or Chemistry",
+   "slot": "B",
+   "pick": 1,
+   "kind": "slot-choice"
+  },
+  {
+   "name": "Health and Wellness or Life Skills",
+   "slot": "I",
+   "pick": 1,
+   "kind": "slot-choice"
+  }
+ ],
+ "courses": [
+  {
+   "code": "GAMAT201",
+   "short": "MIS2",
+   "name": "Mathematics for Information Science - 2",
+   "category": "core",
+   "credits": 3,
+   "slot": "A",
+   "source": "KTU B.Tech 2024 CSE syllabus, S1/S2 pages 66-70 (Carmel College copy of KTU pages: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf); slot/credits from KTU B.Tech Curriculum-2024 V26 (https://tkmit.ac.in/uploads/2024/07/1-KTU-_B-Tech_Curriculum-2024-V-26_240515_231126.pdf)",
+   "note": "L-T-P-R 3:0:0:0, CIE 40 / ESE 60. Module titles are descriptive (the syllabus gives no module headings). The KTU Curriculum-2024 V26 scheme table titles this GAMAT201 'Multivariate Calculus and Optimization'; the syllabus document has 'Mathematics for Information Science - 2' with linear algebra content. Used the syllabus.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Linear systems, eigenvalues and diagonalization",
+     "topics": [
+      "Linear systems of equations",
+      "Solution by Gauss elimination",
+      "Row echelon form and rank of a matrix",
+      "Fundamental theorem for linear systems - homogeneous and non-homogeneous (without proof)",
+      "Eigen values and Eigen vectors of matrices",
+      "Diagonalization of matrices"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Vector spaces",
+     "topics": [
+      "Vector Spaces",
+      "Examples of vector space - Rn and Mmxn only",
+      "Subspaces",
+      "Examples as subspaces of Rn and Mmxn",
+      "Linear combinations of vectors in a vector space",
+      "Spanning sets",
+      "Linear dependence and independence",
+      "Basis for a vector space",
+      "The dimension of vector space",
+      "Coordinate representation in Rn",
+      "Change of basis in Rn: Transition Matrix (without proof)"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Inner product spaces and least squares",
+     "topics": [
+      "Vector length and unit vector",
+      "Dot product and angle between two vectors",
+      "The Cauchy-Schwarz Inequality",
+      "Inner product, Examples as Rn and M2x2",
+      "Properties of inner products",
+      "Definitions of length, distance and angle",
+      "Orthogonal projections in inner product spaces",
+      "Orthogonal and orthonormal sets",
+      "Orthogonal and orthonormal basis",
+      "Gram-Schmidt orthonormalization process (without proof)",
+      "The least squares problem",
+      "Projection onto a Subspace",
+      "Solving the least square problems"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Linear transformations",
+     "topics": [
+      "Linear Transformations",
+      "Properties of linear transformations",
+      "Linear Transformation given by a matrix",
+      "Rotation in R2",
+      "Projection in R3",
+      "Kernel of a Linear Transformation and its basis",
+      "Range of a Linear Transformation and its basis",
+      "Rank and Nullity of a Linear Transformation",
+      "Sum of Rank and Nullity (without proof)",
+      "Matrices for Linear Transformations"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "GAPHT121",
+   "short": "PHY2",
+   "name": "Physics for Information Science",
+   "category": "core",
+   "credits": 4,
+   "slot": "B",
+   "group": "Physics or Chemistry",
+   "source": "KTU B.Tech 2024 CSE syllabus, S1/S2 pages 71-77 (Carmel College copy of KTU pages: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf)",
+   "note": "Offered in S1 and S2; a student takes it in whichever of S1/S2 they did not take Chemistry. Theory + Lab, L-T-P-R 3:0:2:0. Module 5 here is the integrated lab list, not a theory module (theory has 4 modules). Scheme table V26 titles GAPHT121 'Solid State and Quantum Physics'; used the syllabus title.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Electrical conductivity",
+     "topics": [
+      "Classical free electron theory",
+      "Electrical conductivity in metals",
+      "Fermi Dirac distribution",
+      "Variation of Fermi function with temperature",
+      "Fermi Energy",
+      "Energy bands",
+      "Classification of materials into conductor, semiconductor and insulator",
+      "Superconductivity",
+      "Transition temperature",
+      "Critical field",
+      "Meissner effect",
+      "Type I and Type II Super conductors",
+      "BCS Theory",
+      "Applications of superconductors"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Quantum Mechanics",
+     "topics": [
+      "Concept of uncertainty and conjugate observables (qualitative)",
+      "Uncertainty principle (statement only)",
+      "Application of uncertainty principle - Absence of electron inside nucleus",
+      "Natural line broadening",
+      "Wave function - properties - physical interpretation",
+      "Formulation of time dependent and time independent Schrodinger equations",
+      "Particle in a one-dimensional box - Derivation of energy eigen values and normalized wave function",
+      "Quantum Mechanical Tunnelling (Qualitative)"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Semiconductor Physics",
+     "topics": [
+      "Intrinsic semiconductor",
+      "Derivation of density of electrons in conduction band and density of holes in valence band",
+      "Intrinsic carrier concentration",
+      "Variation of Intrinsic carrier concentration with temperature",
+      "Extrinsic semiconductor (qualitative)",
+      "Formation of p-n junction",
+      "Fermi level in semiconductors - intrinsic and extrinsic",
+      "Energy band diagram of p-n junction",
+      "Qualitative description of charge flow across a p-n junction",
+      "Forward and reverse biased p-n junctions",
+      "Diode equation (Derivation)",
+      "I-V Characteristics of p-n junction"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Semiconductor Devices",
+     "topics": [
+      "Rectifiers - Full wave and Half wave",
+      "Zener diode - VI characteristics",
+      "Tunnel diode - VI characteristics",
+      "Semiconductor Laser (Construction and working), Applications",
+      "Photonic devices (Qualitative treatment only)",
+      "Photo detectors (Junction and PIN photodiodes)",
+      "Solar cells - IV Characteristics, Efficiency",
+      "Stringing of Solar cells to solar panel",
+      "Light Emitting Diode, Applications"
+     ]
+    },
+    {
+     "n": 5,
+     "title": "Lab experiments (minimum 10)",
+     "topics": [
+      "Diode characteristics",
+      "Zener diode - V-I characteristics",
+      "Tunnel diode - V-I characteristics",
+      "Half wave rectifier",
+      "Full wave rectifier",
+      "Hall effect in semiconductors",
+      "Determination of band gap energy of a semiconductor",
+      "Characteristics of LED",
+      "Solar Cell - V-I and Intensity Characteristics",
+      "Laser - Determination of wavelength using diffraction grating",
+      "Laser - To measure the wavelength using a millimeter scale as a grating",
+      "Compare the variation of current with potential difference, for a metal, filament bulb and semiconductor diode",
+      "Determination of dielectric constant",
+      "CRO - Measurement of frequency and amplitude of wave forms",
+      "Photo diode - V-I Characteristics",
+      "Numerical aperture of optical fiber"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "GXCYT122",
+   "short": "CHEM2",
+   "name": "Chemistry for Information Science and Electrical Science",
+   "category": "core",
+   "credits": 4,
+   "slot": "B",
+   "group": "Physics or Chemistry",
+   "aliases": [
+    "GACYT122"
+   ],
+   "source": "KTU B.Tech 2024 CSE syllabus, S1/S2 pages 78-84 (Carmel College copy of KTU pages: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf)",
+   "note": "Offered in S1 and S2; taken in whichever semester Physics was not. Theory + Lab, L-T-P-R 3:0:2:0. Module 5 is the integrated lab list. Self-study topics (not for ESE): Lead acid, Nickel cadmium and Nickel metal hydride batteries. Scheme V26 lists GACYT122 'Chemistry for Computer Engineers'; syllabus code GXCYT122 used, GACYT122 is an alias.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Electrochemistry and Corrosion Science",
+     "topics": [
+      "Electrochemical Cell - Electrode potential",
+      "Nernst equation for single electrode and cell (Numerical problems)",
+      "Reference electrodes - SHE & Calomel electrode - Construction and Working",
+      "Electrochemical series - Applications",
+      "Glass Electrode & pH Measurement",
+      "Conductivity - Measurement using Digital conductivity meter",
+      "Li-ion battery & H2-O2 fuel cell (acid electrolyte only) construction and working",
+      "Corrosion - Electrochemical corrosion mechanism (acidic & alkaline medium)",
+      "Galvanic series",
+      "Corrosion control methods - Cathodic Protection",
+      "Sacrificial anodic protection and impressed current cathodic protection",
+      "Electroplating of copper",
+      "Electroless plating of copper"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Materials for Electronic Applications",
+     "topics": [
+      "Nanomaterials - Classification based on Dimension & Materials",
+      "Synthesis - Sol gel & Chemical Reduction",
+      "Applications of nanomaterials",
+      "Carbon Nanotubes, Fullerenes, Graphene & Carbon Quantum Dots - structure, properties & application",
+      "Polymers - Fire Retardant Polymers - Halogenated & Non-halogenated polymers (Examples only)",
+      "Conducting Polymers - Classification",
+      "Polyaniline & Polypyrrole - synthesis, properties and applications",
+      "Organic electronic materials and devices",
+      "Organic Light Emitting Diode (OLED) - construction, working and applications",
+      "Dye-Sensitized Solar Cells (DSSC)",
+      "Materials used in Quantum computing Technology",
+      "Super capacitors",
+      "Spintronics"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Molecular Spectroscopy and Analytical Techniques",
+     "topics": [
+      "Spectroscopy - Types of spectra",
+      "Molecular energy levels",
+      "Beer Lambert's law - Numerical problems",
+      "Electronic Spectroscopy - Principle, Types of electronic transitions",
+      "Role of conjugation in absorption maxima",
+      "Instrumentation - Applications",
+      "Vibrational spectroscopy - Principle",
+      "Number of vibrational modes - Vibrational modes of CO2 and H2O - Applications",
+      "Thermal Analysis: Dielectric Thermal Analysis (DETA) of Polymers - Working and Application",
+      "Electron Microscopic Techniques: SEM - Principle, instrumentation and Applications"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Environmental Chemistry",
+     "topics": [
+      "Water characteristics - Hardness - Types of hardness - Temporary and Permanent",
+      "Disadvantages of hard water",
+      "Degree of hardness (Numericals)",
+      "Water softening methods - Ion exchange process - Principle, procedure and advantages",
+      "Reverse osmosis - principle, process and advantages",
+      "Water disinfection methods - chlorination - Break point chlorination, ozone and UV irradiation",
+      "Dissolved oxygen (DO), BOD and COD - Definition & Significance",
+      "Waste Management: Sewage water treatment - Primary, Secondary and Tertiary - Flow diagram",
+      "Trickling filter and UASB process",
+      "E Waste, Methods of disposal - recycle, recovery and reuse",
+      "Chemistry of climate change - Greenhouse Gases - Ozone Depletion",
+      "Sustainable Development - an introduction to Sustainable Development Goals"
+     ]
+    },
+    {
+     "n": 5,
+     "title": "Lab experiments (any 10 mandatory)",
+     "topics": [
+      "Estimation of iron in iron ore",
+      "Estimation of copper in brass",
+      "Determination of cell constant and conductance of solutions",
+      "Calibration of pH meter and determination of pH of a solution",
+      "Synthesis of polymers (a) Urea-formaldehyde resin (b) Phenol-formaldehyde resin",
+      "Determination of wavelength of absorption maximum and colorimetric estimation of Fe3+ in solution",
+      "Determination of molar absorptivity of a compound (KMnO4 or any water-soluble food colorant)",
+      "Analysis of IR spectra",
+      "Identification of drugs using TLC",
+      "Estimation of total hardness of water - EDTA method",
+      "Estimation of dissolved oxygen by Winkler's method",
+      "Determination of calorific value using Bomb calorimeter",
+      "Determination of saponification value of a given vegetable oil",
+      "Determination of acid value of a given vegetable oil",
+      "Verification of Nernst equation for electrochemical cell"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "GXEST203",
+   "short": "FOC",
+   "name": "Foundations of Computing: From Hardware Essentials to Web Design",
+   "category": "core",
+   "credits": 3,
+   "slot": "C",
+   "aliases": [
+    "GAEST203"
+   ],
+   "source": "KTU B.Tech 2024 CSE syllabus, S1/S2 pages 85-87 (Carmel College copy of KTU pages: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf)",
+   "note": "L-T-P-R 3:0:0:0, CIE 40 / ESE 60. The extracted PDF text interleaves the module-number column, so the M1/M2/M3 boundaries are inferred from the 9-hour blocks; topics are verbatim. Scheme code alias GAEST203.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Computer hardware, peripherals and storage",
+     "topics": [
+      "Computer Hardware - CPU, Memory",
+      "Memory hierarchy: registers, cache, RAM, virtual memory",
+      "Motherboard",
+      "Computer Peripherals - I/O devices",
+      "Storage devices - HDDs, SSDs, optical drives",
+      "I/O communication and device management",
+      "Interface cards",
+      "Buses",
+      "Firmware",
+      "Boot process"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Data representation and CPU architecture",
+     "topics": [
+      "Binary representation of data and numbers",
+      "Integer Representation",
+      "Data storage units - bits, bytes, kilobytes, etc.",
+      "ASCII and Unicode",
+      "Basic CPU architecture - ALU, registers, control unit",
+      "Instruction format and assembly language (basics only)",
+      "Fetch-execute cycle and instruction execution"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "System software and computer communications",
+     "topics": [
+      "Computer System Software - Operating Systems",
+      "Basic commands in Linux / Windows",
+      "Shell scripting (bash)",
+      "Computer Communications - LAN, MAN, WAN",
+      "Client/Server networks, Peer-to-Peer networks",
+      "Topologies",
+      "Basics of IP addresses",
+      "DHCP, NAT",
+      "Network Security (Desktop & Perimeter)",
+      "DNS, VPN, Routers",
+      "Client-Server, Internet, WWW, Web servers"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Web Design (Basics of HTML, CSS, and JavaScript)",
+     "topics": [
+      "Understanding the web content delivery",
+      "Understanding HTML and XHTML Connections",
+      "Understanding Cascading Style Sheets",
+      "Understanding JavaScript"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "GXEST204",
+   "short": "PIC",
+   "name": "Programming in C",
+   "category": "core",
+   "credits": 4,
+   "slot": "D",
+   "aliases": [
+    "GAEST204"
+   ],
+   "source": "KTU B.Tech 2024 CSE syllabus, S1/S2 pages 88-91 (Carmel College copy of KTU pages: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf)",
+   "note": "L-T-P-R 3:0:2:0 (has a lab component with a lab exam in CIE), but the syllabus copy lists no separate experiment list. M1/M2 boundary inferred from the extracted layout (control statements placed with M1). Scheme code alias GAEST204.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "C fundamentals and control statements",
+     "topics": [
+      "C Fundamentals - Character Set, Constants, Identifiers, Keywords",
+      "Basic Data types, Variables",
+      "Operators and its precedence, Bit-wise operators",
+      "Expressions",
+      "Statements - Input and Output statements",
+      "Structure of a C program",
+      "Simple programs",
+      "Control Statements - if, if-else, nested if, switch",
+      "while, do-while, for",
+      "break & continue",
+      "nested loops"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Arrays and strings",
+     "topics": [
+      "Arrays - Single dimensional arrays, Defining an array, Array initialization, Accessing array elements",
+      "Enumerated data type",
+      "Type Definition",
+      "Two-dimensional arrays - Defining a two-dimensional array",
+      "Programs for matrix processing",
+      "Programs for sequential search",
+      "Bubble sort",
+      "Strings - Declaring a string variable, Reading and displaying strings",
+      "String related library functions",
+      "Programs for string matching"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Functions, structures and storage classes",
+     "topics": [
+      "Functions - Function definition, Function call, Function prototype",
+      "Parameter passing",
+      "Recursion",
+      "Passing array to function",
+      "Macros - Defining and calling macros",
+      "Command line Arguments",
+      "Structures - Defining a Structure variable, Accessing members",
+      "Array of structures",
+      "Passing structure to function",
+      "Union",
+      "Storage Classes associated with variables: automatic, static, external and register"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Pointers and files",
+     "topics": [
+      "Pointers - Declaration, Operations on pointers",
+      "Passing pointer to a function",
+      "Accessing array elements using pointers",
+      "Processing strings using pointers",
+      "Pointer to pointer",
+      "Array of pointers",
+      "Pointer to function",
+      "Pointer to structure",
+      "Dynamic Memory Allocation",
+      "Files - Different types of files in C",
+      "Opening & Closing a file",
+      "Writing to and Reading from a file",
+      "Processing files",
+      "Library functions related to file - fseek(), ftell(), fread(), fwrite()"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCST205",
+   "short": "DM",
+   "name": "Discrete Mathematics",
+   "category": "core",
+   "credits": 4,
+   "slot": "E",
+   "source": "KTU B.Tech 2024 CSE syllabus, S1/S2 pages 124-127 (Carmel College copy of KTU pages: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf)",
+   "note": "Programme Core-1 (scheme placeholder PCXXT205). L-T-P-R 3:1:0:0, CIE 40 / ESE 60. Prerequisite for S3 PCCST302 Theory of Computation. IT branch uses PCITT205 instead; not applicable to CSE.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Sets, Functions, and Relations",
+     "topics": [
+      "Sets and Subsets",
+      "Venn Diagrams",
+      "Set Operations",
+      "Set Identities",
+      "Generalized Unions and Intersections",
+      "The Principle of Inclusion-Exclusion (Basic and Generalized versions), and applications",
+      "Function definition",
+      "Injections, Surjections and Bijections",
+      "Inverse Functions, and Compositions of Functions",
+      "Cardinality of Sets",
+      "Cantor diagonalization argument",
+      "Relations and Their Properties",
+      "Composition of relations",
+      "n-ary Relations",
+      "Representing Relations Using Matrices",
+      "Equivalence Relations, Equivalence Classes",
+      "Partial Orderings",
+      "Hasse Diagrams",
+      "Maximal and Minimal Elements",
+      "Lattices"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Mathematical logic and proofs",
+     "topics": [
+      "Propositional Logic",
+      "Applications of Propositional Logic",
+      "Propositional Equivalences",
+      "Predicates and Quantifiers",
+      "Nested Quantifiers",
+      "Rules of Inference",
+      "Introduction to Proofs",
+      "Methods of Proving Theorems - Direct proof",
+      "Indirect proof (Proof by Contraposition)",
+      "Proof by Contradiction",
+      "Proof by counter examples",
+      "The Pigeonhole Principle"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Induction and Recurrences",
+     "topics": [
+      "Mathematical Induction",
+      "Weak and Strong induction",
+      "Recursive (Inductive) definitions and recurrence relations",
+      "Modeling with Recurrence Relations",
+      "Solving Linear Recurrence Relations (homogeneous and nonhomogeneous)",
+      "Generating Functions",
+      "Using Generating Functions to Solve Recurrence Relations"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Group theory",
+     "topics": [
+      "Groups - Definition, Examples, and Elementary Properties",
+      "Abelian group",
+      "Permutation group",
+      "Subgroup",
+      "Homomorphisms, Isomorphisms",
+      "Cyclic Groups",
+      "Cosets and Lagrange's Theorem"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UCEST206",
+   "short": "EEIPR",
+   "name": "Engineering Entrepreneurship and IPR",
+   "category": "core",
+   "credits": 3,
+   "slot": "F",
+   "source": "KTU B.Tech 2024 CSE syllabus, S1/S2 pages 92-97 (Carmel College copy of KTU pages: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf)",
+   "note": "L-T-P-R 3:0:0:0, CIE 60 / ESE 40; evaluated largely through a comprehensive Business Plan report and prototype (micro project, 35 marks). Module titles are descriptive and the M2/M3 boundaries are inferred from the PDF layout (module numbers print mid-block); topics are verbatim.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Ideation, Innovation & Entrepreneurship",
+     "topics": [
+      "What is Ideation?",
+      "Understanding Innovation",
+      "Frameworks for Innovation",
+      "The Entrepreneurial Mindset",
+      "Starting a Business, types formation statutory compliances",
+      "Resources for Aspiring Entrepreneurs",
+      "Introduction to Intellectual Property Rights (IPR)",
+      "Types of IPR: Patents, trademarks, copyrights, trade secrets",
+      "Strategies for protecting intellectual property based on the type of innovation",
+      "Role of IPR in securing funding and competitive advantage",
+      "Importance of building a strong team - Identifying roles, Skill sets, Team dynamics",
+      "Identifying Pain Points and problem statement",
+      "Idea Generation Techniques",
+      "Developing and Refining Ideas",
+      "Develop strategies for bringing your innovation to life"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Problem-solution canvas, customer profiling and competitor analysis",
+     "topics": [
+      "Problem and solution canvas preparation - Orientation and canvas introduction",
+      "Customer needs assessment",
+      "Market segmentation",
+      "Value proposition",
+      "Competitive analysis",
+      "Market entry strategy",
+      "Market validation",
+      "Regulatory and legal considerations",
+      "Customer profiling - Review of market research",
+      "Customer segmentation",
+      "Persona development",
+      "Validation and feedback",
+      "Prioritization and selection",
+      "Communication and messaging",
+      "Competitor analysis - Identify competitors",
+      "Competitor profiling",
+      "SWOT analysis",
+      "Market positioning",
+      "Customer feedback and reviews",
+      "Pricing analysis",
+      "Differentiation strategy",
+      "Benchmarking and improvement"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Business plan and prototype development plan",
+     "topics": [
+      "Business plan preparation - Business plan framework",
+      "Market analysis",
+      "Product/ service description",
+      "Marketing and sales strategy",
+      "Operations plan",
+      "Financial projections",
+      "Risk management",
+      "Prototype development plan preparation - Prototype requirements analysis",
+      "Technical specifications",
+      "Development approach",
+      "Development timeline",
+      "Resource allocation",
+      "Testing and quality assurance",
+      "Iterative development and feedback loop",
+      "Documentation and version control"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Prototype development and stakeholder engagement",
+     "topics": [
+      "Prototype development",
+      "Stakeholder engagement strategies",
+      "Investors",
+      "Partners",
+      "Customers",
+      "Advisors & Mentors"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "GXESL208",
+   "short": "ITW",
+   "name": "IT Workshop",
+   "category": "lab",
+   "credits": 1,
+   "slot": "L",
+   "aliases": [
+    "GAESL208"
+   ],
+   "source": "KTU B.Tech 2024 CSE syllabus, S1/S2 pages 116-122 (Carmel College copy of KTU pages: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf)",
+   "note": "L-T-P-R 0:0:2:0, CIE 50 / ESE 50 (ESE conducted internally). Scheme code alias GAESL208.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Experiments (minimum 10)",
+     "topics": [
+      "Practice Computer Hardware - Familiarization CPU Box, Motherboard, CPU & Chip-set, Interface cards, Card slots, Hard disk, Cables, SMPS, NIC, Various ports",
+      "Computer Peripherals - I/O Devices",
+      "Storage devices, Interface cards - Buses - Firmware",
+      "Familiarization of Boot process",
+      "Familiarizing installation of Linux and Windows operating systems",
+      "Familiarizing basic Unix/Linux commands - ls, mkdir, cp, mv, grep, rmdir, chmod, useradd, passwd, history, dmesg, cpuinfo, uname, du, time, write, fdisk",
+      "Familiarizing networking hardware - RJ45, UTP, fibre, switch, NIC, router, Wireless Access Point (WAP), modem",
+      "Familiarizing basic networking commands - ifconfig, ping, traceroute, nslookup, ssh, scp, telnet, ftp",
+      "View network traffic using Wireshark/Packet tracer",
+      "Familiarizing the steps how to configure and establishing a network connecting",
+      "Shell programming in Linux (bash)",
+      "Create a web page and deploy on a local web server",
+      "Use Javascript to validate forms",
+      "Create an image slider using HTML, CSS, and JavaScript; allow users to navigate between images using previous and next buttons",
+      "Familiarisation of LaTeX - Basic only",
+      "Familiarisation of Development Environments - Visual studio code, Sublime Text, Atom",
+      "Introducing Repositories - Git / Bitbucket"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UCHWT127",
+   "short": "HW2",
+   "name": "Health and Wellness",
+   "category": "mandatory_noncredit",
+   "credits": 1,
+   "slot": "I",
+   "group": "Health and Wellness or Life Skills",
+   "aliases": [
+    "UCPST127"
+   ],
+   "source": "KTU B.Tech 2024 CSE syllabus, S1/S2 pages 98-107 (Carmel College copy of KTU pages: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf)",
+   "note": "Offered in S1 and S2. L-T-P-R 1:0:1:0, CIE 50 only, no ESE; 1 credit without grade points per the scheme. Activity evaluation uses FIT India tests (V Sit Reach, Partial Curl Up, Push Ups, 2 Km Run/Walk). Scheme lists this as UCPST127; syllabus code UCHWT127 used. Module titles descriptive.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Body systems, physical activity and fitness",
+     "topics": [
+      "Human Body Systems related to Physical activity and its functions: Respiratory System - Cardiovascular System",
+      "Musculoskeletal System and the Major Muscle groups of the Human Body",
+      "Quantifying Physical Activity Energy Expenditure and Metabolic equivalent of task (MET)",
+      "Exercise Continuum: Light-intensity, Moderate-intensity, Vigorous-intensity physical activity",
+      "Defining Physical Activity, Aerobic Physical Activity, Anaerobic Physical Activity, Exercise and Health-Related Physical Fitness",
+      "FITT principle to design an Exercise programme",
+      "Components of Health-related Physical Fitness: Cardiorespiratory Fitness, Muscular strength, Muscular endurance, Flexibility, Body composition",
+      "Concept of Health and Wellness: Health and wellness differentiation, Factors affecting health and wellness",
+      "Mental health and Factors affecting mental health",
+      "Sports and Socialization: Sports and character building - Leadership through Physical Activity and Sports"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Diet, nutrition and hypokinetic diseases",
+     "topics": [
+      "Diet and nutrition: Exploring Micro and Macronutrients",
+      "Concept of Balanced diet",
+      "Carbohydrate & the Glycemic Index",
+      "Animal & Plant-based Proteins and their Effects on Human Health",
+      "Dietary Fats & their Effects on Human Health",
+      "Essential Vitamins and Minerals",
+      "Lifestyle management strategies to prevent / manage common hypokinetic diseases and disorders - Obesity, Cardiovascular diseases (coronary artery disease, hypertension), Diabetes, Osteoporosis",
+      "Musculoskeletal disorders (osteoarthritis, Low back pain, Kyphosis, lordosis, flat foot, Knock knee)"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Yoga and substance abuse",
+     "topics": [
+      "Meaning, Aims and objectives of yoga",
+      "Classification and importance of Yogic Asanas (Sitting, Standing, lying)",
+      "Pranayama and Its Types",
+      "Active Lifestyle and Stress Management Through Yoga",
+      "Understanding on substance abuse and addiction",
+      "Psychoactive substances & its ill effects - Alcohol, Opioids, Cannabis, Sedative, Cocaine, Other stimulants including caffeine, Hallucinogens, Tobacco, Volatile solvents"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "First aid and sports injuries",
+     "topics": [
+      "First aid and principles of First Aid: Primary survey: ABC (Airway, Breathing, Circulation)",
+      "Qualities of a Good First Aider",
+      "First aid measures for Cuts and scrapes, Bruises, Sprains, Strains, Fractures, Burns, Nosebleeds",
+      "First Aid Procedures: Cardiopulmonary Resuscitation (CPR), Heimlich Maneuver, Applying a sling",
+      "Sports injuries: Classification (Soft Tissue Injuries - Abrasion, Contusion, Laceration, Incision, Sprain & Strain)"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UCHUT128",
+   "short": "LSPC2",
+   "name": "Life Skills and Professional Communication",
+   "category": "mandatory_noncredit",
+   "credits": 1,
+   "slot": "I",
+   "group": "Health and Wellness or Life Skills",
+   "unverified": true,
+   "source": "KTU B.Tech 2024 CSE syllabus, S1/S2 pages 108-115 (Carmel College copy of KTU pages: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf)",
+   "note": "Offered in S1 and S2. Activity-based, 2:0:1:0, CIE 100 only; credit with no grade points (scheme row ambiguous: shows slot I with 1 credit). Syllabus is an activity table, not modules; topics are paraphrased activity names, not verbatim headings. Portfolio and journal mandatory and carried to the S7 seminar.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Activities (activity-based course, no modules)",
+     "topics": [
+      "Group formation, time plan and Gantt chart",
+      "Online personality test and self-reflection",
+      "Role-storming exercises, goal setting and mind map",
+      "Empathy presentation",
+      "Networking with professionals (incl. LinkedIn), workplace awareness report and role-play",
+      "Action plan for the undergraduate journey",
+      "Problem solving: TED talks, tech forums, six thinking hats exercise, report",
+      "LinkedIn profile creation, resume preparation, self introduction video",
+      "Emotional intelligence presentation",
+      "Diversity video presentation",
+      "Interview skills sessions (robotic interviews)",
+      "Online listening test",
+      "English vocabulary, error identification and commonly misspelled words activities",
+      "Podcast / audio-visual content creation",
+      "Hands-on sessions on day-to-day engineering skills",
+      "Language Lab sessions - Language Skills"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UCSEM129",
+   "short": "D101S2",
+   "name": "Skill Enhancement Course: Digital 101 (30 Hours, NASSCOM) MOOC",
+   "category": "mooc",
+   "credits": 1,
+   "slot": null,
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 scheme table (https://tkmit.ac.in/uploads/2024/07/1-KTU-_B-Tech_Curriculum-2024-V-26_240515_231126.pdf)",
+   "note": "Listed in the KTU Curriculum-2024 scheme table as S1/S2 SEC MOOC (Group A S2 table shows 1 credit; S1 table row is unclear). Not in the CSE syllabus document, so no module content; the content is the NASSCOM FutureSkills Digital 101 MOOC. Credits unverified.",
+   "modules": []
+  }
+ ],
+ "openSlots": [],
+ "gaps": [
+  "No program electives, open electives, free electives, or minor/honours courses run in S2 under the KTU 2024 scheme. The R/M/H (Remedial/Minor/Honours) slot starts in S3 according to the Curriculum-2024 V26 tables.",
+  "Slot B (Physics GAPHT121 vs Chemistry GXCYT122) and slot I (Health and Wellness UCHWT127 vs Life Skills UCHUT128) depend on which course the student took in S1. Institutions split branches about 50/50. The pilot class's actual S2 picks are unknown and must be asked.",
+  "The Curriculum-2024 V26 scheme and the later syllabus document do not agree. GAMAT201 is 'Multivariate Calculus and Optimization' in the scheme but 'Mathematics for Information Science-2' (linear algebra) in the syllabus. GAPHT121 is 'Solid State and Quantum Physics' in the scheme. GACYT122 'Chemistry for Computer Engineers' in the scheme is GXCYT122 in the syllabus. GAEST203/GAEST204/GAESL208 in the scheme are GXEST203/GXEST204/GXESL208 in the syllabus. UCPST127 in the scheme is UCHWT127 in the syllabus. I used the syllabus codes and titles. Store the scheme codes as aliases.",
+  "All module text comes from the Carmel College copy of KTU syllabus pages, not from a ktu.edu.in URL. ktu.edu.in is behind a captcha and was not accessed.",
+  "Module headings are mostly descriptive. Only Physics, Chemistry and Discrete Mathematics print their own module titles. Topic text is verbatim, except where noted.",
+  "The module boundaries for GXEST203 (M1/M2/M3), GXEST204 (M1/M2) and UCEST206 (M2/M3) were inferred from the PDF text layout. The module number column is interleaved there.",
+  "GXEST204 Programming in C is 3:0:2:0 and has a lab exam in its CIE, but the syllabus copy has no experiment list.",
+  "Physics and Chemistry each have 4 theory modules. I added each lab list as module 5 so the experiments are kept. Flatten it or drop it if the app expects theory modules only.",
+  "UCHUT128 Life Skills has no modules, only an activity table. Its topics are condensed activity names, so the course is marked unverified.",
+  "UCSEM129 Digital 101 has no syllabus content in the KTU document. Its credit value (1 in the S2 Group A table) and whether it falls in S1 or S2 are unverified."
+ ]
+}

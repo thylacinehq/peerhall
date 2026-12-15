@@ -7,8 +7,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ID, Progress, StudyBlock } from '../types';
 import {
   consentInserts, placementsToTags, toOptionalConsents, toUsage, studyBlockInsert, studySessionInsert, takedownInsert, timetableToRows, toConsent,
-  toKnowledge, toMessage, toModuleRows, toNodes, toSubjectRows, toTopicRows, toPastQuestion, toResource, toStudyBlock, toStudySession, toTakedown, toTimetable,
-  type ClassMessageRow, type ConsentRow, type CurriculumCourseRow, type NodeRow, type FileRow, type KeptAnswerRow, type PastQuestionRow,
+  studyable, toKnowledge, toMessage, toModuleRows, toNodes, toSubjectRows, toTerm, toTopicRows, toPastQuestion, toResource, toStudyBlock, toStudySession, toTakedown, toTimetable,
+  type ClassMessageRow, type ConsentRow, type CurriculumCourseRow, type GroupRow, type NodeRow, type FileRow, type KeptAnswerRow, type PastQuestionRow,
   type PlacementRow, type StudyBlockRow, type StudySessionRow, type TakedownRow, type TimetableRow,
 } from './mappers';
 import { normalizeCode } from '../../features/auth/onboarding';
@@ -44,6 +44,8 @@ interface Ctx {
 
 interface Loaded {
   syllabus: Syllabus;
+  /** The curriculum the syllabus came from; picks are recorded against it. */
+  curriculumId?: string;
   subjectOfNode: Map<ID, ID>;
   topics: Map<ID, { name: string; moduleId: ID }>;
 }
@@ -118,33 +120,47 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         const cur = must<{ id: string }[]>(
           await client.from('curricula').select('id').eq('program_id', c.programId).eq('status', 'published').order('effective_from', { ascending: false, nullsFirst: false }).limit(1),
         );
-        const placed = cur[0]
-          ? must<CurriculumCourseRow[]>(
-              await client.from('curriculum_courses').select('stage, course:courses(id,code,short_code,title,credits)').eq('curriculum_id', cur[0].id),
-            )
-          : [];
-        const subjects = toSubjectRows(placed);
+        const curId = cur[0]?.id;
+        const [placed, groups, picks] = curId
+          ? await Promise.all([
+              client.from('curriculum_courses').select('stage, required, group_id, course:courses(id,code,short_code,title,credits,category)').eq('curriculum_id', curId).then((r) => must<CurriculumCourseRow[]>(r)),
+              // Pick-one baskets of this stage, and what this student picked (enrolments are readable by their owner only).
+              client.from('requirement_groups').select('id,name,n,stage').eq('curriculum_id', curId).eq('stage', c.semester).then((r) => must<GroupRow[]>(r)),
+              client.from('enrolments').select('course_id').eq('user_id', c.userId).eq('curriculum_id', curId).then((r) => must<{ course_id: string | null }[]>(r)),
+            ])
+          : [[], [], []];
+        const subjects = toSubjectRows(placed.filter((p) => studyable(p.course.category)));
+        const term = toTerm(placed, groups, picks.map((p) => p.course_id ?? ''), c.semester);
         report?.(1, 3, 'Reading modules');
         const ids = subjects.map((s) => s.id);
-        const modules = ids.length
-          ? toModuleRows(must<NodeRow[]>(await client.from('syllabus_nodes').select('id,course_id,parent_id,ordinal,title').in('course_id', ids).is('parent_id', null).is('archived_at', null).order('ordinal')))
-          : [];
+        const modules: ReturnType<typeof toModuleRows> = [];
+        for (const part of chunks(ids)) {
+          modules.push(...toModuleRows(must<NodeRow[]>(await client.from('syllabus_nodes').select('id,course_id,parent_id,ordinal,title').in('course_id', part).is('parent_id', null).is('archived_at', null).order('ordinal'))));
+        }
         report?.(2, 3, 'Reading topics');
         // Topic names are needed for this semester only; other topics are fetched when a file refers to them.
-        const mine = new Set(subjects.filter((s) => s.semester === c.semester).map((s) => s.id));
-        const myModules = modules.filter((m) => mine.has(m.subject_id)).map((m) => m.id);
-        const topics = myModules.length
-          ? toTopicRows(must<NodeRow[]>(await client.from('syllabus_nodes').select('id,course_id,parent_id,ordinal,title').in('parent_id', myModules).is('archived_at', null)))
-          : [];
+        const stage = new Set(subjects.filter((s) => s.semester === c.semester).map((s) => s.id));
+        const myModules = modules.filter((m) => stage.has(m.subject_id)).map((m) => m.id);
+        const topics: ReturnType<typeof toTopicRows> = [];
+        for (const part of chunks(myModules)) {
+          topics.push(...toTopicRows(must<NodeRow[]>(await client.from('syllabus_nodes').select('id,course_id,parent_id,ordinal,title').in('parent_id', part).is('archived_at', null))));
+        }
         report?.(3, 3, 'Done');
-        const nodes = toNodes(subjects, modules, topics);
+        const nodes = toNodes(subjects, modules, topics, term.electiveOf);
         const subjectOfNode = new Map<ID, ID>();
         for (const m of modules) subjectOfNode.set(m.id, m.subject_id);
         for (const s of subjects) subjectOfNode.set(s.id, s.id);
         return {
-          syllabus: { nodes, subjectIds: subjects.filter((s) => mine.has(s.id)).map((s) => s.id), examPortion: [] },
+          syllabus: {
+            nodes,
+            subjectIds: subjects.filter((s) => term.mine.has(s.id)).map((s) => s.id),
+            examPortion: [],
+            ...(term.electives.length ? { electives: term.electives } : {}),
+            ...(term.otherCourses.length ? { otherCourses: term.otherCourses } : {}),
+          },
           subjectOfNode,
           topics: new Map(topics.map((t) => [t.id, { name: t.name, moduleId: t.module_id }])),
+          curriculumId: curId,
         };
       })();
       value.catch(() => {
@@ -239,6 +255,21 @@ export function createSupabaseApi(client: SupabaseClient): Api {
 
     async syllabus(report) {
       return (await loaded(report)).syllabus;
+    },
+
+    async chooseElectives(groupId, optionIds) {
+      const c = await ctx();
+      const l = await loaded();
+      const group = l.syllabus.electives?.find((g) => g.id === groupId);
+      if (!group || !l.curriculumId) throw new Error('That choice is not open for your class.');
+      const pick = [...new Set(optionIds)].filter((id) => group.options.some((o) => o.id === id));
+      if (pick.length > group.pick) throw new Error(`Choose at most ${group.pick}.`);
+      // Replace: drop this basket's earlier picks, then record the new ones. RLS limits both to the student's own rows.
+      must(await client.from('enrolments').delete().eq('user_id', c.userId).eq('curriculum_id', l.curriculumId).in('course_id', group.options.map((o) => o.id)));
+      if (pick.length) {
+        must(await client.from('enrolments').insert(pick.map((course_id) => ({ user_id: c.userId, curriculum_id: l.curriculumId, course_id, stage: c.semester }))));
+      }
+      loadedCache = undefined;
     },
 
     notes: {

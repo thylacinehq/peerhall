@@ -1,0 +1,42 @@
+{
+ "curriculum": "KTU B.Tech 2024",
+ "university": "KTU",
+ "programme": "CSE",
+ "stages": 8,
+ "labels": { "stage": "Semester", "unit": "Module", "topic": "Topic" },
+ "termWindows": [
+  { "stages": [1, 3, 5, 7], "fromMonth": 7, "toMonth": 12, "source": "KTU B.Tech Curriculum-2024 V26: odd semesters July to December" },
+  { "stages": [2, 4, 6, 8], "fromMonth": 1, "toMonth": 6, "source": "KTU B.Tech Curriculum-2024 V26: even semesters January to June" }
+ ],
+ "studyable": ["core", "program_elective", "open_elective"],
+ "sources": [
+  {
+   "what": "Scheme tables, slots and credits for S1 to S8 (KTU B.Tech Curriculum-2024, V26, 2024-05-15)",
+   "url": "https://tkmit.ac.in/uploads/2024/07/1-KTU-_B-Tech_Curriculum-2024-V-26_240515_231126.pdf",
+   "note": "College-hosted copy of the KTU document. ktu.edu.in serves it behind a captcha."
+  },
+  {
+   "what": "Full CSE syllabus S1 to S8, every course with modules",
+   "url": "https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf",
+   "note": "College-hosted reproduction of the KTU syllabus pages (KTU page headers), not a ktu.edu.in URL."
+  },
+  {
+   "what": "S6 CSE syllabus, same text as the Carmel S6 section",
+   "url": "https://vidyaacademy.ac.in/admin/upload/pdf/926424287sixth2024scheme.pdf",
+   "note": "College-hosted reproduction."
+  },
+  {
+   "what": "GAEST605 and PCCSP608 module text and codes only",
+   "url": "https://sjcetpalai.ac.in/wp-content/uploads/2026/02/Appendix-9-Syllabus-for-S5-and-S6-for-B.-Tech-program-in-Computer-Science-and-Engineering.pdf",
+   "note": "Autonomous college (24SJ codes), NOT official KTU. Courses taken from it are marked unverified."
+  }
+ ],
+ "rules": [
+  "Codes, names, credits and module text come from the sources above. Nothing is invented: a course whose code or text could not be confirmed carries \"unverified\": true.",
+  "courses are the student's own courses in that semester. A course with a \"group\" is one option of a pick-one basket (groups[]); the student picks.",
+  "openSlots are scheme slots with no confirmed course list (minor, honours, open electives from other departments, industrial visit). They are not loaded as courses.",
+  "offeredToOtherBranches are open electives CSE teaches to other branches. A CSE student cannot take them, so they are not loaded under CSE.",
+  "short is the subject code the app shows (\"CD\"). It is unique across all eight semesters. A course offered in two semesters (Physics in S1 or S2) appears in both, the second with the semester appended (\"PHY2\").",
+  "S5's five original courses keep the modules and shortened topic names production already holds (migration 20261214000610)."
+ ]
+}

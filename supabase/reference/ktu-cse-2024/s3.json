@@ -1,0 +1,746 @@
+{
+ "curriculum": "KTU B.Tech 2024",
+ "programme": "CSE",
+ "stage": 3,
+ "groups": [
+  {
+   "name": "Economics or Ethics",
+   "slot": "G",
+   "pick": 1,
+   "kind": "slot-choice"
+  }
+ ],
+ "courses": [
+  {
+   "code": "GAMAT301",
+   "short": "MCIS3",
+   "name": "Mathematics for Computer and Information Science-3",
+   "category": "core",
+   "credits": 3,
+   "slot": "A",
+   "aliases": [
+    "GYMAT301"
+   ],
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel College copy of KTU pages, https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf), p.131 onward; credits/slot from KTU B.Tech Curriculum-2024 V26 (tkmit.ac.in copy)",
+   "note": "BSC, Group A. L:T:P:R 3:0:0:0, CIE 40 / ESE 60. The 2024 syllabus has 4 modules for this course, not 5. The scheme template code is GYMAT301; the CSE syllabus prints GAMAT301.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Discrete random variables",
+     "topics": [
+      "Random variables",
+      "Discrete random variables and their probability distributions",
+      "Cumulative distribution function",
+      "Expectation, Mean and variance",
+      "The Binomial probability distribution",
+      "The Poisson probability distribution",
+      "Poisson distribution as a limit of the binomial distribution",
+      "Joint pmf of two discrete random variables",
+      "Marginal pmf",
+      "Independent random variables",
+      "Expected value of a function of two discrete variables"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Continuous random variables",
+     "topics": [
+      "Continuous random variables and their probability distributions",
+      "Cumulative distribution function",
+      "Expectation, Mean and variance",
+      "Uniform, Normal and Exponential distributions",
+      "Joint pdf of two continuous random variables",
+      "Marginal pdf",
+      "Independent random variables",
+      "Expectation value of a function of two continuous variables"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Limit theorems and stochastic processes",
+     "topics": [
+      "Markov's Inequality",
+      "Chebyshev's Inequality",
+      "Strong Law of Large Numbers (without proof)",
+      "Central Limit Theorem (without proof)",
+      "Stochastic Processes: Discrete-time process, Continuous-time process",
+      "Counting Processes",
+      "The Poisson Process",
+      "Interarrival times (theorems without proof)"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Markov chains",
+     "topics": [
+      "Markov Chains",
+      "Random Walk Model",
+      "Chapman-Kolmogorov Equations",
+      "Classification of States",
+      "Irreducible Markov chain",
+      "Recurrent state",
+      "Transient state",
+      "Long-Run Proportions (theorems without proof)"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCST302",
+   "short": "TOC",
+   "name": "Theory of Computation",
+   "category": "core",
+   "credits": 4,
+   "slot": "B",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel College copy of KTU pages); credits/slot from KTU Curriculum-2024 V26",
+   "note": "PC. L:T:P:R 3:1:0:0, CIE 40 / ESE 60, prerequisite PCCST205. 4 modules. Module boundaries inferred from the pdftotext layout of the module table (M2 = regular expressions to PDA, M3 = CFL simplification and properties); check against the PDF before seeding.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Foundations and Finite Automata",
+     "topics": [
+      "Motivation for studying computability, need for mathematical modeling - automata",
+      "Introducing automata through simple models - On/Off switch, coffee vending machine",
+      "Alphabet, Strings, and Languages",
+      "Formal definition of a finite automaton",
+      "Deterministic Finite Automata (DFA)",
+      "Regular languages",
+      "Nondeterminism (guess and verify paradigm)",
+      "Formal definition of a nondeterministic finite automaton",
+      "NFA with epsilon transitions",
+      "Eliminating epsilon transitions",
+      "Equivalence of NFAs and DFAs - The Subset Construction",
+      "DFA State Minimization",
+      "Applications of finite automata - text search, keyword recognition"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Regular Expressions, Properties of Regular Languages, Context-Free Grammars and Pushdown Automata",
+     "topics": [
+      "Formal definition of a regular expression",
+      "Building Regular Expressions",
+      "Converting FA to Regular Expressions",
+      "Converting Regular Expressions to FA",
+      "Pattern Matching and Regular Expressions",
+      "Regular grammar, equivalence with FA - conversion in both directions",
+      "Closure and Decision Properties of Regular Languages",
+      "The Pumping Lemma for Regular Languages",
+      "Pumping lemma as a tool to prove non regularity of languages",
+      "Formal definition of a context-free grammar",
+      "Designing context-free grammars",
+      "Leftmost and Rightmost Derivations",
+      "Parse Trees",
+      "Ambiguous Grammars, Resolving ambiguity, Inherent ambiguity",
+      "CFGs and programming languages",
+      "Formal definition of a pushdown automaton",
+      "DPDA and NPDA",
+      "Examples of pushdown automata",
+      "Equivalence of NPDAs and CFGs - conversions in both directions"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Simplification and Properties of Context-Free Languages",
+     "topics": [
+      "Elimination of useless symbols and productions",
+      "Eliminating epsilon productions",
+      "Eliminating unit productions",
+      "Chomsky normal form",
+      "Greibach normal form",
+      "The Pumping Lemma for Context-Free Languages",
+      "Closure and Decision Properties of Context-Free Languages"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Turing Machines and Computability",
+     "topics": [
+      "The formal definition of a Turing machine",
+      "Turing machines as language acceptors",
+      "Turing machines as computers of functions",
+      "Variants of Turing Machines",
+      "Recursive and recursively enumerable languages",
+      "Chomskian hierarchy",
+      "Linear bounded automaton as a restricted TM",
+      "Church Turing thesis",
+      "Encoding of TMs",
+      "Universal Machine and Diagonalization",
+      "Reductions",
+      "Decidable and Undecidable Problems",
+      "Halting problem",
+      "Post Correspondence Problem and the proofs for their undecidability"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCST303",
+   "short": "DSA",
+   "name": "Data Structures and Algorithms",
+   "category": "core",
+   "credits": 4,
+   "slot": "C",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel College copy of KTU pages); credits/slot from KTU Curriculum-2024 V26",
+   "note": "PC. L:T:P:R 3:1:0:0, CIE 40 / ESE 60, prerequisite UCEST105. 4 modules.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Basic Concepts of Data Structures",
+     "topics": [
+      "Definitions",
+      "Data Abstraction",
+      "Performance Analysis - Time & Space Complexity",
+      "Asymptotic Notations",
+      "Polynomial representation using Arrays",
+      "Sparse matrix (Tuple representation)",
+      "Stacks",
+      "Multi-Stacks",
+      "Queues",
+      "Circular Queues",
+      "Double Ended Queues",
+      "Infix to Postfix",
+      "Evaluating Postfix Expressions"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Linked List and Memory Management",
+     "topics": [
+      "Singly Linked List - Operations on Linked List",
+      "Stacks and Queues using Linked List",
+      "Polynomial representation using Linked List",
+      "Doubly Linked List",
+      "Circular Linked List",
+      "Memory allocation - First-fit, Best-fit, and Worst-fit allocation schemes",
+      "Garbage collection and compaction"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Trees and Graphs",
+     "topics": [
+      "Representation of Trees",
+      "Binary Trees - Types and Properties",
+      "Binary Tree Representation",
+      "Tree Operations",
+      "Tree Traversals",
+      "Expression Trees",
+      "Binary Search Trees - Binary Search Tree Operations",
+      "Binary Heaps - Binary Heap Operations",
+      "Priority Queue",
+      "Graph Definitions",
+      "Representation of Graphs",
+      "Depth First Search and Breadth First Search",
+      "Applications of Graphs - Single Source All Destination"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Sorting and Searching",
+     "topics": [
+      "Selection Sort",
+      "Insertion Sort",
+      "Quick Sort",
+      "Merge Sort",
+      "Heap Sort",
+      "Radix Sort",
+      "Linear Search",
+      "Binary Search",
+      "Hashing functions: Mid square, Division, Folding, Digit Analysis",
+      "Collision Resolution: Linear probing, Quadratic Probing, Double hashing, Open hashing"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PBCST304",
+   "short": "OOP",
+   "name": "Object Oriented Programming",
+   "category": "core",
+   "credits": 4,
+   "slot": "D",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel College copy of KTU pages); credits/slot from KTU Curriculum-2024 V26",
+   "note": "PB (project based learning). L:T:P:R 3:0:0:1, CIE 60 / ESE 40, includes a mini project (examples: library circulation system in Java with limited SQL). 4 modules. Module boundaries inferred from the pdftotext layout: M1 = Java intro and OOP concepts; M2 = objects, methods, polymorphism, inheritance; M3 = packages, interfaces, exceptions, design patterns, SOLID; M4 = Swing, events, JDBC.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Java and OOP Concepts",
+     "topics": [
+      "Structure of a simple java program",
+      "Java programming Environment and Runtime Environment (Command Line & IDE)",
+      "Java compiler",
+      "Java Virtual Machine",
+      "Primitive Data types and Wrapper Types",
+      "Casting and Autoboxing",
+      "Arrays",
+      "Strings",
+      "Vector class",
+      "Operators - Arithmetic, Bitwise, Relational, Boolean Logical, Assignment, Conditional (Ternary)",
+      "Operator Precedence",
+      "Control Statements - Selection, Iteration and Jump Statements",
+      "Functions",
+      "Command Line Arguments",
+      "Variable Length Arguments",
+      "Classes",
+      "Abstract Classes",
+      "Interfaces",
+      "Data abstraction, encapsulation, inheritance, polymorphism",
+      "Procedural and object oriented programming paradigm",
+      "Microservices"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Object Oriented Programming in Java",
+     "topics": [
+      "Declaring Objects",
+      "Object Reference",
+      "Introduction to Methods",
+      "Constructors",
+      "Access Modifiers",
+      "this keyword",
+      "Method Overloading",
+      "Using Objects as Parameters",
+      "Returning Objects",
+      "Recursion",
+      "Static Members, Final Variables, Inner Classes",
+      "Inheritance - Super Class, Sub Class, Types of Inheritance",
+      "The super keyword",
+      "protected Members",
+      "Calling Order of Constructors",
+      "Method Overriding",
+      "Dynamic Method Dispatch",
+      "Using final with Inheritance"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Packages, Interfaces and Exception Handling",
+     "topics": [
+      "Defining a Package",
+      "CLASSPATH",
+      "Access Protection",
+      "Importing Packages",
+      "Interfaces v/s Abstract classes",
+      "Defining an interface",
+      "Implementing interfaces",
+      "Accessing implementations through interface references",
+      "Extending interface(s)",
+      "Checked Exceptions, Unchecked Exceptions",
+      "try Block and catch Clause",
+      "Multiple catch Clauses",
+      "Nested try Statements",
+      "throw, throws and finally",
+      "Java Built-in Exceptions",
+      "Custom Exceptions",
+      "Introduction to design patterns in Java: Singleton and Adaptor",
+      "SOLID Principles in Java"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Swing, Event Handling and JDBC",
+     "topics": [
+      "Overview of AWT",
+      "Swing v/s AWT",
+      "Swing Key Features",
+      "Model View Controller (MVC)",
+      "Swing Controls, Components and Containers",
+      "Swing Packages",
+      "Event Handling in Swings",
+      "Swing Layout Managers",
+      "Exploring Swings - JFrame, JLabel, The Swing Buttons, JTextField",
+      "Event Handling Mechanisms",
+      "Delegation Event Model",
+      "Event Classes",
+      "Sources of Events",
+      "Event Listener Interfaces",
+      "JDBC overview, Types, Steps",
+      "Common JDBC Components",
+      "Connection Establishment",
+      "SQL Fundamentals (for projects only)",
+      "Working with Result Set",
+      "Performing CRUD Operations with JDBC"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "GAEST305",
+   "short": "DELD",
+   "name": "Digital Electronics and Logic Design",
+   "category": "core",
+   "credits": 4,
+   "slot": "F",
+   "aliases": [
+    "GYEST305"
+   ],
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel College copy of KTU pages); credits/slot from KTU Curriculum-2024 V26",
+   "note": "ESC, common to Group A. L:T:P:R 3:1:0:0, CIE 40 / ESE 60. 4 modules. Scheme template code GYEST305.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Digital Systems, Basic Gates and Verilog (Part 1)",
+     "topics": [
+      "Digital abstraction",
+      "Number Systems - Binary, Hexadecimal, grouping bits, Base conversion",
+      "Binary Arithmetic - Addition and subtraction, Unsigned and Signed numbers",
+      "Fixed-Point Number Systems",
+      "Floating-Point Number Systems",
+      "Operation of a Logic circuit",
+      "Buffer",
+      "Gates - Inverter, AND, OR, NOR, NAND, XOR, XNOR",
+      "Digital circuit operation - logic levels, output and input dc specifications, noise margins, power supplies",
+      "Driving loads - driving other gates, resistive loads and LEDs",
+      "HDL Abstraction",
+      "Modern digital design flow",
+      "Verilog constructs: data types, the module, Verilog operators"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Combinational Logic Design",
+     "topics": [
+      "Boolean Algebra - Operations, Axioms, Theorems",
+      "Canonical SOP and POS",
+      "Minterm and Maxterm equivalence",
+      "Algebraic minimization",
+      "K-map minimization",
+      "Don't cares",
+      "Code convertors",
+      "Continuous assignment with logical operators",
+      "Continuous assignment with conditional operators",
+      "Continuous assignment with delay"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "MSI Logic and Digital Building Blocks",
+     "topics": [
+      "Decoders (One-Hot decoder, 7 segment display decoder)",
+      "Encoders",
+      "Multiplexers",
+      "Demultiplexers",
+      "Half adder, Full adder, half subtractor, full subtractor",
+      "Comparators",
+      "Structural design and hierarchy - lower level module instantiation",
+      "Gate level primitives",
+      "User defined primitives",
+      "Adding delay to primitives"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Sequential Logic Design, Finite State Machines and Verilog (Part 2)",
+     "topics": [
+      "SR latch, SR latch with enable",
+      "JK flipflop",
+      "D flipflop",
+      "Register Enabled Flip-Flop, Resettable Flip-Flop",
+      "Sequential logic timing considerations",
+      "Toggle flop clock divider",
+      "Asynchronous ripple counter",
+      "Shift register",
+      "Logic synthesis for an FSM",
+      "FSM design process and design examples",
+      "Synchronous Sequential Circuits - Counters",
+      "Procedural assignment",
+      "Conditional Programming constructs",
+      "Test benches",
+      "Modeling a D flipflop in Verilog",
+      "Modeling an FSM in Verilog"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UCHUT346",
+   "short": "ECO",
+   "name": "Economics for Engineers",
+   "category": "core",
+   "credits": 2,
+   "slot": "G",
+   "group": "Economics or Ethics",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel College copy of KTU pages); slot rule from KTU Curriculum-2024 V26 note under the S3/S4 tables",
+   "note": "HMC, common to all branches. L:T:P:R 2:0:0:0, CIE 50 / ESE 50. 4 modules. The scheme calls it 'Engineering Economics'. Not a student choice: the institution assigns about half its branches to take this in S3 and the other course in S4, so a class needs a flag for which one it took.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Basic Economics Concepts and Production",
+     "topics": [
+      "Basic economic problems",
+      "Production Possibility Curve",
+      "Utility",
+      "Law of diminishing marginal utility",
+      "Law of Demand",
+      "Law of supply",
+      "Elasticity - measurement of elasticity and its applications",
+      "Equilibrium - changes in demand and supply and its effects",
+      "Production function",
+      "Law of variable proportion",
+      "Economies of Scale - Internal and External Economies",
+      "Cobb-Douglas Production Function"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Cost, Revenue, Firms and Markets",
+     "topics": [
+      "Social cost, private cost",
+      "Explicit and implicit cost",
+      "Sunk cost",
+      "Opportunity cost",
+      "Short run cost curves",
+      "Revenue concepts",
+      "Firms and their objectives",
+      "Types of firms",
+      "Perfect Competition",
+      "Monopoly",
+      "Monopolistic Competition",
+      "Oligopoly (features and equilibrium of a firm)"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Monetary System, Taxation, National Income and Stock Market",
+     "topics": [
+      "Money - Functions",
+      "Central Banking",
+      "Inflation - Causes and Effects",
+      "Measures to Control Inflation",
+      "Monetary and Fiscal policies",
+      "Deflation",
+      "Direct and Indirect taxes (merits and demerits)",
+      "GST",
+      "National income - Concepts",
+      "Circular Flow",
+      "Methods of Estimation and Difficulties",
+      "Stock Market - Functions",
+      "Problems faced by the Indian stock market",
+      "Demat Account and Trading Account",
+      "Stock market Indicators - SENSEX and NIFTY"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Value Engineering and Project Appraisal",
+     "topics": [
+      "Value Analysis and Value Engineering",
+      "Cost Value, Exchange Value, Use Value, Esteem Value",
+      "Aims, Advantages and Application areas of Value Engineering",
+      "Value Engineering Procedure",
+      "Break-even Analysis",
+      "Cost-Benefit Analysis",
+      "Capital Budgeting",
+      "Process planning"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UCHUT347",
+   "short": "EESD",
+   "name": "Engineering Ethics and Sustainable Development",
+   "category": "core",
+   "credits": 2,
+   "slot": "G",
+   "group": "Economics or Ethics",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel College copy of KTU pages); slot rule from KTU Curriculum-2024 V26",
+   "note": "HMC. L:T:P:R 2:0:0:0, CIE 50 / ESE 50. 4 modules. Offered in S3 or S4, see UCHUT346.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Fundamentals of Ethics",
+     "topics": [
+      "Personal vs. professional ethics",
+      "Civic Virtue",
+      "Respect for others",
+      "Profession and Professionalism",
+      "Ingenuity, diligence and responsibility",
+      "Integrity in design, development, and research domains",
+      "Plagiarism",
+      "A balanced outlook on law - challenges - case studies",
+      "Technology and digital revolution - Data, information, and knowledge",
+      "Cybertrust and cybersecurity",
+      "Data collection & management",
+      "High technologies: connecting people and places - accessibility and social impacts",
+      "Managing conflict",
+      "Collective bargaining",
+      "Confidentiality",
+      "Role of confidentiality in moral integrity",
+      "Codes of Ethics"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Gender Studies, Environmental Ethics and Sustainable Engineering",
+     "topics": [
+      "Sex, gender, sexuality, gender spectrum: beyond the binary",
+      "Gender identity, gender expression, gender stereotypes",
+      "Gender disparity and discrimination in education, employment and everyday life",
+      "History of women in Science & Technology",
+      "Gendered technologies & innovations",
+      "Ethical values and practices in connection with gender - equity, diversity & gender justice",
+      "Gender policy and women/transgender empowerment initiatives",
+      "Introduction to Environmental Ethics: definition, importance and historical development",
+      "Key philosophical theories (anthropocentrism, biocentrism, ecocentrism)",
+      "Sustainable Engineering Principles: definition and scope",
+      "Triple bottom line (economic, social and environmental sustainability)",
+      "Life cycle analysis and sustainability metrics",
+      "Ecosystems and Biodiversity",
+      "Human impact on ecosystems and biodiversity loss",
+      "Overview of various ecosystems in Kerala/India",
+      "Landscape and Urban Ecology",
+      "Sustainable urban planning and green infrastructure"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Water, Zero Waste, Circular Economy and Sustainable Mobility",
+     "topics": [
+      "Basics of hydrology and water cycle",
+      "Water scarcity and pollution issues",
+      "Sustainable water management practices",
+      "Environmental flow, disruptions and disasters",
+      "Zero Waste Concepts and Practices",
+      "Strategies for waste reduction, reuse, reduce and recycling",
+      "Case studies of successful zero waste initiatives",
+      "Introduction to the circular economy model",
+      "Differences between linear and circular economies",
+      "Degrowth principles",
+      "Strategies for implementing circular economy practices and degrowth principles in engineering",
+      "Impacts of transportation on the environment and climate",
+      "Basic tenets of a Sustainable Transportation design",
+      "Sustainable urban mobility solutions",
+      "Integrated mobility systems",
+      "E-Mobility"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Renewable Energy, Climate Change and Environmental Policy",
+     "topics": [
+      "Overview of renewable energy sources (solar, wind, hydro, biomass)",
+      "Sustainable technologies in energy production and consumption",
+      "Challenges and opportunities in renewable energy adoption",
+      "Basics of climate change science",
+      "Impact of climate change on natural and human systems",
+      "Kerala/India and the Climate crisis",
+      "Engineering solutions to mitigate, adapt and build resilience to climate change",
+      "Overview of key environmental policies and regulations (national and international)",
+      "Role of engineers in policy implementation and compliance",
+      "Ethical considerations in environmental policy-making",
+      "Case studies and future directions in environmental ethics and sustainability"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCSL307",
+   "short": "DSL",
+   "name": "Data Structures Lab",
+   "category": "lab",
+   "credits": 2,
+   "slot": "L",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel College copy of KTU pages)",
+   "note": "PC lab. L:T:P:R 0:0:3:0, CIE 50 / ESE 50. Prerequisite printed as GYEST204 (template code for Programming in C, GXEST204). Experiment numbering in the extracted text is misaligned; the 18 experiments below are in source order.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Experiments",
+     "topics": [
+      "Find the sum of two sparse polynomials using arrays",
+      "Find the transpose of a sparse matrix and sum of two sparse matrices",
+      "Convert infix expression to postfix (or prefix) and then evaluate using stack",
+      "Implement Queue, DEQUEUE, and Circular Queue using arrays",
+      "Implement backward and forward navigation of visited web pages in a web browser using doubly linked list operations",
+      "Implement addition and multiplication of polynomials using singly linked lists",
+      "Create a binary tree for a given simple arithmetic expression and find the prefix / postfix equivalent",
+      "Implement a dictionary of word-meaning pairs using binary search trees",
+      "Find the shortest distance of every cell from a landmine inside a maze",
+      "Three containers (10, 7 and 4 litres) water-pouring problem modelled as a graph problem",
+      "Implement the find and replace feature in a text editor",
+      "Efficient search for a specific item in a sorted array",
+      "Implement Bubble sort, Insertion Sort, Radix sort, Quick Sort, and Merge Sort and compare the number of steps involved",
+      "General post office preferential customer ordering (priority queue)",
+      "Spell checker using a hash table with word validation and correction suggestions",
+      "Simulation of a basic memory allocator and garbage collector using doubly linked list",
+      "Maximum activity points from at most k events",
+      "Merge K sorted lists into a single sorted list using a min-heap"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCSL308",
+   "short": "DLAB",
+   "name": "Digital Lab",
+   "category": "lab",
+   "credits": 2,
+   "slot": "Q",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel College copy of KTU pages)",
+   "note": "PC lab, common to CS/CM/AM/CN. L:T:P:R 0:0:3:0, CIE 50 / ESE 50. Verilog HDL; at least three Part A/B experiments on a breadboard, the rest on a simulator. Part A mandatory; Part B lets students pick 'any two' of B1 and 'any three' of B2.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Part A (mandatory)",
+     "topics": [
+      "A1. Study of basic digital ICs and verification of Boolean theorems using digital logic gates",
+      "A2. Familiarisation of circuit simulation software: realize basic logic gates and analyze waveforms; realize a Boolean function and verify with the truth table",
+      "A3. Familiarisation of Verilog HDL - modelling basic gates using gate level, behavioural, structural and dataflow modelling",
+      "A4. Realization of an SOP and its POS expression using NAND gates alone and NOR gates alone",
+      "A5. Model a Boolean function (SOP and POS) in Verilog using continuous assignment with logical operators, conditional operators, and gate level primitives"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Part B (circuit simulation)",
+     "topics": [
+      "B1. Combinational circuits (any two): code converters; half/full adder and subtractor; multiplexer, demultiplexer, encoder, decoder",
+      "B2. Combinational circuits using MSI devices (any three): 4-bit adder/subtractor using IC 7483",
+      "parity generator/checker using IC 74180",
+      "magnitude comparator using IC 7485",
+      "Boolean function using MUX IC",
+      "B3. Study of D flip flop and JK flip flops using ICs",
+      "B4. Shift registers using D flip flops: SISO, SIPO, PISO, PIPO",
+      "B5. Asynchronous counter - 3 bit up, 3-bit down, 3 bit up/down with mode control, mod-N counter",
+      "B6. Synchronous counter - 3 bit up, 3-bit down, sequence generator"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Part C (Verilog HDL)",
+     "topics": [
+      "C1. Model a 4:1 MUX, 1:4 DEMUX, 4 to 2 encoder, 2 to 4 decoder and a 7-segment display decoder using continuous assignment with logical and conditional operators",
+      "C2. Behavioural model for a D flip flop",
+      "C3. Behavioural model for a synchronous counter",
+      "C4. Behavioural FSM - serial bit sequence detector"
+     ]
+    }
+   ]
+  }
+ ],
+ "openSlots": [
+  {
+   "slot": "R/M",
+   "name": "Remedial / Minor Course (VAC)",
+   "category": "minor",
+   "credits": 4,
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26, third semester table (tkmit.ac.in copy)",
+   "note": "The S3 scheme table lists slot 'R/M - VAC - REMEDIAL/MINOR COURSE', L:T:P:R 3:1:0:0, 4 extra credits that do not count toward the 160. Honours (H) is not listed in S3; it starts in S4. No source found gives the minor baskets or course codes, so modules are left empty."
+  }
+ ],
+ "gaps": [
+  "S3 has no program electives, open electives or free electives in the KTU 2024 CSE scheme. The first PE is in S4 and the first OE is in S6. There is no MOOC or non-credit course in S3; Digital 101 (UCSEM129) is S1/S2 and Constitution of India is S5.",
+  "Every S3 theory course in the 2024 syllabus has 4 modules, not 5.",
+  "Sources are college-hosted copies (Carmel College reproduction of the KTU syllabus pages; TKM copy of the KTU Curriculum-2024 V26 scheme). No ktu.edu.in URL was fetched because the portal sits behind a captcha.",
+  "Module boundaries for PCCST302 (ToC) and PBCST304 (OOP) come from the pdftotext -layout output, where module numbers drift between rows. Check them against the PDF before seeding.",
+  "Remedial/Minor (R/M) slot in S3: no basket or course codes found. Honours does not run in S3.",
+  "UCHUT346 and UCHUT347 are both listed as S3 G-slot options. Which one a class takes in S3 is the institution's decision (about half of branches each way), so the app needs a class-level choice, not a student elective pick.",
+  "Code mismatches between scheme and syllabus: GYMAT301 vs GAMAT301 and GYEST305 vs GAEST305. The PCCSL307 prerequisite is printed as the template code GYEST204. Use the syllabus codes.",
+  "Data Structures Lab experiment numbers are misaligned in the extracted text; the list is in source order (18 items).",
+  "Topics are lightly condensed from the syllabus wording, with references to textbook sections removed. Some long comma lists (e.g. UCHUT347 M2 ecosystems) are merged into fewer topics."
+ ]
+}
