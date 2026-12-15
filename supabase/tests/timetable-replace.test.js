@@ -1,4 +1,4 @@
-// replace_timetable (migration 20261216000100): "Set up the week" for an empty class, and every later edit, in one
+// replace_timetable (migration 20261216000300): "Set up the week" for an empty class, and every later edit, in one
 // transaction that touches only the rows that changed.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { makeDb, as, U, C } from './setup.js';
