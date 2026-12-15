@@ -211,7 +211,7 @@ export function MarginBlock({ p, on, k, delay }: { p: Prim; on: boolean; k: stri
           {p.rows.map((r, i) => (
             <tr key={i} style={{ borderTop: i ? '1px solid var(--rule)' : undefined }}>
               {r.map((c, j) => (
-                <td key={j} className={i === 0 ? 'text-ink-2' : undefined} style={{ padding: '4px 6px' }}>
+                <td key={j} className={i === 0 ? 'text-ink-2' : undefined} style={{ padding: '4px 6px', fontWeight: p.arrows?.some((a) => a[2] === i && a[3] === j) ? 600 : undefined }}>
                   {c}
                 </td>
               ))}

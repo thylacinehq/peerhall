@@ -103,7 +103,7 @@ describe('explain-core', () => {
     expect(validate({ explanation: 'x', steps: [{ say: 'a', draw: [{ kind: 'circle', items: ['t1'], style: 'zigzag' }] }] }, EXPLAIN_SCHEMA)).toMatch(/allowed values/);
   });
 
-  it('an area rings part of the picture: clamped, corners in order, dropped when degenerate or over 40% of the page', () => {
+  it('an area rings part of the picture: clamped, corners in order, dropped when degenerate or over 35% of the page', () => {
     const area = (box, style) => cleanExplanation({ explanation: 'x', steps: [{ say: 's', draw: [{ kind: 'area', box, ...(style ? { style } : {}) }] }] }, IDS).steps[0]?.draw ?? [];
     expect(area([0.2, 0.3, 0.5, 0.45])).toEqual([{ kind: 'area', box: [0.2, 0.3, 0.5, 0.45] }]);
     // Corners swapped, off the page, too many decimals: put right.
@@ -113,11 +113,12 @@ describe('explain-core', () => {
     expect(area([0.2, 0.3, 0.5, 0.45], 'warn')).toEqual([{ kind: 'area', box: [0.2, 0.3, 0.5, 0.45] }]);
     // Degenerate: a line, a dot, too thin to see.
     for (const box of [[0.2, 0.3, 0.2, 0.6], [0.4, 0.4, 0.4, 0.4], [0.1, 0.5, 0.9, 0.505]]) expect(area(box)).toEqual([]);
-    // Too much of the page: over 40%, and the whole page.
-    expect(AREA_MAX_SHARE).toBe(0.4);
+    // Too much of the page: over 35% (v8; it was 40%), and the whole page.
+    expect(AREA_MAX_SHARE).toBe(0.35);
     expect(area([0, 0, 0.7, 0.6])).toEqual([]);
     expect(area([-1, -1, 2, 2])).toEqual([]);
-    expect(area([0, 0, 0.6, 0.6])).toHaveLength(1);
+    expect(area([0, 0, 0.6, 0.6])).toEqual([]);
+    expect(area([0, 0, 0.5, 0.7])).toHaveLength(1);
     // Not a box at all.
     for (const box of [undefined, [0.1, 0.2, 0.3], [0.1, 0.2, 0.3, '0.4'], [0.1, 0.2, 0.3, NaN], 'big']) expect(areaBox(box)).toBeNull();
     // Only its own fields are kept.

@@ -105,3 +105,14 @@ describe('classic look: an area mark', () => {
     expect(html('box')).toContain('M96 196h208v208h-208Z');
   });
 });
+
+describe('the classic overlay, a worked table', () => {
+  it('shows the result cell of its arrows in bold; a plain table has none', async () => {
+    const { MarginBlock } = await import('../ClassicMarks');
+    const rows = [['', 'w=2', 'w=5'], ['K[1]', '3', '3'], ['K[2]', '', '7']];
+    const worked = renderToStaticMarkup(<MarginBlock p={{ kind: 'table', rows, fill: 'step', arrows: [[1, 2, 2, 2], [1, 1, 2, 2]] }} on k="t" delay={0} />);
+    expect(worked.match(/font-weight:600/g)).toHaveLength(1);
+    expect(worked).toMatch(/font-weight:600[^>]*>7</);
+    expect(renderToStaticMarkup(<MarginBlock p={{ kind: 'table', rows }} on k="t" delay={0} />)).not.toContain('font-weight');
+  });
+});

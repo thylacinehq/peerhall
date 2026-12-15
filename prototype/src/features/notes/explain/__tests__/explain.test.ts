@@ -269,6 +269,9 @@ describe('the sheet and the page are linked', () => {
     const [graph] = marginPrims(ex, 3);
     expect(blockText(graph)).toBe('A graph with s, a, b. Edges: s to a, weight 2; s to b, weight 3; b to a, weight -2.');
     expect(blockText(marginPrims(ex, 0)[0])).toBe('start here: dist[s] = 0');
+    // A worked table says where its result comes from.
+    const worked = { kind: 'table' as const, rows: [['', 'w=2', 'w=5'], ['K[1]', '3', '3'], ['K[2]', '', '7']], fill: 'step' as const, arrows: [[1, 2, 2, 2], [1, 1, 2, 2]] as [number, number, number, number][] };
+    expect(blockText(worked)).toBe(', w=2, w=5; K[1], 3, 3; K[2], , 7. 7 comes from 3 and 3.');
     expect(markedLine(ex, 0, (id) => items.get(id)?.str)).toBe('Marked: "item 3".');
     expect(markedLine(ex, 2, () => 'if dist[u] + w(u, v) < dist[v] then dist[v] = dist[u] + w(u, v)')).toMatch(/^Marked: ".{50,57}\.\.\."\.$/);
     expect(markedLine(ex, 0, () => undefined)).toBe('');

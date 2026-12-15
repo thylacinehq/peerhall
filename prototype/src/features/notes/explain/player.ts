@@ -51,8 +51,17 @@ export const areaToBox = (b: readonly number[]): Box => [b[0], b[1], b[2] - b[0]
 /** What a sheet block says, as text: its real equivalent for screen readers and for "Save to my notes". */
 export function blockText(p: Prim): string {
   switch (p.kind) {
-    case 'table':
-      return p.rows.map((r) => r.join(', ')).join('; ');
+    case 'table': {
+      const rows = p.rows.map((r) => r.join(', ')).join('; ');
+      // Where each worked cell comes from, in words.
+      const to = [...new Set((p.arrows ?? []).map((a) => `${a[2]},${a[3]}`))];
+      const from = to.map((k) => {
+        const [i, j] = k.split(',').map(Number);
+        const src = (p.arrows ?? []).filter((a) => a[2] === i && a[3] === j).map((a) => p.rows[a[0]][a[1]]);
+        return `${p.rows[i][j]} comes from ${src.join(' and ')}`;
+      });
+      return from.length ? `${rows}. ${from.join('. ')}.` : rows;
+    }
     case 'graph': {
       const edges = p.edges.map((e) => `${labelOf(p, e[0])} to ${labelOf(p, e[1])}${e[2] ? `, weight ${e[2]}` : ''}`);
       return `A graph with ${p.nodes.map((n) => n.label).join(', ')}. Edges: ${edges.join('; ')}.`;
