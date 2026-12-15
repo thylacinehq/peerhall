@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Explanation, Prim } from './explain-core';
 import { arrowPath, itemRect, markerPath, placePt, ringPath, underlinePath, union, type Rect } from './geometry';
-import { blockHeight, stackLane, type Mark } from './player';
+import { areaToBox, blockHeight, stackLane, type Mark } from './player';
 import type { PageItem } from './page-items';
 
 /**
@@ -127,6 +127,13 @@ export function MarkView({ m, items, geo, quarter, k, laneEnd, dim }: { m: Mark;
     case 'circle': {
       const u = union(rects(p.items));
       return u ? g(<Stroke d={ringPath(u)} color={PEN} width={2.4} on={on} delay={delay} k={k} />) : null;
+    }
+    case 'area': {
+      // Part of the picture with no words in it: a ring, or a plain box, round that area.
+      const r = itemRect(areaToBox(p.box), geo.page, quarter);
+      const n = (v: number) => Math.round(v * 10) / 10;
+      const d = p.style === 'box' ? `M${n(r.x - 4)} ${n(r.y - 4)}h${n(r.w + 8)}v${n(r.h + 8)}h${n(-(r.w + 8))}Z` : ringPath(r);
+      return g(<Stroke d={d} color={PEN} width={2.4} on={on} delay={delay} k={k} />);
     }
     case 'arrow': {
       const from = union(rects([p.fromItem]));

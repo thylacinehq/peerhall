@@ -15,7 +15,7 @@
 import type { Explanation, Prim } from '../explain-core';
 import type { PageItem } from '../page-items';
 import { itemRect, overlaps, placePt, tagSpot, union, type Rect } from '../geometry';
-import { inMargin, onSheet } from '../player';
+import { areaToBox, inMargin, onSheet } from '../player';
 import { streams, type Rng } from './rand';
 import { arrow, box, bracket, check, circle, cross, highlight, length, line, underline, resample, type Gesture, type P, type Tool } from './strokes';
 import { gestureMs, handPace, penStroke, pressures, sampleTimes, writeMs, type Shape } from './timing';
@@ -373,6 +373,11 @@ function pageInk(c: Ctx, id: string, p: Prim, rect: (ids: string[]) => Boxed[], 
       const gs = p.style === 'box' ? box(u, g) : p.style === 'check' ? check(u, g) : p.style === 'cross' ? cross(u, g) : circle(u, g);
       return gestures(c, id, 'page', gs, t, { shape, warn });
     }
+    case 'area': {
+      // Part of the picture with no words in it: ringed (or boxed) by hand, like a circle round words.
+      const u = areaRect(p.box, page, quarter);
+      return gestures(c, id, 'page', p.style === 'box' ? box(u, g) : circle(u, g), t, { shape: p.style === 'box' ? 'box' : 'ring' });
+    }
     case 'arrow': {
       // An arrow from words to another spot on the page.
       const from = union(rect([p.fromItem]).map((b) => b.r));
@@ -403,8 +408,13 @@ function pageInk(c: Ctx, id: string, p: Prim, rect: (ids: string[]) => Boxed[], 
   }
 }
 
-/** Where a step's numbered tag goes: after the words its arrow leaves, else after the last words it marks. */
-function tagAnchor(draw: readonly Prim[], rect: (ids: string[]) => Boxed[]): Boxed | null {
+/** An area mark's box ([x0, y0, x1, y1], page 0..1) in page-card pixels, turned with the page. */
+export const areaRect = (b: readonly number[], page: Rect, quarter: number): Rect =>
+  itemRect(areaToBox(b), { x: 0, y: 0, w: page.w, h: page.h }, quarter);
+
+/** Where a step's numbered tag goes: after the words its arrow leaves, else after the last words it marks, else beside
+ * an area it rings. */
+function tagAnchor(draw: readonly Prim[], rect: (ids: string[]) => Boxed[], page: Rect, quarter: number): Boxed | null {
   for (const p of draw) if (p.kind === 'arrow') {
     const b = rect([p.fromItem])[0];
     if (b) return b;
@@ -413,6 +423,7 @@ function tagAnchor(draw: readonly Prim[], rect: (ids: string[]) => Boxed[]): Box
     const bs = rect(p.items);
     if (bs.length) return bs[bs.length - 1];
   }
+  for (const p of draw) if (p.kind === 'area') return { r: areaRect(p.box, page, quarter), str: '' };
   return null;
 }
 
@@ -522,7 +533,7 @@ export function plan(a: PlanIn): Plan {
     // A small circled step number beside the page mark, the same number as beside its note on the sheet.
     let tag: Rect | null = null;
     if (mine.length) {
-      const r = tagAnchor(draw, rect);
+      const r = tagAnchor(draw, rect, page, quarter);
       const spot = r && tagSpot(r.r, texts, local, tagD, tagGap(r));
       if (spot) {
         tag = spot;

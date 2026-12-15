@@ -8,7 +8,8 @@ import { createGateway } from '../functions/_shared/ai/gateway.ts';
 import { fakeProvider } from '../functions/_shared/ai/providers.ts';
 import { JOBS } from '../functions/_shared/ai/jobs.ts';
 import { validate } from '../functions/_shared/ai/schema.ts';
-import { EXPLAIN_SCHEMA, cleanExplanation, capWords, itemLines } from '../functions/_shared/ai/explain-core.ts';
+import { EXPLAIN_ASK_SCHEMA, EXPLAIN_SCHEMA, AREA_MAX_SHARE, areaBox, cleanExplanation, capWords, focusScope, itemLines } from '../functions/_shared/ai/explain-core.ts';
+import { toGeminiSchema } from '../functions/_shared/ai/providers.ts';
 import { handle, MAX_ITEMS } from '../functions/explain-page/logic.ts';
 
 const FILE = 'f0000000-0000-4000-8000-000000000001';
@@ -100,6 +101,55 @@ describe('explain-core', () => {
     ]);
     expect(validate({ explanation: 'x', steps: [{ say: 'a', draw: [{ kind: 'circle', items: ['t1'], style: 'ring' }] }] }, EXPLAIN_SCHEMA)).toBeNull();
     expect(validate({ explanation: 'x', steps: [{ say: 'a', draw: [{ kind: 'circle', items: ['t1'], style: 'zigzag' }] }] }, EXPLAIN_SCHEMA)).toMatch(/allowed values/);
+  });
+
+  it('an area rings part of the picture: clamped, corners in order, dropped when degenerate or over 40% of the page', () => {
+    const area = (box, style) => cleanExplanation({ explanation: 'x', steps: [{ say: 's', draw: [{ kind: 'area', box, ...(style ? { style } : {}) }] }] }, IDS).steps[0]?.draw ?? [];
+    expect(area([0.2, 0.3, 0.5, 0.45])).toEqual([{ kind: 'area', box: [0.2, 0.3, 0.5, 0.45] }]);
+    // Corners swapped, off the page, too many decimals: put right.
+    expect(area([0.51234, 0.45, -0.3, 0.3])).toEqual([{ kind: 'area', box: [0, 0.3, 0.512, 0.45] }]);
+    expect(area([0.7, 0.8, 1.4, 1.2])).toEqual([{ kind: 'area', box: [0.7, 0.8, 1, 1] }]);
+    expect(area([0.2, 0.3, 0.5, 0.45], 'box')).toEqual([{ kind: 'area', box: [0.2, 0.3, 0.5, 0.45], style: 'box' }]);
+    expect(area([0.2, 0.3, 0.5, 0.45], 'warn')).toEqual([{ kind: 'area', box: [0.2, 0.3, 0.5, 0.45] }]);
+    // Degenerate: a line, a dot, too thin to see.
+    for (const box of [[0.2, 0.3, 0.2, 0.6], [0.4, 0.4, 0.4, 0.4], [0.1, 0.5, 0.9, 0.505]]) expect(area(box)).toEqual([]);
+    // Too much of the page: over 40%, and the whole page.
+    expect(AREA_MAX_SHARE).toBe(0.4);
+    expect(area([0, 0, 0.7, 0.6])).toEqual([]);
+    expect(area([-1, -1, 2, 2])).toEqual([]);
+    expect(area([0, 0, 0.6, 0.6])).toHaveLength(1);
+    // Not a box at all.
+    for (const box of [undefined, [0.1, 0.2, 0.3], [0.1, 0.2, 0.3, '0.4'], [0.1, 0.2, 0.3, NaN], 'big']) expect(areaBox(box)).toBeNull();
+    // Only its own fields are kept.
+    expect(cleanExplanation({ explanation: 'x', steps: [{ say: 's', draw: [{ kind: 'area', box: [0.2, 0.3, 0.5, 0.45], items: ['t0'], text: 'hi' }] }] }, IDS).steps[0].draw)
+      .toEqual([{ kind: 'area', box: [0.2, 0.3, 0.5, 0.45] }]);
+  });
+
+  it('on a looped part an area must sit on that part', () => {
+    const scope = focusScope([{ x: 0.1, y: 0.1 }, { x: 0.3, y: 0.1 }, { x: 0.3, y: 0.3 }], ITEMS);
+    const keep = (box) => cleanExplanation({ explanation: 'x', steps: [{ say: 's', draw: [{ kind: 'area', box }] }] }, IDS, undefined, scope).steps[0]?.draw ?? [];
+    expect(keep([0.12, 0.12, 0.25, 0.25])).toHaveLength(1);
+    expect(keep([0.6, 0.7, 0.8, 0.9])).toEqual([]);
+  });
+
+  it('the schema takes an area, and Gemini gets it as an array of numbers', () => {
+    const plan = { explanation: 'x', steps: [{ say: 'a', draw: [{ kind: 'area', box: [0.1, 0.2, 0.3, 0.4], style: 'ring' }] }] };
+    expect(validate(plan, EXPLAIN_SCHEMA)).toBeNull();
+    expect(validate(plan, EXPLAIN_ASK_SCHEMA)).toBeNull();
+    expect(validate({ explanation: 'x', steps: [{ say: 'a', draw: [{ kind: 'area', box: ['a', 0, 1, 1] }] }] }, EXPLAIN_SCHEMA)).toMatch(/number/);
+    expect(validate({ explanation: 'x', steps: [{ say: 'a', draw: [{ kind: 'area', box: [0, 0, 1, 1, 1] }] }] }, EXPLAIN_SCHEMA)).toBeTruthy();
+    const g = toGeminiSchema(EXPLAIN_ASK_SCHEMA).properties.steps.items.properties.draw.items;
+    expect(g.properties.kind.enum).toContain('area');
+    expect(g.properties.box).toEqual({ type: 'ARRAY', items: { type: 'NUMBER' } });
+  });
+
+  it('prompt v7 says the picture is the real page, to read it when the text is garbled, and how to ring an area', () => {
+    const ins = JOBS.explain_page.instruction;
+    expect(ins).toMatch(/A picture of the page comes too: it shows the real page, with its figures, formulas and scans\./);
+    expect(ins).toMatch(/The text items give the ids for marks\./);
+    expect(ins).toMatch(/When the text is thin or garbled \(LaTeX math often is\), read the content from the picture\./);
+    expect(ins).toMatch(/area \{box: \[x0, y0, x1, y1\], style\}/);
+    expect(ins).not.toMatch(/may come too/);
   });
 
   it('writes the page one item per line', () => {

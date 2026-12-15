@@ -137,7 +137,7 @@ describe('one corrective retry in total', () => {
 describe('prompt version 6', () => {
   const ins = JOBS.explain_page.instruction;
   it('is the v4 text again: no work field, no work rules', () => {
-    expect(JOBS.explain_page.promptVersion).toBe(6);
+    expect(JOBS.explain_page.promptVersion).toBe(7);
     expect(ins).not.toMatch(/- work:/);
     expect(ins).not.toMatch(/Uses the work/);
     expect(ins).not.toMatch(/"work"/);

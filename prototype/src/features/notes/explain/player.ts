@@ -6,7 +6,7 @@
  */
 import type { Explanation, Prim } from './explain-core';
 import { itemRect, placePt, type Rect } from './geometry';
-import type { PageItem } from './page-items';
+import type { Box, PageItem } from './page-items';
 
 export interface Mark {
   prim: Prim;
@@ -35,6 +35,7 @@ export function stepRects(ex: Explanation, step: number, items: ReadonlyMap<stri
     for (const p of s.draw) {
       if (p.kind === 'highlight' || p.kind === 'circle') p.items.forEach(box);
       else if (p.kind === 'arrow') box(p.fromItem);
+      else if (p.kind === 'area') rs.push(itemRect(areaToBox(p.box), page, quarter));
       else if (p.kind === 'note' && p.at.x <= 1) {
         const at = placePt(p.at, page, null, quarter);
         rs.push({ x: at.x, y: at.y - 18, w: 1, h: 24 });
@@ -43,6 +44,9 @@ export function stepRects(ex: Explanation, step: number, items: ReadonlyMap<stri
   });
   return rs;
 }
+
+/** An area mark's [x0, y0, x1, y1] as an item box [x, y, w, h]. */
+export const areaToBox = (b: readonly number[]): Box => [b[0], b[1], b[2] - b[0], b[3] - b[1]];
 
 /** What a sheet block says, as text: its real equivalent for screen readers and for "Save to my notes". */
 export function blockText(p: Prim): string {

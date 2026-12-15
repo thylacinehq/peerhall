@@ -12,15 +12,21 @@ export const HIGHLIGHT_STYLES = ['marker', 'underline', 'bracket'] as const;
 /** How a circle is drawn: a ring (the default), a box, a tick or a cross just after the words, or 'warn': a ring in
  * the red pen, for a mistake or a counter-example. Added later: a reader that does not know it draws a plain ring. */
 export const CIRCLE_STYLES = ['ring', 'box', 'check', 'cross', 'warn'] as const;
+/** How an area is drawn: a ring (the default) or a box. */
+export const AREA_STYLES = ['ring', 'box'] as const;
 export type HighlightStyle = (typeof HIGHLIGHT_STYLES)[number];
 export type CircleStyle = (typeof CIRCLE_STYLES)[number];
+export type AreaStyle = (typeof AREA_STYLES)[number];
 export type Prim =
   | { kind: 'highlight'; items: string[]; style?: HighlightStyle }
   | { kind: 'circle'; items: string[]; style?: CircleStyle }
   | { kind: 'arrow'; fromItem: string; to: Pt; label?: string }
   | { kind: 'note'; at: Pt; text: string }
   | { kind: 'table'; at?: Pt; rows: string[][] }
-  | { kind: 'graph'; at?: Pt; nodes: { id: string; label: string }[]; edges: [string, string, string?][] };
+  | { kind: 'graph'; at?: Pt; nodes: { id: string; label: string }[]; edges: [string, string, string?][] }
+  /** Part of the page picture with no text items in it (a piece of a figure, a formula, a scan): [x0, y0, x1, y1] in
+   * page coordinates 0..1. Added with prompt v7; a reader that does not know it draws nothing for it. */
+  | { kind: 'area'; box: [number, number, number, number]; style?: AreaStyle };
 export type Step = { say: string; draw: Prim[] };
 export type Explanation = { explanation: string; steps: Step[] };
 
@@ -62,7 +68,7 @@ export const EXPLAIN_SCHEMA: S = {
             items: {
               type: 'object', required: ['kind'], additionalProperties: false,
               properties: {
-                kind: { type: 'string', enum: ['highlight', 'circle', 'arrow', 'note', 'table', 'graph'] },
+                kind: { type: 'string', enum: ['highlight', 'circle', 'arrow', 'note', 'table', 'graph', 'area'] },
                 items: { type: 'array', maxItems: 40, items: str(12) },
                 style: { type: 'string', enum: [...HIGHLIGHT_STYLES, ...CIRCLE_STYLES] },
                 fromItem: str(12),
@@ -76,6 +82,7 @@ export const EXPLAIN_SCHEMA: S = {
                   items: { type: 'object', required: ['id', 'label'], additionalProperties: false, properties: { id: str(24), label: str(80) } },
                 },
                 edges: { type: 'array', maxItems: 40, items: { type: 'array', maxItems: 3, items: str(80) } },
+                box: { type: 'array', maxItems: 4, items: { type: 'number' } },
               },
             },
           },
@@ -101,6 +108,24 @@ function pt(v: unknown): Pt | null {
   const x = num(o.x, 0, 2);
   const y = num(o.y, 0, 1);
   return x === null || y === null ? null : { x, y };
+}
+
+/** An area mark smaller than this on a side (a share of the page) is a slip, not a part of a figure. */
+export const AREA_MIN_SIDE = 0.01;
+/** An area mark over more than this share of the page marks nothing in particular. */
+export const AREA_MAX_SHARE = 0.4;
+
+/** An area's box, checked: 4 finite numbers, clamped to the page, corners put in order, rounded to 3 decimals. Null when
+ * it is too thin to see or covers too much of the page to mean anything. */
+export function areaBox(v: unknown): [number, number, number, number] | null {
+  if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
+  const c = (n: number) => Math.round(Math.min(1, Math.max(0, n)) * 1000) / 1000;
+  const [a, b, x, y] = (v as number[]).map(c);
+  const box: [number, number, number, number] = [Math.min(a, x), Math.min(b, y), Math.max(a, x), Math.max(b, y)];
+  const w = box[2] - box[0];
+  const h = box[3] - box[1];
+  if (w < AREA_MIN_SIDE || h < AREA_MIN_SIDE || w * h > AREA_MAX_SHARE) return null;
+  return box;
 }
 
 /** At most `n` words; a cut ends with an ellipsis. */
@@ -172,6 +197,13 @@ function prim(v: unknown, ids: ReadonlySet<string>, scope?: FocusScope): Prim | 
       const at0 = pt(o.at);
       const at = at0 && onPart(at0) ? at0 : null;
       return { kind: 'graph', ...(at ? { at } : {}), nodes, edges };
+    }
+    case 'area': {
+      const box = areaBox(o.box);
+      // On a looped part, the area's middle must be on that part.
+      if (!box || !onPart({ x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2 })) return null;
+      const style = typeof o.style === 'string' && (AREA_STYLES as readonly string[]).includes(o.style) ? (o.style as AreaStyle) : null;
+      return { kind: 'area', box, ...(style ? { style } : {}) };
     }
     default:
       return null;
