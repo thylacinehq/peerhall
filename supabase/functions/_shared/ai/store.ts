@@ -1,0 +1,34 @@
+// The AIStore over the SQL functions in migration 20261215000100_ai_gateway.sql. Takes any rpc function shaped like
+// supabase-js's (service role), so tests can run it against PGlite.
+import type { AIStore } from './types.ts';
+
+export type Rpc = (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+
+export function rpcStore(rpc: Rpc): AIStore {
+  const call = async (fn: string, args: Record<string, unknown>) => {
+    const { data, error } = await rpc(fn, args);
+    if (error) throw new Error(`${fn}: ${error.message}`);
+    return data;
+  };
+  return {
+    async cacheGet(job, key, scope) {
+      return (await call('ai_cache_get', { p_job: job, p_key: key, p_scope: scope })) ?? null;
+    },
+    async cachePut(job, key, scope, result, sources) {
+      return (await call('ai_cache_put', { p_job: job, p_key: key, p_scope: scope, p_result: result, p_sources: sources })) === true;
+    },
+    async reserve(a) {
+      const id = await call('ai_reserve', {
+        p_job: a.job, p_provider: a.provider, p_model: a.model, p_user: a.userId, p_class: a.classId,
+        p_reserve_micros: a.reserveMicros, p_user_daily_micros: a.userDailyMicros, p_class_daily_micros: a.classDailyMicros,
+      });
+      return typeof id === 'string' ? id : null;
+    },
+    async settle(id, a) {
+      await call('ai_settle', { p_usage: id, p_tokens_in: a.tokensIn, p_tokens_out: a.tokensOut, p_cost_micros: a.costMicros, p_outcome: a.outcome });
+    },
+    async record(a) {
+      await call('ai_record', { p_job: a.job, p_provider: a.provider, p_model: a.model, p_user: a.userId, p_class: a.classId, p_outcome: a.outcome });
+    },
+  };
+}
