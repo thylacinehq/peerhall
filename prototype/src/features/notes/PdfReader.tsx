@@ -42,7 +42,11 @@ export function PdfReader({
   note,
   overlay,
   topic,
+  onExplain,
 }: {
+  /** "Explain this page" opened or closed, and whether its margin sits beside the page (>= 1024 px): the page around
+   * the reader folds its own side panel away to give the page and the margin room. */
+  onExplain?: (open: boolean, wide: boolean) => void;
   f: Resource;
   page: number;
   total: number;
@@ -115,6 +119,13 @@ export function PdfReader({
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
   }, []);
+
+  const onExplainRef = useRef(onExplain);
+  onExplainRef.current = onExplain;
+  useEffect(() => {
+    onExplainRef.current?.(explaining, wide);
+  }, [explaining, wide]);
+  useEffect(() => () => onExplainRef.current?.(false, false), []);
 
   const remember = useCallback((next: Partial<ReaderPrefs>) => {
     setPrefs((p) => {
@@ -320,7 +331,8 @@ export function PdfReader({
           )}
         </div>
         {/* The tutor's margin, beside the page on laptops and tablets. Phones get a bottom sheet instead. */}
-        {explaining && wide && <div ref={setMarginEl} className="relative shrink-0 bg-sheet" style={{ width: 'clamp(260px, 34%, 340px)', borderLeft: '1px solid var(--rule)' }} />}
+        {/* About 60:40 page to margin: the side panel beside the reader folds away while it is open. */}
+        {explaining && wide && <div ref={setMarginEl} className="relative shrink-0 bg-sheet" style={{ width: 'clamp(290px, 40%, 540px)', borderLeft: '1px solid var(--rule)' }} />}
       </div>
       {explaining && stageEl && (!wide || marginEl) && (
         <Suspense fallback={null}>

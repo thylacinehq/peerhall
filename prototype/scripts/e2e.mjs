@@ -554,7 +554,11 @@ await step('explain this page: the demo tutor draws step 1, Space finishes it, N
   // The pen draws over a few seconds; Space finishes the drawing at once.
   await p.keyboard.press('Space');
   await p.waitForFunction(() => (document.querySelector('[data-explain-overlay] [data-mark="circle"] path')?.getAttribute('d') ?? '').length > 20, null, { timeout: 3000 });
-  expect(!(await panel.locator('[data-explain="skip"]').count()) || (await p.waitForTimeout(300), !(await panel.locator('[data-explain="skip"]').count())), 'Space did not finish the drawing');
+  // Finish and Replay are one button: its label (and state) turns to Replay once the drawing is done.
+  expect(await panel.locator('[data-explain="replay"][data-state="done"]').waitFor({ timeout: 1000 }).then(() => true, () => false), 'Space did not finish the drawing');
+  expect((await panel.locator('[data-explain="replay"]').innerText()).trim() === 'Replay', 'the finished step does not offer Replay');
+  // Step 1's note is on the notebook sheet.
+  expect(await panel.locator('[data-explain-sheet] [data-block-step="1"]').count(), 'step 1 has no note on the sheet');
   // The ring around "Dijkstra" sits on the word: inside the page card, near its top.
   const ring = await p.locator('[data-explain-overlay] [data-mark="circle"] path').first().boundingBox();
   const slot = await p.locator('[data-page-slot="4"]').boundingBox();
@@ -563,9 +567,34 @@ await step('explain this page: the demo tutor draws step 1, Space finishes it, N
   await panel.locator('[data-explain-step="2"]').waitFor({ timeout: 3000 });
   expect((await marks(1)) >= 1, 'step 2 drew nothing');
   expect((await marks(0)) >= 1, 'step 1 marks did not stay');
+  // The sheet keeps every step: step 1's note is still there under step 2's.
+  expect(await panel.locator('[data-explain-sheet] [data-block-step="1"]').count(), "step 1's note left the sheet after Next");
   await p.keyboard.press('Escape');
   await panel.waitFor({ state: 'detached', timeout: 3000 });
   expect(!(await p.locator('[data-explain-overlay]').count()), 'overlay left behind');
+  // Beside the page (a laptop): the side panel folds away while it is open and comes back after; its Ask button
+  // is hidden while the tutor's own Ask box is on screen; hovering a note lights up its words on the page.
+  const size = p.viewportSize();
+  await p.setViewportSize({ width: 1280, height: 800 });
+  try {
+    await p.locator('[data-reader-rail]').waitFor({ timeout: 3000 });
+    await p.getByRole('button', { name: 'Explain this page' }).click();
+    await panel.locator('[data-explain-step="1"]').waitFor({ timeout: 8000 });
+    expect(!(await p.locator('[data-reader-rail]').count()), 'the side panel did not fold away');
+    expect(!(await p.getByRole('button', { name: 'Ask about this page' }).count()), 'two Ask entry points while explaining');
+    await p.keyboard.press('Space');
+    await panel.locator('[data-explain="next"]').click();
+    await panel.locator('[data-explain-step="2"]').waitFor({ timeout: 3000 });
+    await panel.locator('[data-block-step="1"]').first().hover();
+    await p.waitForFunction(() => document.querySelectorAll('[data-explain-halo] rect').length > 0, null, { timeout: 2000 }).catch(() => {});
+    expect(await p.locator('[data-explain-halo] rect').count(), 'hovering a note lit nothing on the page');
+    await p.keyboard.press('Escape');
+    await panel.waitFor({ state: 'detached', timeout: 3000 });
+    await p.locator('[data-reader-rail]').waitFor({ timeout: 3000 });
+    expect(await p.getByRole('button', { name: 'Ask about this page' }).count(), 'Ask about this page did not come back');
+  } finally {
+    if (size) await p.setViewportSize(size);
+  }
 });
 await step('Me: My reports, a correction and the grievance officer; the footer has no takedown log', async () => {
   await go('/me');

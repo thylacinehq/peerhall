@@ -7,35 +7,47 @@ import { REAL } from '../../../data/mode';
 import { RIcon } from '../reader-icons';
 import type { Doc } from '../PdfPage';
 import type { Explanation } from './explain-core';
-import { itemRect, placePt, union, type Rect } from './geometry';
-import { marginPrims, paceSteps, pageMarks, sayFor } from './player';
+import { union, type Rect } from './geometry';
+import { marginPrims, markedLine, paceSteps, pageMarks, sayFor, stepRects } from './player';
 import { OFF_TEXT, PHASE_TEXT, runExplain, type DocLike, type Invoke, type Outcome, type Phase } from './explain-source';
 import { DEMO_FILE, DEMO_PAGE } from './demo-script';
-import type { PageItem } from './page-items';
 import { ClassicOverlay, MarginBlock, STEP_GAP_MS, reduced, type Geo } from './ClassicMarks';
 import { loadFont, type Font } from './ink/hand';
-import { plan as planInk } from './ink/plan';
+import { plan as planInk, SHEET_MARGIN, type SheetBlock } from './ink/plan';
+import { SheetList, SpeedMenu, Transport } from './ExplainControls';
 import { buildTimeline, type Offsets } from './ink/timeline';
-import { InkRenderer } from './ink/render';
-import { Clock, SPEEDS, readPrefs, writePrefs, type Prefs } from './ink/clock';
+import { INK, InkRenderer } from './ink/render';
+import { Clock, readPrefs, writePrefs, type Prefs } from './ink/clock';
 import { langOf, webVoice, type Speaking, type Voice } from './ink/voice';
+import { saveSheet, sheetEntry } from './saved';
 
 /**
  * "Explain this page": the tutor plays its steps on the page like a teacher with a pen. A small nib flies to each
- * spot on a curved path, pauses, and draws: rings, underlines, marker, arrows, and handwritten notes, tables and
- * graphs on paper slips in the margin. One idea per step, at most three marks; earlier steps' ink goes quiet. A tap,
- * a click or Space finishes the drawing at once; the speed and "Read aloud" are remembered.
+ * spot on a curved path, pauses, and draws: rings, underlines, marker, and handwritten notes, tables and graphs on a
+ * notebook sheet down the margin. One idea per step, at most three marks; earlier steps' ink goes quiet but stays,
+ * so the sheet builds up into the summary, which can be saved as a note. A tap, a click or Space finishes the
+ * drawing at once; the speed is remembered.
  *
- * Layout: an SVG layer over the reader's stage (no pointer events, aria-hidden) holds the ink; the caption is the
- * aria-live text. On a laptop a margin column sits beside the page with the slips, the caption and the controls at
- * its foot. On a phone the same marks go on the page and the caption, controls and slips stack in a bottom sheet.
+ * Layout: an SVG layer over the reader's stage (no pointer events, aria-hidden) holds the page ink; the caption is
+ * the aria-live text and every sheet block carries its own text equivalent. On a laptop the margin column beside the
+ * page holds the sheet, the caption and the controls; the current step's arrow is a leader routed round the text to
+ * its note. On a phone the same sheet sits in a bottom sheet and numbered tags stand in for the leaders.
+ *
+ * Read aloud is built (the Voice interface and its timing below) but switched off: the browser's built-in voice
+ * sounds robotic. A better voice plugs in by setting READ_ALOUD and handing one in.
  *
  * The demo keeps the first look one URL away for comparison: ?explain=classic.
  */
 
-const sameGeo = (a: Geo | null, b: Geo | null) => JSON.stringify(a) === JSON.stringify(b);
+/** Off until a voice worth hearing exists; the toggle is hidden with it. */
+export const READ_ALOUD = false;
+
+type Where = Geo & { scroll: number };
+const sameGeo = (a: Where | null, b: Where | null) => JSON.stringify(a) === JSON.stringify(b);
 const rel = (r: DOMRect, o: DOMRect): Rect => ({ x: Math.round(r.left - o.left), y: Math.round(r.top - o.top), w: Math.round(r.width), h: Math.round(r.height) });
 const classicAsked = () => !REAL && typeof location !== 'undefined' && /[?&]explain=classic\b/.test(location.search + location.hash);
+const moreContrast = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-contrast: more)').matches;
+const UI_NUM = { fontVariantNumeric: 'tabular-nums' } as const;
 
 /** The nearest ancestor that scrolls (the app's <main>), else the document. */
 function scrollerOf(el: HTMLElement): HTMLElement {
@@ -44,27 +56,6 @@ function scrollerOf(el: HTMLElement): HTMLElement {
     if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p;
   }
   return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
-}
-
-/** The box around a step's marks on the page (step -1: every step), in stage pixels. */
-function stepBounds(ex: Explanation, step: number, items: Map<string, PageItem>, page: Rect, quarter: number): Rect | null {
-  const rs: Rect[] = [];
-  const box = (id: string) => {
-    const it = items.get(id);
-    if (it) rs.push(itemRect(it.box, page, quarter));
-  };
-  ex.steps.forEach((s, i) => {
-    if (step >= 0 && i !== step) return;
-    for (const p of s.draw) {
-      if (p.kind === 'highlight' || p.kind === 'circle') p.items.forEach(box);
-      else if (p.kind === 'arrow') box(p.fromItem);
-      else if (p.kind === 'note' && p.at.x <= 1) {
-        const at = placePt(p.at, page, null, quarter);
-        rs.push({ x: at.x, y: at.y - 18, w: 1, h: 24 });
-      }
-    }
-  });
-  return union(rs);
 }
 
 export interface ExplainLayerProps {
@@ -79,7 +70,7 @@ export interface ExplainLayerProps {
   margin: HTMLElement | null;
   onClose: () => void;
   onPage: (p: number) => void;
-  /** A platform voice (a desktop build's own); default: the browser's, where it has one. */
+  /** A platform voice for Read aloud, once that is switched back on. */
   voice?: Voice | null;
 }
 
@@ -94,21 +85,32 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
   const [replay, setReplay] = useState(0);
   const [question, setQuestion] = useState('');
   const [asked, setAsked] = useState<string | undefined>(undefined);
-  const [geo, setGeo] = useState<Geo | null>(null);
+  const [geo, setGeo] = useState<Where | null>(null);
   const [classic] = useState(classicAsked);
+  const [more] = useState(moreContrast);
   const [font, setFont] = useState<Font | null>(null);
   const [fontTried, setFontTried] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
-  const voice = useMemo(() => (voiceIn === undefined ? webVoice() : voiceIn), [voiceIn]);
+  const voice = useMemo(() => (READ_ALOUD ? (voiceIn === undefined ? webVoice() : voiceIn) : null), [voiceIn]);
   const [busy, setBusy] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [hot, setHot] = useState<number | null>(null);
+  const [saved, setSaved] = useState<'no' | 'yes' | 'failed'>('no');
   const panel = useRef<HTMLDivElement>(null);
-  // The phone sheet takes at most 46% of the screen. Measured in JS: vh ignores the page zoom big screens get.
-  const [sheetMax, setSheetMax] = useState(380);
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  const [blocksEl, setBlocksEl] = useState<HTMLOListElement | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const speedBtn = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuOpen = useRef(false);
+  menuOpen.current = menu;
+  // The phone sheet takes 52% of the screen. Measured in JS: vh ignores the page zoom big screens get.
+  const [sheetMax, setSheetMax] = useState(420);
   const [sheetW, setSheetW] = useState(0);
   useEffect(() => {
     const fit = () => {
       const z = parseFloat(getComputedStyle(document.documentElement).zoom || '1') || 1;
-      setSheetMax(Math.round((window.innerHeight / z) * 0.46));
+      setSheetMax(Math.round((window.innerHeight / z) * 0.52));
     };
     fit();
     window.addEventListener('resize', fit);
@@ -141,6 +143,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     let live = true;
     setView({ kind: 'loading', phases: [] });
     setStep(0);
+    setSaved('no');
     runExplain({
       doc: doc as unknown as DocLike,
       fileId,
@@ -166,7 +169,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
   const clock = useRef(new Clock());
   clock.current.speed = prefs.speed;
   const renderer = useRef<InkRenderer | null>(null);
-  const offsets = useRef<Offsets>({ page: [0, 0], cross: [0, 0], lane: [0, 0], sheet: [0, 0] });
+  const offsets = useRef<Offsets>({ page: [0, 0], cross: [0, 0], sheet: [0, 0] });
   const [svgs, setSvgs] = useState<{ main: SVGSVGElement | null; marker: SVGSVGElement | null; sheet: SVGSVGElement | null }>({ main: null, marker: null, sheet: null });
   const mainRef = useCallback((e: SVGSVGElement | null) => setSvgs((s) => (s.main === e ? s : { ...s, main: e })), []);
   const markerRef = useCallback((e: SVGSVGElement | null) => setSvgs((s) => (s.marker === e ? s : { ...s, marker: e })), []);
@@ -174,34 +177,36 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
   const still = reduced();
   const busyRef = useRef(false);
 
-  // Follow the page card every frame (zoom, fit, scroll and resize all move it) and move the pen: one loop.
+  // Follow the page card and the sheet every frame (zoom, fit, scroll and resize all move them), move the pen and
+  // the step's progress bar: one loop.
   useEffect(() => {
     if (!stage) return;
     let raf = 0;
-    let last: Geo | null = null;
+    let last: Where | null = null;
     const tick = (now: number) => {
       const s = stage.getBoundingClientRect();
       const slot = stage.querySelector<HTMLElement>(`[data-page-slot="${page}"]`);
       const vp = stage.querySelector<HTMLElement>('[data-reader-viewport]');
-      const lane = margin?.querySelector<HTMLElement>('[data-explain-lane]');
-      const next: Geo | null = slot && vp ? { page: rel(slot.getBoundingClientRect(), s), view: rel(vp.getBoundingClientRect(), s), lane: lane ? rel(lane.getBoundingClientRect(), s) : null } : null;
+      const lane = margin && scroller ? rel(scroller.getBoundingClientRect(), s) : null;
+      const next: Where | null = slot && vp ? { page: rel(slot.getBoundingClientRect(), s), view: rel(vp.getBoundingClientRect(), s), lane, scroll: lane && scroller ? Math.round(scroller.scrollTop) : 0 } : null;
       if (!sameGeo(next, last)) {
         last = next;
         setGeo(next);
       }
       const r = renderer.current;
+      const c = clock.current;
       if (r && next) {
         const off = offsets.current;
         off.page = [next.page.x, next.page.y];
-        off.lane = next.lane ? [next.lane.x, next.lane.y] : [0, 0];
         r.place(off);
-        r.frame(clock.current.tick(now), off, !still);
-        const drawing = clock.current.drawing || !clock.current.open;
+        r.frame(c.tick(now), off, !still);
+        const drawing = c.drawing || !c.open;
         if (drawing !== busyRef.current) {
           busyRef.current = drawing;
           setBusy(drawing);
         }
       }
+      if (bar.current) bar.current.style.transform = `scaleX(${c.end > 0 ? Math.min(1, Math.max(0, c.t / c.end)).toFixed(3) : 1})`;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -211,7 +216,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', hidden);
     };
-  }, [stage, margin, page, still]);
+  }, [stage, margin, scroller, page, still]);
 
   const next = useCallback(() => setStep((s) => Math.min(n, s + 1)), [n]);
   const back = useCallback(() => setStep((s) => Math.max(0, s - 1)), []);
@@ -221,14 +226,20 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     setReplay((r) => r + 1);
   }, []);
 
-  // Skip: the drawing jumps to its end; pressed again while the voice still talks, the voice stops.
+  // Finish: the drawing jumps to its end; pressed again while a voice still talks, the voice stops.
   const speaking = useRef<Speaking | null>(null);
   const skip = useCallback(() => {
     if (clock.current.drawing || !clock.current.open) clock.current.skip();
     else speaking.current?.cancel();
   }, []);
 
-  // Esc closes; arrows step through the explanation instead of turning the page; Space finishes the drawing.
+  const closeMenu = useCallback((refocus: boolean) => {
+    setMenu(false);
+    if (refocus) requestAnimationFrame(() => speedBtn.current?.focus());
+  }, []);
+
+  // Esc closes (the speed menu first); arrows step through the explanation instead of turning the page; Space
+  // finishes the drawing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -236,7 +247,10 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        closeRef.current();
+        if (menuOpen.current) closeMenu(true);
+        else closeRef.current();
+      } else if (menuOpen.current) {
+        return;
       } else if (ex && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         e.stopPropagation();
@@ -250,7 +264,18 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [ex, next, back, skip, classic]);
+  }, [ex, next, back, skip, classic, closeMenu]);
+
+  // The speed menu closes on a press anywhere else.
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: PointerEvent) => {
+      if (!menuRef.current?.parentElement?.contains(e.target as Node)) closeMenu(false);
+    };
+    document.addEventListener('pointerdown', away, true);
+    requestAnimationFrame(() => menuRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [menu, closeMenu]);
 
   // A tap or click on the page finishes the drawing (the overlay itself takes no pointer events).
   useEffect(() => {
@@ -270,6 +295,16 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     panel.current?.focus({ preventScroll: true });
   }, []);
 
+  // The sheet's drawing width (both layouts).
+  useEffect(() => {
+    if (!scroller) return;
+    const fit = () => setSheetW(scroller.clientWidth);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(scroller);
+    return () => ro.disconnect();
+  }, [scroller]);
+
   const items = useMemo(() => new Map((out?.state === 'ok' ? out.items : []).map((i) => [i.id, i])), [out]);
   const marks = ex ? pageMarks(ex, summary ? n - 1 : step) : [];
   const margins = ex && !summary ? marginPrims(ex, step) : [];
@@ -277,18 +312,24 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
 
   // ---- Ink plan: shapes for this step at this size; durations kept for the step so a zoom never changes the pace.
   const durs = useMemo(() => new Map<string, number>(), [k]);
-  const lane = geo?.lane ?? null;
-  // An arrow into the margin lives in stage pixels: re-plan when the page moves against the lane.
-  const crossKey = ink && lane && geo && margins.some((p) => p.kind === 'arrow') ? `${Math.round(geo.page.x - lane.x)},${Math.round(geo.page.y - lane.y)}` : '';
+  const geoRef = useRef(geo);
+  geoRef.current = geo;
+  // The current step's leader runs in stage pixels to the sheet: re-plan when the page or the sheet moves under it.
+  const leads = ink && !!margin && !summary && !!ex?.steps[step]?.draw.some((p) => p.kind === 'arrow' && p.to.x > 1 && !!p.label);
+  const crossKey = leads && geo?.lane ? `${Math.round(geo.page.x - geo.lane.x)},${Math.round(geo.page.y - geo.lane.y)},${geo.scroll},${geo.lane.h}` : '';
   const inkPlan = useMemo(() => {
-    if (!ink || !ex || !geo) return null;
-    return planInk({ ex, step: summary ? n - 1 : step, summary, items, page: { ...geo.page }, quarter, lane, sheetW: margin ? null : sheetW, font, durs });
-    // Geometry enters by size (and, for margin arrows, by crossKey); scrolling alone only moves the layers.
+    const g = geoRef.current;
+    if (!ink || !ex || !g || sheetW < 40) return null;
+    return planInk({ ex, step: summary ? n - 1 : step, summary, items, page: { ...g.page }, quarter, sheetW, sheet: margin && g.lane ? { ...g.lane, scroll: g.scroll } : null, font, durs });
+    // Geometry enters by size (and, for a leader, by crossKey); scrolling alone only moves the layers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ink, ex, step, summary, items, geo?.page.w, geo?.page.h, lane?.w, lane?.h, quarter, sheetW, margin, font, durs, crossKey]);
+  }, [ink, ex, step, summary, items, geo?.page.w, geo?.page.h, !!geo, quarter, sheetW, margin, font, durs, crossKey]);
+  const blocks: SheetBlock[] = inkPlan?.blocks ?? [];
+  const blocksRef = useRef(blocks);
+  blocksRef.current = blocks;
   const tl = useMemo(() => {
     if (!inkPlan || !geo) return null;
-    return buildTimeline(inkPlan.marks, { ...offsets.current, page: [geo.page.x, geo.page.y], lane: lane ? [lane.x, lane.y] : [0, 0] });
+    return buildTimeline(inkPlan.marks, { ...offsets.current, page: [geo.page.x, geo.page.y] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inkPlan]);
 
@@ -297,22 +338,25 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
   useLayoutEffect(() => {
     if (!svgs.main || !svgs.marker) return;
     const q = (s: SVGSVGElement, a: string) => s.querySelector<SVGGElement>(`[data-ink="${a}"]`)!;
-    const r = new InkRenderer({
-      page: q(svgs.main, 'page'),
-      cross: q(svgs.main, 'cross'),
-      lane: q(svgs.main, 'lane'),
-      pen: q(svgs.main, 'pen'),
-      marker: q(svgs.marker, 'marker'),
-      sheet: svgs.sheet ? q(svgs.sheet, 'sheet') : null,
-      sheetPen: svgs.sheet ? q(svgs.sheet, 'pen') : null,
-    });
+    const r = new InkRenderer(
+      {
+        page: q(svgs.main, 'page'),
+        cross: q(svgs.main, 'cross'),
+        pen: q(svgs.main, 'pen'),
+        marker: q(svgs.marker, 'marker'),
+        sheet: svgs.sheet ? q(svgs.sheet, 'sheet') : null,
+        sheetPen: svgs.sheet ? q(svgs.sheet, 'pen') : null,
+        blocks: blocksEl,
+      },
+      { more },
+    );
     renderer.current = r;
     setRv((v) => v + 1);
     return () => {
       r.destroy();
       renderer.current = null;
     };
-  }, [svgs]);
+  }, [svgs, blocksEl, more]);
 
   // A new step (or replay): the clock starts over. Under reduced motion the step is shown finished, with no pen.
   const lastK = useRef('');
@@ -326,17 +370,20 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       lastK.current = k;
       c.start(tl.end, still);
     }
-    if (geo) {
-      offsets.current.page = [geo.page.x, geo.page.y];
-      offsets.current.lane = lane ? [lane.x, lane.y] : [0, 0];
-    }
+    if (geo) offsets.current.page = [geo.page.x, geo.page.y];
     r.place(offsets.current);
     r.frame(c.t, offsets.current, !still);
     // `geo` is read for the first frame only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inkPlan, tl, rv, k, still]);
 
-  // Read aloud: the drawing waits for the voice to start (or 1.5 s), and the step is done when both are.
+  useEffect(() => {
+    renderer.current?.focus(hot);
+  }, [hot, rv]);
+  // A step change drops a hover that belonged to the old picture.
+  useEffect(() => setHot(null), [step, run]);
+
+  // Read aloud (off for now, see READ_ALOUD): the drawing waits for the voice to start (or 1.5 s).
   const line = ex && !summary ? sayFor(ex, step) : null;
   useEffect(() => {
     const c = clock.current;
@@ -344,9 +391,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       c.open = true;
       return;
     }
-    if (still) {
-      c.open = true;
-    } else c.open = false;
+    c.open = still;
     let wait = window.setTimeout(() => (c.open = true), 1500);
     const h = voice.speak(line.text, { lang: langOf(line.text, document.documentElement.lang || 'en-IN'), rate: prefs.speed });
     speaking.current = h;
@@ -378,38 +423,64 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       return nextP;
     });
 
-  // Bring the step's marks into sight: first inside the reader's own scroller, then (phone) above the bottom sheet.
-  const geoRef = useRef(geo);
-  geoRef.current = geo;
+  // Bring the step's marks into sight: inside the reader's own scroller, then (phone) above the bottom sheet. Then
+  // the sheet: on a laptop the step's note is lined up with its marks; on a phone it is scrolled into view.
   useEffect(() => {
     if (!ex || !stage) return;
     const t = window.setTimeout(() => {
       const g = geoRef.current;
       if (!g) return;
-      const u = stepBounds(ex, summary ? -1 : step, items, g.page, quarter);
-      if (!u) return;
+      const u = union(stepRects(ex, summary ? -1 : step, items, g.page, quarter));
       const smooth: ScrollBehavior = reduced() ? 'auto' : 'smooth';
       const vp = stage.querySelector<HTMLElement>('[data-reader-viewport]');
       const s = stage.getBoundingClientRect();
-      if (vp && (u.y < g.view.y + 8 || u.y + u.h > g.view.y + g.view.h - 8)) {
+      let moved = 0;
+      if (u && vp && (u.y < g.view.y + 8 || u.y + u.h > g.view.y + g.view.h - 8)) {
         const room = Math.max(0, g.view.h - u.h);
-        vp.scrollBy({ top: u.y - g.view.y - Math.min(room / 2, 80), behavior: smooth });
+        const want = u.y - g.view.y - Math.min(room / 2, 80);
+        const before = vp.scrollTop;
+        vp.scrollBy({ top: want, behavior: smooth });
+        moved = Math.max(-before, Math.min(want, vp.scrollHeight - vp.clientHeight - before));
       }
-      if (!margin && panel.current) {
-        // After the scroller moved, where the marks are on screen, against the room above the sheet.
-        const inView = Math.min(Math.max(u.y, g.view.y), g.view.y + g.view.h);
-        const top = s.top + inView;
-        const bottom = s.top + Math.min(u.y + u.h, g.view.y + g.view.h);
-        const sheetTop = panel.current.getBoundingClientRect().top;
-        if (bottom > sheetTop - 12 || top < 64) scrollerOf(stage).scrollBy({ top: top - Math.max(72, (sheetTop - (bottom - top)) / 2), behavior: smooth });
+      const sc = scroller;
+      const mine = blocksRef.current.filter((b) => b.step === step);
+      // The summary: the whole idea is written last on the sheet; bring it into view.
+      if (sc && summary) sc.scrollTo({ top: sc.scrollHeight, behavior: smooth });
+      else if (sc && mine.length) {
+        const top = mine[0].y;
+        const bottom = mine[mine.length - 1].y + mine[mine.length - 1].h;
+        const max = sc.scrollHeight - sc.clientHeight;
+        if (margin && g.lane && u) {
+          // Level with the marks it explains, as far as the sheet can scroll; a scroll here re-plans the leader.
+          const mid = u.y - moved + Math.min(u.h, 40) / 2;
+          sc.scrollTop = Math.max(0, Math.min(max, top + 16 - (mid - g.lane.y), top - 8));
+          if (bottom - sc.scrollTop > sc.clientHeight) sc.scrollTop = Math.min(max, Math.max(0, Math.min(top - 8, bottom + 8 - sc.clientHeight)));
+        } else if (top < sc.scrollTop || bottom > sc.scrollTop + sc.clientHeight) {
+          sc.scrollTo({ top: Math.max(0, Math.min(top - 8, bottom + 8 - sc.clientHeight)), behavior: smooth });
+        }
       }
-    }, 60);
+      if (!margin && panel.current && u) {
+        const el = panel.current;
+        requestAnimationFrame(() => {
+          // The sheet has its final height by now (it is a fixed height once the tutor answered). Its top is taken
+          // from layout, not its slide-in transform.
+          const sheetTop = Math.min(el.getBoundingClientRect().top, window.innerHeight - el.offsetHeight);
+          const g2 = geoRef.current ?? g;
+          const v = stepRects(ex, summary ? -1 : step, items, g2.page, quarter);
+          const uu = union(v) ?? u;
+          const inView = Math.min(Math.max(uu.y, g2.view.y), g2.view.y + g2.view.h);
+          const top = s.top + inView;
+          const bottom = s.top + Math.min(uu.y + uu.h, g2.view.y + g2.view.h);
+          if (bottom > sheetTop - 12 || top < 64) scrollerOf(stage).scrollBy({ top: top - Math.max(72, (sheetTop - (bottom - top)) / 2), behavior: smooth });
+        });
+      }
+    }, 90);
     return () => window.clearTimeout(t);
     // Runs when the step (or the answer) changes, not on every frame of geometry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ex, step, run, replay, summary, stage, margin]);
+  }, [ex, step, run, replay, summary, stage, margin, scroller, !!inkPlan]);
 
-  // Phone: room at the foot of the page's scroller so the page can scroll clear of the sheet; the slips' width.
+  // Phone: room at the foot of the page's scroller so the page can scroll clear of the sheet.
   useEffect(() => {
     if (margin || !stage) return;
     const el = panel.current;
@@ -417,7 +488,6 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     const prev = box.style.paddingBottom;
     const fit = () => {
       box.style.paddingBottom = `${Math.round(el?.getBoundingClientRect().height ?? 0)}px`;
-      if (el) setSheetW(Math.max(0, el.clientWidth - 32));
     };
     fit();
     const ro = el ? new ResizeObserver(fit) : null;
@@ -427,6 +497,13 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       box.style.paddingBottom = prev;
     };
   }, [margin, stage]);
+
+  // Hovering a note lights up the words it came from.
+  const halo = useMemo(() => {
+    if (hot === null || !ex || !geo) return [];
+    return stepRects(ex, hot, items, { x: 0, y: 0, w: geo.page.w, h: geo.page.h }, quarter).filter((r) => r.w > 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hot, ex, items, geo?.page.w, geo?.page.h, quarter]);
 
   const view0 = geo?.view;
   const clipRect = view0 ? <rect x={view0.x} y={view0.y} width={view0.w} height={view0.h} /> : null;
@@ -444,6 +521,11 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
                     </clipPath>
                   </defs>
                   <g clipPath="url(#explain-ink-view-m)">
+                    <g transform={`translate(${geo.page.x} ${geo.page.y})`} data-explain-halo="">
+                      {halo.map((r, i) => (
+                        <rect key={i} x={r.x - 4} y={r.y - 3} width={r.w + 8} height={r.h + 6} rx={5} fill={more ? 'oklch(0.78 0.12 245)' : 'oklch(0.88 0.07 245)'} />
+                      ))}
+                    </g>
                     <g data-ink="marker" />
                   </g>
                 </svg>
@@ -458,7 +540,6 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
                   <g clipPath="url(#explain-ink-view)">
                     <g data-ink="page" />
                   </g>
-                  <g data-ink="lane" />
                   <g data-ink="cross" />
                   <g data-ink="pen" />
                 </svg>
@@ -481,8 +562,105 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     setRun((r) => r + 1);
   };
 
-  const caption = summary ? ex?.explanation : line?.text;
+  const save = () => {
+    if (!ex) return;
+    setSaved(saveSheet(sheetEntry(ex, blocks, fileId, page)) ? 'yes' : 'failed');
+  };
+
+  // The summary's words are on the sheet; the caption only says so.
+  const caption = summary ? (ink ? `Every step, on one sheet. Save it to keep it with your notes.` : ex?.explanation) : line?.text;
+  const marked = ex && !summary ? markedLine(ex, step, (id) => items.get(id)?.str) : '';
   const speed = prefs.speed;
+  const drawing = ink && busy && !still;
+
+  // The speed menu: four choices, remembered.
+  const speedMenu = ink && (
+    <SpeedMenu
+      speed={speed}
+      open={menu}
+      onToggle={() => setMenu((m) => !m)}
+      onPick={(s) => {
+        setPref({ speed: s });
+        closeMenu(true);
+      }}
+      btnRef={speedBtn}
+      menuRef={menuRef}
+    />
+  );
+
+  const head = (
+    <div className="flex items-center gap-2">
+      {ex ? (
+        <span className="min-w-0 flex-1 text-[13px] font-semibold text-ink-2" style={UI_NUM} data-explain-step={summary ? 'summary' : step + 1}>
+          {summary ? 'Summary' : `Step ${step + 1} of ${n}`}
+        </span>
+      ) : (
+        <h2 className="min-w-0 flex-1 text-[14px] font-semibold text-ink">Explain this page</h2>
+      )}
+      {ex && speedMenu}
+      <button type="button" onClick={onClose} aria-label="Close the explanation" title="Close (Esc)" className="hit grid h-11 w-11 shrink-0 place-items-center rounded-full border border-rule text-ink hoverable:border-ink-3">
+        <RIcon name="close" size={16} />
+      </button>
+    </div>
+  );
+
+  // The notebook sheet: one continuous page down the margin, scrolling on its own.
+  const sheet = ex && (
+    <div
+      ref={setScroller}
+      data-explain-lane=""
+      data-explain-sheet=""
+      className="relative flex min-h-0 flex-1 flex-col overflow-y-auto"
+      style={{
+        minHeight: margin ? 0 : 96,
+        borderRadius: 12,
+        background: INK.paper,
+        // The notebook's margin rule, scrolling with the paper.
+        backgroundImage: `linear-gradient(to right, transparent ${SHEET_MARGIN}px, oklch(0.7 0.11 22 / 0.42) ${SHEET_MARGIN}px, oklch(0.7 0.11 22 / 0.42) ${SHEET_MARGIN + 1}px, transparent ${SHEET_MARGIN + 1}px)`,
+        backgroundAttachment: 'local',
+        color: 'oklch(0.3 0.02 260)',
+        overscrollBehavior: 'contain',
+      }}
+    >
+      <div style={{ position: 'relative', flex: summary && ink ? 'none' : '1 0 auto', height: inkPlan?.sheetH ?? 0 }}>
+        {ink && (
+          <svg ref={sheetRef} aria-hidden="true" width={sheetW} height={inkPlan?.sheetH ?? 0} style={{ position: 'absolute', left: 0, top: 0, display: 'block', overflow: 'visible' }}>
+            <g data-ink="sheet" />
+            <g data-ink="pen" />
+          </svg>
+        )}
+        <SheetList blocks={blocks} step={step} summary={summary} hot={hot} more={more} onHot={setHot} listRef={setBlocksEl} />
+        {classic && !margin && margins.length > 0 && (
+          <div className="flex flex-col gap-2 p-2">
+            {margins.map((p, i) => (
+              <MarginBlock key={`${k}.${i}`} p={p} on k={k} delay={i * STEP_GAP_MS + 200} />
+            ))}
+          </div>
+        )}
+      </div>
+      {summary && ink && ex && (
+        // The sheet is the summary: every step's notes above, the whole idea in a few lines under them.
+        <div style={{ padding: `4px 16px 16px ${SHEET_MARGIN + 10}px`, flex: '1 0 auto' }} data-explain-insum="">
+          <p style={{ ...UI_NUM, margin: 0, fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: more ? 'oklch(0.3 0.08 258)' : 'oklch(0.48 0.09 258)' }}>In short</p>
+          <p style={{ margin: '4px 0 0', font: '400 15px/1.45 Newsreader, Georgia, serif', color: 'oklch(0.27 0.03 258)' }}>{ex.explanation}</p>
+        </div>
+      )}
+    </div>
+  );
+
+  // Under the finished sheet: keep it. Its own row, so it never covers what is written on the paper.
+  const saveRow = summary && ink && (
+    <div className="flex items-center gap-2">
+      <span role="status" className="min-w-0 flex-1 text-[12.5px] text-ink-3">
+        {saved === 'yes' ? 'Saved on this device' : saved === 'failed' ? 'Could not save on this device' : ''}
+      </span>
+      <button type="button" className="btn btn-primary" onClick={save} data-explain="save" aria-pressed={saved === 'yes'}>
+        {saved === 'yes' && <RIcon name="check" size={14} />}
+        {saved === 'yes' ? 'Saved to my notes' : 'Save to my notes'}
+      </button>
+    </div>
+  );
+
   const foot = (
     <div className="flex flex-col gap-3">
       {view.kind === 'loading' && (
@@ -504,16 +682,16 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
         <div className="flex flex-col gap-2" role="status">
           <p className="text-[14px] text-ink">{OFF_TEXT[out.state]}</p>
           {out.state === 'demo_page' && (fileId === DEMO_FILE ? (
-            <button type="button" className="btn btn-secondary h-9 self-start px-3 text-[12.5px]" onClick={() => onPage(DEMO_PAGE)}>
+            <button type="button" className="btn btn-secondary self-start" onClick={() => onPage(DEMO_PAGE)}>
               Go to page {DEMO_PAGE}
             </button>
           ) : (
-            <Link to={`/notes/${DEMO_FILE}?page=${DEMO_PAGE}`} className="btn btn-secondary h-9 self-start px-3 text-[12.5px]">
+            <Link to={`/notes/${DEMO_FILE}?page=${DEMO_PAGE}`} className="btn btn-secondary self-start">
               Open that page
             </Link>
           ))}
           {out.state === 'error' && (
-            <button type="button" className="btn btn-secondary h-9 self-start px-3 text-[12.5px]" onClick={() => setRun((r) => r + 1)}>
+            <button type="button" className="btn btn-secondary self-start" onClick={() => setRun((r) => r + 1)}>
               Try again
             </button>
           )}
@@ -521,63 +699,20 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       )}
       {ex && (
         <>
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[12px] text-ink-2" data-explain-step={summary ? 'summary' : step + 1}>
-              {summary ? 'The whole idea' : `Step ${step + 1} of ${n}`}
-            </span>
-            {out?.state === 'ok' && out.cached && fileId !== DEMO_FILE && <span className="text-[12px] text-ink-3">saved earlier</span>}
+          <div>
+            <p aria-live="polite" data-explain-caption="" className="text-[15px] leading-snug text-ink" onClick={ink ? skip : undefined}>
+              {caption}
+              {marked && <span className="sr-only"> {marked}</span>}
+            </p>
+            {!summary && ex.steps[step] && !ex.steps[step].draw.length && <p className="mt-1 text-[12.5px] text-ink-3">Nothing on the page to point at for this step.</p>}
             {ink && (
-              <span className="flex items-center gap-2">
-                {voice && (
-                  <button
-                    type="button"
-                    className="btn btn-tertiary h-9 px-2 text-[12.5px]"
-                    aria-pressed={prefs.voice}
-                    onClick={() => setPref({ voice: !prefs.voice })}
-                    data-explain="voice"
-                  >
-                    {prefs.voice && <RIcon name="check" size={14} />}
-                    Read aloud
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-tertiary h-9 px-2 text-[12.5px]"
-                  aria-label={`Drawing speed ${speed} times. Change`}
-                  title="Drawing speed"
-                  onClick={() => setPref({ speed: SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] })}
-                  data-explain="speed"
-                >
-                  <span className="font-mono">{speed}x</span>
-                </button>
-              </span>
+              <div aria-hidden="true" style={{ height: 2, marginTop: 10, borderRadius: 2, overflow: 'hidden', background: 'var(--rule)' }}>
+                <div ref={bar} style={{ height: '100%', background: 'var(--ink-2)', transformOrigin: 'left center', transform: 'scaleX(0)' }} />
+              </div>
             )}
           </div>
-          <p aria-live="polite" data-explain-caption="" className="text-[15px] leading-snug text-ink" onClick={ink ? skip : undefined}>
-            {caption}
-          </p>
-          {!summary && ex.steps[step] && !ex.steps[step].draw.length && (
-            <p className="text-[12.5px]" style={{ color: 'var(--copper)' }}>Nothing on the page to point at for this step.</p>
-          )}
-          <div className="flex items-center gap-2">
-            <button type="button" className="btn btn-secondary h-9 px-3 text-[12.5px]" onClick={back} disabled={step === 0} data-explain="back">
-              Back
-            </button>
-            <button type="button" className="btn btn-tertiary h-9 px-2 text-[12.5px]" onClick={summary ? fromTop : again} data-explain="replay" title={summary ? 'Play from the start' : 'Draw this step again'}>
-              Replay
-            </button>
-            {ink && busy && !still && (
-              <button type="button" className="btn btn-tertiary h-9 px-2 text-[12.5px]" onClick={skip} data-explain="skip" title="Finish the drawing (Space)">
-                Skip
-              </button>
-            )}
-            <span className="flex-1" />
-            {!summary && (
-              <button type="button" className="btn btn-primary h-9 px-4 text-[12.5px]" onClick={next} data-explain="next">
-                {step === n - 1 ? 'Sum it up' : 'Next'}
-              </button>
-            )}
-          </div>
+          {/* One fixed row: nothing in it appears, disappears or changes width between drawing and done. */}
+          <Transport step={step} n={n} summary={summary} drawing={drawing} onBack={back} onFinish={skip} onReplay={summary ? fromTop : again} onNext={next} onDone={onClose} />
         </>
       )}
       {(ex || (out && out.state === 'error')) && (
@@ -585,24 +720,15 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
           <input
             value={question}
             onChange={(e) => setQuestion(e.target.value.slice(0, 300))}
-            placeholder="Ask the tutor a question"
+            placeholder="Ask about this page"
             aria-label="Ask the tutor about this page"
-            className="h-9 min-w-0 flex-1 rounded-ctl border border-rule bg-paper px-3 text-[13px] text-ink outline-none focus:border-ink-2"
+            className="h-11 min-w-0 flex-1 rounded-ctl border border-rule bg-paper px-3 text-[13px] text-ink outline-none focus:border-ink-2"
           />
-          <button type="submit" className="btn btn-secondary h-9 px-3 text-[12.5px]" disabled={!question.trim()}>
+          <button type="submit" className="btn btn-secondary" disabled={!question.trim()}>
             Ask
           </button>
         </form>
       )}
-    </div>
-  );
-
-  const head = (
-    <div className="flex items-center justify-between gap-2">
-      <h2 className="text-[14px] font-semibold text-ink">Explain this page</h2>
-      <button type="button" onClick={onClose} aria-label="Close the explanation" title="Close (Esc)" className="hit grid h-9 w-9 place-items-center rounded-full border border-rule text-ink hoverable:border-ink-3">
-        <RIcon name="close" size={16} />
-      </button>
     </div>
   );
 
@@ -611,9 +737,10 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       <>
         {overlay}
         {createPortal(
-          <div ref={panel} tabIndex={-1} role="region" aria-label="Explain this page" data-explain-panel="" className="flex h-full flex-col gap-2 p-3 outline-none">
+          <div ref={panel} tabIndex={-1} role="region" aria-label="Explain this page" data-explain-panel="" className="flex h-full flex-col gap-3 p-3 outline-none">
             {head}
-            <div data-explain-lane="" className="relative min-h-0 flex-1" />
+            {sheet || <div className="min-h-0 flex-1" />}
+            {saveRow}
             {foot}
           </div>,
           margin,
@@ -622,8 +749,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     );
   }
 
-  // Phone: the marks stay on the page; the caption, controls and margin slips stack in a bottom sheet.
-  const sheetH = inkPlan?.sheetH ?? 0;
+  // Phone: the marks stay on the page; the sheet, caption and controls stack in a bottom sheet of fixed height.
   return (
     <>
       {overlay}
@@ -635,23 +761,11 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
           aria-label="Explain this page"
           data-explain-panel=""
           className="anim-appear fixed inset-x-0 bottom-0 z-50 flex flex-col gap-3 overflow-y-auto border-t border-rule bg-sheet p-4 outline-none"
-          style={{ maxHeight: sheetMax, borderRadius: '22px 22px 0 0', boxShadow: '0 -12px 32px oklch(0 0 0 / 0.45)', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
+          style={{ height: ex ? sheetMax : undefined, maxHeight: sheetMax, borderRadius: '22px 22px 0 0', boxShadow: '0 -12px 32px oklch(0 0 0 / 0.45)', paddingTop: 10, paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}
         >
           {head}
-          {ink
-            ? sheetH > 0 && (
-                <svg ref={sheetRef} aria-hidden="true" width={sheetW} height={sheetH} style={{ display: 'block', overflow: 'visible', flexShrink: 0 }}>
-                  <g data-ink="sheet" />
-                  <g data-ink="pen" />
-                </svg>
-              )
-            : margins.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  {margins.map((p, i) => (
-                    <MarginBlock key={`${k}.${i}`} p={p} on k={k} delay={i * STEP_GAP_MS + 200} />
-                  ))}
-                </div>
-              )}
+          {sheet}
+          {saveRow}
           {foot}
         </div>,
         document.body,

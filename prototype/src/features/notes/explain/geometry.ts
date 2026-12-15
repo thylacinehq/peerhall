@@ -65,6 +65,29 @@ export function placePt(p: Pt, page: Rect, margin: Rect | null, quarter = 0): Pt
   return { x: page.x + page.w * 0.96, y: clampY(y, page) };
 }
 
+/**
+ * The route of a leader from words on the page to a point on the notebook sheet, as a teacher's pen would take it
+ * without crossing any text: level out from the END of the line the words sit on, through the white space to a
+ * gutter right of every line between the two heights, along the gutter, and level into the sheet. The only bends are
+ * in the gutter. `texts`: every text box on the page; `limitX`: the sheet's left edge (the gutter stops short of it).
+ * Returns [start, bend, bend, end].
+ */
+export function leaderRoute(from: Rect, texts: readonly Rect[], to: Pt, limitX: number): [Pt, Pt, Pt, Pt] {
+  const y0 = from.y + from.h * 0.55;
+  const onLine = texts.filter((t) => t.y <= y0 && y0 <= t.y + t.h && t.x + t.w > from.x);
+  const x0 = Math.max(from.x + from.w, ...onLine.map((t) => t.x + t.w)) + 4;
+  const lo = Math.min(y0, to.y) - 4;
+  const hi = Math.max(y0, to.y) + 4;
+  const across = texts.filter((t) => t.y < hi && t.y + t.h > lo);
+  const gx = Math.min(limitX - 10, Math.max(x0 + 10, ...across.map((t) => t.x + t.w + 12)));
+  return [
+    { x: x0, y: y0 },
+    { x: gx, y: y0 },
+    { x: gx, y: to.y },
+    { x: Math.max(to.x, gx + 4), y: to.y },
+  ];
+}
+
 const f1 = (n: number) => Math.round(n * 10) / 10;
 
 /** A marker swipe through the middle of a line of text: a thick butt-capped stroke, drawn left to right. */

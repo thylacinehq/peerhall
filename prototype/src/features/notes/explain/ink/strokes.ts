@@ -86,24 +86,77 @@ export function quad(a: P, c: P, b: P, n = 24): P[] {
   return pts;
 }
 
-/** An underline: a hair of slope, a slight bow, running a little past the word. Sometimes a second, shorter pass. */
-export function underline(r: Box, g: Rng): Gesture[] {
-  const slope = Math.tan(g.range(-0.7, 0.7) * DEG);
+/** Letters that hang below the baseline. */
+export const DESCENDS = /[gjpqyQ,;()[\]{}|_]/;
+
+/** The baseline of a text item's box: glyphs sit 0.78 of the box above it (page-items.ts). */
+export const baselineOf = (r: Box) => r.y + r.h * 0.78;
+
+/**
+ * An underline: 2 to 3 px under the baseline, or just under the descenders when the words have any, so it never
+ * runs through letters and never reads as a strikethrough. A hair of slope (under half a pixel over the whole line) and a
+ * bow that only ever sags down, running a little past the word. Sometimes a second, shorter pass below.
+ */
+export function underline(r: Box, g: Rng, text = ''): Gesture[] {
   const over = r.w * g.range(0.03, 0.06);
   const x0 = r.x - r.w * g.range(0, 0.015) - 1;
   const x1 = r.x + r.w + over;
-  // Clear of the descenders: the item box ends about at them.
-  const y = r.y + r.h + Math.max(2.5, r.h * 0.26);
-  const bow = g.range(0.01, 0.02) * (g.chance(0.75) ? 1 : -1);
+  const len = Math.max(1, x1 - x0);
+  const slope = Math.max(-0.4 / len, Math.min(0.4 / len, Math.tan(g.range(-0.7, 0.7) * DEG)));
+  const base = baselineOf(r);
+  const y = DESCENDS.test(text) ? r.y + r.h + 1.5 : base + g.range(2.4, 3);
+  // Sags at most 2 px: an upward bow on a long line would cut through the words above it.
+  const bow = Math.min(g.range(0.01, 0.02), 2 / len);
   const first = bowed([x0, y], [x1, y + slope * (x1 - x0)], bow);
   const out: Gesture[] = [{ pts: resample(first), tool: 'pen' }];
   if (g.chance(0.4)) {
     const y2 = y + g.range(2.5, 3.5);
     const a: P = [x0 + r.w * g.range(0.04, 0.12), y2 + g.range(-0.5, 0.5)];
     const b: P = [x1 - r.w * g.range(0.02, 0.1), y2 + slope * (x1 - x0) + g.range(-0.6, 0.6)];
-    out.push({ pts: resample(bowed(a, b, g.range(0.006, 0.014))), tool: 'pen', lift: 70 });
+    out.push({ pts: resample(bowed(a, b, Math.min(g.range(0.006, 0.014), 1.5 / len))), tool: 'pen', lift: 70 });
   }
   return out;
+}
+
+/**
+ * A leader from words on the page to the notebook sheet, along a route of four points (see leaderRoute): out level
+ * from the end of the words, a rounded bend in the gutter, down or up the gutter, a bend, and level into the sheet,
+ * where a small head points at the note. The legs stay nearly straight (under 1.5 px of bow) so they keep to the
+ * white space they were routed through.
+ */
+export function leader(route: readonly P[], g: Rng): Gesture[] {
+  const [a, c1, c2, b] = route;
+  const tiny = (p: P, q: P) => Math.min(0.004, 1.2 / Math.max(1, dist(p, q))) * g.sign();
+  const dy = c2[1] - c1[1];
+  const sy = Math.sign(dy) || 1;
+  const r = Math.min(9, Math.abs(dy) / 2, (c1[0] - a[0]) / 2, (b[0] - c2[0]) / 2);
+  let pts: P[];
+  if (r < 1.5) {
+    pts = bowed(a, [b[0], a[1] + dy], tiny(a, b), 24);
+  } else {
+    const p1: P = [c1[0] - r, c1[1]];
+    const p2: P = [c1[0], c1[1] + sy * r];
+    const p3: P = [c2[0], c2[1] - sy * r];
+    const p4: P = [c2[0] + r, c2[1]];
+    pts = [
+      ...bowed(a, p1, tiny(a, p1), 16),
+      ...quad(p1, c1, p2, 6).slice(1),
+      ...bowed(p2, p3, tiny(p2, p3), 16).slice(1),
+      ...quad(p3, c2, p4, 6).slice(1),
+      ...bowed(p4, b, tiny(p4, b), 8).slice(1),
+    ];
+  }
+  const end = pts[pts.length - 1];
+  const hl = 7.5 * g.range(0.92, 1.08);
+  const barb = (side: number): P => {
+    const ang = Math.PI - side * g.range(26, 32) * DEG;
+    return [end[0] + Math.cos(ang) * hl, end[1] + Math.sin(ang) * hl];
+  };
+  return [
+    { pts: resample(pts), tool: 'pen' },
+    { pts: resample(bowed(barb(1), end, g.range(-0.04, 0.04), 6)), tool: 'pen', lift: 60 },
+    { pts: resample(bowed(end, barb(-1), g.range(-0.04, 0.04), 6)), tool: 'pen', lift: 60 },
+  ];
 }
 
 /**

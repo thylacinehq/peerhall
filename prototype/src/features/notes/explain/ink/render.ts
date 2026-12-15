@@ -5,32 +5,37 @@
  * was measured when the strokes were planned.
  */
 import { getStroke } from 'perfect-freehand';
-import type { Card, InkMark, InkStroke, Layer } from './plan';
+import type { InkMark, InkStroke, Layer } from './plan';
 import { strokePoint, penAt, type Offsets, type Timeline } from './timeline';
 import { at as sampleAt } from './timing';
 import { length } from './strokes';
 
 const NS = 'http://www.w3.org/2000/svg';
 
-/** The pen: a blue that keeps 3:1 on the white page and across the dark margin. Writing is a deeper blue, for text
- * contrast on white paper. The marker is a warm yellow, multiplied, so black text under it stays black. */
+/** The pen: a blue that keeps 3:1 on the white page and on the notebook sheet. Writing is a deeper blue, for text
+ * contrast. The marker is a warm yellow, multiplied, so black text under it stays black. Earlier steps go quiet: page
+ * ink to 30%, the sheet's notes to 40%. */
 export const INK = {
   pen: 'oklch(0.56 0.19 256)',
   write: 'oklch(0.45 0.17 258)',
   marker: 'oklch(0.9 0.15 95 / 0.62)',
   paper: 'oklch(0.975 0.012 92)',
   quiet: 0.3,
+  sheetQuiet: 0.4,
 };
+/** prefers-contrast: more. Darker ink; earlier steps stay much stronger. */
+export const INK_MORE = { ...INK, pen: 'oklch(0.42 0.2 258)', write: 'oklch(0.32 0.16 260)', quiet: 0.6, sheetQuiet: 0.72 };
 
 export interface Roots {
   page: SVGGElement;
   cross: SVGGElement;
-  lane: SVGGElement;
   /** Marker ink on the page, in its own multiplied layer. */
   marker: SVGGElement;
   pen: SVGGElement;
   sheet?: SVGGElement | null;
   sheetPen?: SVGGElement | null;
+  /** The sheet's block list (HTML): each `[data-block]` is shown when its mark starts, sliding in. */
+  blocks?: HTMLElement | null;
 }
 
 interface PathRec {
@@ -43,6 +48,12 @@ interface WipeRec {
   stroke: number;
   last: number;
 }
+interface Reveal {
+  el: HTMLElement;
+  start: number;
+  /** null: not decided yet in this scene. */
+  shown: boolean | null;
+}
 
 const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[K] => {
   const e = document.createElementNS(NS, tag);
@@ -53,9 +64,10 @@ const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, 
 
 const f1 = (n: number) => Math.round(n * 10) / 10;
 const f2 = (n: number) => Math.round(n * 100) / 100;
-/** An earlier step's ink fading to quiet; a margin slip appearing. */
+/** An earlier step's ink fading to quiet. */
 const FADE_MS = 300;
-const CARD_MS = 180;
+/** A new block on the sheet slides up into place, at full opacity. */
+const SLIDE_MS = 220;
 
 /** perfect-freehand's outline as a smooth closed path. */
 export function outlineD(pts: number[][]): string {
@@ -98,18 +110,26 @@ const NIB = 'M0 0 L10.5 -3.4 Q15.8 -4.4 18.6 -2.2 Q19.6 0 18.6 2.2 Q15.8 4.4 10.
 export class InkRenderer {
   private paths = new Map<string, PathRec>();
   private wipes: WipeRec[] = [];
-  private cards: { g: SVGGElement; start: number; op: number }[] = [];
+  private reveals: Reveal[] = [];
   private groups: SVGGElement[] = [];
+  /** Each dim group's resting opacity (hover lifts it to full). */
+  private base = new Map<SVGGElement, number>();
   private cache = new Map<number, string>();
   private all: { s: InkStroke; t0: number; t1: number }[] = [];
   private pens: Partial<Record<'stage' | 'sheet', { g: SVGGElement; nib: SVGGElement; shade: SVGPathElement }>> = {};
   private tl: Timeline | null = null;
   /** Marks that were drawn bright in the last scene: going faint, they fade instead of jumping. */
   private bright = new Set<string>();
-  private fading: SVGGElement[] = [];
+  private fading: { g: SVGGElement; to: number }[] = [];
+  private hot: number | null = null;
   private uid = Math.random().toString(36).slice(2, 7);
+  private ink: typeof INK;
 
-  constructor(private roots: Roots) {
+  constructor(
+    private roots: Roots,
+    o: { more?: boolean } = {},
+  ) {
+    this.ink = o.more ? INK_MORE : INK;
     this.pens.stage = this.makePen(roots.pen);
     if (roots.sheetPen) this.pens.sheet = this.makePen(roots.sheetPen);
   }
@@ -128,7 +148,6 @@ export class InkRenderer {
   private layerEl(l: Layer, tool: 'pen' | 'marker'): SVGGElement | null {
     if (l === 'page') return tool === 'marker' ? this.roots.marker : this.roots.page;
     if (l === 'cross') return this.roots.cross;
-    if (l === 'lane') return this.roots.lane;
     return this.roots.sheet ?? null;
   }
 
@@ -136,38 +155,47 @@ export class InkRenderer {
     this.fading = [];
     for (const g of this.groups) g.remove();
     this.groups = [];
+    this.base.clear();
     this.paths.clear();
     this.wipes = [];
-    this.cards = [];
+    this.reveals = [];
     this.cache.clear();
     this.all = [];
     this.tl = null;
   }
 
-  /** New marks (a step, a replay, or a re-plan after a zoom). */
+  /** New marks (a step, a replay, or a re-plan after a zoom or a scroll of the sheet). */
   setScene(marks: readonly InkMark[], tl: Timeline) {
     this.clear();
     this.tl = tl;
     const was = this.bright;
     this.bright = new Set(marks.filter((m) => !m.dim).map((m) => m.id));
     const timed = new Map(tl.strokes.map((x) => [x.s, x]));
+    const blockEls = new Map<string, HTMLElement>();
+    this.roots.blocks?.querySelectorAll<HTMLElement>('[data-block]').forEach((b) => blockEls.set(b.dataset.block!, b));
     let wipeN = 0;
     marks.forEach((m, mi) => {
       const groups = new Map<SVGGElement, SVGGElement>();
       const group = (parent: SVGGElement) => {
         let g = groups.get(parent);
         if (!g) {
+          const quiet = parent === this.roots.sheet ? this.ink.sheetQuiet : this.ink.quiet;
           const fade = m.dim && was.has(m.id);
-          g = el('g', { 'data-mark': m.kind, 'data-step': m.step, opacity: m.dim && !fade ? INK.quiet : 1 }, parent);
-          if (fade) this.fading.push(g);
+          g = el('g', { 'data-mark': m.kind, 'data-step': m.step, opacity: m.dim && !fade ? quiet : 1 }, parent);
+          if (m.dim) this.base.set(g, quiet);
+          if (fade) this.fading.push({ g, to: quiet });
           groups.set(parent, g);
           this.groups.push(g);
         }
         return g;
       };
       if (m.card) {
-        const root = this.layerEl(m.card.layer, 'pen');
-        if (root) this.cards.push({ g: this.paper(group(root), m.card), start: tl.markStart[mi], op: -1 });
+        const b = blockEls.get(m.id);
+        if (b) {
+          blockEls.delete(m.id);
+          if (m.quiet) b.style.visibility = '';
+          else this.reveals.push({ el: b, start: tl.markStart[mi], shown: null });
+        }
       }
       for (const s of m.strokes) {
         const t = timed.get(s);
@@ -180,7 +208,7 @@ export class InkRenderer {
           const fs = s.wipe.size / 0.66;
           const clip = el('clipPath', { id }, group(root));
           const rect = el('rect', { x: s.wipe.x - 2, y: s.wipe.y - fs, width: 0, height: fs * 1.5 }, clip);
-          const text = el('text', { x: s.wipe.x, y: s.wipe.y, fill: INK.write, 'clip-path': `url(#${id})` }, group(root));
+          const text = el('text', { x: s.wipe.x, y: s.wipe.y, fill: this.ink.write, 'clip-path': `url(#${id})` }, group(root));
           text.style.font = `italic 500 ${f1(fs)}px Newsreader, Georgia, serif`;
           text.textContent = s.wipe.text;
           this.wipes.push({ rect, stroke: idx, last: -1 });
@@ -188,49 +216,57 @@ export class InkRenderer {
         }
         let rec = this.paths.get(s.key);
         if (!rec) {
-          const p = el('path', { fill: s.tool === 'marker' ? INK.marker : /\.w\d+$/.test(s.key) ? INK.write : INK.pen }, group(root));
+          const p = el('path', { fill: s.tool === 'marker' ? this.ink.marker : /\.w\d+$/.test(s.key) ? this.ink.write : this.ink.pen }, group(root));
           rec = { el: p, strokes: [], sig: '' };
           this.paths.set(s.key, rec);
         }
         rec.strokes.push(idx);
       }
     });
+    // Blocks with no mark in this scene (nothing to draw) are simply shown.
+    for (const b of blockEls.values()) b.style.visibility = '';
+    if (this.hot !== null) this.focus(this.hot);
   }
 
-  private paper(parent: SVGGElement, c: Card): SVGGElement {
-    const g = el('g', { transform: `rotate(${f1(c.rot)} ${f1(c.x + c.w / 2)} ${f1(c.y + c.h / 2)})`, opacity: 0 }, parent);
-    el('rect', { x: c.x + 1, y: c.y + 2.5, width: c.w, height: c.h, rx: 2.5, fill: 'oklch(0 0 0 / 0.28)' }, g);
-    el('rect', { x: c.x, y: c.y, width: c.w, height: c.h, rx: 2.5, fill: INK.paper }, g);
-    return g;
+  /** Hovering or focusing a block on the sheet: that step's ink comes up to full strength; null puts it back. */
+  focus(step: number | null) {
+    this.hot = step;
+    for (const [g, o] of this.base) {
+      if (this.fading.some((f) => f.g === g)) continue;
+      g.setAttribute('opacity', String(step !== null && g.getAttribute('data-step') === String(step) ? 1 : o));
+    }
   }
 
-  /** Moves the layers with the page card and the lane (scrolling, no re-plan). */
+  /** Moves the page layers with the page card (scrolling, no re-plan). */
   place(off: Offsets) {
-    const tr = (p: readonly number[]) => `translate(${f1(p[0])} ${f1(p[1])})`;
-    const pg = tr(off.page);
+    const pg = `translate(${f1(off.page[0])} ${f1(off.page[1])})`;
     if (this.roots.page.getAttribute('transform') !== pg) {
       this.roots.page.setAttribute('transform', pg);
       this.roots.marker.setAttribute('transform', pg);
     }
-    const ln = tr(off.lane);
-    if (this.roots.lane.getAttribute('transform') !== ln) this.roots.lane.setAttribute('transform', ln);
   }
 
-  /** Draw the state at time t (ms into the step). `pen`: false hides the nib (reduced motion). */
+  /** Draw the state at time t (ms into the step). `pen`: false hides the nib and the slide (reduced motion). */
   frame(t: number, off: Offsets, pen = true) {
     // Fades run on the step's own clock, not CSS transitions: they follow speed and skip, and land at once under
     // reduced motion (the clock starts at the end there).
     if (this.fading.length) {
       const k = Math.min(1, Math.max(0, t) / FADE_MS);
-      for (const g of this.fading) g.setAttribute('opacity', String(f2(1 - (1 - INK.quiet) * k)));
-      if (k >= 1) this.fading = [];
-    }
-    for (const c of this.cards) {
-      const op = f2(Math.min(1, Math.max(0, (t - c.start) / CARD_MS)));
-      if (op !== c.op) {
-        c.op = op;
-        c.g.setAttribute('opacity', String(op));
+      for (const f of this.fading) f.g.setAttribute('opacity', String(f2(1 - (1 - f.to) * k)));
+      if (k >= 1) {
+        this.fading = [];
+        if (this.hot !== null) this.focus(this.hot);
       }
+    }
+    for (const r of this.reveals) {
+      const want = t >= r.start;
+      if (r.shown === want) continue;
+      const fresh = want && r.shown === false;
+      r.shown = want;
+      r.el.style.visibility = want ? '' : 'hidden';
+      // Slides up and settles, at full opacity: never a fade over the dark app.
+      if (fresh && pen && typeof r.el.animate === 'function')
+        r.el.animate([{ transform: 'translateY(10px) scale(0.985)' }, { transform: 'none' }], { duration: SLIDE_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
     }
     for (const rec of this.paths.values()) {
       let sig = '';

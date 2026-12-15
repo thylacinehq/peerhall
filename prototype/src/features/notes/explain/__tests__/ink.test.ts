@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fontJson from '../ink/hershey-simplex.json';
 import { streams } from '../ink/rand';
-import { arrow, circle, highlight, length, underline, type P } from '../ink/strokes';
+import { arrow, circle, highlight, leader, length, underline, type P } from '../ink/strokes';
 import { gestureMs, sampleTimes, speeds, travelMs, CM, GESTURE_MAX, GESTURE_MIN } from '../ink/timing';
 import { write, writable, type Font } from '../ink/hand';
 import { plan, pathCount, type PlanIn } from '../ink/plan';
@@ -65,11 +65,40 @@ describe('pen gestures', () => {
       const end = pts[pts.length - 1][0];
       expect(end).toBeGreaterThan(word.x + word.w * 1.025);
       expect(end).toBeLessThan(word.x + word.w * 1.07);
-      expect(Math.min(...pts.map((p) => p[1]))).toBeGreaterThan(word.y + word.h);
       const slope = Math.abs(pts[pts.length - 1][1] - pts[0][1]) / (end - pts[0][0]);
       expect(slope).toBeLessThan(Math.tan((1 * Math.PI) / 180) + 0.025);
       expect(g.length).toBeLessThanOrEqual(2);
     }
+  });
+
+  it('an underline sits 2 to 3 px under the baseline, or under the descenders, and never rises into the words', () => {
+    const base = word.y + word.h * 0.78;
+    for (let i = 0; i < 40; i++) {
+      for (const g of [underline(word, streams(`ub${i}`).geo, 'Relaxation'), underline({ ...word, w: 420 }, streams(`ul${i}`).geo, 'one vertex at the start')]) {
+        expect(g[0].pts[0][1] - base).toBeGreaterThanOrEqual(2);
+        expect(g[0].pts[0][1] - base).toBeLessThanOrEqual(3);
+        for (const s of g) for (const p of s.pts) expect(p[1]).toBeGreaterThanOrEqual(base + 1.5);
+        // A long line does not sag down onto the next line either.
+        expect(Math.max(...g[0].pts.map((p) => p[1])) - base).toBeLessThan(6);
+      }
+      // "Graph" and "(u, v)" hang below the baseline: the line goes under them.
+      for (const s of underline(word, streams(`ud${i}`).geo, 'Graph G(V, E)')) for (const p of s.pts) expect(p[1]).toBeGreaterThan(word.y + word.h);
+    }
+  });
+
+  it('a leader is one pen line out of the gutter with rounded bends, and a small head pointing into the sheet', () => {
+    const g = leader([[100, 50], [300, 50], [300, 200], [400, 200]], streams('lead').geo);
+    expect(g.map((s) => s.lift ?? 0)).toEqual([0, 60, 60]);
+    const shaft = g[0].pts;
+    // Level out of the words, level into the sheet.
+    expect(shaft[0]).toEqual([100, 50]);
+    expect(shaft.filter((p) => p[0] < 285).every((p) => Math.abs(p[1] - 50) < 1.5)).toBe(true);
+    expect(shaft.filter((p) => p[0] > 315).every((p) => Math.abs(p[1] - 200) < 1.5)).toBe(true);
+    // The bends stay in the gutter.
+    expect(shaft.filter((p) => p[1] > 62 && p[1] < 188).every((p) => Math.abs(p[0] - 300) < 1.5)).toBe(true);
+    expect(shaft[shaft.length - 1][0]).toBeCloseTo(400, 0);
+    // The head's barbs point back to the left.
+    expect(g[1].pts[0][0]).toBeLessThan(400);
   });
 
   it('an arrow is a bowed shaft, then two head strokes after a 60 ms lift, about 30 degrees off', () => {
@@ -185,13 +214,13 @@ const base = (): PlanIn => ({
   items: new Map(ITEMS.map((i) => [i.id, i])),
   page: { x: 20, y: 30, w: 540, h: 760 },
   quarter: 0,
-  lane: { x: 600, y: 60, w: 280, h: 640 },
-  sheetW: null,
+  sheetW: 280,
+  sheet: { x: 600, y: 60, w: 280, h: 640, scroll: 0 },
   font,
   durs: new Map(),
 });
 const demoPlan = (step: number, over: Partial<PlanIn> = {}) => plan({ ...base(), step, ...over });
-const OFF: Offsets = { page: [20, 30], cross: [0, 0], lane: [600, 60], sheet: [0, 0] };
+const OFF: Offsets = { page: [20, 30], cross: [0, 0], sheet: [0, 0] };
 
 describe('the plan', () => {
   it('Replay plans the very same ink', () => {
@@ -201,9 +230,10 @@ describe('the plan', () => {
   it('one idea a step: at most three new marks, earlier ones quiet, under 150 paths, every step of the demo', () => {
     const ex = base().ex;
     for (let s = 0; s < ex.steps.length; s++) {
-      for (const over of [{}, { lane: null, sheetW: 340 }] as Partial<PlanIn>[]) {
+      for (const over of [{}, { sheet: null, sheetW: 340 }] as Partial<PlanIn>[]) {
         const p = demoPlan(s, over);
-        const fresh = p.marks.filter((m) => !m.quiet);
+        // An arrow's label and a numbered tag belong to the arrow and the mark they sit by: not ideas of their own.
+        const fresh = p.marks.filter((m) => !m.quiet && !m.id.endsWith('.label') && m.kind !== 'tag');
         expect(fresh.length).toBeLessThanOrEqual(MARKS_PER_STEP);
         expect(fresh.every((m) => m.step === s)).toBe(true);
         expect(p.marks.filter((m) => m.quiet).every((m) => m.step < s && m.dim)).toBe(true);
@@ -222,17 +252,54 @@ describe('the plan', () => {
     expect(sayFor(p, 2)).toEqual({ text: 'two', fresh: true });
   });
 
-  it('on a phone the margin things go on slips in the sheet; on a laptop in the lane', () => {
-    const lap = demoPlan(1);
-    expect(lap.marks.find((m) => m.kind === 'table')?.card?.layer).toBe('lane');
-    const phone = demoPlan(1, { lane: null, sheetW: 340 });
-    expect(phone.marks.find((m) => m.kind === 'table')?.card?.layer).toBe('sheet');
-    expect(phone.sheetH).toBeGreaterThan(40);
-    // A margin arrow crosses into the lane in stage pixels; on a phone it stays on the page.
-    expect(lap.marks.find((m) => m.kind === 'arrow' && !m.quiet)).toBeUndefined();
+  it('one notebook sheet: every step so far stacked in order, earlier steps dim, the current one drawing', () => {
+    const ex = base().ex;
+    for (const over of [{}, { sheet: null, sheetW: 340 }] as Partial<PlanIn>[]) {
+      const p = demoPlan(3, over);
+      // Step 1's label, step 2's table, step 3's label, step 4's graph: all still there, top to bottom.
+      expect(p.blocks.map((b) => [b.step, b.prim.kind])).toEqual([[0, 'arrow'], [1, 'table'], [2, 'arrow'], [3, 'graph']]);
+      for (let i = 1; i < p.blocks.length; i++) expect(p.blocks[i].y).toBeGreaterThanOrEqual(p.blocks[i - 1].y + p.blocks[i - 1].h);
+      expect(p.sheetH).toBeGreaterThanOrEqual(p.blocks[3].y + p.blocks[3].h);
+      const sheetMarks = p.marks.filter((m) => m.card);
+      expect(sheetMarks.map((m) => m.id)).toEqual(p.blocks.map((b) => b.id));
+      expect(sheetMarks.every((m) => m.strokes.every((s) => s.layer === 'sheet'))).toBe(true);
+      expect(sheetMarks.filter((m) => m.step < 3).every((m) => m.quiet && m.dim)).toBe(true);
+      expect(sheetMarks.filter((m) => m.step === 3).every((m) => !m.quiet && !m.dim)).toBe(true);
+      // No tilted slips: a block is flush with the others, at the same x and width.
+      expect(new Set(sheetMarks.map((m) => `${m.card!.x},${m.card!.w}`)).size).toBe(1);
+    }
+    // At the end the sheet is the summary: everything, nothing dim.
+    const sum = demoPlan(ex.steps.length - 1, { summary: true });
+    expect(sum.blocks.length).toBe(4);
+    expect(sum.marks.filter((m) => m.card).every((m) => m.quiet && !m.dim)).toBe(true);
+    // Each step's first block carries the step number.
+    expect(sum.blocks.filter((b) => b.first).map((b) => b.step)).toEqual([0, 1, 2, 3]);
+    // Bounded: the sheet is as tall as its notes, not an endless canvas.
+    expect(sum.sheetH).toBeLessThan(sum.blocks.reduce((a, b) => a + b.h, 0) + 80);
+  });
+
+  it('laptop: the current arrow is a leader into the sheet; compact: no leaders, a numbered tag on the page', () => {
     const a0 = demoPlan(0).marks.find((m) => m.kind === 'arrow')!;
     expect(a0.strokes[0].layer).toBe('cross');
-    expect(demoPlan(0, { lane: null, sheetW: 340 }).marks.find((m) => m.kind === 'arrow')!.strokes[0].layer).toBe('page');
+    // Earlier steps' leaders go (the hover and the step number link them now).
+    expect(demoPlan(1).marks.find((m) => m.kind === 'arrow')).toBeUndefined();
+    const phone = demoPlan(0, { sheet: null, sheetW: 340 });
+    expect(phone.marks.some((m) => m.strokes.some((s) => s.layer === 'cross'))).toBe(false);
+    expect(phone.marks.find((m) => m.kind === 'arrow')).toBeUndefined();
+    const tag = phone.marks.find((m) => m.kind === 'tag')!;
+    expect(tag.step).toBe(0);
+    expect(tag.strokes.every((s) => s.layer === 'page')).toBe(true);
+    // It sits just after the words the arrow left from (t14), on their line.
+    const from = ITEMS[14].box;
+    const xs = tag.strokes.flatMap((s) => s.pts.map((p) => p[0]));
+    const ys = tag.strokes.flatMap((s) => s.pts.map((p) => p[1]));
+    expect(Math.min(...xs)).toBeGreaterThan((from[0] + from[2]) * 540);
+    expect(Math.min(...xs)).toBeLessThan((from[0] + from[2]) * 540 + 30);
+    expect(Math.abs((Math.min(...ys) + Math.max(...ys)) / 2 - (from[1] + from[3] / 2) * 760)).toBeLessThan(8);
+    // A step with a table gets its tag too, and earlier steps keep theirs (dim), like their notes on the sheet.
+    const p2 = demoPlan(1, { sheet: null, sheetW: 340 });
+    expect(p2.marks.filter((m) => m.kind === 'tag').map((m) => [m.step, m.dim])).toEqual([[0, true], [1, false]]);
+    expect(demoPlan(0).marks.find((m) => m.kind === 'tag')).toBeUndefined();
   });
 
   it('a zoom re-plans the shapes but keeps every duration of the step', () => {

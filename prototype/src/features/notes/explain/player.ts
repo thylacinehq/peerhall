@@ -1,9 +1,12 @@
 /**
  * What is on screen at a given step. The current step's marks draw in; earlier steps' marks on the page stay,
- * dimmed, so the page builds up like a tutor's annotated copy. Margin things (tables, graphs, arrow labels) belong to
- * the current step only, so the margin never fills up. Pure, for tests.
+ * dimmed, so the page builds up like a tutor's annotated copy. In the pen look the margin things (tables, graphs,
+ * arrow labels) stay too, stacked on the notebook sheet (ink/plan.ts); the classic look shows the current step's
+ * only (marginPrims). Pure, for tests.
  */
 import type { Explanation, Prim } from './explain-core';
+import { itemRect, placePt, type Rect } from './geometry';
+import type { PageItem } from './page-items';
 
 export interface Mark {
   prim: Prim;
@@ -14,7 +17,62 @@ export interface Mark {
   order: number;
 }
 
-const inMargin = (p: Prim) => p.kind === 'table' || p.kind === 'graph' || (p.kind === 'note' && p.at.x > 1);
+/** Drawn on the notebook sheet only, never on the page. */
+export const inMargin = (p: Prim) => p.kind === 'table' || p.kind === 'graph' || (p.kind === 'note' && p.at.x > 1);
+/** Gets a block on the sheet: margin things, and the label of an arrow. */
+export const onSheet = (p: Prim) => inMargin(p) || (p.kind === 'arrow' && !!p.label);
+
+/** The text boxes a step marks (step -1: every step), on `page`: what the page scrolls into view, and what lights up
+ * when a note of that step on the sheet is hovered. */
+export function stepRects(ex: Explanation, step: number, items: ReadonlyMap<string, PageItem>, page: Rect, quarter: number): Rect[] {
+  const rs: Rect[] = [];
+  const box = (id: string) => {
+    const it = items.get(id);
+    if (it) rs.push(itemRect(it.box, page, quarter));
+  };
+  ex.steps.forEach((s, i) => {
+    if (step >= 0 && i !== step) return;
+    for (const p of s.draw) {
+      if (p.kind === 'highlight' || p.kind === 'circle') p.items.forEach(box);
+      else if (p.kind === 'arrow') box(p.fromItem);
+      else if (p.kind === 'note' && p.at.x <= 1) {
+        const at = placePt(p.at, page, null, quarter);
+        rs.push({ x: at.x, y: at.y - 18, w: 1, h: 24 });
+      }
+    }
+  });
+  return rs;
+}
+
+/** What a sheet block says, as text: its real equivalent for screen readers and for "Save to my notes". */
+export function blockText(p: Prim): string {
+  switch (p.kind) {
+    case 'table':
+      return p.rows.map((r) => r.join(', ')).join('; ');
+    case 'graph': {
+      const edges = p.edges.map((e) => `${labelOf(p, e[0])} to ${labelOf(p, e[1])}${e[2] ? `, weight ${e[2]}` : ''}`);
+      return `A graph with ${p.nodes.map((n) => n.label).join(', ')}. Edges: ${edges.join('; ')}.`;
+    }
+    case 'note':
+      return p.text;
+    case 'arrow':
+      return p.label ?? '';
+    default:
+      return '';
+  }
+}
+const labelOf = (p: Extract<Prim, { kind: 'graph' }>, id: string) => p.nodes.find((n) => n.id === id)?.label ?? id;
+
+/** The words a step marks first, quoted briefly, for the spoken caption: `Marked: "Dijkstra".` */
+export function markedLine(ex: Explanation, step: number, strOf: (id: string) => string | undefined, max = 60): string {
+  for (const p of ex.steps[step]?.draw ?? []) {
+    const ids = p.kind === 'highlight' || p.kind === 'circle' ? p.items : p.kind === 'arrow' ? [p.fromItem] : [];
+    const text = ids.map(strOf).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    return `Marked: "${text.length > max ? `${text.slice(0, max - 3).trimEnd()}...` : text}".`;
+  }
+  return '';
+}
 
 /** Page marks up to and including `step` (arrows count as page marks: they start on the page). */
 export function pageMarks(ex: Explanation, step: number): Mark[] {

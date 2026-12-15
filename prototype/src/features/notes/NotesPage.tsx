@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import clsx from 'clsx';
 import { formatDistanceToNowStrict } from '../../ui/datefmt';
@@ -809,6 +809,11 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
     writeFixes(fileId, next);
   };
   const [fixing, setFixing] = useState<number | null>(null);
+  // "Explain this page" open: its own Ask box is the only one shown, and beside the page (>= 1024 px) this side
+  // panel folds away so the page and the tutor's margin share the width.
+  const [explain, setExplain] = useState({ open: false, wide: false });
+  const onExplain = useCallback((open: boolean, wide: boolean) => setExplain((e) => (e.open === open && e.wide === wide ? e : { open, wide })), []);
+  const fold = explain.open && explain.wide;
   const markRead = useApp((s) => s.markRead);
   // Opened with no page: offer the page this student was on last time (read before this visit writes page 1).
   const [resume, setResume] = useState(() => (params.get('page') ? undefined : Object.values(useApp.getState().lastRead).find((r) => r.fileId === fileId && r.page > 1)?.page));
@@ -872,7 +877,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
 
       {/* items-start: the reader card is as tall as the reader, never stretched to the height of the placements list
           (founder 2026-12-13: big empty space under the slide). The list scrolls on its own beside it. */}
-      <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_20rem] xl:items-start">
+      <div className={clsx('mt-4 grid gap-4', !fold && 'xl:grid-cols-[1fr_20rem] xl:items-start')}>
         <section className="flex min-w-0 flex-col rounded-tile border border-rule bg-sheet p-4 sm:p-5">
           <PdfReader
             key={f.id}
@@ -880,6 +885,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
             page={page}
             total={total}
             onPage={go}
+            onExplain={onExplain}
             topic={current}
             overlay={
               resume &&
@@ -948,7 +954,8 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
           />
         </section>
 
-        <aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh/var(--zoom)-2rem)] xl:overflow-y-auto">
+        {!fold && (
+        <aside data-reader-rail="" className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh/var(--zoom)-2rem)] xl:overflow-y-auto">
           {/* "This page" first: it is about what you are looking at, and its primary sits level with the toolbar. */}
           {here && (
             <section className="flex flex-col rounded-tile border border-rule bg-sheet p-5">
@@ -1012,9 +1019,11 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
                 </div>
               )}
               <div className="mt-4 flex flex-wrap gap-2">
-                <button onClick={() => openSheet({ kind: 'ask', nodeId: here.nodeId, draft: `On page ${page} of "${f.title}": ` })} className="btn btn-primary">
-                  Ask about this page
-                </button>
+                {!explain.open && (
+                  <button onClick={() => openSheet({ kind: 'ask', nodeId: here.nodeId, draft: `On page ${page} of "${f.title}": ` })} className="btn btn-primary">
+                    Ask about this page
+                  </button>
+                )}
                 {local ? (
                   <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-tertiary">
                     Wrong topic?
@@ -1064,6 +1073,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
             {tags.length === 0 && <p className="mt-2 text-[13px] text-ink-2">This file covers the whole class, not one module.</p>}
           </section>
         </aside>
+        )}
       </div>
     </div>
   );

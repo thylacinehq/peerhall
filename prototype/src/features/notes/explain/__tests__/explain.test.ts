@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pageItems, textLength } from '../page-items';
-import { arrowPath, edgePoint, itemRect, placePt, ringPath, turnPt, union, type Rect } from '../geometry';
-import { marginPrims, pageMarks, stackLane } from '../player';
+import { arrowPath, edgePoint, itemRect, leaderRoute, placePt, ringPath, turnPt, union, type Rect } from '../geometry';
+import { blockText, marginPrims, markedLine, paceSteps, pageMarks, stackLane, stepRects } from '../player';
 import { cleanExplanation } from '../explain-core';
+import { plan } from '../ink/plan';
+import type { Font } from '../ink/hand';
+import fontJson from '../ink/hershey-simplex.json';
+import { isSaved, saveSheet, savedSheets, sheetEntry } from '../saved';
 import { DEMO_EXPLANATION, DEMO_FILE, DEMO_PAGE } from '../demo-script';
 import { readItems, runExplain, type DocLike, type Phase } from '../explain-source';
 import { checkTeam, isTeamMeta } from '../team';
 
+const font = fontJson as unknown as Font;
 // A variable module name keeps tsc from needing Node typings (as in src/__tests__/no-bare-hover.test.ts).
 const fsName = 'node:fs';
 /** The real bundled sample, so the demo script is checked against the ids that page really has. */
@@ -131,6 +136,100 @@ describe('demo playback (no backend)', () => {
     const doc = await sample();
     expect(await runExplain({ doc, fileId: DEMO_FILE, page: 5, onPhase: () => {}, demoPauseMs: 0 })).toEqual({ state: 'demo_page' });
     expect(await runExplain({ doc, fileId: 'r-cn-m3', page: DEMO_PAGE, onPhase: () => {}, demoPauseMs: 0 })).toEqual({ state: 'demo_page' });
+  });
+});
+
+describe('leaders keep off the text', () => {
+  const inside = (p: number[], b: Rect, pad: number) => p[0] > b.x - pad && p[0] < b.x + b.w + pad && p[1] > b.y - pad && p[1] < b.y + b.h + pad;
+
+  it('routes out level from the end of the line, round a longer line below, bending only in the gutter', () => {
+    const from: Rect = { x: 100, y: 100, w: 60, h: 12 };
+    const texts: Rect[] = [from, { x: 170, y: 101, w: 80, h: 12 }, { x: 100, y: 130, w: 300, h: 12 }, { x: 100, y: 160, w: 120, h: 12 }];
+    const [a, b, c, d] = leaderRoute(from, texts, { x: 520, y: 170 }, 516);
+    // Starts after the words that share its line, not after its own.
+    expect(a.x).toBeGreaterThanOrEqual(254);
+    expect(a.y).toBe(b.y);
+    // The gutter is right of every line between the two heights (the 300 px one).
+    expect(b.x).toBeGreaterThanOrEqual(412);
+    expect(b.x).toBe(c.x);
+    expect(c.y).toBe(170);
+    expect(d).toEqual({ x: 520, y: 170 });
+    // Never into the sheet.
+    expect(leaderRoute(from, [...texts, { x: 0, y: 140, w: 600, h: 10 }], { x: 520, y: 170 }, 516)[1].x).toBeLessThanOrEqual(506);
+  });
+
+  it('on the real sample page, at two sizes and with the sheet scrolled: no point of a leader is inside a text box', async () => {
+    const doc = await sample();
+    const its = await readItems(doc, DEMO_PAGE);
+    const map = new Map(its.map((i) => [i.id, i]));
+    const ex = paceSteps(cleanExplanation(DEMO_EXPLANATION, new Set(its.map((i) => i.id))));
+    let checked = 0;
+    for (const page of [{ x: 20, y: -60, w: 720, h: 1018 }, { x: 16, y: 40, w: 470, h: 665 }]) {
+      for (const scroll of [0, 90]) {
+        const sheet = { x: page.x + page.w + 28, y: 12, w: 420, h: 640, scroll };
+        const boxes = its.map((i) => itemRect(i.box, page, 0));
+        for (const s of [0, 2]) {
+          const p = plan({ ex, step: s, summary: false, items: map, page, quarter: 0, sheetW: 420, sheet, font, durs: new Map() });
+          const lead = p.marks.find((m) => m.kind === 'arrow' && !m.quiet)!;
+          expect(lead.strokes.every((x) => x.layer === 'cross')).toBe(true);
+          const pad = lead.strokes[0].w / 2;
+          for (const st of lead.strokes) for (const pt of st.pts) for (const b of boxes) expect(inside(pt, b, pad)).toBe(false);
+          // It leaves level, from the end of the words it explains.
+          const arr = ex.steps[s].draw.find((d) => d.kind === 'arrow');
+          const src = itemRect(map.get(arr?.kind === 'arrow' ? arr.fromItem : '')!.box, page, 0);
+          const shaft = lead.strokes[0].pts;
+          expect(shaft[0][0]).toBeGreaterThanOrEqual(src.x + src.w);
+          expect(Math.abs(shaft[3][1] - shaft[0][1])).toBeLessThan(1);
+          // And lands on the sheet, at its note.
+          const end = shaft[shaft.length - 1];
+          expect(end[0]).toBeGreaterThanOrEqual(sheet.x);
+          expect(end[1]).toBeGreaterThanOrEqual(sheet.y);
+          expect(end[1]).toBeLessThanOrEqual(sheet.y + sheet.h);
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBe(8);
+  });
+});
+
+describe('the sheet and the page are linked', () => {
+  const ex = cleanExplanation(DEMO_EXPLANATION, new Set(Array.from({ length: 40 }, (_, i) => `t${i}`)));
+  const items = new Map(Array.from({ length: 40 }, (_, i) => [`t${i}`, { id: `t${i}`, str: `item ${i}`, box: [0.1, 0.02 * i, 0.3, 0.015] as [number, number, number, number] }]));
+  it('hovering a note lights up the words its step marked', () => {
+    const page = { x: 0, y: 0, w: 1000, h: 1000 };
+    // Step 2 bracketed t6 and t7.
+    expect(stepRects(ex, 1, items, page, 0).map((r) => Math.round(r.y))).toEqual([120, 140]);
+    // Step 1: the ring on t3, the underline on t4, and the words the arrow left from (t14).
+    expect(stepRects(ex, 0, items, page, 0)).toHaveLength(3);
+  });
+
+  it('every block has a real text equivalent; the caption names the marked line', () => {
+    const [table] = marginPrims(ex, 1);
+    expect(blockText(table)).toBe('vertex, dist; s, 0; a, b, c, t, inf');
+    const [graph] = marginPrims(ex, 3);
+    expect(blockText(graph)).toBe('A graph with s, a, b. Edges: s to a, weight 2; s to b, weight 3; b to a, weight -2.');
+    expect(blockText(marginPrims(ex, 0)[0])).toBe('start here: dist[s] = 0');
+    expect(markedLine(ex, 0, (id) => items.get(id)?.str)).toBe('Marked: "item 3".');
+    expect(markedLine(ex, 2, () => 'if dist[u] + w(u, v) < dist[v] then dist[v] = dist[u] + w(u, v)')).toMatch(/^Marked: ".{50,57}\.\.\."\.$/);
+    expect(markedLine(ex, 0, () => undefined)).toBe('');
+  });
+
+  it('"Save to my notes" keeps the sheet as an entry on this device, one per page, newest first', () => {
+    const mem = new Map<string, string>();
+    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    const blocks = [0, 1, 3].map((s) => ({ step: s, prim: marginPrims(ex, s)[0] }));
+    const e = sheetEntry(ex, blocks, DEMO_FILE, DEMO_PAGE, new Date('2026-12-15T10:00:00Z'));
+    expect(e).toMatchObject({ id: 'r-daa-greedy#4', page: 4, savedAt: '2026-12-15T10:00:00.000Z', summary: ex.explanation });
+    expect(e.items.map((i) => i.step)).toEqual([1, 2, 4]);
+    expect(saveSheet(e, store)).toBe(true);
+    expect(saveSheet({ ...e, id: 'x#1', fileId: 'x', page: 1 }, store)).toBe(true);
+    expect(saveSheet({ ...e, savedAt: 'later' }, store)).toBe(true);
+    const all = savedSheets(store);
+    expect(all.map((x) => [x.id, x.savedAt])).toEqual([['r-daa-greedy#4', 'later'], ['x#1', e.savedAt]]);
+    expect(isSaved(DEMO_FILE, DEMO_PAGE, store)).toBe(true);
+    expect(saveSheet(e, { getItem: () => null, setItem: () => { throw new Error('full'); } })).toBe(false);
+    expect(saveSheet(e, null)).toBe(false);
   });
 });
 
