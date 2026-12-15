@@ -101,6 +101,9 @@ export interface ToolbarProps {
   /** Opens or closes the find bar. */
   onFind: () => void;
   finding: boolean;
+  /** "Explain this page": absent when the feature is not shown to this person. */
+  onExplain?: () => void;
+  explaining?: boolean;
 }
 
 const FIT_TIP = { page: 'Fit page (whole page)', width: 'Fit width' } as const;
@@ -209,6 +212,7 @@ export function ReaderToolbar(t: ToolbarProps) {
           <IconBtn icon="plus" label="Zoom in" tip={`Zoom in (${MOD} +)`} onClick={() => t.onStep(1)} disabled={t.scale >= 3.999} />
         </div>
         <IconBtn icon="find" label="Find in this PDF" tip={`Find in this PDF (${MOD} F)`} keys="Control+F Meta+F" onClick={t.onFind} pressed={t.finding} data="find" />
+        {t.onExplain && <IconBtn icon="explain" label="Explain this page" tip="Explain this page (E)" keys="E" onClick={t.onExplain} pressed={t.explaining} data="explain" />}
         {wide ? (
           <div className="flex items-center gap-1">
             <IconBtn

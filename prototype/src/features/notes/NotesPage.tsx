@@ -880,6 +880,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
             page={page}
             total={total}
             onPage={go}
+            topic={current}
             overlay={
               resume &&
               page === 1 && (

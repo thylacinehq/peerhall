@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import type { Resource } from '../../data/types';
@@ -10,6 +10,14 @@ import { ThumbRail } from './ThumbRail';
 import { RIcon } from './reader-icons';
 import { clamp, clampZoom, frameHeight, type FitMode, type View, type ZoomPref } from './reader-math';
 import { loadPrefs, savePrefs, type ReaderPrefs } from './reader-prefs';
+import { REAL } from '../../data/mode';
+import { supabaseClient } from '../../data/api';
+import { checkTeam } from './explain/team';
+
+// "Explain this page" loads only when it is opened.
+const ExplainLayer = lazy(() => import('./explain/ExplainLayer').then((m) => ({ default: m.ExplainLayer })));
+/** Real builds show it only with VITE_FEATURE_EXPLAIN=1 AND to the team (the server checks again); the demo always. */
+const EXPLAIN_FLAG = import.meta.env.VITE_FEATURE_EXPLAIN === '1';
 
 /**
  * The PDF reader: toolbar, thumbnails, the scrolling pages and present mode. It owns what a reader
@@ -33,6 +41,7 @@ export function PdfReader({
   strip,
   note,
   overlay,
+  topic,
 }: {
   f: Resource;
   page: number;
@@ -44,6 +53,8 @@ export function PdfReader({
   strip?: ReactNode;
   /** A one-line note under the page. */
   note?: ReactNode;
+  /** The syllabus topic of this page, for "Explain this page". */
+  topic?: string;
 }) {
   const [attempt, setAttempt] = useState(0);
   const { doc, phase, setPhase } = usePdfDoc(f, attempt);
@@ -62,6 +73,29 @@ export function PdfReader({
   // The page a find just jumped to, outlined for a moment (there is no text layer to mark the words on).
   const [flash, setFlash] = useState<{ page: number; n: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const [explaining, setExplaining] = useState(false);
+  const [team, setTeam] = useState(false);
+  const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null);
+  const [marginEl, setMarginEl] = useState<HTMLDivElement | null>(null);
+  const keepExplaining = useRef(false);
+  const canExplain = !REAL || (EXPLAIN_FLAG && team);
+  useEffect(() => {
+    if (!REAL || !EXPLAIN_FLAG || !supabaseClient) return;
+    let live = true;
+    void checkTeam(supabaseClient).then((t) => live && setTeam(t));
+    return () => {
+      live = false;
+    };
+  }, []);
+  // A new page closes the explanation (it belongs to the page it was asked on), unless the tutor itself moved there.
+  useEffect(() => {
+    if (keepExplaining.current) keepExplaining.current = false;
+    else setExplaining(false);
+  }, [page]);
+  const closeExplain = useCallback(() => {
+    setExplaining(false);
+    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[data-reader="explain"]')?.focus());
+  }, []);
   const api = useRef<ViewportApi>(null);
   const inside = useRef(false);
   const aspect = guessAspect(f, page);
@@ -185,6 +219,11 @@ export function PdfReader({
         case 'F':
           setPresent((v) => !v);
           break;
+        case 'e':
+        case 'E':
+          if (!canExplain || present) return;
+          setExplaining((v) => !v);
+          break;
         case 'Escape':
           if (!present) return;
           setPresent(false);
@@ -196,7 +235,7 @@ export function PdfReader({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go, page, total, present, view, fit, prefs.zoom]);
+  }, [go, page, total, present, view, fit, prefs.zoom, canExplain]);
 
   const err: PdfCause | null = phase.step === 'error' ? phase.cause : drawError ? 'draw' : null;
   const shown: Phase = err ? { step: 'error', cause: err } : !doc ? phase : drawn ? { step: 'ready' } : { step: 'page' };
@@ -227,10 +266,12 @@ export function PdfReader({
         measured={drawn}
         onFind={() => (finding ? closeFind() : setFinding(true))}
         finding={finding}
+        onExplain={canExplain ? () => (explaining ? closeExplain() : setExplaining(true)) : undefined}
+        explaining={explaining}
       />
       {finding && <FindBar doc={doc} page={page} total={total} onJump={found} onClose={closeFind} />}
       {strip}
-      <div style={{ height: wide ? stageH : frameHeight(stageH, natural) }} className="relative mt-3 flex overflow-hidden rounded-[18px] bg-paper">
+      <div ref={setStageEl} style={{ height: wide ? stageH : frameHeight(stageH, natural) }} className="relative mt-3 flex overflow-hidden rounded-[18px] bg-paper">
         {thumbs && (
           <ThumbRail
             fileId={f.id}
@@ -278,7 +319,27 @@ export function PdfReader({
             </div>
           )}
         </div>
+        {/* The tutor's margin, beside the page on laptops and tablets. Phones get a bottom sheet instead. */}
+        {explaining && wide && <div ref={setMarginEl} className="relative shrink-0 bg-sheet" style={{ width: 'clamp(260px, 34%, 340px)', borderLeft: '1px solid var(--rule)' }} />}
       </div>
+      {explaining && stageEl && (!wide || marginEl) && (
+        <Suspense fallback={null}>
+          <ExplainLayer
+            doc={doc}
+            fileId={f.id}
+            page={page}
+            topic={topic}
+            quarter={quarter}
+            stage={stageEl}
+            margin={wide ? marginEl : null}
+            onClose={closeExplain}
+            onPage={(p) => {
+              keepExplaining.current = true;
+              go(p);
+            }}
+          />
+        </Suspense>
+      )}
       {note}
       {present &&
         createPortal(
