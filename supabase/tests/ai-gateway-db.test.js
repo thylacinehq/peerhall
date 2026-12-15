@@ -165,16 +165,16 @@ describe('dev-only jobs (migration 20261215000200)', () => {
   const resCalls = (user, o = {}) => rpc('ai_reserve_calls', { p_job: o.job ?? 'dev', p_provider: 'gemini', p_model: 'm', p_user: user, p_class: null,
     p_user_daily_calls: o.mine ?? 3, p_job_daily_calls: o.all ?? 100 }).then((r) => r.data);
 
-  it('ai_is_team is false for everyone until private.is_team exists (feat/team-roles), then asks it', async () => {
+  it('ai_is_team asks private.is_team: only admin/developer rows in staff_roles pass', async () => {
     const isTeam = rpcTeamCheck(rpc);
     expect(await isTeam(U.eli)).toBe(false);
     expect(await isTeam(U.ana)).toBe(false);
-    await db.exec(`create function private.is_team(p uuid) returns boolean language sql as $$ select p = '${U.eli}'::uuid $$`);
+    await db.query(`insert into public.staff_roles (user_id, role) values ($1, 'developer')`, [U.eli]);
     try {
       expect(await isTeam(U.eli)).toBe(true);
       expect(await isTeam(U.ana)).toBe(false);
     } finally {
-      await db.exec(`drop function private.is_team(uuid)`);
+      await db.query(`delete from public.staff_roles where user_id = $1`, [U.eli]);
     }
     expect(await isTeam(U.eli)).toBe(false);
   });
@@ -205,12 +205,12 @@ describe('dev-only jobs (migration 20261215000200)', () => {
     const callAI = createGateway({ env: { get: (n) => ({ AI_ENABLED: '1', FAKE_FREE_DEV_KEY: 'k' })[n] }, store: rpcStore(rpc), isTeam: rpcTeamCheck(rpc), providers: { fake: p }, jobs, log: () => {} });
     const a = { job: 'dev', input: { untrusted: { page: 'x' } }, schema: { type: 'object' }, userId: U.eli, classId: C(1), sourceFileIds: [F(1)] };
     expect((await callAI(a)).outcome).toBe('not_team');
-    await db.exec(`create function private.is_team(p uuid) returns boolean language sql as $$ select p = '${U.eli}'::uuid $$`);
+    await db.query(`insert into public.staff_roles (user_id, role) values ($1, 'developer')`, [U.eli]);
     try {
       expect(await callAI(a)).toEqual({ outcome: 'ok', data: { choice: 1 }, cached: false });
       expect((await callAI({ ...a, userId: U.ana })).outcome).toBe('not_team');
     } finally {
-      await db.exec(`drop function private.is_team(uuid)`);
+      await db.query(`delete from public.staff_roles where user_id = $1`, [U.eli]);
     }
     expect(p.calls.length).toBe(1);
     expect((await db.query(`select outcome, user_id from public.ai_usage`)).rows).toEqual([{ outcome: 'ok', user_id: U.eli }]);
