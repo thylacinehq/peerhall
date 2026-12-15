@@ -42,18 +42,18 @@ const PAGE = [
 const IDS = new Set(PAGE.map((i) => i.id));
 const one = (draw) => cleanExplanation({ explanation: 'x', steps: [{ say: 's', draw }] }, IDS, PAGE).steps[0]?.draw ?? [];
 
-describe('prompt version 4 (the v3 tutor plus focus)', () => {
+describe('prompt version 5 (the v3 tutor plus focus, working first)', () => {
   const ins = JOBS.explain_page.instruction;
-  it('is version 4, so v2 and v3 answers stop matching the cache', () => {
-    expect(JOBS.explain_page.promptVersion).toBe(4);
+  it('is version 5, so v4 answers stop matching the cache', () => {
+    expect(JOBS.explain_page.promptVersion).toBe(5);
   });
   it('asks for teaching on the sheet, a traced example, the trap in red, and few highlights', () => {
     expect(ins).toMatch(/at least one note, table or graph for every two steps/);
-    expect(ins).toMatch(/Traces a worked example/);
+    expect(ins).toMatch(/Uses the work/);
     expect(ins).toMatch(/"warn"/);
     expect(ins).toMatch(/at most one highlight a step, never on a heading or title/i);
     expect(ins).toMatch(/ring far-apart things separately/);
-    expect(ins).toMatch(/Red is only for a real mistake/);
+    expect(ins).toMatch(/Red is only for that, never for emphasis/);
     expect(ins).toMatch(/never a copy of the page's table/);
     expect(ins).toMatch(/2 to 6, fewer for a short page, more for a dense one/);
   });
@@ -66,7 +66,7 @@ describe('prompt version 4 (the v3 tutor plus focus)', () => {
     expect(BANNED_OPENERS.test('This is the trick: sort first.')).toBe(false);
   });
   it('carries two few-shot plans that pass the schema and meet the bar they teach', () => {
-    const shots = ins.split('\n').filter((l) => l.startsWith('{"steps"')).map((l) => JSON.parse(l));
+    const shots = ins.split('\n').filter((l) => l.startsWith('{"work"')).map((l) => JSON.parse(l));
     expect(shots).toHaveLength(2);
     expect(ins).toMatch(/Example A, a shortest-paths page/);
     expect(ins).toMatch(/Example B, a formula page/);
@@ -79,9 +79,10 @@ describe('prompt version 4 (the v3 tutor plus focus)', () => {
       for (const st of ex.steps) expect(st.draw.filter((p) => p.kind === 'highlight').length).toBeLessThanOrEqual(1);
     }
   });
-  it('stays a reasonable size (about 1,450 tokens at 4 characters a token)', () => {
-    // v3 was held under 5,600; v4 adds the focus paragraph for a looped part (about 450 characters).
-    expect(ins.length).toBeLessThan(6100);
+  it('stays a reasonable size (about 1,750 tokens at 4 characters a token)', () => {
+    // v3 was held under 5,600; v4 adds the focus paragraph for a looped part (about 450 characters); v5 the work field,
+    // the work rules and a work line in each example (about 915 characters; measured on Gemini: about +300 prompt tokens a page over v4).
+    expect(ins.length).toBeLessThan(7000);
   });
 });
 
@@ -187,11 +188,12 @@ describe('plan problems', () => {
 });
 
 describe('one retry for a plan that wrote nothing on the sheet', () => {
-  const ITEMS = PAGE;
+  // The prose lines only: no figure on this page, so only the sheet check can ask for a retry.
+  const ITEMS = PAGE.slice(0, 5);
   const fileRow = { id: FILE, class_id: CLASS, status: 'ready', taken_down_at: null };
   const body = { fileId: FILE, page: 2, items: ITEMS };
-  const BARE = { explanation: 'The wumpus world.', steps: [{ say: 'A breeze means a pit.', draw: [{ kind: 'highlight', items: ['t2'] }] }] };
-  const TAUGHT = { explanation: 'Breeze means a pit next door.', steps: [{ say: 'This is the trick.', draw: [{ kind: 'highlight', items: ['t2'] }, { kind: 'note', at: { x: 1.2, y: 0.14 }, text: 'breeze = pit next door' }] }] };
+  const BARE = { work: 'Q: where is the pit?', explanation: 'The wumpus world.', steps: [{ say: 'A breeze means a pit.', draw: [{ kind: 'highlight', items: ['t2'] }] }] };
+  const TAUGHT = { work: 'Q: where is the pit? next to the breeze.', explanation: 'Breeze means a pit next door.', steps: [{ say: 'This is the trick.', draw: [{ kind: 'highlight', items: ['t2'] }, { kind: 'note', at: { x: 1.2, y: 0.14 }, text: 'breeze = pit next door' }] }] };
 
   it('asks once more with the correction, cached apart, and takes the better plan', async () => {
     const calls = [];
@@ -201,7 +203,7 @@ describe('one retry for a plan that wrote nothing on the sheet', () => {
     expect(calls).toHaveLength(2);
     expect(calls[0].input.trusted).toBe('Page 2 of the file.');
     expect(calls[1].input.trusted).toBe(`Page 2 of the file.\n\n${NO_SHEET_RETRY}`);
-    expect(calls[1].cacheKey).toBe(`${FILE}#2#sheet`);
+    expect(calls[1].cacheKey).toBe(`${FILE}#2#no_sheet`);
     expect(calls[1].input.untrusted).toEqual(calls[0].input.untrusted);
     expect(r.body.explanation).toBe(TAUGHT.explanation);
   });

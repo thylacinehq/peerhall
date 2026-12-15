@@ -42,10 +42,14 @@ const point: S = {
 
 /** What the model must return. Strict on shape and generous on lengths: lengths are cut by cleanExplanation, a wrong
  * shape is an error. One object type covers every primitive (Gemini's schema has no unions); `kind` says which
- * fields count, and the cleaner keeps only those. */
+ * fields count, and the cleaner keeps only those.
+ * `work` (prompt v5) is the model's scratch working, written FIRST so the plan is computed before it is drawn (property
+ * order is the order Gemini writes in). Optional here, so a plan made before v5 still passes; the request asks for it
+ * with EXPLAIN_ASK_SCHEMA. The reader never gets it: cleanExplanation does not copy it. */
 export const EXPLAIN_SCHEMA: S = {
   type: 'object', required: ['explanation', 'steps'], additionalProperties: false,
   properties: {
+    work: str(3000),
     explanation: str(1500),
     steps: {
       type: 'array', maxItems: 10,
@@ -80,6 +84,9 @@ export const EXPLAIN_SCHEMA: S = {
     },
   },
 };
+
+/** The schema sent with a request: the same, with `work` required, so the model always works the page out first. */
+export const EXPLAIN_ASK_SCHEMA: S = { ...EXPLAIN_SCHEMA, required: ['work', 'explanation', 'steps'] };
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const num = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
@@ -327,9 +334,35 @@ export const onTheSheet = (p: Prim) => p.kind === 'table' || p.kind === 'graph' 
 /** Openers that read the page back instead of teaching it (prompt v3 bans them). */
 export const BANNED_OPENERS = /^(let'?s (look|start|take a look)|here (is|are|we have)|finally\b|in this (page|section)|this page)/i;
 
-/** What is wrong with a cleaned plan, as short codes. 'no_sheet' (nothing written on the sheet) is the one the job
- * retries once; the rest are signal for the logs and the examples page. */
-export function planProblems(ex: Explanation): string[] {
+/** The model's scratch working from a raw reply, for logs and the server-side cache only. Never sent to the reader. */
+export const planWork = (raw: unknown): string => text((raw as Record<string, unknown> | null)?.work, 3000);
+
+/** A label: at most 3 words and 24 characters (a grid cell, a node, a box in a flow, a table value). */
+const isLabel = (s: string) => s.length <= 24 && s.split(' ').length <= 3;
+/**
+ * Whether the page holds a figure: a diagram, a grid, a table of values, a row of boxes. Only the text layer is sent,
+ * so this reads the figure's labels: 4 or more very short ones (5 characters or less: grid cells, node names, table
+ * numbers), or 3 or more labels on one line with gaps between them (a row of boxes, a table row). The running header
+ * and footer bands (an item whose middle is in the top or bottom 7% of the page) do not count: page numbers split into short items there.
+ */
+export function pageHasFigure(items: readonly ItemBox[]): boolean {
+  const body = items.filter((i) => cy(i.box) > 0.07 && cy(i.box) < 0.93).map((i) => ({ ...i, s: (i.str ?? '').replace(/\s+/g, ' ').trim() })).filter((i) => i.s);
+  if (body.filter((i) => i.s.length <= 5).length >= 4) return true;
+  const labels = body.filter((i) => isLabel(i.s));
+  for (const a of labels) {
+    const row = labels.filter((b) => sameLine(a.box, b.box)).sort((p, q) => p.box[0] - q.box[0]);
+    let apart = 1;
+    for (let k = 1; k < row.length; k++) if (row[k].box[0] - (row[k - 1].box[0] + row[k - 1].box[2]) > 1.5 * Math.max(row[k].box[3], row[k - 1].box[3])) apart++;
+    if (apart >= 3) return true;
+  }
+  return false;
+}
+
+/** What is wrong with a cleaned plan, as short codes. 'no_sheet' (nothing written on the sheet) and 'needs_sketch'
+ * (the page has a figure, see pageHasFigure, and the plan redrew nothing as a graph or table) are the ones the job
+ * retries, once in total; the rest are signal for the logs and the examples page. `page` is the items the plan is
+ * about (the looped ones for a focused question); without it there is no sketch check. */
+export function planProblems(ex: Explanation, page?: readonly ItemBox[]): string[] {
   const out: string[] = [];
   const all = ex.steps.flatMap((s) => s.draw);
   const sheet = all.filter((p) => onTheSheet(p) || p.kind === 'note').length;
@@ -337,12 +370,28 @@ export function planProblems(ex: Explanation): string[] {
   else if (sheet < Math.floor(ex.steps.length / 2)) out.push('few_sheet');
   if (ex.steps.some((s) => BANNED_OPENERS.test(s.say))) out.push('reads_back');
   if (ex.steps.length && all.every((p) => p.kind === 'highlight')) out.push('only_highlights');
+  if (page && ex.steps.length && pageHasFigure(page) && !all.some((p) => p.kind === 'graph' || p.kind === 'table')) out.push('needs_sketch');
   return out;
 }
+
+/** The problems that earn the one corrective retry. */
+export const RETRY_ON = ['no_sheet', 'needs_sketch'] as const;
+/** Of a plan's problems, the ones the retry is for, in RETRY_ON order. Empty: no retry. */
+export const retryProblems = (problems: readonly string[]): string[] => RETRY_ON.filter((p) => problems.includes(p));
 
 /** The short correction sent with the one retry of a plan that wrote nothing on the sheet. */
 export const NO_SHEET_RETRY =
   'Your last plan only marked the page and wrote nothing on the sheet. Plan it again: write a note, table or graph on the sheet (x from 1.05 to 1.9) at least every two steps, and teach the why, do not read the page back.';
+
+/** The short correction for a page with a figure that the plan never redrew. */
+export const SKETCH_RETRY =
+  'The page has a diagram, grid or table and your plan redrew none of it. Plan it again: redraw it small on the sheet with a graph (nodes and links, nested sets, a flow) or a table (a grid, values), with the numbers your work found.';
+
+/** The one correction sent with the one retry, for every retry problem the plan has. */
+export function retryNote(problems: readonly string[]): string {
+  const p = retryProblems(problems);
+  return [p.includes('no_sheet') ? NO_SHEET_RETRY : '', p.includes('needs_sketch') ? SKETCH_RETRY : ''].filter(Boolean).join(' ');
+}
 
 type RawStep = { say?: unknown; draw?: unknown };
 const norm = (s: unknown) => (typeof s === 'string' ? s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() : '');

@@ -116,8 +116,8 @@ describe('explain-page with focus', () => {
     expect(Object.keys(d.calls[0].input.untrusted)).toEqual(['page_items', 'question']);
   });
 
-  it('prompt version 4 knows about the focus block', () => {
-    expect(JOBS.explain_page.promptVersion).toBe(4);
+  it('prompt version 5 still knows about the focus block', () => {
+    expect(JOBS.explain_page.promptVersion).toBe(5);
     expect(JOBS.explain_page.instruction).toMatch(/loops one part of the page/);
   });
 });

@@ -179,7 +179,8 @@ describe('explain-page handler', () => {
       async reserveCalls() { return `u${++this.n}`; },
       async settle() {}, async record() {},
     };
-    const provider = fakeProvider({ reply: GOOD, tokensIn: 900, tokensOut: 200 });
+    // Prompt v5 asks for `work` first; the reply carries it, the student's answer never does.
+    const provider = fakeProvider({ reply: { work: 'Q: why -2? s-b-a = 1 < 2.', ...GOOD }, tokensIn: 900, tokensOut: 200 });
     const team = new Set();
     const callAI = createGateway({ env: { get: (n) => ({ AI_ENABLED: '1', GEMINI_FREE_DEV_KEY: 'k' })[n] }, store, providers: { gemini: provider }, jobs: JOBS, isTeam: async (u) => team.has(u), log: () => {} });
     const d = { getFile: async () => fileRow, callAI, isTeam: async (u) => team.has(u) };
@@ -189,6 +190,8 @@ describe('explain-page handler', () => {
     const r = await handle(body(), USER, d);
     expect(r.body).toMatchObject({ state: 'ok', cached: false, explanation: GOOD.explanation });
     expect(r.body.steps[0].draw).toEqual([{ kind: 'highlight', items: ['t1'] }, GOOD.steps[0].draw[1]]);
+    expect(r.body).not.toHaveProperty('work');
+    expect(JSON.stringify(r.body)).not.toContain('s-b-a');
     expect(provider.calls[0].user).toContain('<untrusted_page_items>');
     expect(provider.calls[0].system).toMatch(/Never invent page content/);
     expect((await handle(body(), USER, d)).body.cached).toBe(true);

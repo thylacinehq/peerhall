@@ -160,6 +160,14 @@ describe('demo playback (no backend)', () => {
     expect(out.state).toBe('ok');
     if (out.state === 'ok') expect(out.ex).toEqual(plans['r-daa-greedy#1']);
   });
+  it('a reply that carries the model\'s scratch work (prompt v5) plays without it', async () => {
+    const doc = await sample();
+    const items = await readItems(doc, DEMO_PAGE);
+    const ids = new Set(items.map((i) => i.id));
+    const ex = cleanExplanation({ state: 'ok', work: 'Q: why -2? s-b-a = 3 - 2 = 1 < 2.', ...DEMO_EXPLANATION }, ids, items);
+    expect(Object.keys(ex)).toEqual(['explanation', 'steps']);
+    expect(JSON.stringify(ex)).not.toContain('s-b-a = 3 - 2');
+  });
 });
 
 describe('step tags and short arrows keep off the text', () => {

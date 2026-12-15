@@ -4,7 +4,7 @@
 // The function does not stream (the gemini adapter calls generateContent), so a reply cut off mid-JSON is an invalid
 // reply to the gateway, not a half-drawn plan. Only the dev proxy streams; its truncation retry is resumePlan().
 import {
-  EXPLAIN_SCHEMA, NO_SHEET_RETRY, cleanExplanation, cleanFocus, focusScope, itemLines, itemsInPolygon, planProblems, polygonBounds,
+  EXPLAIN_ASK_SCHEMA, cleanExplanation, cleanFocus, focusScope, itemLines, itemsInPolygon, planProblems, polygonBounds, retryNote, retryProblems,
   type Explanation,
 } from '../_shared/ai/explain-core.ts';
 import type { AIResult, JsonSchema } from '../_shared/ai/types.ts';
@@ -99,7 +99,7 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
   if (!file.class_id) return { status: 200, body: { state: 'error' } };
 
   const trusted = `Page ${b.page} of the file.`;
-  const ask = (extra?: string) => deps.callAI<unknown>({
+  const ask = (extra?: string, tag?: string) => deps.callAI<unknown>({
     job: 'explain_page',
     input: {
       trusted: extra ? `${trusted}\n\n${extra}` : trusted,
@@ -112,11 +112,12 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
       ...(image ? { images: [image] } : {}),
     },
     // The retry's input differs (the correction is in it), so it is cached apart from the first answer.
-    cacheKey: `${file.id.toLowerCase()}#${b.page}${extra ? '#sheet' : ''}`,
+    cacheKey: `${file.id.toLowerCase()}#${b.page}${tag ? `#${tag}` : ''}`,
     sourceFileIds: [file.id],
     classId: file.class_id,
     userId,
-    schema: EXPLAIN_SCHEMA as JsonSchema,
+    // `work` required: the model works the page out before it plans. The reply's work stays in the gateway's cache.
+    schema: EXPLAIN_ASK_SCHEMA as JsonSchema,
   });
   const ids = new Set(list.map((i) => i.id));
   const r = await ask();
@@ -126,13 +127,17 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
   let clean = cleanExplanation(r.data, ids, list, scope);
   let cached = r.cached;
   if (!clean.explanation && !clean.steps.length) return { status: 200, body: { state: 'error' } };
-  // A plan that wrote nothing on the sheet only marked the page: asked once more with a short correction. The retry
-  // is a second callAI call, so it counts against the caps like any call; if it fails or is no better, the first stays.
-  if (planProblems(clean).includes('no_sheet')) {
-    const r2 = await ask(NO_SHEET_RETRY);
+  // One corrective retry at most, for a plan that wrote nothing on the sheet (it only marked the page) or that never
+  // redrew the page's figure: asked once more with the corrections for both. The retry is a second callAI call, so it
+  // counts against the caps like any call; if it fails or fixes fewer of the problems, the first stays. The sketch
+  // check looks at the looped part only, when there is one.
+  const about = focus ? caught : list;
+  const why = retryProblems(planProblems(clean, about));
+  if (why.length) {
+    const r2 = await ask(retryNote(why), why.join('+'));
     if (r2.outcome === 'ok') {
       const c2 = cleanExplanation(r2.data, ids, list, scope);
-      if (c2.steps.length && !planProblems(c2).includes('no_sheet')) {
+      if (c2.steps.length && retryProblems(planProblems(c2, about)).length < why.length) {
         clean = c2;
         cached = r2.cached;
       }

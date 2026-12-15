@@ -140,7 +140,7 @@ const T = {
   ],
   'Wumpus world': [
     { h: 'The cave', l: ['4 x 4 grid, a wumpus, pits and gold.', 'Percepts: stench, breeze, glitter, bump, scream.'], d: { table: [['', '1', '2', '3', '4'], ['4', '', '', '', 'P'], ['3', 'W', 'G', 'P', ''], ['2', '', '', '', ''], ['1', 'A', '', 'P', '']] } },
-    { h: 'What the agent infers', l: ['Breeze in [2,1]: a pit in [3,1] or [2,2].', 'No stench in [1,2] rules out the wumpus near it.'] },
+    { h: 'What the agent infers', l: ['Breeze in [2,1]: a pit in [3,1] or [2,2].', 'Stench in [1,2], none in [2,1]: the wumpus is in [1,3].'] },
   ],
   'Propositional logic': [
     { h: 'Syntax', l: ['Symbols, not, and, or, implies, iff.', 'A model assigns true or false to each symbol.'] },
