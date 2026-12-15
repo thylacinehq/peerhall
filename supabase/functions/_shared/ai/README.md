@@ -73,6 +73,15 @@ prompt text, response text, file names, page text or the question asked. No colu
 pins the column list. `ai_jobs.last_error` holds an error class (`timed out`, `no_loader`), never content. Logs carry
 error classes only. Deleting an account nulls its `user_id` in the ledger and drops its spend rows.
 
+## moderate-message is not on the gateway yet
+
+`moderate-message` still calls Anthropic directly with `ANTHROPIC_API_KEY`. To move it, the gateway needs an
+Anthropic adapter, and real adapters wait for the provider research. Without one, a `moderation` job would return
+`'ai_off'` for every message, even after the key is set. Messages would stay pending forever, which is fail-closed,
+but it's still a change in behaviour. Once the adapter lands, the move is: a `moderation` job (`claude-haiku-5-5`,
+60 tokens, `cacheScope: 'none'`), the verdict enum as its schema, `ANTHROPIC_PAID_KEY` in place of
+`ANTHROPIC_API_KEY`, and the same 502 "retry" on any non-ok outcome.
+
 ## Spend control
 
 `ai_reserve` locks the spend rows (per user per job per day, per class per job per day, and global per month) with
