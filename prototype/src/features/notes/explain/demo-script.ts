@@ -12,36 +12,44 @@ export const DEMO_PAGE = 4;
 export const DEMO_EXPLANATION: Explanation = {
   explanation:
     'Dijkstra finds the shortest distance from one start vertex to every other vertex. It keeps a best-known distance for each vertex, always settles the closest unsettled one next, and relaxes its edges: if going through u is shorter, the distance of v is lowered. Settling is final, which is only safe when no edge is negative. The second graph shows the failure: a is settled at 2, but s to b to a costs 3 - 2 = 1.',
+  // Each line is said aloud: one idea, one or two short sentences, the way a teacher talks beside you. At most three
+  // marks a step.
   steps: [
     {
-      say: 'Dijkstra answers one question: from a single start vertex s, how far is every other vertex?',
+      say: "Let's start with what Dijkstra is for. You give it one start vertex, and it finds the shortest way to every other one.",
       draw: [
         { kind: 'circle', items: ['t3'] },
-        { kind: 'highlight', items: ['t4'] },
+        { kind: 'highlight', items: ['t4'], style: 'underline' },
         { kind: 'arrow', fromItem: 't14', to: { x: 1.2, y: 0.33 }, label: 'start here: dist[s] = 0' },
       ],
     },
     {
-      say: 'Start with dist[s] = 0 and every other distance at infinity. Then keep taking the unsettled vertex with the smallest distance.',
+      say: 'Here is the setup. The start gets zero, everyone else gets infinity, and I always pick the closest vertex next.',
       draw: [
-        { kind: 'highlight', items: ['t6', 't7'] },
+        { kind: 'highlight', items: ['t6', 't7'], style: 'bracket' },
         { kind: 'table', at: { x: 1.1, y: 0.16 }, rows: [['vertex', 'dist'], ['s', '0'], ['a, b, c, t', 'inf']] },
       ],
     },
     {
-      say: 'Relaxation is the only update: if reaching v through u is cheaper than what v has, lower dist[v] and remember u as the way in.',
+      say: 'This line is the heart of it. If going through u is cheaper, I lower dist of v, and I remember u as the way in.',
       draw: [
         { kind: 'highlight', items: ['t21'] },
         { kind: 'arrow', fromItem: 't22', to: { x: 1.2, y: 0.48 }, label: 'prev[v] rebuilds the path' },
       ],
     },
     {
-      say: 'Settling is final. A negative edge breaks that: a is settled at 2 first, but s to b to a costs 3 + (-2) = 1.',
+      say: "Now the catch. Once a vertex is settled, it's final, so a negative edge can only show up too late.",
       draw: [
+        { kind: 'highlight', items: ['t24'] },
         { kind: 'circle', items: ['t30'] },
-        { kind: 'highlight', items: ['t27'] },
         { kind: 'graph', at: { x: 1.1, y: 0.7 }, nodes: [{ id: 's', label: 's' }, { id: 'a', label: 'a' }, { id: 'b', label: 'b' }], edges: [['s', 'a', '2'], ['s', 'b', '3'], ['b', 'a', '-2']] },
-        { kind: 'note', at: { x: 0.52, y: 0.69 }, text: 'true distance to a is 1' },
+      ],
+    },
+    {
+      say: 'See it here? a gets settled at 2, but going s to b to a costs 3 minus 2, which is just 1.',
+      draw: [
+        { kind: 'highlight', items: ['t27'], style: 'underline' },
+        { kind: 'note', at: { x: 0.5, y: 0.75 }, text: 'true distance to a is 1' },
       ],
     },
   ],

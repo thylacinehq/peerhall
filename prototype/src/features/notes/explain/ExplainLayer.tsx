@@ -1,238 +1,41 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import clsx from 'clsx';
 import { supabaseClient } from '../../../data/api';
+import { REAL } from '../../../data/mode';
 import { RIcon } from '../reader-icons';
 import type { Doc } from '../PdfPage';
-import type { Explanation, Prim } from './explain-core';
-import { arrowPath, itemRect, markerPath, placePt, ringPath, underlinePath, union, type Rect } from './geometry';
-import { blockHeight, marginPrims, pageMarks, stackLane, type Mark } from './player';
+import type { Explanation } from './explain-core';
+import { itemRect, placePt, union, type Rect } from './geometry';
+import { marginPrims, paceSteps, pageMarks, sayFor } from './player';
 import { OFF_TEXT, PHASE_TEXT, runExplain, type DocLike, type Invoke, type Outcome, type Phase } from './explain-source';
 import { DEMO_FILE, DEMO_PAGE } from './demo-script';
 import type { PageItem } from './page-items';
+import { ClassicOverlay, MarginBlock, STEP_GAP_MS, reduced, type Geo } from './ClassicMarks';
+import { loadFont, type Font } from './ink/hand';
+import { plan as planInk } from './ink/plan';
+import { buildTimeline, type Offsets } from './ink/timeline';
+import { InkRenderer } from './ink/render';
+import { Clock, SPEEDS, readPrefs, writePrefs, type Prefs } from './ink/clock';
+import { langOf, webVoice, type Speaking, type Voice } from './ink/voice';
 
 /**
- * "Explain this page": the tutor plays its steps on the page. An SVG layer over the reader's stage (no pointer
- * events) draws each step's marks with a pen stroke; earlier steps stay, dimmed. On a laptop a margin column sits
- * beside the page: arrows cross into it, and labels, tables and graphs are written there, with the caption and the
- * controls at its foot. On a phone the same marks go on the page and the caption, controls and margin things stack
- * in a bottom sheet.
+ * "Explain this page": the tutor plays its steps on the page like a teacher with a pen. A small nib flies to each
+ * spot on a curved path, pauses, and draws: rings, underlines, marker, arrows, and handwritten notes, tables and
+ * graphs on paper slips in the margin. One idea per step, at most three marks; earlier steps' ink goes quiet. A tap,
+ * a click or Space finishes the drawing at once; the speed and "Read aloud" are remembered.
  *
- * Colours: the pen is a blue that keeps 3:1 against the white page and the dark margin; the marker is yellow under
- * a pen underline (yellow alone is not 3:1 on white); teal is only the Next button; copper only for "not sure".
+ * Layout: an SVG layer over the reader's stage (no pointer events, aria-hidden) holds the ink; the caption is the
+ * aria-live text. On a laptop a margin column sits beside the page with the slips, the caption and the controls at
+ * its foot. On a phone the same marks go on the page and the caption, controls and slips stack in a bottom sheet.
+ *
+ * The demo keeps the first look one URL away for comparison: ?explain=classic.
  */
 
-const PEN = 'oklch(0.56 0.19 256)';
-const PEN_TEXT = 'oklch(0.45 0.17 258)';
-const MARKER = 'oklch(0.89 0.16 98 / 0.55)';
-const STEP_GAP_MS = 380;
-const DRAW_MS = 520;
-
-const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-interface Geo {
-  page: Rect;
-  view: Rect;
-  lane: Rect | null;
-}
 const sameGeo = (a: Geo | null, b: Geo | null) => JSON.stringify(a) === JSON.stringify(b);
 const rel = (r: DOMRect, o: DOMRect): Rect => ({ x: Math.round(r.left - o.left), y: Math.round(r.top - o.top), w: Math.round(r.width), h: Math.round(r.height) });
-
-/** Draws a stroke in (stroke-dashoffset 1 -> 0 on a pathLength of 1), or fades a block in, after `delay`. */
-function useDraw<T extends Element>(on: boolean, delay: number, kind: 'stroke' | 'fade', key: string) {
-  const ref = useRef<T>(null);
-  useLayoutEffect(() => {
-    const el = ref.current as unknown as Element & { animate?: Element['animate'] };
-    if (!on || !el?.animate || reduced()) return;
-    const a =
-      kind === 'stroke'
-        ? el.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: DRAW_MS, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' })
-        : el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' });
-    return () => a.cancel();
-    // `key` restarts the drawing (replay, step change).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on, key]);
-  return ref;
-}
-
-function Stroke({ d, color, width, on, delay, k, blend, cap = 'round' }: { d: string; color: string; width: number; on: boolean; delay: number; k: string; blend?: boolean; cap?: 'round' | 'butt' }) {
-  const ref = useDraw<SVGPathElement>(on, delay, 'stroke', k);
-  return (
-    <path
-      ref={ref}
-      d={d}
-      fill="none"
-      stroke={color}
-      strokeWidth={width}
-      strokeLinecap={cap}
-      strokeLinejoin="round"
-      pathLength={1}
-      strokeDasharray="1 1"
-      strokeDashoffset={0}
-      style={blend ? { mixBlendMode: 'multiply' } : undefined}
-    />
-  );
-}
-
-function wrap(text: string, max: number): string[] {
-  const out: string[] = [];
-  let line = '';
-  for (const w of text.split(' ')) {
-    if (line && (line + ' ' + w).length > max) {
-      out.push(line);
-      line = w;
-    } else line = line ? `${line} ${w}` : w;
-  }
-  if (line) out.push(line);
-  return out.slice(0, 4);
-}
-
-function PageNote({ at, text, size, on, delay, k, right }: { at: { x: number; y: number }; text: string; size: number; on: boolean; delay: number; k: string; right: boolean }) {
-  const ref = useDraw<SVGTextElement>(on, delay, 'fade', k);
-  const lines = wrap(text, 26);
-  return (
-    <text
-      ref={ref}
-      x={at.x}
-      y={at.y}
-      fill={PEN_TEXT}
-      stroke="white"
-      strokeWidth={4}
-      strokeLinejoin="round"
-      paintOrder="stroke"
-      textAnchor={right ? 'end' : 'start'}
-      style={{ font: `italic 500 ${size}px Newsreader, Georgia, serif` }}
-    >
-      {lines.map((l, i) => (
-        <tspan key={i} x={at.x} dy={i ? size * 1.15 : 0}>
-          {l}
-        </tspan>
-      ))}
-    </text>
-  );
-}
-
-/** One mark on the page. */
-function MarkView({ m, items, geo, quarter, k, laneEnd, dim }: { m: Mark; items: Map<string, PageItem>; geo: Geo; quarter: number; k: string; laneEnd?: { x: number; y: number }; dim: boolean }) {
-  const rects = (ids: string[]) => ids.map((id) => items.get(id)).filter((i): i is PageItem => !!i).map((i) => itemRect(i.box, geo.page, quarter));
-  const delay = m.order * STEP_GAP_MS;
-  const on = m.current;
-  const p = m.prim;
-  const g = (children: ReactNode) => (
-    <g data-mark={p.kind} data-step={m.step} style={{ opacity: dim ? 0.35 : 1, transition: 'opacity 200ms' }}>
-      {children}
-    </g>
-  );
-  switch (p.kind) {
-    case 'highlight':
-      return g(
-        rects(p.items).map((r, i) => {
-          const mk = markerPath(r);
-          return (
-            <g key={i}>
-              <Stroke d={mk.d} color={MARKER} width={mk.width} on={on} delay={delay + i * 90} k={k} blend cap="butt" />
-              <Stroke d={underlinePath(r)} color={PEN} width={2} on={on} delay={delay + i * 90 + 120} k={k} />
-            </g>
-          );
-        }),
-      );
-    case 'circle': {
-      const u = union(rects(p.items));
-      return u ? g(<Stroke d={ringPath(u)} color={PEN} width={2.4} on={on} delay={delay} k={k} />) : null;
-    }
-    case 'arrow': {
-      const from = union(rects([p.fromItem]));
-      if (!from) return null;
-      const to = laneEnd ?? placePt(p.to, geo.page, null, quarter);
-      const a = arrowPath(from, to);
-      return g(
-        <>
-          <Stroke d={a.d} color={PEN} width={2.2} on={on} delay={delay} k={k} />
-          <Stroke d={a.head} color={PEN} width={2.2} on={on} delay={delay + DRAW_MS * 0.8} k={k} />
-        </>,
-      );
-    }
-    case 'note': {
-      const at = placePt(p.at, geo.page, null, quarter);
-      const size = Math.max(12, Math.min(18, geo.page.w * 0.026));
-      return g(<PageNote at={at} text={p.text} size={size} on={on} delay={delay} k={k} right={at.x > geo.page.x + geo.page.w * 0.62} />);
-    }
-    default:
-      return null;
-  }
-}
-
-function MiniGraph({ p, on, k, delay }: { p: Extract<Prim, { kind: 'graph' }>; on: boolean; k: string; delay: number }) {
-  const W = 240;
-  const H = 140;
-  const n = p.nodes.length;
-  const pos = new Map(p.nodes.map((nd, i) => {
-    const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
-    return [nd.id, { x: W / 2 + Math.cos(a) * (W / 2 - 28), y: H / 2 + Math.sin(a) * (H / 2 - 22) }];
-  }));
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: W, maxHeight: 118, display: 'block' }} role="img" aria-label={`Graph: ${p.edges.map((e) => `${e[0]} to ${e[1]}${e[2] ? ` (${e[2]})` : ''}`).join(', ')}`}>
-      {p.edges.map((e, i) => {
-        const a = pos.get(e[0])!;
-        const b = pos.get(e[1])!;
-        const mx = (a.x + b.x) / 2;
-        const my = (a.y + b.y) / 2;
-        return (
-          <g key={i}>
-            <Stroke d={`M${a.x} ${a.y} L${b.x} ${b.y}`} color="var(--ink-2)" width={1.6} on={on} delay={delay + i * 140} k={k} />
-            {e[2] && (
-              <text x={mx} y={my - 5} textAnchor="middle" fill="var(--ink)" stroke="var(--sheet)" strokeWidth={4} paintOrder="stroke" style={{ font: '500 12px "JetBrains Mono", Consolas, monospace' }}>
-                {e[2]}
-              </text>
-            )}
-          </g>
-        );
-      })}
-      {p.nodes.map((nd) => {
-        const c = pos.get(nd.id)!;
-        return (
-          <g key={nd.id}>
-            <circle cx={c.x} cy={c.y} r={13} fill="var(--sunk)" stroke="var(--ink-2)" strokeWidth={1.4} />
-            <text x={c.x} y={c.y + 4} textAnchor="middle" fill="var(--ink)" style={{ font: '600 12px Manrope, sans-serif' }}>
-              {nd.label.slice(0, 3)}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-/** A margin block: an arrow's label, a table, a graph or a margin note. */
-function MarginBlock({ p, on, k, delay }: { p: Prim; on: boolean; k: string; delay: number }) {
-  const ref = useDraw<HTMLDivElement>(on, delay, 'fade', k);
-  let body: ReactNode = null;
-  if (p.kind === 'arrow') body = <span className="text-[13px] text-ink">{p.label}</span>;
-  if (p.kind === 'note') body = <span className="font-read text-[15px] italic text-ink">{p.text}</span>;
-  if (p.kind === 'table')
-    body = (
-      <table className="w-full font-mono text-[12.5px] text-ink" style={{ borderCollapse: 'collapse' }}>
-        <tbody>
-          {p.rows.map((r, i) => (
-            <tr key={i} style={{ borderTop: i ? '1px solid var(--rule)' : undefined }}>
-              {r.map((c, j) => (
-                <td key={j} className={i === 0 ? 'text-ink-2' : undefined} style={{ padding: '4px 6px' }}>
-                  {c}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    );
-  if (p.kind === 'graph') body = <MiniGraph p={p} on={on} k={k} delay={delay + 120} />;
-  return (
-    <div ref={ref} data-margin={p.kind} className="rounded-card border border-rule bg-sunk px-2.5 py-1.5" style={{ borderLeft: `3px solid ${PEN}` }}>
-      {body}
-    </div>
-  );
-}
+const classicAsked = () => !REAL && typeof location !== 'undefined' && /[?&]explain=classic\b/.test(location.search + location.hash);
 
 /** The nearest ancestor that scrolls (the app's <main>), else the document. */
 function scrollerOf(el: HTMLElement): HTMLElement {
@@ -276,11 +79,15 @@ export interface ExplainLayerProps {
   margin: HTMLElement | null;
   onClose: () => void;
   onPage: (p: number) => void;
+  /** A platform voice (a desktop build's own); default: the browser's, where it has one. */
+  voice?: Voice | null;
 }
 
 type View = { kind: 'loading'; phases: Phase[] } | { kind: 'done'; out: Outcome };
 
-export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin, onClose, onPage }: ExplainLayerProps) {
+const TYPING = /^(INPUT|TEXTAREA|SELECT)$/;
+
+export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin, onClose, onPage, voice: voiceIn }: ExplainLayerProps) {
   const [view, setView] = useState<View>({ kind: 'loading', phases: [] });
   const [step, setStep] = useState(0);
   const [run, setRun] = useState(0);
@@ -288,9 +95,16 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
   const [question, setQuestion] = useState('');
   const [asked, setAsked] = useState<string | undefined>(undefined);
   const [geo, setGeo] = useState<Geo | null>(null);
+  const [classic] = useState(classicAsked);
+  const [font, setFont] = useState<Font | null>(null);
+  const [fontTried, setFontTried] = useState(false);
+  const [prefs, setPrefs] = useState<Prefs>(readPrefs);
+  const voice = useMemo(() => (voiceIn === undefined ? webVoice() : voiceIn), [voiceIn]);
+  const [busy, setBusy] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   // The phone sheet takes at most 46% of the screen. Measured in JS: vh ignores the page zoom big screens get.
   const [sheetMax, setSheetMax] = useState(380);
+  const [sheetW, setSheetW] = useState(0);
   useEffect(() => {
     const fit = () => {
       const z = parseFloat(getComputedStyle(document.documentElement).zoom || '1') || 1;
@@ -302,6 +116,19 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
   }, []);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+
+  // The pen's handwriting font, loaded with the tutor (its own small chunk). Without it notes are wiped in instead.
+  useEffect(() => {
+    if (classic) return;
+    let live = true;
+    loadFont()
+      .then((f) => live && setFont(f))
+      .catch(() => {})
+      .finally(() => live && setFontTried(true));
+    return () => {
+      live = false;
+    };
+  }, [classic]);
 
   const invoke = useMemo<Invoke | undefined>(
     () => (supabaseClient ? (body) => supabaseClient!.functions.invoke('explain-page', { body }) : undefined),
@@ -328,12 +155,31 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     };
   }, [doc, fileId, page, topic, asked, run, invoke]);
 
-  // Follow the page card every frame: zoom, fit, scroll and resize all move it.
+  const out = view.kind === 'done' ? view.out : null;
+  // Paced: one idea a step, at most three marks. The classic look plays the steps as they came.
+  const ex: Explanation | null = useMemo(() => (out?.state === 'ok' ? (classic ? out.ex : paceSteps(out.ex)) : null), [out, classic]);
+  const ink = !!ex && !classic && fontTried;
+  const n = ex?.steps.length ?? 0;
+  const summary = !!ex && step >= n;
+
+  // ---- The pen: one clock, one renderer, driven from the one frame loop below.
+  const clock = useRef(new Clock());
+  clock.current.speed = prefs.speed;
+  const renderer = useRef<InkRenderer | null>(null);
+  const offsets = useRef<Offsets>({ page: [0, 0], cross: [0, 0], lane: [0, 0], sheet: [0, 0] });
+  const [svgs, setSvgs] = useState<{ main: SVGSVGElement | null; marker: SVGSVGElement | null; sheet: SVGSVGElement | null }>({ main: null, marker: null, sheet: null });
+  const mainRef = useCallback((e: SVGSVGElement | null) => setSvgs((s) => (s.main === e ? s : { ...s, main: e })), []);
+  const markerRef = useCallback((e: SVGSVGElement | null) => setSvgs((s) => (s.marker === e ? s : { ...s, marker: e })), []);
+  const sheetRef = useCallback((e: SVGSVGElement | null) => setSvgs((s) => (s.sheet === e ? s : { ...s, sheet: e })), []);
+  const still = reduced();
+  const busyRef = useRef(false);
+
+  // Follow the page card every frame (zoom, fit, scroll and resize all move it) and move the pen: one loop.
   useEffect(() => {
     if (!stage) return;
     let raf = 0;
     let last: Geo | null = null;
-    const tick = () => {
+    const tick = (now: number) => {
       const s = stage.getBoundingClientRect();
       const slot = stage.querySelector<HTMLElement>(`[data-page-slot="${page}"]`);
       const vp = stage.querySelector<HTMLElement>('[data-reader-viewport]');
@@ -343,29 +189,50 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
         last = next;
         setGeo(next);
       }
+      const r = renderer.current;
+      if (r && next) {
+        const off = offsets.current;
+        off.page = [next.page.x, next.page.y];
+        off.lane = next.lane ? [next.lane.x, next.lane.y] : [0, 0];
+        r.place(off);
+        r.frame(clock.current.tick(now), off, !still);
+        const drawing = clock.current.drawing || !clock.current.open;
+        if (drawing !== busyRef.current) {
+          busyRef.current = drawing;
+          setBusy(drawing);
+        }
+      }
       raf = requestAnimationFrame(tick);
     };
-    tick();
-    return () => cancelAnimationFrame(raf);
-  }, [stage, margin, page]);
-
-  const out = view.kind === 'done' ? view.out : null;
-  const ex: Explanation | null = out?.state === 'ok' ? out.ex : null;
-  const n = ex?.steps.length ?? 0;
-  const summary = !!ex && step >= n;
+    raf = requestAnimationFrame(tick);
+    const hidden = () => document.hidden && clock.current.pause();
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  }, [stage, margin, page, still]);
 
   const next = useCallback(() => setStep((s) => Math.min(n, s + 1)), [n]);
   const back = useCallback(() => setStep((s) => Math.max(0, s - 1)), []);
-  const again = useCallback(() => {
+  const again = useCallback(() => setReplay((r) => r + 1), []);
+  const fromTop = useCallback(() => {
     setStep(0);
     setReplay((r) => r + 1);
   }, []);
 
-  // Esc closes; arrows step through the explanation instead of turning the page.
+  // Skip: the drawing jumps to its end; pressed again while the voice still talks, the voice stops.
+  const speaking = useRef<Speaking | null>(null);
+  const skip = useCallback(() => {
+    if (clock.current.drawing || !clock.current.open) clock.current.skip();
+    else speaking.current?.cancel();
+  }, []);
+
+  // Esc closes; arrows step through the explanation instead of turning the page; Space finishes the drawing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) && e.key !== 'Escape') return;
+      if (t && (TYPING.test(t.tagName) || t.isContentEditable) && e.key !== 'Escape') return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -375,11 +242,29 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
         e.stopPropagation();
         if (e.key === 'ArrowRight') next();
         else back();
+      } else if (ex && !classic && e.key === ' ' && !(t && t.tagName === 'BUTTON') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        skip();
       }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [ex, next, back]);
+  }, [ex, next, back, skip, classic]);
+
+  // A tap or click on the page finishes the drawing (the overlay itself takes no pointer events).
+  useEffect(() => {
+    if (!stage || classic) return;
+    // Only clicks on the page itself: a click on a control (React handles those first, in the margin's portal) must
+    // not finish the next step's drawing as it starts.
+    const onClick = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (!t?.closest('[data-reader-viewport]') || t.closest('button, a, input, [data-explain-panel]')) return;
+      if (clock.current.drawing) clock.current.skip();
+    };
+    stage.addEventListener('click', onClick);
+    return () => stage.removeEventListener('click', onClick);
+  }, [stage, classic]);
 
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
@@ -389,6 +274,109 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
   const marks = ex ? pageMarks(ex, summary ? n - 1 : step) : [];
   const margins = ex && !summary ? marginPrims(ex, step) : [];
   const k = `${run}.${replay}.${step}`;
+
+  // ---- Ink plan: shapes for this step at this size; durations kept for the step so a zoom never changes the pace.
+  const durs = useMemo(() => new Map<string, number>(), [k]);
+  const lane = geo?.lane ?? null;
+  // An arrow into the margin lives in stage pixels: re-plan when the page moves against the lane.
+  const crossKey = ink && lane && geo && margins.some((p) => p.kind === 'arrow') ? `${Math.round(geo.page.x - lane.x)},${Math.round(geo.page.y - lane.y)}` : '';
+  const inkPlan = useMemo(() => {
+    if (!ink || !ex || !geo) return null;
+    return planInk({ ex, step: summary ? n - 1 : step, summary, items, page: { ...geo.page }, quarter, lane, sheetW: margin ? null : sheetW, font, durs });
+    // Geometry enters by size (and, for margin arrows, by crossKey); scrolling alone only moves the layers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ink, ex, step, summary, items, geo?.page.w, geo?.page.h, lane?.w, lane?.h, quarter, sheetW, margin, font, durs, crossKey]);
+  const tl = useMemo(() => {
+    if (!inkPlan || !geo) return null;
+    return buildTimeline(inkPlan.marks, { ...offsets.current, page: [geo.page.x, geo.page.y], lane: lane ? [lane.x, lane.y] : [0, 0] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inkPlan]);
+
+  // The renderer lives as long as its SVG layers.
+  const [rv, setRv] = useState(0);
+  useLayoutEffect(() => {
+    if (!svgs.main || !svgs.marker) return;
+    const q = (s: SVGSVGElement, a: string) => s.querySelector<SVGGElement>(`[data-ink="${a}"]`)!;
+    const r = new InkRenderer({
+      page: q(svgs.main, 'page'),
+      cross: q(svgs.main, 'cross'),
+      lane: q(svgs.main, 'lane'),
+      pen: q(svgs.main, 'pen'),
+      marker: q(svgs.marker, 'marker'),
+      sheet: svgs.sheet ? q(svgs.sheet, 'sheet') : null,
+      sheetPen: svgs.sheet ? q(svgs.sheet, 'pen') : null,
+    });
+    renderer.current = r;
+    setRv((v) => v + 1);
+    return () => {
+      r.destroy();
+      renderer.current = null;
+    };
+  }, [svgs]);
+
+  // A new step (or replay): the clock starts over. Under reduced motion the step is shown finished, with no pen.
+  const lastK = useRef('');
+  useLayoutEffect(() => {
+    const r = renderer.current;
+    if (!r || !inkPlan || !tl) return;
+    r.setScene(inkPlan.marks, tl);
+    const c = clock.current;
+    c.end = tl.end;
+    if (lastK.current !== k) {
+      lastK.current = k;
+      c.start(tl.end, still);
+    }
+    if (geo) {
+      offsets.current.page = [geo.page.x, geo.page.y];
+      offsets.current.lane = lane ? [lane.x, lane.y] : [0, 0];
+    }
+    r.place(offsets.current);
+    r.frame(c.t, offsets.current, !still);
+    // `geo` is read for the first frame only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inkPlan, tl, rv, k, still]);
+
+  // Read aloud: the drawing waits for the voice to start (or 1.5 s), and the step is done when both are.
+  const line = ex && !summary ? sayFor(ex, step) : null;
+  useEffect(() => {
+    const c = clock.current;
+    if (!ink || !voice || !prefs.voice || !line?.fresh || !line.text || summary) {
+      c.open = true;
+      return;
+    }
+    if (still) {
+      c.open = true;
+    } else c.open = false;
+    let wait = window.setTimeout(() => (c.open = true), 1500);
+    const h = voice.speak(line.text, { lang: langOf(line.text, document.documentElement.lang || 'en-IN'), rate: prefs.speed });
+    speaking.current = h;
+    h.onStart = () => {
+      window.clearTimeout(wait);
+      c.open = true;
+    };
+    h.onEnd = () => {
+      window.clearTimeout(wait);
+      c.open = true;
+      if (speaking.current === h) speaking.current = null;
+    };
+    return () => {
+      window.clearTimeout(wait);
+      wait = 0;
+      h.onEnd = undefined;
+      h.cancel();
+      if (speaking.current === h) speaking.current = null;
+      c.open = true;
+    };
+    // Speaks once per step or replay; a speed change does not restart the sentence.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [k, ink, voice, prefs.voice, line?.text, line?.fresh, summary, still]);
+
+  const setPref = (p: Partial<Prefs>) =>
+    setPrefs((cur) => {
+      const nextP = { ...cur, ...p };
+      writePrefs(nextP);
+      return nextP;
+    });
 
   // Bring the step's marks into sight: first inside the reader's own scroller, then (phone) above the bottom sheet.
   const geoRef = useRef(geo);
@@ -421,7 +409,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ex, step, run, replay, summary, stage, margin]);
 
-  // Phone: room at the foot of the page's scroller so the page can scroll clear of the sheet.
+  // Phone: room at the foot of the page's scroller so the page can scroll clear of the sheet; the slips' width.
   useEffect(() => {
     if (margin || !stage) return;
     const el = panel.current;
@@ -429,6 +417,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     const prev = box.style.paddingBottom;
     const fit = () => {
       box.style.paddingBottom = `${Math.round(el?.getBoundingClientRect().height ?? 0)}px`;
+      if (el) setSheetW(Math.max(0, el.clientWidth - 32));
     };
     fit();
     const ro = el ? new ResizeObserver(fit) : null;
@@ -439,56 +428,47 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     };
   }, [margin, stage]);
 
-  // Margin blocks: stacked in the lane next to where they point (laptop), or listed in the sheet (phone).
-  const lane = geo?.lane ?? null;
-  const placed = useMemo(() => {
-    if (!geo || !lane) return [];
-    const want = (p: Prim) => {
-      const y = p.kind === 'arrow' ? p.to.y : p.kind === 'note' ? p.at.y : p.kind === 'table' || p.kind === 'graph' ? (p.at?.y ?? 0) : 0;
-      return geo.page.y + y * geo.page.h;
-    };
-    const blocks = margins.map((p) => ({ want: want(p), h: blockHeight(p, lane.w - 16) }));
-    const tops = stackLane(blocks, lane.y + 8, lane.y + lane.h - 8);
-    return margins.map((p, i) => ({ p, top: tops[i], h: blocks[i].h }));
-    // `margins` is derived from ex and step.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [geo, lane, ex, step, summary]);
-
-  const laneEnd = (p: Prim) => {
-    const b = placed.find((x) => x.p === p);
-    return b && lane ? { x: lane.x + 8, y: b.top + Math.min(18, b.h / 2) } : undefined;
-  };
-
+  const view0 = geo?.view;
+  const clipRect = view0 ? <rect x={view0.x} y={view0.y} width={view0.w} height={view0.h} /> : null;
   const overlay =
     stage && geo && ex
       ? createPortal(
-          <div aria-hidden="true" data-explain-overlay="" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 15, overflow: 'hidden' }}>
-            <svg width="100%" height="100%" style={{ position: 'absolute', inset: 0, overflow: 'visible' }}>
-              <defs>
-                <clipPath id="explain-view">
-                  <rect x={geo.view.x} y={geo.view.y} width={geo.view.w} height={geo.view.h} />
-                </clipPath>
-              </defs>
-              <g clipPath="url(#explain-view)">
-                {marks
-                  .filter((m) => m.prim.kind !== 'arrow')
-                  .map((m) => (
-                    <MarkView key={`${m.step}.${m.order}`} m={m} items={items} geo={geo} quarter={quarter} k={k} dim={!summary && !m.current} />
-                  ))}
-              </g>
-              {marks
-                .filter((m) => m.prim.kind === 'arrow')
-                .map((m) => (
-                  <MarkView key={`${m.step}.${m.order}`} m={m} items={items} geo={geo} quarter={quarter} k={k} dim={!summary && !m.current} laneEnd={m.current ? laneEnd(m.prim) : undefined} />
-                ))}
-            </svg>
-            {lane &&
-              placed.map(({ p, top }, i) => (
-                <div key={`${step}.${i}`} style={{ position: 'absolute', left: lane.x + 8, width: lane.w - 16, top }}>
-                  <MarginBlock p={p} on k={k} delay={(ex.steps[step]?.draw.indexOf(p) ?? i) * STEP_GAP_MS + 200} />
-                </div>
-              ))}
-          </div>,
+          ink ? (
+            <>
+              {/* Marker ink sits in its own layer, multiplied with the page under it, so the text stays black. */}
+              <div aria-hidden="true" data-explain-overlay="marker" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 14, overflow: 'hidden', mixBlendMode: 'multiply' }}>
+                <svg ref={markerRef} width="100%" height="100%" style={{ position: 'absolute', inset: 0, overflow: 'visible' }}>
+                  <defs>
+                    <clipPath id="explain-ink-view-m" data-ink="clip">
+                      {clipRect}
+                    </clipPath>
+                  </defs>
+                  <g clipPath="url(#explain-ink-view-m)">
+                    <g data-ink="marker" />
+                  </g>
+                </svg>
+              </div>
+              <div aria-hidden="true" data-explain-overlay="" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 15, overflow: 'hidden' }}>
+                <svg ref={mainRef} width="100%" height="100%" style={{ position: 'absolute', inset: 0, overflow: 'visible' }}>
+                  <defs>
+                    <clipPath id="explain-ink-view" data-ink="clip">
+                      {clipRect}
+                    </clipPath>
+                  </defs>
+                  <g clipPath="url(#explain-ink-view)">
+                    <g data-ink="page" />
+                  </g>
+                  <g data-ink="lane" />
+                  <g data-ink="cross" />
+                  <g data-ink="pen" />
+                </svg>
+              </div>
+            </>
+          ) : (
+            <div aria-hidden="true" data-explain-overlay="" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 15, overflow: 'hidden' }}>
+              {classic && <ClassicOverlay ex={ex} step={step} summary={summary} marks={marks} margins={margins} items={items} geo={geo} quarter={quarter} k={k} />}
+            </div>
+          ),
           stage,
         )
       : null;
@@ -501,6 +481,8 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     setRun((r) => r + 1);
   };
 
+  const caption = summary ? ex?.explanation : line?.text;
+  const speed = prefs.speed;
   const foot = (
     <div className="flex flex-col gap-3">
       {view.kind === 'loading' && (
@@ -539,14 +521,40 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       )}
       {ex && (
         <>
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[12px] text-ink-2" data-explain-step={summary ? 'summary' : step + 1}>
               {summary ? 'The whole idea' : `Step ${step + 1} of ${n}`}
             </span>
             {out?.state === 'ok' && out.cached && fileId !== DEMO_FILE && <span className="text-[12px] text-ink-3">saved earlier</span>}
+            {ink && (
+              <span className="flex items-center gap-2">
+                {voice && (
+                  <button
+                    type="button"
+                    className="btn btn-tertiary h-9 px-2 text-[12.5px]"
+                    aria-pressed={prefs.voice}
+                    onClick={() => setPref({ voice: !prefs.voice })}
+                    data-explain="voice"
+                  >
+                    {prefs.voice && <RIcon name="check" size={14} />}
+                    Read aloud
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-tertiary h-9 px-2 text-[12.5px]"
+                  aria-label={`Drawing speed ${speed} times. Change`}
+                  title="Drawing speed"
+                  onClick={() => setPref({ speed: SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] })}
+                  data-explain="speed"
+                >
+                  <span className="font-mono">{speed}x</span>
+                </button>
+              </span>
+            )}
           </div>
-          <p aria-live="polite" data-explain-caption="" className="text-[15px] leading-snug text-ink">
-            {summary ? ex.explanation : ex.steps[step]?.say}
+          <p aria-live="polite" data-explain-caption="" className="text-[15px] leading-snug text-ink" onClick={ink ? skip : undefined}>
+            {caption}
           </p>
           {!summary && ex.steps[step] && !ex.steps[step].draw.length && (
             <p className="text-[12.5px]" style={{ color: 'var(--copper)' }}>Nothing on the page to point at for this step.</p>
@@ -555,9 +563,14 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
             <button type="button" className="btn btn-secondary h-9 px-3 text-[12.5px]" onClick={back} disabled={step === 0} data-explain="back">
               Back
             </button>
-            <button type="button" className="btn btn-tertiary h-9 px-2 text-[12.5px]" onClick={again} data-explain="replay">
+            <button type="button" className="btn btn-tertiary h-9 px-2 text-[12.5px]" onClick={summary ? fromTop : again} data-explain="replay" title={summary ? 'Play from the start' : 'Draw this step again'}>
               Replay
             </button>
+            {ink && busy && !still && (
+              <button type="button" className="btn btn-tertiary h-9 px-2 text-[12.5px]" onClick={skip} data-explain="skip" title="Finish the drawing (Space)">
+                Skip
+              </button>
+            )}
             <span className="flex-1" />
             {!summary && (
               <button type="button" className="btn btn-primary h-9 px-4 text-[12.5px]" onClick={next} data-explain="next">
@@ -609,7 +622,8 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     );
   }
 
-  // Phone: the marks stay on the page; the caption, controls and margin things stack in a bottom sheet.
+  // Phone: the marks stay on the page; the caption, controls and margin slips stack in a bottom sheet.
+  const sheetH = inkPlan?.sheetH ?? 0;
   return (
     <>
       {overlay}
@@ -624,13 +638,20 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
           style={{ maxHeight: sheetMax, borderRadius: '22px 22px 0 0', boxShadow: '0 -12px 32px oklch(0 0 0 / 0.45)', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
         >
           {head}
-          {margins.length > 0 && (
-            <div className="flex flex-col gap-2">
-              {margins.map((p, i) => (
-                <MarginBlock key={`${k}.${i}`} p={p} on k={k} delay={i * STEP_GAP_MS + 200} />
-              ))}
-            </div>
-          )}
+          {ink
+            ? sheetH > 0 && (
+                <svg ref={sheetRef} aria-hidden="true" width={sheetW} height={sheetH} style={{ display: 'block', overflow: 'visible', flexShrink: 0 }}>
+                  <g data-ink="sheet" />
+                  <g data-ink="pen" />
+                </svg>
+              )
+            : margins.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  {margins.map((p, i) => (
+                    <MarginBlock key={`${k}.${i}`} p={p} on k={k} delay={i * STEP_GAP_MS + 200} />
+                  ))}
+                </div>
+              )}
           {foot}
         </div>,
         document.body,

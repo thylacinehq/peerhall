@@ -124,7 +124,7 @@ describe('demo playback (no backend)', () => {
     expect(out.state).toBe('ok');
     if (out.state !== 'ok') return;
     expect(out.ex).toEqual(DEMO_EXPLANATION);
-    expect(out.ex.steps.length).toBe(4);
+    expect(out.ex.steps.length).toBe(5);
     expect(out.ex.explanation.split(' ').length).toBeLessThanOrEqual(120);
   });
   it('any other page in the demo says which page is ready, and draws nothing', async () => {

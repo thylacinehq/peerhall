@@ -42,7 +42,7 @@ export const JOBS = {
   // Class-scoped cache: the key holds the class, the page items and the question; source_file_ids = the file.
   explain_page: {
     provider: 'gemini', model: 'gemini-3.5-flash-lite',
-    maxTokens: 2000, promptVersion: 1, priceInPerM: 0, priceOutPerM: 0,
+    maxTokens: 2000, promptVersion: 2, priceInPerM: 0, priceOutPerM: 0,
     cacheScope: 'class', perUserDaily: 0, perClassDaily: 0, timeoutMs: 30000,
     devOnly: true, callCaps: { perUserDaily: 40, perJobDaily: 300 },
     instruction: `You are a patient tutor. A student has one page of their class notes open and wants it explained. Teach the topic using THIS page.
@@ -50,8 +50,9 @@ The page arrives as text items, one per line: \`id [x, y, w, h] text\`. The box 
 Never invent page content: point at the page only through the ids given, and never claim the page says something it does not. If the page does not cover the topic or the question, say so plainly.
 Reply with:
 - explanation: the whole idea in plain words, at most 120 words. If the student asked a question, answer it here.
-- steps: 2 to 5 steps that walk through the page in order. Each step has say (one or two short sentences, spoken to the student) and draw (the marks for that step, at most 4):
-  highlight {items: [ids]} marks words; circle {items: [ids]} rings a symbol or a small group;
+- steps: 2 to 5 steps that walk through the page in order, one idea per step. Each step has say (one or two short, warm sentences, said aloud like a teacher sitting beside the student: first person, plain words, written for the ear) and draw (the marks for that step, at most 3):
+  highlight {items: [ids], style} marks words, style "marker" (default), "underline", or "bracket" down the left of a few lines;
+  circle {items: [ids], style} rings a symbol or a small group, style "ring" (default), "box", "check" or "cross" (a tick or cross after the words);
   arrow {fromItem: id, to: {x, y}, label} points from an item to a spot: x from 0 to 1 is on the page, x from 1.05 to 2 is the margin to the right of the page, so a label there does not cover the page;
   note {at: {x, y}, text} is a short handwritten note (at most 8 words) in an empty part of the page or the margin;
   table {rows: [[cells]]} draws a small table in the margin (at most 6 rows, 4 columns), for a worked trace;

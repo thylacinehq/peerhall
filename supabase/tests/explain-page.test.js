@@ -82,6 +82,26 @@ describe('explain-core', () => {
     expect(cleanExplanation(null, IDS)).toEqual({ explanation: '', steps: [] });
   });
 
+  it('keeps a pen style that belongs to the kind and drops one that does not (an optional field)', () => {
+    const out = cleanExplanation({
+      explanation: 'x',
+      steps: [{ say: 's', draw: [
+        { kind: 'highlight', items: ['t0'], style: 'underline' },
+        { kind: 'highlight', items: ['t0'], style: 'box' },
+        { kind: 'circle', items: ['t1'], style: 'check' },
+        { kind: 'circle', items: ['t1'], style: 'scribble' },
+      ] }],
+    }, IDS);
+    expect(out.steps[0].draw).toEqual([
+      { kind: 'highlight', items: ['t0'], style: 'underline' },
+      { kind: 'highlight', items: ['t0'] },
+      { kind: 'circle', items: ['t1'], style: 'check' },
+      { kind: 'circle', items: ['t1'] },
+    ]);
+    expect(validate({ explanation: 'x', steps: [{ say: 'a', draw: [{ kind: 'circle', items: ['t1'], style: 'ring' }] }] }, EXPLAIN_SCHEMA)).toBeNull();
+    expect(validate({ explanation: 'x', steps: [{ say: 'a', draw: [{ kind: 'circle', items: ['t1'], style: 'zigzag' }] }] }, EXPLAIN_SCHEMA)).toMatch(/allowed values/);
+  });
+
   it('writes the page one item per line', () => {
     expect(itemLines(ITEMS.slice(0, 1))).toBe('t0 [0.094, 0.068, 0.102, 0.02] Dijkstra');
   });

@@ -541,16 +541,20 @@ await step('reader: the Page/Width switch is in sight, and find jumps from match
   expect(await p.getByRole('button', { name: 'Find in this PDF', exact: true }).evaluate((el) => el === document.activeElement), 'focus did not return to the find button');
   await p.evaluate(() => localStorage.removeItem('peerhall.reader.v1'));
 });
-await step('explain this page: the demo tutor draws step 1, Next draws step 2, Esc closes', async () => {
+await step('explain this page: the demo tutor draws step 1, Space finishes it, Next draws step 2, Esc closes', async () => {
   await go('/notes/r-daa-greedy?page=4');
   await p.locator('[data-page-slot="4"] canvas[role=img]').first().waitFor({ timeout: 20000 });
   await p.getByRole('button', { name: 'Explain this page' }).click();
   const panel = p.getByRole('region', { name: 'Explain this page' });
   await panel.waitFor({ timeout: 5000 });
   await panel.locator('[data-explain-step="1"]').waitFor({ timeout: 8000 });
-  expect(/single start vertex/.test(await panel.locator('[data-explain-caption]').innerText()), 'step 1 caption');
+  expect(/one start vertex/.test(await panel.locator('[data-explain-caption]').innerText()), 'step 1 caption');
   const marks = (s) => p.locator(`[data-explain-overlay] [data-step="${s}"]`).count();
   expect((await marks(0)) >= 2, `step 1 drew ${await marks(0)} marks`);
+  // The pen draws over a few seconds; Space finishes the drawing at once.
+  await p.keyboard.press('Space');
+  await p.waitForFunction(() => (document.querySelector('[data-explain-overlay] [data-mark="circle"] path')?.getAttribute('d') ?? '').length > 20, null, { timeout: 3000 });
+  expect(!(await panel.locator('[data-explain="skip"]').count()) || (await p.waitForTimeout(300), !(await panel.locator('[data-explain="skip"]').count())), 'Space did not finish the drawing');
   // The ring around "Dijkstra" sits on the word: inside the page card, near its top.
   const ring = await p.locator('[data-explain-overlay] [data-mark="circle"] path').first().boundingBox();
   const slot = await p.locator('[data-page-slot="4"]').boundingBox();

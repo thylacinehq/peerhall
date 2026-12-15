@@ -79,3 +79,28 @@ export function blockHeight(p: Prim, laneW: number): number {
       return 0;
   }
 }
+
+/** At most this many marks are drawn in one step: a teacher makes one point at a time. */
+export const MARKS_PER_STEP = 3;
+
+/**
+ * Splits a step with more than three marks into steps of three, in order. The later parts say nothing new: the
+ * caption stays the step's line (see sayFor) and the voice does not repeat it.
+ */
+export function paceSteps(ex: Explanation, max = MARKS_PER_STEP): Explanation {
+  const steps: Explanation['steps'] = [];
+  for (const s of ex.steps) {
+    if (s.draw.length <= max) {
+      steps.push(s);
+      continue;
+    }
+    for (let i = 0; i < s.draw.length; i += max) steps.push({ say: i ? '' : s.say, draw: s.draw.slice(i, i + max) });
+  }
+  return { ...ex, steps };
+}
+
+/** The line shown and spoken for a step: its own, or (a continuation) the last one before it. */
+export function sayFor(ex: Explanation, step: number): { text: string; fresh: boolean } {
+  for (let i = Math.min(step, ex.steps.length - 1); i >= 0; i--) if (ex.steps[i].say) return { text: ex.steps[i].say, fresh: i === step };
+  return { text: '', fresh: false };
+}

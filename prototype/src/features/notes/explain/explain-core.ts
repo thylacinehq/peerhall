@@ -6,9 +6,16 @@
 // beside the page (a table, a graph, the far end of an arrow).
 
 export type Pt = { x: number; y: number };
+/** How a highlight is drawn: marker over the words (the default), a pen underline, or a bracket down the left of a
+ * block. Optional and added later: a reader that does not know it draws the default. */
+export const HIGHLIGHT_STYLES = ['marker', 'underline', 'bracket'] as const;
+/** How a circle is drawn: a ring (the default), a box, a tick or a cross just after the words. */
+export const CIRCLE_STYLES = ['ring', 'box', 'check', 'cross'] as const;
+export type HighlightStyle = (typeof HIGHLIGHT_STYLES)[number];
+export type CircleStyle = (typeof CIRCLE_STYLES)[number];
 export type Prim =
-  | { kind: 'highlight'; items: string[] }
-  | { kind: 'circle'; items: string[] }
+  | { kind: 'highlight'; items: string[]; style?: HighlightStyle }
+  | { kind: 'circle'; items: string[]; style?: CircleStyle }
   | { kind: 'arrow'; fromItem: string; to: Pt; label?: string }
   | { kind: 'note'; at: Pt; text: string }
   | { kind: 'table'; at?: Pt; rows: string[][] }
@@ -52,6 +59,7 @@ export const EXPLAIN_SCHEMA: S = {
               properties: {
                 kind: { type: 'string', enum: ['highlight', 'circle', 'arrow', 'note', 'table', 'graph'] },
                 items: { type: 'array', maxItems: 40, items: str(12) },
+                style: { type: 'string', enum: [...HIGHLIGHT_STYLES, ...CIRCLE_STYLES] },
                 fromItem: str(12),
                 to: point,
                 label: str(200),
@@ -95,7 +103,13 @@ function prim(v: unknown, ids: ReadonlySet<string>): Prim | null {
     case 'highlight':
     case 'circle': {
       const items = [...new Set((Array.isArray(o.items) ? o.items : []).filter((i): i is string => typeof i === 'string' && ids.has(i)))].slice(0, LIMITS.items);
-      return items.length ? { kind: o.kind, items } : null;
+      if (!items.length) return null;
+      // A style that belongs to the other kind (or to nothing) is dropped, not guessed at.
+      const styles: readonly string[] = o.kind === 'highlight' ? HIGHLIGHT_STYLES : CIRCLE_STYLES;
+      const style = typeof o.style === 'string' && styles.includes(o.style) ? o.style : null;
+      return o.kind === 'highlight'
+        ? { kind: 'highlight', items, ...(style ? { style: style as HighlightStyle } : {}) }
+        : { kind: 'circle', items, ...(style ? { style: style as CircleStyle } : {}) };
     }
     case 'arrow': {
       const to = pt(o.to);

@@ -11,6 +11,7 @@ Every semester of KTU B.Tech CSE, not just the fifth.
 - **Semesters 1 to 8.** A class in any semester of the KTU 2024 CSE scheme gets its subjects, modules and topics, taken from the KTU scheme and college-hosted copies of the KTU syllabus. Courses the sources could not confirm are marked as unconfirmed. Goes live when migration `20261215000030` is applied.
 - **Pick your elective.** Classroom asks once for each choice the semester has (PE-3, or Physics or Chemistry) and shows that course in your subjects. You can change it later. Nobody gets the whole basket.
 - **Labs and projects listed.** A signed-in class sees its labs, project and MOOC under Other courses.
+- **Explain this page draws like a teacher with a pen.** A small pen nib flies to each spot, pauses, and draws: rings, underlines, marker, brackets, arrows. Notes, tables and graphs are handwritten stroke by stroke on paper slips in the margin. One idea per step, at most three marks, and earlier marks fade back. Tap the page or press Space to finish a drawing, pick a speed (0.75x to 2x), and turn on Read aloud where the browser has a voice. Reduced motion shows each step finished. The old look is still in the demo at `?explain=classic` for comparison.
 
 ## 0.17.1 (2026-12-15)
 The reader gets find and a visible fit switch, and shared links look right.
