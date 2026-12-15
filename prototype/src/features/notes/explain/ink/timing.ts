@@ -11,7 +11,11 @@
  *   speed, and a mark's pen spends 160..280 ms below half speed there;
  * - the pen slows in curves, speed ~ curvature^(-beta): 0.25 for marks, 1/3 for handwriting;
  * - every stroke starts with the pen resting on the paper for a moment (40..60 ms for a mark);
- * - writing: WRITE_MS_CM per cm of ink at the card's writing size; bigger writing is not slower in proportion.
+ * - writing: the founder's own rhythm, recorded point by point (hand-glyphs.json), played back at a pen's pace. His
+ *   finger on the phone wrote at 3.1 cm/s pen-down with a 4.7 mm x-height; a pen on paper writes far smaller, and by
+ *   isochrony smaller writing is not faster in proportion. So his recorded times are scaled (handPace) to put the
+ *   pen-down speed at WRITE_CM_S at the reference size, and at (size / WRITE_REF)^0.7 of that elsewhere: his rhythm
+ *   inside each letter (where he slows, where he lifts) is kept, only the clock is changed.
  * Pure, for tests.
  */
 import type { Rng } from './rand';
@@ -31,10 +35,14 @@ export const GESTURE_LAW: Record<Shape, readonly [number, number]> = { line: [36
 export const GESTURE_MIN = 220;
 export const GESTURE_MAX = 1800;
 /**
- * Writing pace, ms per cm of ink at WRITE_REF px cap height. One number on purpose: the founder's own recorded
- * handwriting will calibrate it.
+ * Writing pace at WRITE_REF px cap height, pen-down: 3 cm/s, the middle of an adult's 2..5 cm/s with a pen (his
+ * finger on glass ran 3.1 cm/s at more than twice the size, which isochrony says is slower at pen size). At the
+ * reference size his x-height is 2.1 mm, his recorded rhythm plays at 0.35x its time, and his median letter takes
+ * about 270 ms plus an 80 ms lift: about 2.8 letters a second, a teacher writing neatly.
  */
-export const WRITE_MS_CM = 200;
+export const WRITE_CM_S = 3;
+/** The same pace as ms per cm of ink (Hershey letters and wiped lines, which have no recorded rhythm). */
+export const WRITE_MS_CM = 1000 / WRITE_CM_S;
 export const WRITE_REF = 12;
 /** How much of a size change shows in the time: 0.3 means writing twice as big takes 2^0.3 = 1.23x as long. */
 export const WRITE_SIZE_EXP = 0.3;
@@ -65,6 +73,15 @@ export const gestureMs = (px: number, shape: Shape = 'line') => {
 };
 /** Writing time for `px` of ink written at cap height `size`. */
 export const writeMs = (px: number, size = WRITE_REF) => (px / CM) * WRITE_MS_CM * Math.pow(WRITE_REF / Math.max(1, size), 1 - WRITE_SIZE_EXP);
+/**
+ * Factor from his recorded ms to played ms, for writing at cap height `size`: `emPerS` is his recorded pen-down speed
+ * (em/s) and `pxPerEm` the size of his em on screen. Chosen so the pen-down speed is exactly what writeMs gives.
+ */
+export const handPace = (size: number, emPerS: number, pxPerEm: number) => {
+  const pxPerMs = CM / writeMs(CM, size);
+  const recPxPerMs = (emPerS * pxPerEm) / 1000;
+  return recPxPerMs / pxPerMs;
+};
 
 /** Relative speed at each sample from the path's curvature (1 = the stroke's usual speed), 0.4..1.6. */
 export function speeds(pts: readonly P[], beta = BETA_MARK): number[] {

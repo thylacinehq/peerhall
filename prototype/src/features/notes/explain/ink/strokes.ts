@@ -2,7 +2,12 @@
  * The pen's gestures, as point lists in pixels. Each generator takes the box it marks and the mark's geometry stream,
  * so the same mark on the same page is always the same ink. The randomness is small on purpose: a steady teacher's
  * hand, not a wobbly one. Ring, line and lift numbers are measured from 18,000 human drawings: Google Quick, Draw!
- * (CC BY 4.0, https://github.com/googlecreativelab/quickdraw-dataset). Pure, for tests.
+ * (CC BY 4.0, https://github.com/googlecreativelab/quickdraw-dataset), then checked against the founder's own 30
+ * recorded marks (five of each, finger on a phone). Where his habit clearly differed it wins: a ring starts at twelve
+ * o'clock and runs a little further round, an arrowhead is one V after a longer pause, a tick's first leg is short,
+ * an underline starts a little before the word and rises a little, a bracket reaches past the block. Where his marks
+ * only showed the finger (rings twice as big, wobblier, drifting in, arrows hooked high, upward bows), the old safe
+ * numbers stay: a mark must never cut into the words it marks. Pure, for tests.
  *
  * Coordinates: x right, y down. Angles in radians, 0 = right, positive = clockwise on screen.
  */
@@ -26,8 +31,11 @@ export interface Gesture {
 }
 
 const DEG = Math.PI / 180;
-/** Pen-up before a second stroke (an arrowhead, a cross's other bar), ms: Quick, Draw! p10..p25. */
+/** Pen-up before a second stroke (a cross's other bar, an underline's second pass), ms: Quick, Draw! p10..p25; his
+ * crosses 139..172. */
 export const LIFT: readonly [number, number] = [150, 300];
+/** Pen-up before an arrowhead, ms: he stops to aim it (571..709 in his three clean arrows). */
+export const HEAD_LIFT: readonly [number, number] = [450, 700];
 /** Share of underlines that get a second pass (Quick, Draw! lines: 89% one stroke). */
 export const SECOND_PASS = 0.12;
 /** Share of lines that end in a small flick (11% hook past 20 degrees). */
@@ -118,18 +126,20 @@ export const baselineOf = (r: Box) => r.y + r.h * 0.78;
 
 /**
  * An underline: 2 to 3 px under the baseline, or just under the descenders when the words have any, so it never
- * runs through letters and never reads as a strikethrough. Up to 0.6 degrees of slope, mostly rising, capped at 2 px
+ * runs through letters and never reads as a strikethrough. Up to 1.5 degrees of slope, mostly rising, capped at 2 px
  * over the whole line; a rising line starts lower, so its right end still clears the words. A bow of 1..3% that only
- * ever sags down (2 px at most), running a little past the word. One in ten ends in a small downward flick; about
+ * ever sags down (2 px at most), starting a little before the word and running a little past it. One in ten ends in a small downward flick; about
  * one in eight gets a second, shorter pass below.
  */
 export function underline(r: Box, g: Rng, text = ''): Gesture[] {
   const over = r.w * g.range(0.03, 0.06);
-  const x0 = r.x - r.w * g.range(0, 0.015) - 1;
+  // He starts a little before the word, about as far as he runs past it.
+  const x0 = r.x - r.w * g.range(0.02, 0.05) - 1;
   const x1 = r.x + r.w + over;
   const len = Math.max(1, x1 - x0);
-  // Quick, Draw! horizontal lines: median -0.6 degrees (rising to the right).
-  const rise = Math.max(-2, Math.min(2, len * Math.tan(g.range(-0.6, 0.45) * DEG)));
+  // Rising to the right: Quick, Draw! median -0.6 degrees, his own -0.6..-7 (a phone held in one hand). Never more
+  // than 2 px over the whole line, so it cannot climb into the words.
+  const rise = Math.max(-2, Math.min(2, len * Math.tan(g.range(-1.5, 0.3) * DEG)));
   const base = baselineOf(r);
   const top = DESCENDS.test(text) ? r.y + r.h + 1.5 : base + g.range(2.4, 3);
   // A rising line (rise < 0) starts lower by its rise, so no point is above `top`.
@@ -149,8 +159,9 @@ export function underline(r: Box, g: Rng, text = ''): Gesture[] {
 }
 
 /**
- * A ring around a word, as people draw circles: it starts near one o'clock (screen angle -90..-50 degrees), goes
- * round anticlockwise (85%; clockwise otherwise) 1.00 to 1.08 turns, and drifts outward by 0..5% as it goes, so the end
+ * A ring around a word, as people draw circles: it starts near twelve o'clock (screen angle -105..-75 degrees; his
+ * five: -122..-79, median -88), goes round anticlockwise (85%; clockwise otherwise; his five all anticlockwise) 1.05
+ * to 1.11 turns (his: 1.07..1.11), and drifts outward by 0..5% as it goes, so the end
  * sits just outside the start and the ring stays open. A wobble of 2.5..5% (a two-lobe term and a one- or three-lobe
  * term) that only ever pushes out, so the ring never cuts into the words it holds.
  */
@@ -166,8 +177,8 @@ export function circle(r: Box, g: Rng, pad = g.range(4, 6)): Gesture[] {
   const corner = (r.h / 2 + 1) / Math.sqrt(Math.max(0.05, 1 - (r.w / 2 / rx) ** 2));
   const ry = Math.max(r.h / 2 + pad, (r.h / 2) * 1.32 + pad * 0.5, corner) + Math.abs(Math.sin(tilt)) * r.w * 0.5;
   const dir = g.chance(0.15) ? 1 : -1;
-  const turns = g.range(1, 1.08);
-  const start = g.range(-90, -50) * DEG;
+  const turns = g.range(1.05, 1.11);
+  const start = g.range(-105, -75) * DEG;
   const drift = g.range(0, 0.05);
   const wob = g.range(0.025, 0.05);
   const lobes = g.chance(0.5) ? 1 : 3;
@@ -191,11 +202,12 @@ export function circle(r: Box, g: Rng, pad = g.range(4, 6)): Gesture[] {
   return [{ pts: resample(pts), tool: 'pen' }];
 }
 
-/** A square bracket down the left of a block: one stroke, rounded corners. */
+/** A square bracket down the left of a block: one stroke, rounded corners, reaching 3..6 px past the block's top and
+ * bottom (he runs well past both ends). */
 export function bracket(r: Box, g: Rng): Gesture[] {
   const x = r.x - g.range(7, 10);
-  const top = r.y - g.range(1, 3);
-  const bot = r.y + r.h + g.range(1, 3);
+  const top = r.y - g.range(3, 6);
+  const bot = r.y + r.h + g.range(3, 6);
   const arm = Math.min(10, Math.max(5, r.h * 0.18)) + g.range(-1, 1);
   const rad = Math.min(5, (bot - top) / 4);
   const drift = g.range(-1.2, 1.2);
@@ -209,7 +221,10 @@ export function bracket(r: Box, g: Rng): Gesture[] {
   return [{ pts: resample(pts), tool: 'pen' }];
 }
 
-/** An arrow: a bowed shaft, then two head strokes after a 150..300 ms lift, each about 30 degrees off the shaft. */
+/**
+ * An arrow: a bowed shaft, then the head as one V (barb, tip, barb: how he draws every head) after a 450..700 ms
+ * pause to aim it, each side 30..40 degrees off the shaft (his clean heads: 34..39).
+ */
 export function arrow(from: P, to: P, g: Rng, bow = 1): Gesture[] {
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
@@ -224,25 +239,25 @@ export function arrow(from: P, to: P, g: Rng, bow = 1): Gesture[] {
   const ang = Math.atan2(to[1] - c[1], to[0] - c[0]);
   const hl = Math.min(13, Math.max(8, len * 0.08)) * g.range(0.9, 1.1);
   const barb = (side: number): P => {
-    const a = ang + Math.PI - side * g.range(26, 34) * DEG;
+    const a = ang + Math.PI - side * g.range(30, 40) * DEG;
     return [to[0] + Math.cos(a) * hl, to[1] + Math.sin(a) * hl];
   };
   const b1 = barb(1);
   const b2 = barb(-1);
+  const head = [...bowed(b1, to, g.range(-0.04, 0.04), 6), ...bowed(to, b2, g.range(-0.04, 0.04), 6).slice(1)];
   return [
     { pts: resample(shaft), tool: 'pen' },
-    { pts: resample(bowed(b1, to, g.range(-0.04, 0.04), 6)), tool: 'pen', lift: g.range(LIFT[0], LIFT[1]) },
-    { pts: resample(bowed(to, b2, g.range(-0.04, 0.04), 6)), tool: 'pen', lift: g.range(LIFT[0], LIFT[1]) },
+    { pts: resample(head), tool: 'pen', lift: g.range(HEAD_LIFT[0], HEAD_LIFT[1]) },
   ];
 }
 
-/** A tick just after a word. */
+/** A tick just after a word: a short first leg (about a fifth of the long one: his 0.15..0.20), then the long one. */
 export function check(r: Box, g: Rng): Gesture[] {
   const h = Math.min(22, Math.max(10, r.h * 1.1)) * g.range(0.92, 1.08);
   const x = r.x + r.w + g.range(5, 8);
   const y = r.y + r.h * 0.95;
-  const low: P = [x + h * 0.35, y];
-  const pts = [...bowed([x, y - h * 0.42], low, g.range(-0.05, 0.05), 6), ...bowed(low, [x + h * 1.05, y - h * 1.15], g.range(-0.06, 0.02), 14).slice(1)];
+  const low: P = [x + h * 0.17, y];
+  const pts = [...bowed([x, y - h * 0.2], low, g.range(-0.05, 0.05), 6), ...bowed(low, [x + h * 0.87, y - h * 1.15], g.range(-0.06, 0.02), 14).slice(1)];
   return [{ pts: resample(pts), tool: 'pen' }];
 }
 

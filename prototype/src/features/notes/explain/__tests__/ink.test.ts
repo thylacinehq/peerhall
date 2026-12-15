@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import fontJson from '../ink/hershey-simplex.json';
+import handJson from '../ink/hand-glyphs.json';
+import handSrc from '../ink/hand.ts?raw';
 import { streams } from '../ink/rand';
 import { arrow, box, check, circle, cross, highlight, length, line, resample, underline, type P } from '../ink/strokes';
 import { corners, gestureMs, penStroke, pressures, sampleTimes, speeds, travelMs, writeMs, CM, GESTURE_MAX, GESTURE_MIN, WRITE_MS_CM } from '../ink/timing';
 import { rng } from '../ink/rand';
-import { write, writable, type Font } from '../ink/hand';
-import { plan, pathCount, writeWidth, type PlanIn } from '../ink/plan';
+import { measure, write, writable, type Font, type HandFont } from '../ink/hand';
+import { plan, pathCount, writeWidth, CARD_WRITING, SHEET_MARGIN, type PlanIn } from '../ink/plan';
+import { bracket } from '../ink/strokes';
 import { buildTimeline, penAt, PEN_FADE, PEN_HOLD, type Offsets } from '../ink/timeline';
 import { Clock, readPrefs, writePrefs } from '../ink/clock';
 import { langOf, webVoice } from '../ink/voice';
@@ -16,6 +19,9 @@ import { DEMO_EXPLANATION } from '../demo-script';
 import type { PageItem } from '../page-items';
 
 const font = fontJson as unknown as Font;
+const hand = handJson as unknown as HandFont;
+/** Hershey with the founder's hand on top, as loadFont gives it. */
+const handFont: Font = { ...font, hand };
 const word = { x: 100, y: 100, w: 120, h: 14 };
 
 describe('pen gestures', () => {
@@ -29,7 +35,7 @@ describe('pen gestures', () => {
     expect(arrow([0, 0], [300, 40], streams('a').geo)).toEqual(arrow([0, 0], [300, 40], streams('a').geo));
   });
 
-  it('a ring starts near one o\'clock, goes round 1.00..1.08 times (85% anticlockwise), drifts out, never in', () => {
+  it('a ring starts near twelve o\'clock, goes round 1.05..1.11 times (85% anticlockwise), drifts out, never in', () => {
     let cw = 0;
     const N = 400;
     const cx = word.x + word.w / 2;
@@ -44,17 +50,17 @@ describe('pen gestures', () => {
         swept += d;
       }
       if (swept > 0) cw++;
-      // 1.00 to 1.08 turns of the ellipse's own angle; seen from the centre of a long flat ellipse the extra part
-      // looks larger (up to about 120 degrees: 0.08 of a turn is a long run along its flat top), never a second lap.
+      // 1.05 to 1.11 turns of the ellipse's own angle; seen from the centre of a long flat ellipse the extra part
+      // looks larger (up to about 130 degrees: 0.11 of a turn is a long run along its flat top), never a second lap.
       // The square below checks the turns themselves.
-      expect(Math.abs(swept) / (Math.PI * 2)).toBeGreaterThan(0.99);
-      expect(Math.abs(swept) / (Math.PI * 2)).toBeLessThan(1.34);
+      expect(Math.abs(swept) / (Math.PI * 2)).toBeGreaterThan(1.02);
+      expect(Math.abs(swept) / (Math.PI * 2)).toBeLessThan(1.4);
       const s = pts[0];
       const e = pts[pts.length - 1];
-      // About one o'clock: above the centre, from just left of the top to well short of the right end.
+      // About twelve o'clock (where the founder starts his): above the centre, a little either side of the top.
       expect(s[1]).toBeLessThan(cy - word.h / 2);
-      expect(s[0]).toBeGreaterThan(cx - word.w * 0.08);
-      expect(s[0]).toBeLessThan(cx + word.w * 0.45);
+      expect(s[0]).toBeGreaterThan(cx - word.w * 0.2);
+      expect(s[0]).toBeLessThan(cx + word.w * 0.25);
       expect(Math.hypot(e[0] - s[0], e[1] - s[1])).toBeLessThan(word.w * 0.5);
       // It holds the whole word and never crosses it: no point inside the word's box.
       expect(Math.min(...pts.map((p) => p[0]))).toBeLessThan(word.x);
@@ -90,7 +96,7 @@ describe('pen gestures', () => {
       expect((Math.max(...rho) - Math.min(...rho)) / mean).toBeLessThan(0.16);
       // Outward: where the ring passes its start again, it is no nearer the centre.
       expect(rho[rho.length - 1]).toBeGreaterThan(rho[0] * 0.97);
-      // On a near-round ring the sweep is the turns: 1.00..1.08, give or take the wobble.
+      // On a near-round ring the sweep is the turns: 1.05..1.11, give or take the wobble.
       let swept = 0;
       for (let k = 1; k < pts.length; k++) {
         let d = Math.atan2(pts[k][1] - c[1], pts[k][0] - c[0]) - Math.atan2(pts[k - 1][1] - c[1], pts[k - 1][0] - c[0]);
@@ -98,16 +104,16 @@ describe('pen gestures', () => {
         if (d < -Math.PI) d += Math.PI * 2;
         swept += d;
       }
-      expect(Math.abs(swept) / (Math.PI * 2)).toBeGreaterThan(0.985);
-      expect(Math.abs(swept) / (Math.PI * 2)).toBeLessThan(1.1);
-      // Starts between 12 and about half past one: screen angle -90..-50 degrees, give or take the tilt.
+      expect(Math.abs(swept) / (Math.PI * 2)).toBeGreaterThan(1.035);
+      expect(Math.abs(swept) / (Math.PI * 2)).toBeLessThan(1.13);
+      // Starts about twelve: screen angle -105..-75 degrees (his five: -122..-79), give or take the tilt.
       const a0 = (Math.atan2(pts[0][1] - c[1], pts[0][0] - c[0]) * 180) / Math.PI;
-      expect(a0).toBeGreaterThan(-97);
-      expect(a0).toBeLessThan(-43);
+      expect(a0).toBeGreaterThan(-112);
+      expect(a0).toBeLessThan(-68);
     }
   });
 
-  it('an underline runs a little past the word, within 0.6 degrees of level; a second pass is rare (about 12%)', () => {
+  it('an underline runs a little past the word, rising at most 2 px; a second pass is rare (about 12%)', () => {
     let two = 0;
     let flicks = 0;
     const N = 600;
@@ -167,13 +173,17 @@ describe('pen gestures', () => {
     }
   });
 
-  it('an arrow is a bowed shaft, then two head strokes after a 150..300 ms lift, about 30 degrees off', () => {
+  it('an arrow is a bowed shaft, then the head as one V after a 450..700 ms pause, 30..40 degrees off', () => {
     const g = arrow([0, 0], [300, 0], streams('arrow').geo);
     expect(g[0].lift ?? 0).toBe(0);
-    for (const h of g.slice(1)) {
-      expect(h.lift).toBeGreaterThanOrEqual(150);
-      expect(h.lift).toBeLessThanOrEqual(300);
-    }
+    // One head stroke, as the founder draws every head: barb, tip, barb.
+    expect(g.length).toBe(2);
+    expect(g[1].lift).toBeGreaterThanOrEqual(450);
+    expect(g[1].lift).toBeLessThanOrEqual(700);
+    const head = g[1].pts;
+    const tipAt = head.reduce((bi, p, i) => (p[0] > head[bi][0] ? i : bi), 0);
+    expect(tipAt).toBeGreaterThan(0);
+    expect(tipAt).toBeLessThan(head.length - 1);
     for (let i = 0; i < 20; i++) for (const c of cross(word, streams(`x${i}`).geo).slice(1)) expect(c.lift).toBeGreaterThanOrEqual(150);
     const shaft = g[0].pts;
     // Bows upward, over the page.
@@ -384,6 +394,190 @@ describe('handwriting', () => {
   });
 });
 
+describe("the founder's handwriting", () => {
+  const ALNUM = [...'abcdefghijklmnopqrstuvwxyz', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...'0123456789'];
+  /** Recorded glyphs dropped as finger slips (scripts/build-hand-glyphs.mjs DROP): Hershey writes them. */
+  const DROPPED = ['q'];
+
+  it('the glyphs load, and every letter and digit is his except the dropped ones, which Hershey writes', () => {
+    expect(hand.notice).toMatch(/founder's own/);
+    for (const c of ALNUM) {
+      if (DROPPED.includes(c)) expect(hand.glyphs[c]).toBeUndefined();
+      else expect(hand.glyphs[c], c).toBeDefined();
+      expect(writable(c, handFont)).toBe(true);
+    }
+    for (const c of ['=', '+', '-', '<', '(', ')', '[', ']', '/', '*']) expect(hand.glyphs[c], c).toBeDefined();
+    // Dropped as misleading next to letters: Hershey writes them.
+    for (const c of ['>', '^']) {
+      expect(hand.glyphs[c], c).toBeUndefined();
+      expect(writable(c, handFont)).toBe(true);
+    }
+  });
+
+  it('each glyph has strokes inside its box, in time order', () => {
+    for (const [c, g] of Object.entries(hand.glyphs)) {
+      const adv = g[0] as number;
+      expect(adv, c).toBeGreaterThan(0.3);
+      expect(adv, c).toBeLessThan(3);
+      expect(g.length, c).toBeGreaterThanOrEqual(2);
+      let last = -1;
+      for (const st of g.slice(1) as number[][]) {
+        expect(st.length % 3, c).toBe(0);
+        expect(st.length, c).toBeGreaterThanOrEqual(6);
+        for (let i = 0; i < st.length; i += 3) {
+          // x inside the advance; y from a tall ascender (about 3 em up) to a descender (about 1.5 em down).
+          expect(st[i] / 100, c).toBeGreaterThanOrEqual(0);
+          expect(st[i] / 100, c).toBeLessThanOrEqual(adv);
+          expect(st[i + 1] / 100, c).toBeGreaterThan(-3.2);
+          expect(st[i + 1] / 100, c).toBeLessThan(1.6);
+          expect(st[i + 2], c).toBeGreaterThanOrEqual(last);
+          last = st[i + 2];
+        }
+      }
+    }
+  });
+
+  it('writes his letters with his rhythm, and a letter he did not record in Hershey', () => {
+    const r = write('a q', handFont, { x: 0, y: 40, size: 12, maxW: 400, g: streams('fb').geo });
+    if (r.kind !== 'ink') throw new Error('ink');
+    // a: his, one stroke with its recorded times. q: Hershey, no recorded rhythm.
+    expect(r.words[0].rec.every((x) => x && x.ts.length === r.words[0].strokes[0].length)).toBe(true);
+    expect(r.words[1].rec.every((x) => x === null)).toBe(true);
+    // Typographic stand-ins still go through (an en dash is a hyphen, which he wrote).
+    expect(writable('a\u2013b', handFont)).toBe(true);
+    // A script neither writes is wiped.
+    expect(write('\u0d26\u0d42\u0d30\u0d02', handFont, { x: 0, y: 0, size: 12, maxW: 300, g: streams('ml2').geo }).kind).toBe('wipe');
+  });
+
+  it('the same seed writes the same ink; no two instances of a letter are the same', () => {
+    const a = write('dist relax', handFont, { x: 0, y: 40, size: 12, maxW: 400, g: streams('det').geo });
+    const b = write('dist relax', handFont, { x: 0, y: 40, size: 12, maxW: 400, g: streams('det').geo });
+    expect(a).toEqual(b);
+    const r = write('eee eee', handFont, { x: 0, y: 40, size: 12, maxW: 400, g: streams('jit2').geo });
+    if (r.kind !== 'ink') throw new Error('ink');
+    const es = [...r.words[0].strokes, ...r.words[1].strokes].map((st) => st.map(([x, y]) => [x - st[0][0], y - st[0][1]]));
+    expect(es.length).toBe(6);
+    for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) expect(es[i]).not.toEqual(es[j]);
+  });
+
+  it('his jitter is his measured spread, at half strength; measure() is the jitter-free width', () => {
+    expect(hand.stats.sizeCV).toBeGreaterThan(0.05);
+    expect(hand.stats.slantSD).toBeGreaterThan(1);
+    // Many instances of one letter: heights spread by about sizeCV / 2.
+    const hs: number[] = [];
+    for (let i = 0; i < 300; i++) {
+      const r = write('o', handFont, { x: 0, y: 40, size: 12, maxW: 400, g: streams(`o${i}`).geo });
+      if (r.kind !== 'ink') throw new Error('ink');
+      const ys = r.words[0].strokes.flat().map((p) => p[1]);
+      hs.push(Math.max(...ys) - Math.min(...ys));
+    }
+    const m = hs.reduce((x, y) => x + y, 0) / hs.length;
+    const cv = Math.sqrt(hs.reduce((x, y) => x + (y - m) ** 2, 0) / hs.length) / m;
+    expect(cv).toBeGreaterThan(hand.stats.sizeCV * 0.5 * 0.7);
+    expect(cv).toBeLessThan(hand.stats.sizeCV * 0.5 * 1.3);
+    // Width is the nominal advances: jitter changes the ink, never the layout.
+    const text = 'shortest path to a';
+    const w0 = measure(text, handFont, 12, 400).w;
+    for (let i = 0; i < 10; i++) {
+      const r = write(text, handFont, { x: 0, y: 40, size: 12, maxW: 400, g: streams(`mw${i}`).geo });
+      expect(r.w).toBeGreaterThan(w0 * 0.97);
+      expect(r.w).toBeLessThan(w0 * 1.03);
+    }
+  });
+
+  it('a note plays at his recorded rhythm (uneven, not a constant speed), at a pen pace of WRITE_CM_S', () => {
+    const p = plan({ ...base(), font: handFont, summary: true });
+    // Notes on the sheet are written at CARD_WRITING (12 px, the reference size).
+    const words = p.marks.filter((m) => m.kind === 'note' && m.card).flatMap((m) => m.strokes).filter((s) => /\.w\d+$/.test(s.key));
+    expect(words.length).toBeGreaterThan(40);
+    expect(CARD_WRITING).toBe(12);
+    // Pen-down pace: WRITE_MS_CM per cm at the reference size, +-15% (each stroke +-10%, and the mix of letters).
+    const ms = words.reduce((a, s) => a + s.dur, 0);
+    const cm = words.reduce((a, s) => a + length(s.pts), 0) / CM;
+    expect(ms / cm).toBeGreaterThan(WRITE_MS_CM * 0.85);
+    expect(ms / cm).toBeLessThan(WRITE_MS_CM * 1.15);
+    expect(1000 / WRITE_MS_CM).toBeGreaterThanOrEqual(2);
+    expect(1000 / WRITE_MS_CM).toBeLessThanOrEqual(5);
+    // Within strokes the speed rises and falls as his did: the fastest stretches run at least twice the slowest (a
+    // constant-speed pen gives 1).
+    let uneven = 0;
+    let long = 0;
+    for (const s of words) {
+      if (s.pts.length < 12) continue;
+      long++;
+      const v: number[] = [];
+      for (let i = 3; i < s.pts.length; i += 3) v.push(length(s.pts.slice(i - 3, i + 1)) / Math.max(1e-6, s.ts[i] - s.ts[i - 3]));
+      const sorted = [...v].sort((a, b) => a - b);
+      if (sorted[Math.floor(v.length * 0.9)] > 2 * sorted[Math.floor(v.length * 0.1)]) uneven++;
+    }
+    expect(long).toBeGreaterThan(5);
+    expect(uneven / long).toBeGreaterThan(0.7);
+    // His lifts: inside a letter as he paused, between letters his median gap, at his pace (none instant, none long).
+    const lifts = words.map((s) => s.lift).filter((l) => l > 0 && l !== 400);
+    expect(Math.min(...lifts)).toBeGreaterThan(15);
+    expect(Math.max(...lifts)).toBeLessThan(400);
+  });
+
+  it('his writing never crosses the sheet\'s margin rule nor leaves its note\'s box, at every sheet width', () => {
+    for (const sheetW of [220, 280, 360]) {
+      const p = plan({ ...base(), font: handFont, summary: true, step: 0, sheetW, sheet: null });
+      let n = 0;
+      for (const m of p.marks) {
+        if (!m.card || m.kind === 'tag') continue;
+        for (const s of m.strokes) {
+          if (!/\.w\d+$/.test(s.key)) continue;
+          for (const [x, y] of s.pts) {
+            n++;
+            const half = s.w / 2;
+            expect(x - half).toBeGreaterThan(SHEET_MARGIN);
+            expect(x + half).toBeLessThanOrEqual(m.card.x + m.card.w + 1);
+            expect(y - half).toBeGreaterThanOrEqual(m.card.y - 1);
+            expect(y + half).toBeLessThanOrEqual(m.card.y + m.card.h + 1);
+          }
+        }
+      }
+      expect(n).toBeGreaterThan(100);
+    }
+  });
+
+  it('budgets: the glyph file is small and loaded only when the tutor opens', () => {
+    expect(JSON.stringify(handJson).length).toBeLessThan(25 * 1024);
+    // Only a dynamic import, as for the Hershey font: never in the first-load bundle.
+    expect(handSrc).toMatch(/import\('\.\/hand-glyphs\.json'\)/);
+    expect(handSrc).not.toMatch(/^import .*hand-glyphs/m);
+  });
+});
+
+describe("marks follow the founder's recorded habits", () => {
+  it('a tick starts with a short leg, about a fifth of the long one', () => {
+    for (let i = 0; i < 20; i++) {
+      const pts = check(word, streams(`tk${i}`).geo)[0].pts;
+      let lo = 0;
+      pts.forEach((p, k) => {
+        if (p[1] > pts[lo][1]) lo = k;
+      });
+      const r = length(pts.slice(0, lo + 1)) / length(pts.slice(lo));
+      expect(r).toBeGreaterThan(0.12);
+      expect(r).toBeLessThan(0.3);
+    }
+  });
+
+  it('an underline starts a little before the word; a bracket reaches 3..6 px past the block', () => {
+    for (let i = 0; i < 40; i++) {
+      const u = underline(word, streams(`ul${i}`).geo)[0].pts;
+      expect(Math.min(...u.map((p) => p[0]))).toBeLessThan(word.x - word.w * 0.02);
+      expect(Math.min(...u.map((p) => p[0]))).toBeGreaterThan(word.x - word.w * 0.05 - 2);
+      const blk = { x: 100, y: 100, w: 200, h: 60 };
+      const b = bracket(blk, streams(`br${i}`).geo)[0].pts;
+      const ys = b.map((p) => p[1]);
+      expect(blk.y - Math.min(...ys)).toBeGreaterThan(2.5);
+      expect(blk.y - Math.min(...ys)).toBeLessThan(7);
+      expect(Math.max(...ys) - (blk.y + blk.h)).toBeGreaterThan(2.5);
+      expect(Math.max(...ys) - (blk.y + blk.h)).toBeLessThan(7);
+    }
+  });
+});
+
 // The demo page's item boxes, roughly (only ids matter for the plan; boxes set where marks go).
 const ITEMS: PageItem[] = Array.from({ length: 35 }, (_, i) => ({ id: `t${i}`, str: `item ${i}`, box: [0.1, 0.05 + i * 0.026, 0.4, 0.016] }));
 const base = (): PlanIn => ({
@@ -491,8 +685,8 @@ describe('the plan', () => {
     const near = (x: number, scroll = 0) => demoPlan(0, { sheet: { x, y: 300, w: 280, h: 640, scroll } });
     const lineEnd = 20 + (ITEMS[14].box[0] + ITEMS[14].box[2]) * 540;
     const a = near(lineEnd + 90).marks.find((m) => m.kind === 'arrow')!;
-    expect(a.strokes.map((s) => s.layer)).toEqual(['cross', 'cross', 'cross']);
-    expect(a.strokes.map((s) => s.lift >= 150 && s.lift <= 300)).toEqual([false, true, true]);
+    expect(a.strokes.map((s) => s.layer)).toEqual(['cross', 'cross']);
+    expect(a.strokes.map((s) => s.lift >= 450 && s.lift <= 700)).toEqual([false, true]);
     const shaft = a.strokes[0].pts;
     const tag = near(lineEnd + 90).marks.find((m) => m.kind === 'tag')!;
     const tagRight = 20 + Math.max(...tag.strokes.flatMap((s) => s.pts.map((q) => q[0])));

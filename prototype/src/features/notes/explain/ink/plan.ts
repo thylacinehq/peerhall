@@ -18,8 +18,8 @@ import { itemRect, overlaps, placePt, tagSpot, union, type Rect } from '../geome
 import { inMargin, onSheet } from '../player';
 import { streams, type Rng } from './rand';
 import { arrow, box, bracket, check, circle, cross, highlight, length, line, underline, resample, type Gesture, type P, type Tool } from './strokes';
-import { gestureMs, penStroke, sampleTimes, writeMs, type Shape } from './timing';
-import { measure, write, type Font } from './hand';
+import { gestureMs, handPace, penStroke, pressures, sampleTimes, writeMs, type Shape } from './timing';
+import { handEm, measure, write, type Font } from './hand';
 
 export type Layer = 'page' | 'cross' | 'sheet';
 export type MarkKind = Prim['kind'] | 'tag';
@@ -163,8 +163,13 @@ function gestures(c: Ctx, key: string, layer: Layer, gs: Gesture[], t: Rng, o: {
 /** Writing pen width for cap height `size`, px: a little heavier than a plotter line, so it reads as ink. */
 export const writeWidth = (size: number) => Math.max(1.4, size * 0.147);
 
-/** Writes text as timed strokes: about WRITE_MS_CM per cm of ink (bigger writing is not slower in proportion), a
- * short lift between letters, 120..200 ms between words, 400 ms after a full stop. One path per word. */
+/**
+ * Writes text as timed strokes, in the founder's own rhythm: each recorded letter keeps its recorded timing point by
+ * point and its pauses between strokes, scaled by handPace to a pen's speed at this size (+-10% per stroke). Between
+ * letters the pen lifts for as long as he did between letters in his recorded words (25th..75th percentile), between
+ * words as long as his pause at a word break, and 400 ms after a full stop. A Hershey letter (one he did not record)
+ * takes WRITE_MS_CM per cm of ink. One path per word.
+ */
 function writing(c: Ctx, key: string, layer: Layer, text: string, x: number, y: number, size: number, maxW: number, g: Rng, t: Rng, maxLines = 4): { strokes: InkStroke[]; w: number; h: number } {
   const r = write(text, c.font, { x, y, size, maxW, g, maxLines });
   const out: InkStroke[] = [];
@@ -179,13 +184,36 @@ function writing(c: Ctx, key: string, layer: Layer, text: string, x: number, y: 
     return { strokes: out, w: r.w, h: r.h };
   }
   const w = writeWidth(size);
+  const hand = c.font?.hand ?? null;
+  const pace = hand ? handPace(size, hand.speed, handEm(size)) : 1;
+  const [g25, , g75] = hand?.stats.letterGap ?? [60, 0, 100];
+  const wordGap = hand ? hand.stats.wordGap * pace : 160;
   r.words.forEach((word, wi) => {
     word.strokes.forEach((pts, si) => {
       const k = `${key}.w${wi}.${si}`;
-      const dur = c.durs.get(k) ?? Math.max(40, writeMs(length(pts), size) * t.range(0.9, 1.1));
+      const rec = word.rec[si];
+      const recMs = rec ? rec.ts[rec.ts.length - 1] * pace : 0;
+      const dur = c.durs.get(k) ?? Math.max(rec ? 30 : 40, (rec ? recMs : writeMs(length(pts), size)) * t.range(0.9, 1.1));
       c.durs.set(k, dur);
       const prev = r.words[wi - 1];
-      const lift = si ? t.range(40, 70) : wi ? (prev?.stop ? 400 : t.range(120, 200)) : 0;
+      const lift = si
+        ? rec?.gap != null
+          ? rec.gap * pace * t.range(0.9, 1.1)
+          : t.range(g25, g75) * (hand ? pace : 1)
+        : wi
+          ? prev?.stop
+            ? 400
+            : wordGap * t.range(0.85, 1.15)
+          : 0;
+      if (rec && pts.length > 1) {
+        // His rhythm, stretched to this stroke's time.
+        const end = rec.ts[rec.ts.length - 1] || 1;
+        const ts = rec.ts.map((v) => (v / end) * dur);
+        ts[ts.length - 1] = dur;
+        for (let i = 1; i < ts.length; i++) if (!(ts[i] > ts[i - 1])) ts[i] = ts[i - 1] + 1e-3;
+        out.push({ key: `${key}.w${wi}`, layer, tool: 'pen', w, pts: pts.map((p) => [p[0], p[1]] as P), ts, pr: pressures(ts, pts, t), dur, lift });
+        return;
+      }
       const ps = penStroke(pts, dur, { kind: 'write', rnd: t });
       out.push({ key: `${key}.w${wi}`, layer, tool: 'pen', w, pts: ps.pts, ts: ps.ts, pr: ps.pr, dur, lift });
     });
@@ -211,7 +239,9 @@ function cardBody(p: Prim, w: number, font: Font | null): CardBody | null {
   const textCard = (text: string): CardBody => {
     const m = measure(text, font, size, inner);
     return {
-      h: m.h + CARD_PAD * 2 - size * 0.6,
+      // The last line's descenders need the room under it: his run deeper than the plotter font's (0.7 of the size,
+      // against 0.33), so a note in his hand keeps a little more.
+      h: m.h + CARD_PAD * 2 - size * (font?.hand ? 0.4 : 0.6),
       draw: (c, key, layer, g, t) => writing(c, key, layer, text, CARD_PAD, CARD_PAD + size, size, inner, g, t).strokes,
     };
   };

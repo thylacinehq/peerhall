@@ -1,15 +1,44 @@
 /**
- * The tutor's handwriting. Latin text is written stroke by stroke with a single-line Hershey font (the public-domain
- * plotter font: real pen paths, not outlines), each letter a little different: baseline +-3%, size +-5%, a forward
- * slant of about 8 degrees. Text the font cannot write (Malayalam, Hindi, symbols) is revealed instead, left to
- * right, like ink being wiped on: never faked with an outline font's dashoffset.
+ * The tutor's handwriting: the founder's own. Latin text is written stroke by stroke from glyphs recorded in his hand
+ * (hand-glyphs.json, built by scripts/build-hand-glyphs.mjs from a phone recording that stays outside the repo), in
+ * his stroke order and at his recorded rhythm. A character he did not record (or one dropped as a finger slip) is
+ * written with a single-line Hershey font (the public-domain plotter font: real pen paths, not outlines), sized to
+ * his x-height and given his slant. Text neither can write (Malayalam, Hindi) is revealed instead, left to right,
+ * like ink being wiped on: never faked with an outline font's dashoffset.
  *
- * The font data (hershey-simplex.json) is loaded only when the tutor opens. Its notice travels inside the JSON.
- * Pure apart from loadFont, for tests.
+ * No two instances of a letter are the same ink. The jitter is his own, measured from the recording: size, slant and
+ * where a letter sits on the line spread across his letters by sizeCV, slantSD and baseSD (hand-glyphs.json stats).
+ * The recorded glyph is already one draw from that spread, so each instance is re-drawn around it at half the spread
+ * (Gaussian, cut at 2 SD): the total spread stays close to his (sqrt(1 + 1/4) = 1.12x) and he stays legible.
+ *
+ * Both glyph files are loaded only when the tutor opens. Their notices travel inside the JSON. Pure apart from
+ * loadFont, for tests.
  */
 import type { Rng } from './rand';
 import type { P } from './strokes';
 import { resample } from './strokes';
+
+export interface HandFont {
+  notice: string;
+  /** His cap height in em (1 em = his x-height). */
+  cap: number;
+  /** Advance of a space, em. */
+  space: number;
+  /** His pen-down speed when recorded, em per second. */
+  speed: number;
+  stats: {
+    sizeCV: number;
+    slantSD: number;
+    slant: number;
+    baseSD: number;
+    /** Pen-up between letters, ms at his pace: 25th, 50th, 75th percentile. */
+    letterGap: [number, number, number];
+    wordGap: number;
+  };
+  /** char -> [advance em, ...strokes as flat x, y, t lists]. x, y in 1/100 em, baseline y = 0, y down; t in ms from
+   * the glyph's first pen-down at his recorded pace. */
+  glyphs: Record<string, [number, ...number[][]]>;
+}
 
 export interface Font {
   notice: string;
@@ -17,33 +46,55 @@ export interface Font {
   space: number;
   /** char -> [advance, ...strokes as flat x, y lists]. Baseline y = 0, cap height 21 units, y down. */
   glyphs: Record<string, [number, ...number[][]]>;
+  /** The founder's handwriting, used first; Hershey writes whatever it lacks. */
+  hand?: HandFont | null;
 }
 
 let fontP: Promise<Font> | null = null;
 export function loadFont(): Promise<Font> {
-  fontP ??= import('./hershey-simplex.json').then((m) => (m as unknown as { default: Font }).default ?? (m as unknown as Font));
+  const unwrap = <T,>(m: unknown) => ((m as { default?: T }).default ?? (m as T));
+  fontP ??= Promise.all([
+    import('./hershey-simplex.json').then((m) => unwrap<Font>(m)),
+    // Without it the pen still writes, in Hershey.
+    import('./hand-glyphs.json').then((m) => unwrap<HandFont>(m)).catch(() => null),
+  ]).then(([f, hand]) => ({ ...f, hand }));
   return fontP;
 }
 
 /** Cap height in font units. */
 const CAP = 21;
+/** Hershey simplex x-height, font units. */
+const HERSHEY_XH = 14;
+/** Hershey's slant when there is no recorded hand to match. */
 const SLANT = Math.tan(8 * (Math.PI / 180));
 /** Hershey letters carry wide side bearings; handwriting sits closer. */
 const TRACK = 0.8;
+/** Share of his measured spread each instance is re-drawn with (see the header). */
+const JITTER = 0.5;
+const DEG = Math.PI / 180;
+
+/** About a standard normal from three uniforms, cut at +-2; exactly 0 when the stream always says 0.5. */
+const gauss = (g: Rng) => Math.max(-2, Math.min(2, (g.next() + g.next() + g.next() - 1.5) * 2));
 
 /** Typographic stand-ins the font has no glyph for. */
-const SWAP: Record<string, string> = { '‘': "'", '’': "'", '“': '"', '”': '"', '–': '-', '—': '-', '…': '...', '→': '->', '←': '<-', '≤': '<=', '≥': '>=', '×': 'x', '\u00a0': ' ' };
-export const normalise = (s: string) => s.replace(/[‘’“”–—…→←≤≥×\u00a0]/g, (c) => SWAP[c] ?? c);
+const SWAP: Record<string, string> = { '‘': "'", '’': "'", '“': '"', '”': '"', '–': '-', '—': '-', '…': '...', '→': '->', '←': '<-', '≤': '<=', '≥': '>=', '×': 'x', ' ': ' ' };
+export const normalise = (s: string) => s.replace(/[‘’“”–—…→←≤≥× ]/g, (c) => SWAP[c] ?? c);
 
-/** Can the font write all of it? */
+/** Can the pen write all of it (his hand, or Hershey for what he did not record)? */
 export function writable(text: string, font: Font): boolean {
-  for (const c of normalise(text)) if (c !== ' ' && !font.glyphs[c]) return false;
+  for (const c of normalise(text)) if (c !== ' ' && !font.hand?.glyphs[c] && !font.glyphs[c]) return false;
   return true;
 }
 
 export interface WrittenWord {
   /** Pen strokes, in order. */
   strokes: P[][];
+  /**
+   * Per stroke, his recorded rhythm: when the pen reaches each point, ms from the stroke's start at his own pace
+   * (scale with handPace), and the pen-up before it inside the letter (null: the first stroke of a letter). Null for
+   * a stroke written in Hershey, which has no recorded rhythm.
+   */
+  rec: ({ ts: number[]; gap: number | null } | null)[];
   /** Ends a sentence: a longer pause follows. */
   stop: boolean;
 }
@@ -76,10 +127,34 @@ export interface WriteOpts {
 
 const lineGap = (size: number) => size * 1.9;
 
+/**
+ * Px per em of his hand when writing at `size`: his x-height is set to the plotter font's (2/3 of `size`), so notes
+ * read at the same size as before and a borrowed Hershey letter matches his. His capitals stand taller than
+ * Hershey's (1.86 x-heights against 1.5); `size` stays the layout's cap height. The line gap of 1.9 sizes holds his
+ * ascenders (1.17 sizes) over his descenders (0.71); only a capital right under a descender can come near touching.
+ */
+export const handEm = (size: number) => (size * HERSHEY_XH) / CAP;
+
+/** How a font's letters map to pixels at cap height `size`. */
+function scales(font: Font, size: number) {
+  const hand = font.hand ?? null;
+  const em = hand ? handEm(size) : 0;
+  const hershey = size / CAP;
+  const space = hand ? hand.space * em : font.space * hershey * 0.75;
+  return { hand, em, hershey, space };
+}
+
+/** A character's advance, px, before jitter. */
+function adv(c: string, font: Font, s: ReturnType<typeof scales>): number {
+  const h = s.hand?.glyphs[c];
+  if (h) return (h[0] as number) * s.em;
+  return ((font.glyphs[c]?.[0] as number | undefined) ?? font.space) * s.hershey * TRACK;
+}
+
 /** Width of a word, px, before jitter. */
-function wordW(word: string, font: Font, scale: number): number {
+function wordW(word: string, font: Font, s: ReturnType<typeof scales>): number {
   let w = 0;
-  for (const c of word) w += (font.glyphs[c]?.[0] as number | undefined ?? font.space) * scale * TRACK;
+  for (const c of word) w += adv(c, font, s);
   return w;
 }
 
@@ -111,13 +186,41 @@ function cut(lines: string[][], max: number): string[][] {
   return out;
 }
 
+/** Points about `step` px apart, each with its time interpolated along the recorded path. */
+function resampleTimed(pts: readonly P[], ts: readonly number[], step: number): { pts: P[]; ts: number[] } {
+  if (pts.length < 2) return { pts: pts.map((p) => [p[0], p[1]] as P), ts: [...ts] };
+  const out: P[] = [[pts[0][0], pts[0][1]]];
+  const ot = [ts[0]];
+  let carry = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    let t = step - carry;
+    while (t <= d) {
+      const u = t / d;
+      out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
+      ot.push(ts[i - 1] + (ts[i] - ts[i - 1]) * u);
+      t += step;
+    }
+    carry = d - (t - step);
+  }
+  const n = pts.length - 1;
+  const last = out[out.length - 1];
+  if (Math.hypot(last[0] - pts[n][0], last[1] - pts[n][1]) > 0.4 || ot[ot.length - 1] < ts[n]) {
+    out.push([pts[n][0], pts[n][1]]);
+    ot.push(ts[n]);
+  }
+  return { pts: out, ts: ot };
+}
+
 /** Lays out and writes `text`. Latin -> pen strokes; anything else -> a wipe of ordinary text. */
 export function write(text: string, font: Font | null, o: WriteOpts): Written | Wiped {
   const clean = normalise(text).replace(/\s+/g, ' ').trim();
   const max = o.maxLines ?? 4;
   if (!font || !writable(clean, font)) {
     // Scripts like Malayalam run wider than Latin per character; a rough width is enough for a clip.
-    const cw = o.size * (/[ഀ-ൿऀ-ॿ]/.test(clean) ? 1.05 : 0.62);
+    const cw = o.size * (/[\u0d00-\u0d7f\u0900-\u097f]/.test(clean) ? 1.05 : 0.62);
     const lines = cut(wrapWords(clean.split(' '), (w) => [...w].length * cw, cw * 0.5, o.maxW), max);
     const ls = lines.map((ws, i) => {
       const t = ws.join(' ');
@@ -125,9 +228,15 @@ export function write(text: string, font: Font | null, o: WriteOpts): Written | 
     });
     return { kind: 'wipe', lines: ls, size: o.size, w: Math.max(0, ...ls.map((l) => l.w)), h: lines.length * lineGap(o.size) };
   }
-  const scale = o.size / CAP;
-  const space = font.space * scale * 0.75;
-  const lines = cut(wrapWords(clean.split(' '), (w) => wordW(w, font, scale), space, o.maxW), max);
+  const sc = scales(font, o.size);
+  const hand = sc.hand;
+  const st = hand?.stats;
+  // His own spread (or, with no recorded hand, the plotter's old small one).
+  const sizeSD = st ? st.sizeCV * JITTER : 0.029;
+  const slantSD = st ? Math.tan(st.slantSD * JITTER * DEG) : 0.017;
+  const baseSD = st ? st.baseSD * JITTER * sc.em : 0.017 * o.size;
+  const lean = st ? Math.tan(st.slant * DEG) : SLANT;
+  const lines = cut(wrapWords(clean.split(' '), (w) => wordW(w, font, sc), sc.space, o.maxW), max);
   const words: WrittenWord[] = [];
   let maxX = 0;
   lines.forEach((ws, li) => {
@@ -137,33 +246,60 @@ export function write(text: string, font: Font | null, o: WriteOpts): Written | 
     const drift = o.g.range(-0.012, 0.012);
     for (const word of ws) {
       const strokes: P[][] = [];
+      const rec: WrittenWord['rec'] = [];
       for (const c of word) {
-        const gl = font.glyphs[c];
-        if (!gl) {
-          x += font.space * scale * TRACK;
+        const hg = hand?.glyphs[c];
+        const gl = hg ? null : font.glyphs[c];
+        if (!hg && !gl) {
+          x += font.space * sc.hershey * TRACK;
           continue;
         }
-        const k = scale * o.g.range(0.95, 1.05);
-        const dy = base + (x - o.x) * drift + o.g.range(-0.03, 0.03) * o.size;
-        const sl = SLANT + o.g.range(-0.03, 0.03);
-        for (let s = 1; s < gl.length; s++) {
-          const flat = gl[s] as number[];
+        const k = 1 + gauss(o.g) * sizeSD;
+        const dy = base + (x - o.x) * drift + gauss(o.g) * baseSD;
+        const sl = gauss(o.g) * slantSD;
+        if (hg) {
+          const s = (sc.em * k) / 100;
+          for (let si = 1; si < hg.length; si++) {
+            const flat = hg[si] as number[];
+            const pts: P[] = [];
+            const ts: number[] = [];
+            for (let i = 0; i + 2 < flat.length; i += 3) {
+              const gx = flat[i] * s;
+              const gy = flat[i + 1] * s;
+              pts.push([x + gx - gy * sl, dy + gy]);
+              ts.push(flat[i + 2]);
+            }
+            const r = resampleTimed(pts, ts, 1.6);
+            const t0 = r.ts[0];
+            const prev = si > 1 ? (hg[si - 1] as number[]) : null;
+            strokes.push(r.pts);
+            rec.push({ ts: r.ts.map((t) => t - t0), gap: prev ? Math.max(0, t0 - prev[prev.length - 1]) : null });
+          }
+          // The advance stays nominal: a bigger letter leans into its side bearing, and a line is never wider than measure() says.
+          x += (hg[0] as number) * sc.em;
+          continue;
+        }
+        const kh = sc.hershey * k;
+        const tilt = lean + sl;
+        for (let s = 1; s < gl!.length; s++) {
+          const flat = gl![s] as number[];
           const pts: P[] = [];
           for (let i = 0; i + 1 < flat.length; i += 2) {
-            const gx = flat[i] * k;
-            const gy = flat[i + 1] * k;
-            pts.push([x + gx - gy * sl, dy + gy]);
+            const gx = flat[i] * kh;
+            const gy = flat[i + 1] * kh;
+            pts.push([x + gx - gy * tilt, dy + gy]);
           }
           // A dot is a single point in the font: give the pen something to touch.
           if (pts.length === 1 || (pts.length === 2 && Math.abs(pts[0][0] - pts[1][0]) + Math.abs(pts[0][1] - pts[1][1]) < 0.5))
             pts.push([pts[0][0] + 0.6, pts[0][1] + 0.4]);
           strokes.push(resample(pts, 1.6));
+          rec.push(null);
         }
-        x += (gl[0] as number) * k * TRACK;
+        x += (gl![0] as number) * sc.hershey * TRACK;
       }
-      words.push({ strokes, stop: /[.!?:]$/.test(word) });
+      words.push({ strokes, rec, stop: /[.!?:]$/.test(word) });
       maxX = Math.max(maxX, x);
-      x += space * o.g.range(0.9, 1.15);
+      x += sc.space * o.g.range(0.9, 1.15);
     }
   });
   return { kind: 'ink', words, w: maxX - o.x, h: lines.length * lineGap(o.size) };
