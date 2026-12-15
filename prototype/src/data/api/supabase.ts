@@ -375,7 +375,9 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         return rows.map((r) => ({
           ...toItem(r),
           seenByMe: mine.has(r.id),
-          postedByMe: r.created_by === c.userId || posted.has(r.id),
+          // Only this person's own post/merge sighting counts: created_by stays the first poster even after they take
+          // their post back from a merged notice, and the server would refuse their Remove.
+          postedByMe: posted.has(r.id),
           postedBy: r.created_by ? who[r.created_by]?.trim() || undefined : undefined,
         }));
       },

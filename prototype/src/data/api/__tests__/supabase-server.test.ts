@@ -34,16 +34,19 @@ describe('notices on the server', () => {
       { ...item, id: 'i-c', created_by: 'u2' },
       { ...item, id: 'i-d', created_by: 'u2' },
       { ...item, id: 'i-e', created_by: null },
+      { ...item, id: 'i-f', created_by: 'u1' },
     ];
-    const sightings = [{ item_id: 'i-c', kind: 'merge' }, { item_id: 'i-d', kind: 'confirm' }];
+    // i-b: first posted by u1, who later took their post back from the merged notice; created_by still says u1.
+    const sightings = [{ item_id: 'i-c', kind: 'merge' }, { item_id: 'i-d', kind: 'confirm' }, { item_id: 'i-f', kind: 'post' }];
     const { client, calls } = fakeClient({ class_members: [member], class_items: items, item_sightings: sightings, profiles: [{ id: 'u2', display_name: ' Meera ' }] });
     const out = (await createSupabaseApi(client).notices.list())!;
     expect(out.map((i) => [i.id, i.postedBy, i.postedByMe, i.seenByMe])).toEqual([
       ['i-a', 'Meera', false, false],
-      ['i-b', undefined, true, false],
+      ['i-b', undefined, false, false],
       ['i-c', 'Meera', true, true],
       ['i-d', 'Meera', false, true],
       ['i-e', undefined, false, false],
+      ['i-f', undefined, true, true],
     ]);
     expect(ops(callsTo(calls, 'class_items')[0])[0]).toContain('created_by');
     // Only other people's names are read, never the reader's own.

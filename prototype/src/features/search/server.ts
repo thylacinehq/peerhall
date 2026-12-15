@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from '../../data/api';
+import { api, supabaseClient } from '../../data/api';
 import { READ_STALL_MS } from '../../data/api/hooks';
 import type { ServerHit } from '../../data/api/types';
 import { SUBJECTS } from '../../data/seed-student';
@@ -24,6 +24,12 @@ export const SERVER_DEBOUNCE_MS = 300;
 /** Answers kept for this page load, so widening the circle or going back does not ask again. */
 const answers = new Map<string, ServerHit[]>();
 const CACHE_MAX = 40;
+// Keyed by the class's subjects as well as the words, and dropped when someone signs in or out, so the next person on
+// a shared tab (or the same person after changing class) never sees the last one's results.
+const keyOf = (query: string) => `${currentSubjects().join(',')}|${query}`;
+supabaseClient?.auth.onAuthStateChange((event) => {
+  if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') answers.clear();
+});
 
 /**
  * Asks the server for `q` after the debounce, reporting each state. Returns a cancel for when the query changes.
@@ -41,7 +47,8 @@ export function runServerSearch(
     report({ status: 'off' });
     return () => {};
   }
-  const known = answers.get(query);
+  const key = keyOf(query);
+  const known = answers.get(key);
   if (known) {
     report({ status: 'ready', q: query, hits: known });
     return () => {};
@@ -61,7 +68,7 @@ export function runServerSearch(
         clearTimeout(stall);
         if (hits === null) return report({ status: 'off' });
         if (answers.size >= CACHE_MAX) answers.delete(answers.keys().next().value as string);
-        answers.set(query, hits);
+        answers.set(key, hits);
         report({ status: 'ready', q: query, hits });
       },
       () => {

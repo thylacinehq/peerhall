@@ -22,5 +22,3 @@ export function makeStageLookup(nodes: KNode[], mine: ID[]) {
   return { elsewhere };
 }
 
-/** "S5": the short stage code the class label already uses. */
-export const stageCode = (stage: number) => `S${stage}`;

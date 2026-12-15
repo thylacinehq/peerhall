@@ -38,3 +38,9 @@ export function expiryLine(expiresAt: string | undefined, now: Date, order?: Dat
   const days = Math.ceil((end.getTime() - now.getTime()) / DAY_MS);
   return days <= 1 ? 'Works for less than a day more.' : `Works for ${plural(days, 'more day')}.`;
 }
+
+/**
+ * Whether the card replaces the link by itself as it opens. Only a dead link: rotating kills the old code at once, so
+ * doing it for one that still works for two more days would break the link already in the class group.
+ */
+export const autoRenew = (f: InviteFreshness) => f === 'expired';

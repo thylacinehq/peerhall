@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expiryLine, inviteFreshness } from '../invite-expiry';
+import { autoRenew, expiryLine, inviteFreshness } from '../invite-expiry';
 
 const now = new Date('2026-12-15T12:00:00Z');
 const inDays = (d: number) => new Date(now.getTime() + d * 86400000).toISOString();
@@ -31,5 +31,14 @@ describe('invite link expiry', () => {
   });
   it('a zone this browser does not know falls back to days left', () => {
     expect(expiryLine(inDays(12), now, 'dmy', 'Not/AZone')).toBe('Works for 12 more days.');
+  });
+});
+
+describe('autoRenew', () => {
+  it('replaces only a dead link by itself; one still working is offered, not killed', () => {
+    expect(autoRenew('expired')).toBe(true);
+    expect(autoRenew('renew')).toBe(false);
+    expect(autoRenew('fresh')).toBe(false);
+    expect(autoRenew('unknown')).toBe(false);
   });
 });

@@ -193,6 +193,6 @@ describe('the app and the migration agree', () => {
 
 describe('stageLine: a file that looks like another stage', () => {
   it('names the stage and the subject in one line', () => {
-    expect(stageLine(5, 'Machine Learning')).toBe('This looks like S5 Machine Learning. Keep it?');
+    expect(stageLine('Machine Learning')).toBe('This looks like Machine Learning, from another term. Keep it?');
   });
 });

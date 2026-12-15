@@ -4,7 +4,7 @@ import type { MyClass } from '../../data/api/classes-types';
 import { explain } from '../../data/api/errors';
 import { Icon } from '../../ui/Icon';
 import { inviteLink, inviteText, whatsappShare } from '../auth/classStart';
-import { expiryLine, inviteFreshness } from './invite-expiry';
+import { autoRenew, expiryLine, inviteFreshness } from './invite-expiry';
 
 /** The signed-in person's class and its current invite code, read from the server each time the screen opens. */
 export function useMyClass(): { status: 'loading' | 'ready' | 'error'; cls: MyClass | null; error: string; retry: () => void } {
@@ -43,7 +43,8 @@ const rotateOnce = (classId: string) => {
 export function InviteClassmates({ className = '' }: { className?: string }) {
   const { status, cls, error, retry } = useMyClass();
   const [copied, setCopied] = useState(false);
-  // A link that has ended, or ends within two days, is replaced as the card opens, so what gets copied works.
+  // A link that has ended is replaced as the card opens, so what gets copied works. One that ends within two days
+  // still works for the people who already have it, so it is only offered: rotating kills the old code at once.
   // Done once per card; if it fails, "Make a new link" tries again by hand.
   const [renew, setRenew] = useState<{ busy: boolean; error: string; tried: boolean }>({ busy: false, error: '', tried: false });
   const freshness = cls ? inviteFreshness(cls.codeExpiresAt, new Date()) : 'unknown';
@@ -60,8 +61,8 @@ export function InviteClassmates({ className = '' }: { className?: string }) {
     }
   };
   useEffect(() => {
-    if (stale && !renew.tried) void makeNew();
-  }, [stale, renew.tried]);
+    if (autoRenew(freshness) && !renew.tried) void makeNew();
+  }, [freshness, renew.tried]);
   if (status === 'loading' || (status === 'ready' && !cls?.code)) return null;
   if (status === 'error') {
     return (

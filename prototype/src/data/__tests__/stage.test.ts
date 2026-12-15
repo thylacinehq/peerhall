@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeStageLookup, stageCode } from '../stage';
+import { makeStageLookup } from '../stage';
 import type { KNode } from '../types';
 
 const nodes: KNode[] = [
@@ -28,8 +28,5 @@ describe('makeStageLookup: files from another stage', () => {
   it('says nothing when the student has no staged subject (the demo seed has no stages)', () => {
     expect(makeStageLookup(nodes, []).elsewhere('ml')).toBeUndefined();
     expect(makeStageLookup(nodes.map(({ stage: _s, ...n }) => n), ['cd']).elsewhere('ml')).toBeUndefined();
-  });
-  it('writes the stage as the class label does', () => {
-    expect(stageCode(5)).toBe('S5');
   });
 });

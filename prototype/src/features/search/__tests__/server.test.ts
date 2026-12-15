@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetServerAnswers, runServerSearch, type ServerSearch } from '../server';
 import type { ServerHit } from '../../../data/api/types';
 import { READ_STALL_MS } from '../../../data/api/hooks';
+import { SUBJECTS } from '../../../data/seed-student';
 
 const HIT: ServerHit = { kind: 'page', refId: 'f1', page: 2, ring: 0, rank: 0.5, snippet: '<b>x</b>' };
 
@@ -80,5 +81,21 @@ describe('runServerSearch', () => {
     const { seen } = start('graphs', fetch);
     await vi.advanceTimersByTimeAsync(300);
     expect(seen.at(-1)).toEqual({ status: 'off' });
+  });
+
+  it('keeps an answer for the same class, but asks again once the class subjects change', async () => {
+    const fetch = vi.fn(async () => [HIT]);
+    start('graphs', fetch);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(start('graphs', fetch).seen).toEqual([{ status: 'ready', q: 'graphs', hits: [HIT] }]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    SUBJECTS.push('another-class-subject');
+    try {
+      expect(start('graphs', fetch).seen).toEqual([{ status: 'loading', q: 'graphs' }]);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      SUBJECTS.pop();
+    }
   });
 });

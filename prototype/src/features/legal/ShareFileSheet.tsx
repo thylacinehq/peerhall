@@ -291,7 +291,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
           {wrong?.stage ? (
             // A subject from another stage than the class's own: one line, keep it where it is or change it.
             <div role="status" className="anim-appear rounded-card border border-dashed border-copper px-3.5 py-3 text-[13.5px]">
-              <p className="text-ink">{stageLine(wrong.stage, wrong.name)}</p>
+              <p className="text-ink">{stageLine(wrong.name)}</p>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 <button type="button" onClick={() => setWrong(null)} disabled={!!work} className="btn btn-secondary h-9 px-3.5 text-[12.5px]">
                   Keep
