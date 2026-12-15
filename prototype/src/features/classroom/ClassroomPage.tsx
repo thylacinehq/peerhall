@@ -15,7 +15,8 @@ import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';
 import { SourceTag } from '../../ui/SourceTag';
 import { SeenVia } from './SeenVia';
 import { ElectivePicks } from './ElectivePicks';
-import { confirmCard, isServerId } from './notice-sync';
+import { confirmCard, isServerId, removeCard } from './notice-sync';
+import { explain } from '../../data/api/errors';
 import { ME } from '../../data/seed';
 import { MessageButton } from '../messages/MessageButton';
 import { Icon } from '../../ui/Icon';
@@ -31,7 +32,7 @@ import { KIND_LABEL } from '../../ingest/notice';
 import { TEACHER, classNotices } from './classNotices';
 import { REAL } from '../../data/mode';
 import { realClass } from '../../data/real-boot';
-import { countNew, nowStrip, readSeen, seenLabel, shakiestWithDeck, writeSeen } from './stream-logic';
+import { byline, canRemove, countNew, nowStrip, readSeen, seenLabel, shakiestWithDeck, writeSeen } from './stream-logic';
 
 export { TEACHER, classNotices };
 
@@ -275,7 +276,6 @@ type Row = { at: string; m?: Message; c?: ChatNotice };
 function Stream({ onImport, onLive, composer }: { onImport: () => void; onLive: (v: boolean) => void; composer: boolean }) {
   const chat = useApp((s) => s.chatNotices);
   const cards = useApp((s) => s.noticeCards);
-  const removeCard = useApp((s) => s.removeNoticeCard);
   const msgs = classNotices();
   // Chat-export items sit in the same list, newest first.
   const all: Row[] = [...msgs.map((m) => ({ at: m.at, m })), ...chat.map((c) => ({ at: c.at, c }))].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
@@ -309,11 +309,19 @@ function Stream({ onImport, onLive, composer }: { onImport: () => void; onLive: 
   }, [seen]);
 
   // Removing waits out the undo window before it is real (a server card is retracted only then).
+  // A refused removal brings the card back with the reason under it, instead of failing out of sight.
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [refused, setRefused] = useState<Record<string, string>>({});
   const remove = (c: NoticeCard) => {
     setHidden((h) => new Set(h).add(c.id));
+    setRefused(({ [c.id]: _, ...rest }) => rest);
     const unhide = () => setHidden((h) => ((h = new Set(h)), h.delete(c.id), h));
-    showToast({ text: `Removed “${c.title}”`, undo: unhide, onCommit: () => (removeCard(c.id), unhide()) });
+    const commit = () =>
+      removeCard(c).then(unhide, (e: unknown) => {
+        unhide();
+        setRefused((r) => ({ ...r, [c.id]: `Could not remove it. ${explain(e)}` }));
+      });
+    showToast({ text: `Removed “${c.title}”`, undo: unhide, onCommit: () => void commit() });
   };
   const mine = cards.filter((c) => !hidden.has(c.id));
 
@@ -355,7 +363,7 @@ function Stream({ onImport, onLive, composer }: { onImport: () => void; onLive: 
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-3">
               <span className="inline-flex h-5 items-center rounded-full bg-sunk px-2 text-[12px] font-semibold text-ink">{KIND_LABEL[c.kind]}</span>
               {c.from && <SourceTag kind="whatsapp" />}
-              <span className="font-ui text-[12.5px] font-semibold text-ink">{c.from ? c.from.author : 'Added by you'}</span>
+              <span className="font-ui text-[12.5px] font-semibold text-ink">{byline(c)}</span>
               {c.subjectId && (
                 <Link to={`/classroom/${c.subjectId}`} className="text-verdigris-ink hoverable:underline">
                   {nodesById.get(c.subjectId)?.code}
@@ -372,10 +380,17 @@ function Stream({ onImport, onLive, composer }: { onImport: () => void; onLive: 
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[12.5px] text-ink-2">
               <span>{c.due ? formatWhen(c.due, new Date().getFullYear()) : 'No date'}</span>
               {c.from && <span className="text-ink-3">from chat export{c.from.group ? `, ${c.from.group}` : ''}</span>}
-              <button onClick={() => remove(c)} className="hit text-[12px] text-ink-3 hoverable:text-ink">
-                Remove
-              </button>
+              {canRemove(c) && (
+                <button onClick={() => remove(c)} className="hit text-[12px] text-ink-3 hoverable:text-ink">
+                  Remove
+                </button>
+              )}
             </p>
+            {refused[c.id] && (
+              <p role="alert" className="mt-1 text-[12.5px] text-bad-ink">
+                {refused[c.id]}
+              </p>
+            )}
           </li>
         ))}
         {fresh > 0 && seen && (

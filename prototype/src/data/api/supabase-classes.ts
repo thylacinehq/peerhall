@@ -199,13 +199,20 @@ export function createSupabaseClasses(client: SupabaseClient): ClassesApi {
       if (!classId) return null;
       const [c, j] = await Promise.all([
         client.from('classes').select('college_id,program_id,semester').eq('id', classId).limit(1),
-        client.from('class_join_codes').select('code').eq('class_id', classId).limit(1),
+        client.from('class_join_codes').select('code,expires_at').eq('class_id', classId).limit(1),
       ]);
       if (c.error) return fail(c.error);
       if (j.error) return fail(j.error);
       const row = c.data?.[0] as { college_id: string; program_id: string; semester: number } | undefined;
       if (!row) return null;
-      return { classId, collegeId: row.college_id, programId: row.program_id, stage: row.semester, code: (j.data?.[0] as { code?: string } | undefined)?.code ?? '' };
+      const jc = j.data?.[0] as { code?: string; expires_at?: string | null } | undefined;
+      // The college's date order is only for showing the expiry day; without it the card says "in N days".
+      const col = await client.from('colleges').select(COLLEGE_COLS).eq('id', row.college_id).limit(1);
+      const college = !col.error && col.data?.[0] ? toCollege(col.data[0] as CollegeRow) : undefined;
+      return {
+        classId, collegeId: row.college_id, programId: row.program_id, stage: row.semester, code: jc?.code ?? '',
+        codeExpiresAt: jc?.expires_at ?? undefined, dateOrder: college?.dateOrder, timezone: college?.timezone,
+      };
     },
     async requestSyllabus({ collegeId, programId, stage, classId }) {
       const user = await me();

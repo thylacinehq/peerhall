@@ -203,8 +203,34 @@ describe('timetable', () => {
     expect((await api.timetable.get()).editableBy).toBe('member');
     await expect(api.timetable.setSlot(1, 0, null)).resolves.toBeUndefined();
   });
-  it('a rep edit inserts the new rows first and deletes the old ones after', async () => {
-    const { client, calls } = fakeClient({ ...base, timetable_entries: entries });
+  it('an edit sends the whole week to replace_timetable, one transaction on the server', async () => {
+    const { client, calls, rpcCalls } = fakeClient({ ...base, timetable_entries: entries });
+    await createSupabaseApi(client).timetable.setSlot(1, 1, 's-daa');
+    expect(rpcCalls.map((c) => c.fn)).toEqual(['replace_timetable']);
+    const args = rpcCalls[0].args as { p_class: string; p_rows: { weekday: number; starts_at: string; subject_id: string | null }[]; p_if_empty: boolean };
+    expect(args.p_class).toBe('class-1');
+    expect(args.p_if_empty).toBe(false);
+    expect(args.p_rows).toContainEqual({ weekday: 1, starts_at: '09:00', ends_at: '11:00', subject_id: 's-daa', room: null });
+    // Nothing is written row by row when the function is there.
+    expect(callsTo(calls, 'timetable_entries').map((c) => c.ops[0][0])).toEqual(['select']);
+  });
+  it('sets up an empty week: every period free, refused by the server if someone got there first', async () => {
+    const { client, rpcCalls } = fakeClient({ ...base, timetable_entries: [] });
+    const api = createSupabaseApi(client);
+    await api.timetable.setUp({ days: [1, 2], periods: [{ start: '09:00', end: '09:50' }, { start: '10:00', end: '10:50' }] });
+    const args = rpcCalls[0].args as { p_rows: unknown[]; p_if_empty: boolean };
+    expect(args.p_if_empty).toBe(true);
+    expect(args.p_rows).toHaveLength(4);
+    expect(args.p_rows).toContainEqual({ weekday: 2, starts_at: '10:00', ends_at: '10:50', subject_id: null, room: null });
+
+    const raced = fakeClient({ ...base, timetable_entries: [] }, { rpc: () => ({ data: null, error: { message: 'the class timetable is already set', code: 'PH0TT' } }) });
+    await expect(createSupabaseApi(raced.client).timetable.setUp({ days: [1], periods: [{ start: '09:00', end: '10:00' }] })).rejects.toThrow(/just set the week/);
+    const has = fakeClient({ ...base, timetable_entries: entries });
+    await expect(createSupabaseApi(has.client).timetable.setUp({ days: [1], periods: [{ start: '09:00', end: '10:00' }] })).rejects.toThrow(/already has a week/);
+    expect(has.rpcCalls).toEqual([]);
+  });
+  it('before the migration is applied, an edit inserts the new rows first and deletes the old ones after', async () => {
+    const { client, calls } = fakeClient({ ...base, timetable_entries: entries }, { rpc: () => ({ data: null, error: { message: 'not found', code: 'PGRST202' } }) });
     await createSupabaseApi(client).timetable.setSlot(1, 1, 's-daa');
     const tt = callsTo(calls, 'timetable_entries');
     const kinds = tt.map((c) => c.ops[0][0]);

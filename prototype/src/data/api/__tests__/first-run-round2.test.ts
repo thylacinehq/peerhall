@@ -102,7 +102,15 @@ describe('stage availability and college search', () => {
   });
   it('myClass reads the CURRENT code from the server, and requestSyllabus falls back to the grievance box when the table is missing', async () => {
     const fc = fakeClient({ class_members: [{ class_id: 'cl1' }], classes: [{ college_id: 'col', program_id: 'prog', semester: 3 }], class_join_codes: [{ code: 'fresh123' }] });
-    expect(await createSupabaseClasses(fc.client).myClass()).toEqual({ classId: 'cl1', collegeId: 'col', programId: 'prog', stage: 3, code: 'fresh123' });
+    expect(await createSupabaseClasses(fc.client).myClass()).toMatchObject({ classId: 'cl1', collegeId: 'col', programId: 'prog', stage: 3, code: 'fresh123', codeExpiresAt: undefined });
+    // The expiry and the college's date order come along, so the card can say when the link stops working.
+    const dated = fakeClient({
+      class_members: [{ class_id: 'cl1' }], classes: [{ college_id: 'col', program_id: 'prog', semester: 3 }],
+      class_join_codes: [{ code: 'fresh123', expires_at: '2027-01-14T10:00:00Z' }],
+      colleges: [{ id: 'col', name: 'X', city: null, confirmed: true, timezone: null, date_order: null, universities: { timezone: 'Asia/Kolkata', date_order: 'dmy' } }],
+    });
+    expect(await createSupabaseClasses(dated.client).myClass()).toMatchObject({ codeExpiresAt: '2027-01-14T10:00:00Z', dateOrder: 'dmy', timezone: 'Asia/Kolkata' });
+    expect(ops(callsTo(dated.calls, 'class_join_codes')[0])[0]).toContain('expires_at');
 
     const gone = fakeClient({}, { respond: (c) => (c.table === 'syllabus_requests' ? { data: null, error: { message: 'no table', code: 'PGRST205' } } : undefined) });
     await createSupabaseClasses(gone.client).requestSyllabus({ collegeId: 'col', programId: 'prog', stage: 3 });

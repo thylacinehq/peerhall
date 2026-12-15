@@ -12,6 +12,7 @@ import {
   type PlacementRow, type StudyBlockRow, type StudySessionRow, type TakedownRow, type TimetableRow,
 } from './mappers';
 import { normalizeCode } from '../../features/auth/onboarding';
+import { emptyWeek } from '../../features/classroom/week-setup';
 import { peekMissing, toClassPreview } from './peek';
 import { lazyChat } from './lazy-chat';
 import { createNoticesApi, toItem, type ItemRow } from './notices';
@@ -58,7 +59,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PQ_COLS = 'id,subject_id,module_id,topic_id,year,exam,marks,body,source_college_id,file_id,page_no';
 const KEPT_COLS = 'id,author_id,college_id,subject_id,topic_id,title,body,share_level,licence,created_at';
 const TT_COLS = 'id,weekday,starts_at,ends_at,subject_id,room,set_by,created_at';
-const ITEM_COLS = 'id,class_id,kind,title,subject_id,due,all_day,date_state,seen_via,flag_count,created_at';
+const ITEM_COLS = 'id,class_id,kind,title,subject_id,due,all_day,date_state,seen_via,flag_count,created_at,created_by';
 const IN_CHUNK = 100;
 /** Sessions older than this are not fetched; the heatmap shows four weeks. */
 const SESSION_DAYS = 35;
@@ -68,6 +69,9 @@ function must<T = unknown>(res: { data: unknown; error: { message: string; code?
   if (res.error) throw Object.assign(new Error(res.error.message), { code: res.error.code });
   return (res.data ?? []) as T;
 }
+
+/** The function is not in the schema cache yet (its migration is not applied). */
+const notThere = (e: { code?: string; status?: number }) => e.code === 'PGRST202' || e.code === '42883' || e.status === 404;
 
 const chunks = <T>(xs: T[], n = IN_CHUNK) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
@@ -212,12 +216,26 @@ export function createSupabaseApi(client: SupabaseClient): Api {
     return { c, l, rows, ...toTimetable(rows, { classLabel: c.classLabel }) };
   }
 
-  async function replaceTimetable(next: ReturnType<typeof toTimetable>['tt'], oldIds: string[]) {
+  /**
+   * Writes the whole class week in one server transaction (replace_timetable): only the rows that changed are
+   * touched, so a tap costs one or two history rows, and two people editing at once never leave a half-written week.
+   * `ifEmpty`: only when the class has no timetable yet (Set up the week), so a second person setting up at the same
+   * moment is told instead of overwriting the first. Until that migration is applied, the old way still works.
+   */
+  async function replaceTimetable(next: ReturnType<typeof toTimetable>['tt'], oldIds: string[], ifEmpty = false) {
     const c = await ctx();
-    const rows = timetableToRows(next).map((r) => ({ ...r, class_id: c.classId, set_by: c.userId }));
-    // Insert first, delete the old rows after: a failure part way leaves duplicates, never an empty week.
-    if (rows.length) must(await client.from('timetable_entries').insert(rows));
-    if (oldIds.length) must(await client.from('timetable_entries').delete().in('id', oldIds));
+    const rows = timetableToRows(next);
+    const { error } = await client.rpc('replace_timetable', { p_class: c.classId, p_rows: rows, p_if_empty: ifEmpty });
+    if (error && !notThere(error)) {
+      if (error.code === 'PH0TT') throw new Error('Someone in your class has just set the week. Open the timetable again to see it.');
+      throw Object.assign(new Error(error.message), { code: error.code });
+    }
+    if (error) {
+      const own = rows.map((r) => ({ ...r, class_id: c.classId, set_by: c.userId }));
+      // Insert first, delete the old rows after: a failure part way leaves duplicates, never an empty week.
+      if (own.length) must(await client.from('timetable_entries').insert(own));
+      if (oldIds.length) must(await client.from('timetable_entries').delete().in('id', oldIds));
+    }
     notify('timetable');
   }
 
@@ -348,11 +366,21 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       async list() {
         const c = await ctx();
         const rows = must<ItemRow[]>(await client.from('class_items').select(ITEM_COLS).eq('class_id', c.classId).order('created_at', { ascending: false }).limit(200));
-        const mine = new Set(must<{ item_id: string }[]>(await client.from('item_sightings').select('item_id').eq('class_id', c.classId).eq('user_id', c.userId)).map((r) => r.item_id));
-        return rows.map((r) => ({ ...toItem(r), seenByMe: mine.has(r.id) }));
+        const sightings = must<{ item_id: string; kind?: string }[]>(await client.from('item_sightings').select('item_id,kind').eq('class_id', c.classId).eq('user_id', c.userId));
+        const mine = new Set(sightings.map((r) => r.item_id));
+        // Posting it again counts as posting: the server lets either person take their post back.
+        const posted = new Set(sightings.filter((r) => r.kind === 'post' || r.kind === 'merge').map((r) => r.item_id));
+        // A failed name read costs only the byline ("a classmate"), never the notices.
+        const who = await names(rows.map((r) => r.created_by ?? '').filter((u) => u && u !== c.userId)).catch(() => ({}) as Record<ID, string>);
+        return rows.map((r) => ({
+          ...toItem(r),
+          seenByMe: mine.has(r.id),
+          postedByMe: r.created_by === c.userId || posted.has(r.id),
+          postedBy: r.created_by ? who[r.created_by]?.trim() || undefined : undefined,
+        }));
       },
       async post(card) {
-        return { ...(await noticeRpc.postOrMerge((await ctx()).classId, card, card.from ? 'chat' : 'paste')), seenByMe: true };
+        return { ...(await noticeRpc.postOrMerge((await ctx()).classId, card, card.from ? 'chat' : 'paste')), seenByMe: true, postedByMe: true };
       },
       confirm: async (itemId) => ({ ...(await noticeRpc.confirm(itemId)), seenByMe: true }),
       retract: (itemId) => noticeRpc.retract(itemId),
@@ -472,6 +500,12 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         for (const d of to) grid[d as 0] = [...src];
         const days = [...new Set([...cur.tt.days, ...(to as never[])])].sort() as typeof cur.tt.days;
         await replaceTimetable({ ...cur.tt, grid, days }, cur.rows.map((r) => r.id));
+      },
+      async setUp(week) {
+        const cur = await currentTimetable();
+        if (cur.c.role === 'none') throw new Error('Join a class to change its timetable.');
+        if (cur.tt.periods.length && cur.tt.days.length) throw new Error('Your class already has a week. Open the timetable again to see it.');
+        await replaceTimetable({ ...cur.tt, ...emptyWeek(week.days, week.periods) }, cur.rows.map((r) => r.id), true);
       },
       // Nothing personal to undo: the class timetable is one shared copy.
       async reset() {},

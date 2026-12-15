@@ -7,7 +7,8 @@
  * A failed post leaves the card on the device and is tried again at the next sign-in or when the phone is back online.
  */
 import { api } from '../../data/api';
-import { buildIdMap, type IdMap } from '../../data/api/idmap';
+import { idMapLoader, type IdMap } from '../../data/api/idmap';
+import { REAL } from '../../data/mode';
 import { nodes } from '../../data/seed';
 import { useApp } from '../../data/store';
 import type { ServerNotice } from '../../data/api/types';
@@ -16,8 +17,8 @@ import type { NoticeCard } from '../../ingest/notice';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isServerId = (id: string) => UUID.test(id);
 
-let map: Promise<IdMap> | undefined;
-const idMap = () => (map ??= api.syllabus().then((s) => buildIdMap(s.nodes, nodes)).catch((e) => ((map = undefined), Promise.reject(e))));
+// REAL: the store already holds server ids. Demo with a server (tests): matched by code, never cached while `nodes` is [].
+const idMap = idMapLoader(REAL, async () => (await api.syllabus()).nodes, nodes);
 
 /** A server notice as the card the screens already know how to show. */
 export function toCard(n: ServerNotice, ids: IdMap): NoticeCard {
@@ -40,6 +41,8 @@ export function toCard(n: ServerNotice, ids: IdMap): NoticeCard {
     // Only a date a person has looked at counts as confirmed; an inferred one stays "not sure".
     dueConfirmed: n.dateState === 'checked' ? true : undefined,
     seenByMe: n.seenByMe,
+    postedByMe: n.postedByMe,
+    postedBy: n.postedBy,
   };
 }
 
@@ -53,6 +56,8 @@ const withServer = (device: NoticeCard, server: NoticeCard): NoticeCard => ({
   seenVia: server.seenVia,
   dueConfirmed: server.dueConfirmed,
   seenByMe: server.seenByMe ?? device.seenByMe,
+  postedByMe: server.postedByMe ?? device.postedByMe,
+  postedBy: server.postedBy ?? device.postedBy,
   subjectId: device.subjectId ?? server.subjectId,
 });
 
@@ -106,6 +111,21 @@ export async function confirmCard(id: string): Promise<void> {
   if (!item) return;
   const next = toCard(item, await idMap());
   useApp.setState((s) => ({ noticeCards: s.noticeCards.map((c) => (c.id === id ? withServer(c, next) : c)) }));
+}
+
+/**
+ * Remove, after its undo window. A device-only card just goes. A server card is taken back first and leaves the
+ * screen only once the server agrees, so a refusal (not the poster, offline) throws for the screen to say so,
+ * instead of the card vanishing and coming back at the next pull.
+ */
+export async function removeCard(card: NoticeCard): Promise<void> {
+  if (isServerId(card.id)) await api.notices.retract(card.id);
+  applying = true;
+  try {
+    useApp.setState((s) => ({ noticeCards: s.noticeCards.filter((c) => c.id !== card.id) }));
+  } finally {
+    applying = false;
+  }
 }
 
 let started = false;

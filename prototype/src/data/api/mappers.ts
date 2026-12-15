@@ -295,7 +295,11 @@ export function toTimetable(
   };
 }
 
-/** One entry row per period cell, merging consecutive periods that hold the same slot into one entry. */
+/**
+ * One entry row per period cell, merging consecutive periods that hold the same slot into one entry. A free period
+ * is a row too (no subject, no room), one per period and never merged: the server keeps no other record of the
+ * days and bell times, so without it a week that was just set up, or a free period, would vanish on the next read.
+ */
 export function timetableToRows(tt: ClassTimetable): { weekday: number; starts_at: string; ends_at: string; subject_id: string | null; room: string | null }[] {
   const out: { weekday: number; starts_at: string; ends_at: string; subject_id: string | null; room: string | null }[] = [];
   for (const d of tt.days) {
@@ -303,7 +307,11 @@ export function timetableToRows(tt: ClassTimetable): { weekday: number; starts_a
     let i = 0;
     while (i < row.length) {
       const id = row[i];
-      if (!id) { i++; continue; }
+      if (!id) {
+        out.push({ weekday: toDbDay(d), starts_at: tt.periods[i].start, ends_at: tt.periods[i].end, subject_id: null, room: null });
+        i++;
+        continue;
+      }
       let j = i;
       while (j + 1 < row.length && row[j + 1] === id && tt.periods[j + 1].start === tt.periods[j].end) j++;
       out.push({

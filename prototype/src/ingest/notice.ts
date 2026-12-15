@@ -106,6 +106,10 @@ export interface NoticeCard {
   dueConfirmed?: boolean;
   /** On a server: this person already posted or confirmed it, so "Looks right" is not offered again. */
   seenByMe?: boolean;
+  /** On a server: this person posted it, so Remove (retract) is offered. A device-only card is always the person's own. */
+  postedByMe?: boolean;
+  /** On a server: the first poster's name, for "Posted by". Unset when it is unknown. */
+  postedBy?: string;
   /** Where it came from when it was not pasted: a message in a chat export. */
   from?: { kind: 'whatsapp'; author: string; group?: string; sentAt: string };
 }

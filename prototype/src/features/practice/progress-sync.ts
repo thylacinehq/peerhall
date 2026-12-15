@@ -5,13 +5,14 @@
  *   - push: a change to one module's progress is saved after a short pause.
  */
 import { api } from '../../data/api';
-import { buildIdMap, type IdMap } from '../../data/api/idmap';
+import { idMapLoader } from '../../data/api/idmap';
+import { REAL } from '../../data/mode';
 import { nodes } from '../../data/seed';
 import { useApp } from '../../data/store';
 import type { Progress } from '../../data/types';
 
-let map: Promise<IdMap> | undefined;
-const idMap = () => (map ??= api.syllabus().then((s) => buildIdMap(s.nodes, nodes)).catch((e) => ((map = undefined), Promise.reject(e))));
+// REAL: the store already holds server ids. Demo with a server (tests): matched by code, never cached while `nodes` is [].
+const idMap = idMapLoader(REAL, async () => (await api.syllabus()).nodes, nodes);
 
 const newer = (a?: string, b?: string) => (a ?? '') > (b ?? '');
 

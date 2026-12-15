@@ -4,6 +4,7 @@
 
 import type { ClassTimetable, ID, ModuleState } from '../../data/types';
 import type { SlotInfo } from '../../data/api/types';
+import type { NoticeCard } from '../../ingest/notice';
 import { dayPlan, nextClassDay, toMin } from '../../data/week';
 import { formatClock } from '../../ui/intl';
 
@@ -133,3 +134,16 @@ export function shakiestWithDeck(portion: ID[], state: (id: ID) => ModuleState, 
     .filter((m) => hasDeck(m) && state(m) !== 'solid')
     .sort((a, b) => ORDER[state(a)] - ORDER[state(b)])[0];
 }
+
+const SERVER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type Postable = Pick<NoticeCard, 'id' | 'from' | 'postedBy' | 'postedByMe'>;
+
+/** Whose notice this is. A card only on this device is the person's own; a class notice names its first poster. */
+export function byline(c: Postable): string {
+  if (c.from) return c.from.author;
+  if (!SERVER_ID.test(c.id) || c.postedByMe) return 'Posted by you';
+  return `Posted by ${c.postedBy || 'a classmate'}`;
+}
+
+/** Remove is offered only to whoever can take it back: the poster, or the device that holds the only copy. */
+export const canRemove = (c: Postable): boolean => !SERVER_ID.test(c.id) || !!c.postedByMe;
