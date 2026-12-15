@@ -1,5 +1,7 @@
-// "Explain this page", prompt version 5: the model works the page out first, in a `work` field the reader never sees,
-// and a page with a figure must be redrawn on the sheet (the needs_sketch problem). One corrective retry in total.
+// What prompt version 5 added and v6 keeps. v5 had the model work the page out first, in a `work` field; that measured
+// no better and slower, so v6 is the v4 text again and the request no longer asks for `work`. Kept: `work` as an
+// optional, unused schema field the reader never sees, and the needs_sketch problem (a page with a figure must be
+// redrawn on the sheet), which joins no_sheet in one corrective retry in total.
 // The figure check runs on real geometry: explain-sample-pages.json is the pageItems() output of six bundled demo
 // sample pages (public/samples), extracted with pdf.js.
 import { describe, it, expect } from 'vitest';
@@ -29,11 +31,13 @@ describe('the work field', () => {
     expect(validate({ work: WORK, ...OLD_PLAN }, EXPLAIN_SCHEMA)).toBeNull();
     expect(validate({ work: 3, ...OLD_PLAN }, EXPLAIN_SCHEMA)).toMatch(/string/);
   });
-  it('the request asks for it, and first: Gemini writes properties in schema order', () => {
-    expect(EXPLAIN_ASK_SCHEMA.required).toEqual(['work', 'explanation', 'steps']);
-    expect(validate(OLD_PLAN, EXPLAIN_ASK_SCHEMA)).toMatch(/work: missing/);
-    expect(Object.keys(EXPLAIN_SCHEMA.properties)[0]).toBe('work');
-    expect(toGeminiSchema(EXPLAIN_ASK_SCHEMA).propertyOrdering[0]).toBe('work');
+  it('the request does not ask for it (v6): the model spends no time on scratch work', () => {
+    expect(EXPLAIN_ASK_SCHEMA.required).toEqual(['explanation', 'steps']);
+    expect(Object.keys(EXPLAIN_ASK_SCHEMA.properties)).not.toContain('work');
+    expect(validate(OLD_PLAN, EXPLAIN_ASK_SCHEMA)).toBeNull();
+    expect(toGeminiSchema(EXPLAIN_ASK_SCHEMA).propertyOrdering).not.toContain('work');
+    // The stored schema still takes it.
+    expect(Object.keys(EXPLAIN_SCHEMA.properties)).toContain('work');
   });
   it('is stripped from what the reader gets, and kept readable for the logs', () => {
     const ex = cleanExplanation({ work: WORK, ...OLD_PLAN }, new Set(['t0']));
@@ -86,7 +90,7 @@ describe('one corrective retry in total', () => {
   const DRAWN = { work: WORK, explanation: 'Drawn.', steps: [{ say: 'This is the trick.', draw: [{ kind: 'table', at: { x: 1.1, y: 0.3 }, rows: [['', '1'], ['3', 'W'], ['2', 'S']] }] }] };
   const run = async (replies, extra) => {
     const calls = [];
-    const d = { getFile: async () => fileRow, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: replies[Math.min(calls.length, replies.length) - 1], cached: false }; } };
+    const d = { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: replies[Math.min(calls.length, replies.length) - 1], cached: false }; } };
     return { r: await handle(body(extra), USER, d), calls };
   };
 
@@ -130,32 +134,26 @@ describe('one corrective retry in total', () => {
   });
 });
 
-describe('prompt version 5', () => {
+describe('prompt version 6', () => {
   const ins = JOBS.explain_page.instruction;
-  it('asks for the work first, short, from the page only, and before the explanation', () => {
-    expect(ins.indexOf('- work:')).toBeGreaterThan(0);
-    expect(ins.indexOf('- work:')).toBeLessThan(ins.indexOf('- explanation:'));
-    expect(ins).toMatch(/never shown to the student, at most 600 characters/);
-    expect(ins).toMatch(/with ONLY the numbers and facts on the page/);
-    expect(ins).toMatch(/Not "how does X work"/);
+  it('is the v4 text again: no work field, no work rules', () => {
+    expect(JOBS.explain_page.promptVersion).toBe(6);
+    expect(ins).not.toMatch(/- work:/);
+    expect(ins).not.toMatch(/Uses the work/);
+    expect(ins).not.toMatch(/"work"/);
+    expect(ins).toMatch(/Traces a worked example if the page has one/);
+    expect(ins).toMatch(/Sketches the page's diagram or table smaller/);
   });
-  it('makes the steps use the work, redraw the figure, and keeps red for real traps', () => {
-    expect(ins).toMatch(/Uses the work: one step writes the work's working on the sheet/);
-    expect(ins).toContain('"s-b-a: 3 + (-2) = 1 < 2"');
-    // No example is taken from an eval page (the 11 demo pages graded in the v5 report).
-    expect(ins).not.toMatch(/K\[1\]\[2\]|cwnd|ssthresh|wumpus/i);
-    expect(ins).toMatch(/Redraws the page's diagram, grid, figure or table once, small, on the sheet/);
-    expect(ins).toMatch(/If the work names a trap, one "warn" ring or "cross" marks it and say names the wrong belief/);
-    expect(ins).toMatch(/never for emphasis or a key formula/);
-    expect(ins).toMatch(/Trap "none", no red\./);
+  it('keeps v5\'s tighter red pen: never for a key formula, no trap no red', () => {
+    expect(ins).toMatch(/never for emphasis or a key formula: ring or box those/);
+    expect(ins).toMatch(/No trap, no red\./);
   });
-  it('each example writes its work first, under 600 characters', () => {
-    const shots = ins.split('\n').filter((l) => l.startsWith('{"work"')).map((l) => JSON.parse(l));
+  it('the sketch correction does not mention work the model was not asked for', () => {
+    expect(SKETCH_RETRY).not.toMatch(/work/);
+  });
+  it('each example passes the request schema', () => {
+    const shots = ins.split('\n').filter((l) => l.startsWith('{"steps"')).map((l) => JSON.parse(l));
     expect(shots).toHaveLength(2);
-    for (const s of shots) {
-      expect(Object.keys(s)[0]).toBe('work');
-      expect(s.work.length).toBeLessThanOrEqual(600);
-      expect(validate({ explanation: 'x', ...s }, EXPLAIN_ASK_SCHEMA)).toBeNull();
-    }
+    for (const s of shots) expect(validate({ explanation: 'x', ...s }, EXPLAIN_ASK_SCHEMA)).toBeNull();
   });
 });

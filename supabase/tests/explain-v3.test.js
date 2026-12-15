@@ -42,18 +42,18 @@ const PAGE = [
 const IDS = new Set(PAGE.map((i) => i.id));
 const one = (draw) => cleanExplanation({ explanation: 'x', steps: [{ say: 's', draw }] }, IDS, PAGE).steps[0]?.draw ?? [];
 
-describe('prompt version 5 (the v3 tutor plus focus, working first)', () => {
+describe('prompt version 6 (the v4 text: the v3 tutor plus focus, with a tighter red pen)', () => {
   const ins = JOBS.explain_page.instruction;
-  it('is version 5, so v4 answers stop matching the cache', () => {
-    expect(JOBS.explain_page.promptVersion).toBe(5);
+  it('is version 6, so v4 and v5 answers stop matching the cache', () => {
+    expect(JOBS.explain_page.promptVersion).toBe(6);
   });
   it('asks for teaching on the sheet, a traced example, the trap in red, and few highlights', () => {
     expect(ins).toMatch(/at least one note, table or graph for every two steps/);
-    expect(ins).toMatch(/Uses the work/);
+    expect(ins).toMatch(/Traces a worked example/);
     expect(ins).toMatch(/"warn"/);
     expect(ins).toMatch(/at most one highlight a step, never on a heading or title/i);
     expect(ins).toMatch(/ring far-apart things separately/);
-    expect(ins).toMatch(/Red is only for that, never for emphasis/);
+    expect(ins).toMatch(/Red is only for a real mistake students make, never for emphasis or a key formula: ring or box those\. No trap, no red\./);
     expect(ins).toMatch(/never a copy of the page's table/);
     expect(ins).toMatch(/2 to 6, fewer for a short page, more for a dense one/);
   });
@@ -66,7 +66,7 @@ describe('prompt version 5 (the v3 tutor plus focus, working first)', () => {
     expect(BANNED_OPENERS.test('This is the trick: sort first.')).toBe(false);
   });
   it('carries two few-shot plans that pass the schema and meet the bar they teach', () => {
-    const shots = ins.split('\n').filter((l) => l.startsWith('{"work"')).map((l) => JSON.parse(l));
+    const shots = ins.split('\n').filter((l) => l.startsWith('{"steps"')).map((l) => JSON.parse(l));
     expect(shots).toHaveLength(2);
     expect(ins).toMatch(/Example A, a shortest-paths page/);
     expect(ins).toMatch(/Example B, a formula page/);
@@ -79,10 +79,10 @@ describe('prompt version 5 (the v3 tutor plus focus, working first)', () => {
       for (const st of ex.steps) expect(st.draw.filter((p) => p.kind === 'highlight').length).toBeLessThanOrEqual(1);
     }
   });
-  it('stays a reasonable size (about 1,750 tokens at 4 characters a token)', () => {
-    // v3 was held under 5,600; v4 adds the focus paragraph for a looped part (about 450 characters); v5 the work field,
-    // the work rules and a work line in each example (about 915 characters; measured on Gemini: about +300 prompt tokens a page over v4).
-    expect(ins.length).toBeLessThan(7000);
+  it('stays a reasonable size (about 1,500 tokens at 4 characters a token)', () => {
+    // v3 was held under 5,600; v4 adds the focus paragraph for a looped part (about 450 characters); v6 is v4 plus one
+    // red-pen clause (v5's work field, about 915 characters more, is gone).
+    expect(ins.length).toBeLessThan(6200);
   });
 });
 
@@ -192,13 +192,13 @@ describe('one retry for a plan that wrote nothing on the sheet', () => {
   const ITEMS = PAGE.slice(0, 5);
   const fileRow = { id: FILE, class_id: CLASS, status: 'ready', taken_down_at: null };
   const body = { fileId: FILE, page: 2, items: ITEMS };
-  const BARE = { work: 'Q: where is the pit?', explanation: 'The wumpus world.', steps: [{ say: 'A breeze means a pit.', draw: [{ kind: 'highlight', items: ['t2'] }] }] };
-  const TAUGHT = { work: 'Q: where is the pit? next to the breeze.', explanation: 'Breeze means a pit next door.', steps: [{ say: 'This is the trick.', draw: [{ kind: 'highlight', items: ['t2'] }, { kind: 'note', at: { x: 1.2, y: 0.14 }, text: 'breeze = pit next door' }] }] };
+  const BARE = { explanation: 'The wumpus world.', steps: [{ say: 'A breeze means a pit.', draw: [{ kind: 'highlight', items: ['t2'] }] }] };
+  const TAUGHT = { explanation: 'Breeze means a pit next door.', steps: [{ say: 'This is the trick.', draw: [{ kind: 'highlight', items: ['t2'] }, { kind: 'note', at: { x: 1.2, y: 0.14 }, text: 'breeze = pit next door' }] }] };
 
   it('asks once more with the correction, cached apart, and takes the better plan', async () => {
     const calls = [];
     const replies = [BARE, TAUGHT];
-    const d = { getFile: async () => fileRow, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: replies[calls.length - 1], cached: false }; } };
+    const d = { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: replies[calls.length - 1], cached: false }; } };
     const r = await handle(body, USER, d);
     expect(calls).toHaveLength(2);
     expect(calls[0].input.trusted).toBe('Page 2 of the file.');
@@ -209,14 +209,14 @@ describe('one retry for a plan that wrote nothing on the sheet', () => {
   });
   it('a plan with notes is not retried', async () => {
     const calls = [];
-    const d = { getFile: async () => fileRow, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: TAUGHT, cached: false }; } };
+    const d = { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: TAUGHT, cached: false }; } };
     await handle(body, USER, d);
     expect(calls).toHaveLength(1);
   });
   it('a retry that is over the cap, fails or is no better leaves the first plan', async () => {
     for (const second of [{ outcome: 'over_cap', reason: 'x' }, { outcome: 'error', reason: 'x' }, { outcome: 'ok', data: BARE, cached: false }]) {
       let n = 0;
-      const d = { getFile: async () => fileRow, isTeam: async () => true, callAI: async () => (n++ ? second : { outcome: 'ok', data: BARE, cached: false }) };
+      const d = { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async () => (n++ ? second : { outcome: 'ok', data: BARE, cached: false }) };
       const r = await handle(body, USER, d);
       expect(r.body).toMatchObject({ state: 'ok', explanation: BARE.explanation });
     }
@@ -232,12 +232,12 @@ describe('one retry for a plan that wrote nothing on the sheet', () => {
     };
     const provider = fakeProvider({ reply: (req) => (req.user.includes(NO_SHEET_RETRY) ? TAUGHT : BARE) });
     const callAI = createGateway({ env: { get: (n) => ({ AI_ENABLED: '1', GEMINI_FREE_DEV_KEY: 'k' })[n] }, store, providers: { gemini: provider }, jobs: JOBS, isTeam: async () => true, log: () => {} });
-    const r = await handle(body, USER, { getFile: async () => fileRow, isTeam: async () => true, callAI });
+    const r = await handle(body, USER, { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI });
     expect(store.n).toBe(2);
     expect(provider.calls).toHaveLength(2);
     expect(r.body.explanation).toBe(TAUGHT.explanation);
     // Asked again: both answers come from the cache, no new calls.
-    await handle(body, USER, { getFile: async () => fileRow, isTeam: async () => true, callAI });
+    await handle(body, USER, { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI });
     expect(provider.calls).toHaveLength(2);
   });
 });

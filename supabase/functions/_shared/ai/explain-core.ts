@@ -43,9 +43,9 @@ const point: S = {
 /** What the model must return. Strict on shape and generous on lengths: lengths are cut by cleanExplanation, a wrong
  * shape is an error. One object type covers every primitive (Gemini's schema has no unions); `kind` says which
  * fields count, and the cleaner keeps only those.
- * `work` (prompt v5) is the model's scratch working, written FIRST so the plan is computed before it is drawn (property
- * order is the order Gemini writes in). Optional here, so a plan made before v5 still passes; the request asks for it
- * with EXPLAIN_ASK_SCHEMA. The reader never gets it: cleanExplanation does not copy it. */
+ * `work` (added for prompt v5, unused since v6) is optional scratch working: a plan that carries it still passes, and
+ * cleanExplanation never copies it to the reader. The request sends EXPLAIN_ASK_SCHEMA, which leaves it out, so the
+ * model does not spend time writing it. */
 export const EXPLAIN_SCHEMA: S = {
   type: 'object', required: ['explanation', 'steps'], additionalProperties: false,
   properties: {
@@ -85,8 +85,13 @@ export const EXPLAIN_SCHEMA: S = {
   },
 };
 
-/** The schema sent with a request: the same, with `work` required, so the model always works the page out first. */
-export const EXPLAIN_ASK_SCHEMA: S = { ...EXPLAIN_SCHEMA, required: ['work', 'explanation', 'steps'] };
+/** The schema sent with a request: the same without `work` (prompt v6 does not ask for it; v5's work-first measured no
+ * better and 0.8 s slower). */
+export const EXPLAIN_ASK_SCHEMA: S = (() => {
+  const properties = { ...EXPLAIN_SCHEMA.properties };
+  delete properties.work;
+  return { ...EXPLAIN_SCHEMA, properties };
+})();
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const num = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
@@ -385,7 +390,7 @@ export const NO_SHEET_RETRY =
 
 /** The short correction for a page with a figure that the plan never redrew. */
 export const SKETCH_RETRY =
-  'The page has a diagram, grid or table and your plan redrew none of it. Plan it again: redraw it small on the sheet with a graph (nodes and links, nested sets, a flow) or a table (a grid, values), with the numbers your work found.';
+  'The page has a diagram, grid or table and your plan redrew none of it. Plan it again: redraw it small on the sheet with a graph (nodes and links, nested sets, a flow) or a table (a grid, values), with the numbers on the page.';
 
 /** The one correction sent with the one retry, for every retry problem the plan has. */
 export function retryNote(problems: readonly string[]): string {

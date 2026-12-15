@@ -82,7 +82,7 @@ describe('explain-page with focus', () => {
   const fileRow = { id: FILE, class_id: CLASS, status: 'ready', taken_down_at: null };
   const deps = (data = PLAN) => {
     const calls = [];
-    return { calls, getFile: async () => fileRow, isTeam: async () => false, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data, cached: false }; } };
+    return { calls, getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => false, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data, cached: false }; } };
   };
   const body = (over = {}) => ({ fileId: FILE, page: 4, items: ITEMS, ...over });
 
@@ -116,8 +116,8 @@ describe('explain-page with focus', () => {
     expect(Object.keys(d.calls[0].input.untrusted)).toEqual(['page_items', 'question']);
   });
 
-  it('prompt version 5 still knows about the focus block', () => {
-    expect(JOBS.explain_page.promptVersion).toBe(5);
+  it('prompt version 6 still knows about the focus block', () => {
+    expect(JOBS.explain_page.promptVersion).toBe(6);
     expect(JOBS.explain_page.instruction).toMatch(/loops one part of the page/);
   });
 });

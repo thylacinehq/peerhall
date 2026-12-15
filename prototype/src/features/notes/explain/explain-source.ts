@@ -18,7 +18,7 @@ export const PHASE_TEXT: Record<Phase, string> = {
   planning: 'Planning the drawing',
 };
 
-export type OffState = 'ai_off' | 'not_team' | 'over_cap' | 'error' | 'demo_page' | 'no_text' | 'local_file';
+export type OffState = 'ai_off' | 'not_team' | 'over_cap' | 'error' | 'demo_page' | 'no_text' | 'local_file' | 'demo_only';
 /** redo: the dev proxy's stream failed after some steps were drawn and its second answer starts differently, so the
  * reader goes back to step 1 (the first step says "let me redo that"). */
 export type Outcome = { state: 'ok'; ex: Explanation; items: PageItem[]; cached: boolean; redo?: boolean } | { state: OffState };
@@ -40,7 +40,24 @@ export interface Invoke {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** A question about a figure sends the page picture even when the page has text. */
 const ABOUT_A_PICTURE = /diagram|figure|graph|picture|image|drawing|draw|chart|sketch|tree|circuit/i;
-const OFF = new Set(['ai_off', 'not_team', 'over_cap', 'error']);
+const OFF = new Set(['ai_off', 'not_team', 'over_cap', 'error', 'demo_only']);
+
+/**
+ * The off state for a failed function call. supabase-js hands a non-2xx reply back as an error whose `context` is the
+ * Response; the one that is not a plain failure is the free-key guard's 403 { error: "demo_only" } (explain-page runs
+ * on a free key that only gets the bundled demo samples until the paid AI is connected).
+ */
+export async function invokeError(error: unknown): Promise<OffState> {
+  const res = (error as { context?: unknown } | null)?.context as { status?: number; clone?: () => { json(): Promise<unknown> } } | undefined;
+  if (res?.status === 403 && typeof res.clone === 'function') {
+    try {
+      if (((await res.clone().json()) as { error?: unknown } | null)?.error === 'demo_only') return 'demo_only';
+    } catch {
+      /* not JSON: a plain failure */
+    }
+  }
+  return 'error';
+}
 
 export async function readItems(doc: DocLike, page: number): Promise<PageItem[]> {
   const pg = await doc.getPage(page);
@@ -203,8 +220,9 @@ export async function runExplain(a: RunArgs): Promise<Outcome> {
     ...(a.topic ? { topic: a.topic.slice(0, 120) } : {}),
     ...(image ? { image: { mime: 'image/jpeg', data: image } } : {}),
   }).catch(() => ({ data: null, error: true }));
+  if (error) return { state: await invokeError(error) };
   const d = (data ?? {}) as Record<string, unknown>;
-  if (error || typeof d.state !== 'string') return { state: 'error' };
+  if (typeof d.state !== 'string') return { state: 'error' };
   if (d.state !== 'ok') return { state: OFF.has(d.state) ? (d.state as OffState) : 'error' };
   const ex = cleanExplanation(d, ids, items);
   if (!ex.explanation && !ex.steps.length) return { state: 'error' };
@@ -219,4 +237,5 @@ export const OFF_TEXT: Record<OffState, string> = {
   demo_page: 'In the demo the tutor has a few pages ready, such as Greedy method notes, page 4 (Dijkstra).',
   no_text: 'This page has no text the tutor can read yet.',
   local_file: 'Only files shared with your class can be explained.',
+  demo_only: 'Explain on real notes turns on when the paid AI is connected.',
 };

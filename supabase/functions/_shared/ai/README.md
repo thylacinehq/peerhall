@@ -84,6 +84,10 @@ prompts for training and lets people review them, so a real student's content mu
   day, per job per UTC day, on an advisory lock). Each call is still a line in `ai_usage`, settled at 0 micros.
 - The model is pinned in `jobs.ts` (`gemini-3.5-flash-lite`, chosen 2026-12-15 from `models.list` on that key plus
   two test calls on the public sample `r-daa-greedy` page 4).
+- Even for the team, `explain-page` sends only the bundled demo sample files to the free key: a file whose stored
+  `sha256` is one of `public/samples/*.pdf` AND whose page carries the sample footer (`explain-page/samples.ts`).
+  Anything else gets a 403 `{ error: "demo_only" }` and the reader says "Explain on real notes turns on when the paid
+  AI is connected." The secret `FREE_KEY_REAL_CONTENT=1` lifts this; only the founder sets it.
 
 To turn it on for the team on staging, in order:
 

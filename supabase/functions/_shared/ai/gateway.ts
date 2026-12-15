@@ -35,6 +35,9 @@ export interface CallArgs {
   cacheKey?: string;
   /** Files the input came from. A takedown or deletion of any of them purges the cached result. */
   sourceFileIds?: string[];
+  /** A class-scoped job asked about public content (a file shared publicly): cache it globally instead, so everyone who
+   * sends the same input shares one answer. Only widens a 'class' job; the key still holds the whole input. */
+  globalCache?: boolean;
   classId?: string | null;
   userId?: string | null;
   schema: JsonSchema;
@@ -133,7 +136,7 @@ export function createGateway(deps: GatewayDeps) {
     if (cfg.cacheScope === 'global') scope = 'global';
     if (cfg.cacheScope === 'class') {
       if (!classId) return { outcome: 'error', reason: 'class-scoped job needs a class' };
-      scope = classId.toLowerCase();
+      scope = args.globalCache === true ? 'global' : classId.toLowerCase();
     }
 
     let prompt;

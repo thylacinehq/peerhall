@@ -6,6 +6,8 @@
 //     focus (optional, added with the lasso): one looped part of the page; the answer stays on it
 //     -> { state: "ok", explanation, steps, cached }
 //      | { state: "ai_off" | "not_team" | "over_cap" | "error" }      the reader shows a plain note, never a fake answer
+//      | 403 { error: "demo_only", state: "demo_only", message }    on the free key, a file that is not a bundled demo
+//                                                                    sample (secret FREE_KEY_REAL_CONTENT=1 lifts it)
 //
 // The file is read with the CALLER's JWT, so a file they cannot see is a 404 and row-level security decides. The
 // service role is used only inside the AI gateway (ledger, caps, cache). The job is devOnly: the gateway refuses
@@ -55,11 +57,12 @@ Deno.serve(async (req) => {
     const reply = await handle(body, who.user.id, {
       isTeam,
       async getFile(id) {
-        const { data, error } = await user.from('files').select('id, class_id, status, taken_down_at').eq('id', id).maybeSingle();
+        const { data, error } = await user.from('files').select('id, class_id, status, taken_down_at, sha256, share_level').eq('id', id).maybeSingle();
         if (error) throw new Error('file lookup');
         return (data as FileRow | null) ?? null;
       },
       callAI,
+      freeKeyRealContent: Deno.env.get('FREE_KEY_REAL_CONTENT') === '1',
     });
     return json(reply.status, reply.body);
   } catch {

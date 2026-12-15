@@ -9,6 +9,8 @@ import {
 } from '../_shared/ai/explain-core.ts';
 import type { AIResult, JsonSchema } from '../_shared/ai/types.ts';
 import type { CallArgs } from '../_shared/ai/gateway.ts';
+import { JOBS } from '../_shared/ai/jobs.ts';
+import { DEMO_FOOTER, DEMO_SAMPLE_SHA256 } from './samples.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ITEM_ID = /^t\d{1,4}$/;
@@ -21,19 +23,45 @@ export const MAX_TOPIC = 120;
 export const MAX_IMAGE_CHARS = 400_000;
 
 export type OffState = 'ai_off' | 'not_team' | 'over_cap' | 'error';
+/** What the reader shows for 'demo_only'. */
+export const DEMO_ONLY_MESSAGE = 'Explain on real notes turns on when the paid AI is connected.';
 export type Reply =
   | { status: 200; body: { team: boolean } }
   | { status: 200; body: { state: 'ok'; cached: boolean } & Explanation }
   | { status: 200; body: { state: OffState } }
+  | { status: 403; body: { error: 'demo_only'; state: 'demo_only'; message: string } }
   | { status: 400 | 404; body: { error: string } };
 
-export interface FileRow { id: string; class_id: string | null; status: string; taken_down_at: string | null }
+export interface FileRow {
+  id: string;
+  class_id: string | null;
+  status: string;
+  taken_down_at: string | null;
+  /** Hex sha256 of the uploaded bytes, written once at upload (null for old rows). */
+  sha256?: string | null;
+  /** 'class' | 'college' | 'ktu' | 'public'. */
+  share_level?: string | null;
+}
 export interface Deps {
   /** Under the caller's JWT: a row they may not read is null. */
   getFile(id: string): Promise<FileRow | null>;
   callAI<T>(args: CallArgs): Promise<AIResult<T>>;
   /** The same team check callAI uses (SQL ai_is_team). Only answers the reader's "show the button?" probe. */
   isTeam(userId: string): Promise<boolean>;
+  /** Secret FREE_KEY_REAL_CONTENT=1: the founder allows real notes on the free key. Unset: demo samples only. */
+  freeKeyRealContent?: boolean;
+}
+
+/** The free dev key is the active provider while the job is devOnly (the gateway then reads GEMINI_FREE_DEV_KEY). */
+export const onFreeKey = () => (JOBS.explain_page as { devOnly?: boolean }).devOnly === true;
+
+/**
+ * A bundled demo sample, known on the server: the stored sha256 is one of the sample PDFs' AND the page sent carries
+ * the sample footer (samples.ts says why both). Everything else is real content: a student's notes.
+ */
+export function isDemoSample(file: FileRow, items: readonly { str: string }[]): boolean {
+  const sha = typeof file.sha256 === 'string' ? file.sha256.toLowerCase() : '';
+  return DEMO_SAMPLE_SHA256.has(sha) && items.some((i) => i.str.replace(/\s+/g, ' ').trim() === DEMO_FOOTER);
 }
 
 interface Item { id: string; str: string; box: [number, number, number, number] }
@@ -95,8 +123,19 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
 
   const file = await deps.getFile(b.fileId);
   if (!file || file.taken_down_at || !['ready', 'uploaded'].includes(file.status)) return { status: 404, body: { error: 'file' } };
-  // The cache is per class; a file whose class is gone has nowhere to keep an answer.
+  // The founder has not approved sending real student content to the free key (Google may train on free-tier prompts
+  // and have people read them). On it, only the bundled demo samples go, unless the secret says otherwise. Checked
+  // before anything is cached or counted.
+  if (onFreeKey() && deps.freeKeyRealContent !== true && !isDemoSample(file, list))
+    return { status: 403, body: { error: 'demo_only', state: 'demo_only', message: DEMO_ONLY_MESSAGE } };
+  // The ledger counts per class; a file whose class is gone has nowhere to count against.
   if (!file.class_id) return { status: 200, body: { state: 'error' } };
+  // A public file's answer is the same for everyone who opens the same bytes: cached once, globally, by the file's
+  // sha256, page and (in the gateway's key) prompt version. Any other file stays cached per class. The prompt holds
+  // the page, the topic and the question only, never who asked.
+  const sha = typeof file.sha256 === 'string' && /^[0-9a-f]{64}$/i.test(file.sha256) ? file.sha256.toLowerCase() : null;
+  const shared = file.share_level === 'public' && sha !== null;
+  const keyBase = shared ? `sha256:${sha}#${b.page}` : `${file.id.toLowerCase()}#${b.page}`;
 
   const trusted = `Page ${b.page} of the file.`;
   const ask = (extra?: string, tag?: string) => deps.callAI<unknown>({
@@ -112,11 +151,12 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
       ...(image ? { images: [image] } : {}),
     },
     // The retry's input differs (the correction is in it), so it is cached apart from the first answer.
-    cacheKey: `${file.id.toLowerCase()}#${b.page}${tag ? `#${tag}` : ''}`,
+    cacheKey: `${keyBase}${tag ? `#${tag}` : ''}`,
+    ...(shared ? { globalCache: true } : {}),
     sourceFileIds: [file.id],
     classId: file.class_id,
     userId,
-    // `work` required: the model works the page out before it plans. The reply's work stays in the gateway's cache.
+    // Prompt v6 does not ask for the optional `work` field, so the request schema leaves it out.
     schema: EXPLAIN_ASK_SCHEMA as JsonSchema,
   });
   const ids = new Set(list.map((i) => i.id));

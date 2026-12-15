@@ -9,7 +9,7 @@
  */
 import { REAL } from '../../../../data/mode';
 import { cleanExplanation, focusScope, itemsInPolygon, type Focus } from '../explain-core';
-import { DEV_PROXY, OFF_TEXT, readItems, type DocLike, type Invoke, type Outcome, type OffState, type Phase } from '../explain-source';
+import { DEV_PROXY, OFF_TEXT, invokeError, readItems, type DocLike, type Invoke, type Outcome, type OffState, type Phase } from '../explain-source';
 import { demoFocusAnswer } from './demo-focus';
 
 export type FocusState = OffState | 'demo_region' | 'empty_region';
@@ -22,7 +22,7 @@ export const FOCUS_TEXT: Record<'demo_region' | 'empty_region', string> = {
 export const offText = (s: string) => (FOCUS_TEXT as Record<string, string>)[s] ?? (OFF_TEXT as Record<string, string>)[s] ?? OFF_TEXT.error;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const OFF = new Set(['ai_off', 'not_team', 'over_cap', 'error']);
+const OFF = new Set(['ai_off', 'not_team', 'over_cap', 'error', 'demo_only']);
 
 
 export interface FocusRunArgs {
@@ -71,8 +71,9 @@ export async function runFocused(a: FocusRunArgs): Promise<Outcome> {
     if (!UUID.test(a.fileId)) return { state: 'local_file' };
     a.onPhase('planning');
     const { data, error } = await a.invoke(body).catch(() => ({ data: null, error: true }));
+    if (error) return { state: await invokeError(error) };
     const d = (data ?? {}) as Record<string, unknown>;
-    if (error || typeof d.state !== 'string') return { state: 'error' };
+    if (typeof d.state !== 'string') return { state: 'error' };
     if (d.state !== 'ok') return { state: OFF.has(d.state) ? (d.state as OffState) : 'error' };
     return fromReply(d, d.cached === true) ?? { state: 'error' };
   }

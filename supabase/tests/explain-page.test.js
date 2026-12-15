@@ -111,7 +111,7 @@ describe('explain-page handler', () => {
   const fileRow = { id: FILE, class_id: CLASS, status: 'ready', taken_down_at: null };
   function deps({ file = fileRow, result = { outcome: 'ok', data: GOOD, cached: false } } = {}) {
     const calls = [];
-    return { calls, getFile: async (id) => (id === FILE ? file : null), callAI: async (a) => { calls.push(a); return result; }, isTeam: async () => false };
+    return { calls, getFile: async (id) => (id === FILE ? file : null), freeKeyRealContent: true, callAI: async (a) => { calls.push(a); return result; }, isTeam: async () => false };
   }
   const body = (over = {}) => ({ fileId: FILE, page: 4, items: ITEMS, topic: 'Dijkstra', ...over });
 
@@ -179,11 +179,11 @@ describe('explain-page handler', () => {
       async reserveCalls() { return `u${++this.n}`; },
       async settle() {}, async record() {},
     };
-    // Prompt v5 asks for `work` first; the reply carries it, the student's answer never does.
-    const provider = fakeProvider({ reply: { work: 'Q: why -2? s-b-a = 1 < 2.', ...GOOD }, tokensIn: 900, tokensOut: 200 });
+    // Prompt v6 does not ask for `work` (the request schema leaves it out, so Gemini cannot write it).
+    const provider = fakeProvider({ reply: GOOD, tokensIn: 900, tokensOut: 200 });
     const team = new Set();
     const callAI = createGateway({ env: { get: (n) => ({ AI_ENABLED: '1', GEMINI_FREE_DEV_KEY: 'k' })[n] }, store, providers: { gemini: provider }, jobs: JOBS, isTeam: async (u) => team.has(u), log: () => {} });
-    const d = { getFile: async () => fileRow, callAI, isTeam: async (u) => team.has(u) };
+    const d = { getFile: async () => fileRow, freeKeyRealContent: true, callAI, isTeam: async (u) => team.has(u) };
     expect((await handle(body(), USER, d)).body).toEqual({ state: 'not_team' });
     expect(provider.calls.length).toBe(0);
     team.add(USER);

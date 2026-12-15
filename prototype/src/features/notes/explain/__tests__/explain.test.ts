@@ -9,7 +9,8 @@ import type { Font } from '../ink/hand';
 import fontJson from '../ink/hershey-simplex.json';
 import { isSaved, saveSheet, savedSheets, sheetEntry } from '../saved';
 import { DEMO_EXPLANATION, DEMO_FILE, DEMO_PAGE } from '../demo-script';
-import { readItems, runExplain, type DocLike, type Phase } from '../explain-source';
+import { invokeError, OFF_TEXT, readItems, runExplain, type DocLike, type Phase } from '../explain-source';
+import { offText } from '../lasso/ask-region';
 import { checkTeam, isTeamMeta } from '../team';
 
 const font = fontJson as unknown as Font;
@@ -309,5 +310,22 @@ describe('who sees the button', () => {
     expect(await checkTeam(client({}, { data: { team: true }, error: 'x' }))).toBe(false);
     expect(await checkTeam(client({}, new Error('offline')))).toBe(false);
     expect(await checkTeam(client({ role: 'admin' }, new Error('x'), false))).toBe(false);
+  });
+});
+
+describe('free key, demo samples only (the explain-page 403)', () => {
+  // supabase-js returns a non-2xx reply as an error whose context is the Response.
+  const httpError = (status: number, body: unknown) => ({ context: new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }) });
+  it('the 403 demo_only reply becomes a plain note, whole page or looped', async () => {
+    expect(await invokeError(httpError(403, { error: 'demo_only', state: 'demo_only', message: 'x' }))).toBe('demo_only');
+    expect(OFF_TEXT.demo_only).toBe('Explain on real notes turns on when the paid AI is connected.');
+    expect(offText('demo_only')).toBe(OFF_TEXT.demo_only);
+  });
+  it('any other failure stays an ordinary error', async () => {
+    expect(await invokeError(httpError(403, { error: 'forbidden' }))).toBe('error');
+    expect(await invokeError(httpError(403, 'not json'))).toBe('error');
+    expect(await invokeError(httpError(500, { error: 'demo_only' }))).toBe('error');
+    expect(await invokeError(true)).toBe('error');
+    expect(await invokeError(new Error('offline'))).toBe('error');
   });
 });
