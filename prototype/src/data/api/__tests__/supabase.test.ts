@@ -50,6 +50,65 @@ describe('syllabus', () => {
   });
 });
 
+describe('syllabus with elective baskets', () => {
+  const course = (id: string, short: string, category: string) => ({ id, code: `K-${short}`, short_code: short, title: short, credits: 3, category });
+  const tables = {
+    ...base,
+    curriculum_courses: [
+      { stage: 5, required: true, group_id: null, course: course('s-daa', 'DAA', 'core') },
+      { stage: 5, required: false, group_id: 'g-pe2', course: course('s-ai', 'AI', 'program_elective') },
+      { stage: 5, required: false, group_id: 'g-pe2', course: course('s-dm', 'DMIN', 'program_elective') },
+      { stage: 5, required: true, group_id: null, course: course('s-nl', 'NL', 'lab') },
+      { stage: 6, required: false, group_id: 'g-pe3', course: course('s-dl', 'DL', 'program_elective') },
+    ],
+    requirement_groups: [{ id: 'g-pe2', name: 'PE-2', n: 1, stage: 5 }],
+    enrolments: [{ course_id: 's-dm' }],
+  };
+
+  it('gives the student the required courses and their own pick, never the whole basket', async () => {
+    const { client, calls } = fakeClient(tables);
+    const s = await createSupabaseApi(client).syllabus();
+    expect(s.subjectIds).toEqual(['s-daa', 's-dm']);
+    expect(s.electives).toEqual([
+      { id: 'g-pe2', name: 'PE-2', pick: 1, chosen: ['s-dm'], options: [
+        { id: 's-ai', code: 'AI', courseCode: 'K-AI', name: 'AI' }, { id: 's-dm', code: 'DMIN', courseCode: 'K-DMIN', name: 'DMIN' },
+      ] },
+    ]);
+    // Every option is a node, so a file filed under one still has a subject to show.
+    expect(s.nodes.find((n) => n.id === 's-ai')?.course?.elective).toBe('PE-2');
+    // A lab is not a subject; it is listed with the other courses.
+    expect(s.nodes.some((n) => n.id === 's-nl')).toBe(false);
+    expect(s.otherCourses).toEqual([{ code: 'K-NL', name: 'NL', credits: 3, how: 'Lab' }]);
+    expect(ops(callsTo(calls, 'requirement_groups')[0])).toEqual(expect.arrayContaining(['eq("curriculum_id","cur-1")', 'eq("stage",5)']));
+    expect(ops(callsTo(calls, 'enrolments')[0])).toEqual(expect.arrayContaining(['eq("user_id","u1")', 'eq("curriculum_id","cur-1")']));
+  });
+
+  it('shows no subject from an unpicked basket', async () => {
+    const { client } = fakeClient({ ...tables, enrolments: [] });
+    const s = await createSupabaseApi(client).syllabus();
+    expect(s.subjectIds).toEqual(['s-daa']);
+    expect(s.electives?.[0].chosen).toEqual([]);
+  });
+
+  it('records a pick by replacing the basket\'s earlier ones, then reads the syllabus again', async () => {
+    const { client, calls } = fakeClient(tables);
+    const api = createSupabaseApi(client);
+    await api.syllabus();
+    await api.chooseElectives('g-pe2', ['s-ai', 's-dl']);
+    const [del, ins] = callsTo(calls, 'enrolments').slice(1);
+    expect(ops(del)).toEqual(expect.arrayContaining(['delete()', 'eq("user_id","u1")', 'in("course_id",["s-ai","s-dm"])']));
+    // An id from another basket is dropped, never recorded.
+    expect(ops(ins)).toContain('insert([{"user_id":"u1","curriculum_id":"cur-1","course_id":"s-ai","stage":5}])');
+    await api.syllabus();
+    expect(callsTo(calls, 'curriculum_courses')).toHaveLength(2);
+  });
+
+  it('refuses a basket the class does not have', async () => {
+    const { client } = fakeClient(tables);
+    await expect(createSupabaseApi(client).chooseElectives('g-nope', ['s-ai'])).rejects.toThrow('not open');
+  });
+});
+
 describe('notes.list', () => {
   const tables = { ...base, files_shown: [file('f1'), file('f2', { college_id: 'col-2', class_id: null, share_level: 'ktu' })], page_placements: [
     { file_id: 'f1', page_no: 1, topic_id: 't-dij', confidence: 0.9 }, { file_id: 'f1', page_no: 2, topic_id: 't-dij', confidence: 0.8 },

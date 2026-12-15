@@ -14,6 +14,7 @@ import type { NoticeCard } from '../../ingest/notice';
 import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';
 import { SourceTag } from '../../ui/SourceTag';
 import { SeenVia } from './SeenVia';
+import { ElectivePicks } from './ElectivePicks';
 import { confirmCard, isServerId } from './notice-sync';
 import { ME } from '../../data/seed';
 import { MessageButton } from '../messages/MessageButton';
@@ -48,6 +49,9 @@ export function ClassroomPage() {
   // While the composer shows a card, its Add is the one teal button in view; the exam card's Practise steps down.
   const [composerLive, setComposerLive] = useState(false);
   const onLive = useCallback((v: boolean) => setComposerLive(v), []);
+  // A pick from an elective basket changes the subject list below; render the page again with it.
+  const [, setPicked] = useState(0);
+  const onPicked = useCallback(() => setPicked((n) => n + 1), []);
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7">
       <PageHeader
@@ -65,6 +69,7 @@ export function ClassroomPage() {
         <Stream onImport={() => setImporting(true)} onLive={onLive} composer={!(REAL && subs.length === 0)} />
         <aside className="grid min-w-0 gap-4 xl:sticky xl:top-6">
           <ExamCard quiet={composerLive} />
+          <ElectivePicks onChange={onPicked} />
           <Subjects />
           {REAL && <InviteClassmates />}
         </aside>

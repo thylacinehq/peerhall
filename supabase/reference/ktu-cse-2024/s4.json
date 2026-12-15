@@ -1,0 +1,1278 @@
+{
+ "curriculum": "KTU B.Tech 2024",
+ "programme": "CSE",
+ "stage": 4,
+ "groups": [
+  {
+   "name": "PE-1",
+   "slot": "E",
+   "pick": 1,
+   "kind": "programme-elective"
+  },
+  {
+   "name": "Economics or Ethics",
+   "slot": "G",
+   "pick": 1,
+   "kind": "slot-choice"
+  }
+ ],
+ "courses": [
+  {
+   "code": "GAMAT401",
+   "short": "GT",
+   "name": "Mathematics for Computer and Information Science-4",
+   "category": "core",
+   "credits": 3,
+   "slot": "A",
+   "aliases": [
+    "GYMAT401"
+   ],
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel CE copy of KTU pages): https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf ; slot/credits from KTU B.Tech Curriculum-2024 V26 (TKM copy): https://tkmit.ac.in/uploads/2024/07/1-KTU-_B-Tech_Curriculum-2024-V-26_240515_231126.pdf",
+   "note": "Graph theory course. L:T:P:R 3:0:0:0, CIE 40 / ESE 60. Only 4 modules. Scheme template code is GYMAT401 (keep as alias). Text: Narsingh Deo, Graph Theory with Applications to Engineering and Computer Science.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Graphs",
+     "topics": [
+      "Basic definition of graphs",
+      "Application of graphs",
+      "Finite and infinite graphs",
+      "Incidence and Degree",
+      "Isolated vertex, Pendant vertex and Null graph",
+      "Isomorphism",
+      "Sub graphs",
+      "Walks, Paths and circuits",
+      "Connected graphs, Disconnected graphs and components"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Euler and Hamiltonian graphs, Connectivity, Directed graphs",
+     "topics": [
+      "Euler graphs",
+      "Operations on Graphs",
+      "Hamiltonian paths and circuits",
+      "Travelling Salesman Problem",
+      "Connectivity",
+      "Edge connectivity",
+      "Vertex connectivity",
+      "Directed graphs",
+      "Types of directed graphs"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Trees and shortest paths",
+     "topics": [
+      "Trees - properties",
+      "Pendant vertices",
+      "Distance and centres in a tree",
+      "Rooted and binary trees",
+      "Counting trees",
+      "Spanning trees",
+      "Prim's algorithm",
+      "Kruskal's algorithm",
+      "Dijkstra's shortest path algorithm",
+      "Floyd-Warshall shortest path algorithm"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Matrix representation of graphs and Coloring",
+     "topics": [
+      "Adjacency matrix",
+      "Incidence Matrix",
+      "Circuit Matrix",
+      "Path Matrix",
+      "Coloring",
+      "Chromatic number",
+      "Chromatic polynomial",
+      "Greedy colouring algorithm"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCST402",
+   "short": "DBMS",
+   "name": "Database Management Systems",
+   "category": "core",
+   "credits": 4,
+   "slot": "B",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus (URL above); scheme slot B Programme Core-4 from KTU Curriculum-2024 V26",
+   "note": "L:T:P:R 3:1:0:0, CIE 40 / ESE 60, prerequisite PCCST303. 4 modules.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Databases; Conceptual Data Modelling and Database Design",
+     "topics": [
+      "Database System Concepts and Architecture",
+      "Data Models, Schemas and Instances",
+      "Three-Schema Architecture and Data Independence",
+      "Database Languages and Interfaces",
+      "Centralized and Client/Server Architectures for DBMSs",
+      "Data Modelling Using the Entity Relationship (ER) Model",
+      "Entity Types, Entity Sets, Attributes, and Keys",
+      "Relationship Types, Relationship Sets, Roles, and Structural Constraints",
+      "Weak Entity Types",
+      "Refining the ER Design for the COMPANY Database"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "The Relational Data Model and SQL",
+     "topics": [
+      "The Relational Data Model and Relational Database Constraints",
+      "Relational Algebra",
+      "Relational Calculus",
+      "SQL - Data Definition Language",
+      "SQL - Data Manipulation Language",
+      "Assertions",
+      "Triggers",
+      "Views",
+      "Relational Database Design Using ER-to-Relational Mapping"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Database Design Theory & Normalization; Transaction Management",
+     "topics": [
+      "Functional Dependencies - Basic definition",
+      "Normalization - First, Second and Third normal forms",
+      "Transaction Processing - Introduction, problems and failures in transaction",
+      "Desirable properties of transaction",
+      "Characterizing schedules based on recoverability and serializability",
+      "Concurrency Control with Two-Phase Locking Techniques",
+      "Database Recovery management - Deferred update",
+      "Immediate update",
+      "Shadow paging"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Introduction to NoSQL Concepts",
+     "topics": [
+      "Types of NoSQL databases",
+      "CAP Theorem",
+      "BASE properties",
+      "Use Cases and limitations of NoSQL",
+      "NoSQL architectural Patterns - Key value Stores",
+      "Graph Stores",
+      "Column Family stores",
+      "Document Stores"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCST403",
+   "short": "OS",
+   "name": "Operating Systems",
+   "category": "core",
+   "credits": 4,
+   "slot": "C",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; scheme slot C Programme Core-5 from KTU Curriculum-2024 V26",
+   "note": "L:T:P:R 3:1:0:0, CIE 40 / ESE 60. 4 modules. Books: OSTEP (Arpaci-Dusseau), Linux Kernel Development (Love), Silberschatz. Module 1/2 boundary read from PDF layout.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction, Processes, Threads and Scheduling",
+     "topics": [
+      "Introduction to Operating Systems",
+      "Operating System Services",
+      "Overview of Operating Systems and Kernels",
+      "Linux Versus Classic Unix Kernels",
+      "Process concepts: Process Creation, Process States, Data Structures, Process API",
+      "User and kernel modes, context switching",
+      "System boot sequence",
+      "Case study: Linux kernel process management",
+      "Threads and Concurrency: Concept of a thread, Multithreading benefits, Multithreading models",
+      "Case study: The Linux Implementation of Threads",
+      "Process scheduling: Concepts and basic algorithms",
+      "The Multilevel Feedback Queue: Basic Rules",
+      "Case study: The Linux Completely Fair Scheduler (CFS)",
+      "The Linux Scheduling Implementation, Preemption and Context Switching"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Concurrency, Synchronization and Deadlock",
+     "topics": [
+      "Concurrency and Synchronization - Basic principles",
+      "Locks: The Basic Idea",
+      "Building Spin Locks with Test-And-Set",
+      "Compare and Swap",
+      "Using Queues: Sleeping Instead Of Spinning",
+      "Semaphores - Definition, Binary Semaphores",
+      "The Producer/Consumer (Bounded Buffer) Problem and its solution using semaphores",
+      "Reader-Writer Locks",
+      "Case study: Linux Kernel Synchronization Methods - Spin Locks, Semaphores, Mutexes",
+      "Deadlock Characterization",
+      "Deadlock Prevention and Avoidance",
+      "Deadlock Detection and recovery",
+      "Dining Philosophers Problem and its solution"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Memory management and Virtual memory",
+     "topics": [
+      "Address Space, Memory API",
+      "Address Translation",
+      "Dynamic (Hardware-based) Relocation",
+      "Segmentation: Generalized Base/Bounds, Address translation in segmentation, Support for Sharing",
+      "Paging: Introduction, page tables and hardware support",
+      "TLBs - TLB hits and misses, Handling TLB misses, TLB structure",
+      "Reducing the page table size",
+      "Swap space",
+      "Page fault and its control flow",
+      "Page replacement policies",
+      "Thrashing"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "I/O system and File systems",
+     "topics": [
+      "Modern System architecture",
+      "Programmed I/O, Interrupts, DMA",
+      "Device interaction methods, The Device Driver",
+      "Hard disk: Geometry",
+      "Disk scheduling",
+      "Case study: Linux I/O schedulers - Elevator, Complete Fair Queuing",
+      "The File System Interface - File descriptor, reading and writing files (sequential and random access)",
+      "Removing files - Hard links and Symbolic links",
+      "Creating, reading and deleting directories",
+      "Permission bits and Access Control Lists",
+      "Mounting a file system",
+      "File Organization: The Inode, The Multi-Level Index",
+      "Case study: VFS Objects and Their Data Structures - The Inode Object, Inode Operations"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PBCST404",
+   "short": "COA",
+   "name": "Computer Organization and Architecture",
+   "category": "core",
+   "credits": 4,
+   "slot": "D",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; scheme slot D Programme Core-PBL-2 from KTU Curriculum-2024 V26",
+   "note": "Project-based (PB): L:T:P:R 3:0:0:1, CIE 60 / ESE 40, prerequisite GAEST305. 4 modules. Suggested projects: Ripes/GEM5 simulators for cache organisation, hazards, TLBs.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Basic Structure of computers and RISC programming",
+     "topics": [
+      "Functional units",
+      "Basic operational concepts",
+      "Memory map",
+      "Endianness",
+      "CISC vs RISC architectures",
+      "RISC Introduction - Assembly Language, Assembler directives, Assembling",
+      "Programming concepts - Program flow, Branching, Conditional statements, Loops, Arrays, Function calls",
+      "Instruction execution cycle",
+      "Machine language - Instructions, addressing modes",
+      "Stored program concept",
+      "Evolution of the RISC Architecture"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Microarchitecture",
+     "topics": [
+      "Introduction",
+      "Performance analysis",
+      "Single-Cycle Processor - Single Cycle Datapath",
+      "Single Cycle Control",
+      "Pipelined Processor - Pipelined Data Path",
+      "Pipelined Control: Hazards",
+      "Solving Data/Control Hazards"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Memory Systems",
+     "topics": [
+      "Introduction; performance analysis",
+      "Caches - basic concepts",
+      "Cache mapping",
+      "Cache replacement",
+      "Multiple-Level Caches",
+      "Reducing Miss Rate",
+      "Write Policy",
+      "Virtual Memory - Address Translation",
+      "Page Table",
+      "Translation Lookaside Buffer",
+      "Memory Protection"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Input / Output",
+     "topics": [
+      "External Devices",
+      "I/O Modules",
+      "Programmed I/O",
+      "Interrupt Driven I/O",
+      "Direct Memory Access",
+      "Embedded I/O Systems - Embedded I/O",
+      "General Purpose I/O",
+      "Serial I/O",
+      "Other Peripherals"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST411",
+   "short": "SE",
+   "name": "Software Engineering",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-1",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; PE-1 slot E, 3 credits from KTU Curriculum-2024 V26",
+   "note": "3:0:0:0, CIE 40 / ESE 60. Module boundaries 1/2 and 3/4 are ambiguous in the PDF text layout (module numbers misaligned); split here: M1 intro+process models+requirements, M2 design+UML+patterns, M3 coding/testing/DevOps/maintenance, M4 project management+cloud. Distinct from S7 open elective OECST723 Software Engineering.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Software Engineering and Process Models; Requirement engineering",
+     "topics": [
+      "Software engineering, Software characteristics and types",
+      "Layers of Software Engineering - Process, Methods, Tools and Quality focus",
+      "Software Process models - Waterfall, Prototype, Spiral, Incremental",
+      "Agile model - Values and Principles",
+      "Requirement engineering - Functional, Non-functional, System and User requirements",
+      "Requirement elicitation techniques",
+      "Requirement validation",
+      "Feasibility analysis and its types",
+      "SRS document characteristics and its structure",
+      "Case study: SRS for College Library Management Software"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Software design and Object Oriented Software Design",
+     "topics": [
+      "Software architecture and its importance",
+      "Software architecture patterns: Component and Connector, Layered, Repository, Client-Server, Publish-Subscribe",
+      "Functional independence - Coupling and Cohesion",
+      "Case study: Ariane launch failure",
+      "UML diagrams and relationships - Static and dynamic models",
+      "Class diagram, State diagram, Use case diagram, Sequence diagram",
+      "Case Studies: Voice mail system, ATM Example",
+      "Software pattern - Model View Controller",
+      "Creational Design Pattern types - Factory method, Abstract Factory method, Singleton method, Prototype method, Builder method",
+      "Structural Design Pattern and its types - Adapter, Bridge, Proxy, Composite, Decorator, Facade, Flyweight",
+      "Behavioral Design Pattern"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Coding, Testing and Maintenance",
+     "topics": [
+      "Coding guidelines - Code review, Code walkthrough and Code inspection",
+      "Code debugging and its methods",
+      "Unit testing, Integration testing, System testing and its types",
+      "Black box testing and White box testing",
+      "Regression testing",
+      "Overview of DevOps and Code Management - Code management, DevOps automation",
+      "Continuous Integration, Delivery, and Deployment (CI/CD/CD)",
+      "Case study - Netflix",
+      "Software maintenance and its types - Adaptive, Preventive, Corrective and Perfective maintenance",
+      "Boehm's maintenance models (both legacy and non-legacy)"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Software Project Management and Cloud-based Software",
+     "topics": [
+      "Project size metrics - LOC, Function points and Object points",
+      "Cost estimation using Basic COCOMO",
+      "Risk management: Risk and its types, Risk monitoring and management model",
+      "Software Project Management - Planning, Staffing, Organizational structures",
+      "Scheduling using Gantt chart",
+      "Software Configuration Management and its phases",
+      "Software Quality Management - ISO 9000, CMM, Six Sigma for software engineering",
+      "Cloud-based Software - Virtualisation and containers",
+      "Everything as a service (IaaS, PaaS), Software as a service",
+      "Microservices Architecture - Microservices, Microservices architecture, Microservice deployment"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST412",
+   "short": "PR",
+   "name": "Pattern Recognition",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-1",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; PE-1 from KTU Curriculum-2024 V26",
+   "note": "3:0:0:0, CIE 40 / ESE 60.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Foundations of Pattern Recognition",
+     "topics": [
+      "Definitions and applications of pattern recognition",
+      "Overview of pattern recognition systems",
+      "Statistical Pattern Recognition - Bayes decision theory",
+      "Parametric methods: Maximum likelihood estimation, Bayesian estimation",
+      "Non-Parametric Methods - k-Nearest neighbors, Parzen windows"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Feature Extraction and Selection",
+     "topics": [
+      "Importance of feature extraction",
+      "Techniques for feature extraction: PCA, LDA",
+      "Feature extraction in image and signal processing",
+      "Importance of feature selection",
+      "Techniques for feature selection: filter methods, wrapper methods",
+      "Feature selection criteria"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Supervised and Unsupervised Learning",
+     "topics": [
+      "Basics of supervised learning",
+      "Linear classifiers: perceptron, logistic regression",
+      "Support vector machines (SVM)",
+      "Basics of unsupervised learning",
+      "Clustering techniques: k-means, hierarchical clustering",
+      "Gaussian Mixture Models (GMM)"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Advanced Topics and Applications",
+     "topics": [
+      "Hidden Markov Models (HMMs) - Basics of HMMs, HMM for sequence modeling",
+      "Applications of HMMs in speech and language processing",
+      "Ensemble Methods - Basics of ensemble methods",
+      "Bagging, boosting, and random forests",
+      "Real-world applications of pattern recognition",
+      "Case studies in image and speech recognition",
+      "Future trends in pattern recognition"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST413",
+   "short": "FP",
+   "name": "Functional Programming",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-1",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; PE-1 from KTU Curriculum-2024 V26",
+   "note": "3:0:0:0, CIE 40 / ESE 60. Haskell-based (Thompson text chapters).",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Haskell",
+     "topics": [
+      "Introducing Functional Programming",
+      "Getting Started with Haskell and GHCi",
+      "Basic Types and Definitions",
+      "Designing and Writing Programs",
+      "Data Types, Tuples and Lists"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Programming with Lists",
+     "topics": [
+      "Programming with Lists",
+      "Defining Functions over Lists",
+      "Playing the Game: I/O in Haskell",
+      "Reasoning about Programs"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Generalization and Higher-order Functions",
+     "topics": [
+      "Generalization: Patterns of Computation",
+      "Higher-order Functions",
+      "Developing Higher-order Programs",
+      "Overloading, Type Classes and Type Checking"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Algebraic Types, ADTs and Lazy Programming",
+     "topics": [
+      "Algebraic Types",
+      "Case Study - Huffman Codes",
+      "Abstract Data Types",
+      "Lazy Programming",
+      "Time and Space Behaviour"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST414",
+   "short": "CT",
+   "name": "Coding Theory",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-1",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; PE-1 from KTU Curriculum-2024 V26",
+   "note": "3:0:0:0, CIE 40 / ESE 60.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Block codes and Linear block codes",
+     "topics": [
+      "Binary block codes, Minimum distance",
+      "Error-detecting capability and error-correcting capability",
+      "Introduction to linear block codes",
+      "Generator matrix and parity check matrix",
+      "Properties of linear block codes: Syndrome, error detection",
+      "Distance properties of linear block codes",
+      "Single parity check codes",
+      "Hamming codes",
+      "Reed Muller codes"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Cyclic Codes",
+     "topics": [
+      "Generator and Parity-Check Matrices of Cyclic Codes",
+      "Encoding of Cyclic Codes",
+      "Syndrome Computation and Error Detection",
+      "Decoding of Cyclic Codes",
+      "Cyclic Hamming Codes",
+      "Shortened Cyclic Codes"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Convolutional codes",
+     "topics": [
+      "Encoding",
+      "State diagram, trellis diagram",
+      "Classification, realization, distance properties",
+      "Viterbi algorithm",
+      "BCJR algorithm",
+      "Performance bounds for convolutional codes"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Turbo codes and ARQ",
+     "topics": [
+      "Turbo decoding",
+      "Distance properties of turbo codes",
+      "Convergence of turbo codes",
+      "Automatic repeat request schemes",
+      "Applications of linear codes"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST415",
+   "short": "VLSI",
+   "name": "VLSI Design",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-1",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; PE-1 from KTU Curriculum-2024 V26",
+   "note": "3:0:0:0, CIE 40 / ESE 60, prerequisite GAEST305. Credits field garbled as '5/3' in extracted text; scheme gives 3 for PE. Includes a micro project on FPGA / semi-custom flow.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "CMOS Fundamentals for Digital VLSI Design",
+     "topics": [
+      "PN junction, MOS transistor theory and operation",
+      "PMOS, NMOS, CMOS",
+      "CMOS Inverter, Voltage Transfer Curve",
+      "CMOS logic gates",
+      "Tristate Inverter, Tristate buffer",
+      "Combinational Circuits Timing - Rise Time, Fall time, Propagation Delay",
+      "Introduction to sequential logic circuits, flip-flops and latches",
+      "Timing analysis - Set-up time, Hold Time, Propagation Delay, Frequency of Operation",
+      "Static and Dynamic Timing Analysis",
+      "Pipelining"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Introduction to Integrated Circuits (ICs)",
+     "topics": [
+      "CMOS fabrication process overview - Photolithography",
+      "Structure of an Integrated Circuit",
+      "Types of Design flow - Custom design, Semi-custom design, array based design",
+      "A System Perspective",
+      "Hardware - Software Partitioning, example Video compression",
+      "Functional Specification to RTL",
+      "Behavioural Synthesis"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Semi-custom Design flow",
+     "topics": [
+      "Abstraction in VLSI Design Flow - Gajski-Kuhn's Y-chart",
+      "Hardware design using hardware description Languages",
+      "Design Verification - Simulation using Testbench, Property Checking, Equivalence Checking",
+      "Static Timing Analysis",
+      "Logic Synthesis",
+      "Physical Design - Min-cut Partitioning",
+      "Floor plan",
+      "Global and Detailed Placement",
+      "Global and Detailed Routing"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Finite State Machines and FPGAs",
+     "topics": [
+      "Finite State Machines (FSMs): Mealy and Moore models",
+      "Verilog HDL Design and implementation of RISC stored programmed Machine",
+      "FPGA Architecture - Programming Technology",
+      "Programmable logical blocks, Programmable Interconnects, Programmable I/O blocks",
+      "FPGA Design Flow",
+      "SoC Design on FPGA"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST416",
+   "short": "SS",
+   "name": "Signals and Systems",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-1",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; PE-1 from KTU Curriculum-2024 V26",
+   "note": "3:0:0:0, CIE 40 / ESE 60. Includes Python/Matlab visualisation practice.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "1D Signals, DT signal properties and DTFS",
+     "topics": [
+      "Introduction to real time signals - CT and DT signals",
+      "Sinusoids, Spectrum representation",
+      "Sampling and Aliasing (Concept only)",
+      "Analog frequency and Digital frequency",
+      "Elementary sequences - Real Sinusoidal Sequences, Complex Exponential Sequences",
+      "Unit impulse, step and ramp sequences",
+      "Representation of discrete time signals",
+      "Properties of DT Signals - Even and Odd, Periodic and non periodic, Energy and Power signals",
+      "Periodicity and Symmetry property of DT signals, support of sequences, Bounded Sequences",
+      "Operations on Signals - Time shifting, Time Reversal, Time scaling - Upsampling and downsampling",
+      "DTFS - Determining the Fourier-Series Representation of a Sequence",
+      "Properties of Discrete-Time Fourier Series",
+      "Visualization of discrete time signals and sampling/reconstruction using Python/Matlab"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Discrete-Time Fourier Transform",
+     "topics": [
+      "Discrete-Time Fourier Transform for Aperiodic Sequences",
+      "Properties of the Discrete-Time Fourier Transform",
+      "DTFT of periodic sequences",
+      "Frequency Spectra of Sequences, Bandwidth of Sequences",
+      "Energy density spectra",
+      "Characterizing LTI Systems Using the Fourier Transform"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Discrete time systems and LTI systems",
+     "topics": [
+      "Block diagram representation and mathematical representation of discrete-time systems",
+      "Common elements of Discrete-time systems (adder, constant multiplier, signal multiplier, unit delay, unit advance)",
+      "Recursive and non recursive discrete time systems",
+      "Relaxed system",
+      "Linearity and time invariance property of a DT system",
+      "Discrete time convolution, Properties of Convolution",
+      "Impulse response of an LTI system",
+      "Difference equation",
+      "Properties of an LTI system - Causality, Memory, Invertibility, BIBO Stability",
+      "Eigen Sequences / eigen functions for Discrete-Time LTI Systems"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Z transform",
+     "topics": [
+      "Motivation for z transform",
+      "Relationship Between z Transform and Discrete-Time Fourier Transform",
+      "Region of Convergence for the z Transform",
+      "Properties of z transform",
+      "Initial and Final Value Theorems",
+      "Determination of the Inverse z Transform",
+      "Characterizing LTI systems using z transform, Transfer function of an LTI system",
+      "Solving Difference Equations Using the Unilateral z Transform",
+      "Block Diagram Representation of Discrete-Time LTI Systems",
+      "Interconnection of LTI systems"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST417",
+   "short": "SC",
+   "name": "Soft Computing",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-1",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; PE-1 from KTU Curriculum-2024 V26",
+   "note": "3:0:0:0, CIE 40 / ESE 60.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Soft Computing and Neural Networks",
+     "topics": [
+      "Difference between Hard Computing & Soft Computing",
+      "Applications of Soft Computing",
+      "Artificial Neurons Vs Biological Neurons",
+      "Basic models of artificial neural networks - Connections, Learning, Activation Functions",
+      "McCulloch and Pitts Neuron",
+      "Hebb network",
+      "Perceptron Networks - Learning rule, Training and testing algorithm",
+      "Adaptive Linear Neuron - Architecture, Training and testing algorithm"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Fuzzy logic",
+     "topics": [
+      "Fuzzy sets - Properties",
+      "Fuzzy membership functions, Features of Fuzzy membership functions",
+      "Operations on fuzzy set",
+      "Linguistic variables, Linguistic hedges",
+      "Fuzzy Relations",
+      "Fuzzy If-Then Rules",
+      "Fuzzification",
+      "Defuzzification - Lambda cuts, Defuzzification methods",
+      "Fuzzy Inference mechanism - Mamdani and Sugeno types"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Evolutionary Computing",
+     "topics": [
+      "Terminologies of Evolutionary Computing",
+      "Concepts of genetic algorithm",
+      "Operators in genetic algorithm - coding, selection, cross over, mutation",
+      "Stopping condition for genetic algorithm"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Multi-objective optimization and Collective Systems",
+     "topics": [
+      "Multi-objective optimization problem",
+      "Principles of Multi-objective optimization",
+      "Dominance and pareto-optimality",
+      "Optimality conditions",
+      "Collective Systems, Biological Self-Organization",
+      "Particle Swarm Optimization",
+      "Ant Colony Optimization",
+      "Swarm Robotics"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST418",
+   "short": "CG",
+   "name": "Computational Geometry",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-1",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; PE-1 from KTU Curriculum-2024 V26",
+   "note": "CIE 40 / ESE 60; L:T:P:R not legible in extracted text (scheme gives 3:0:0:0 for PE). Prerequisite lists GAMAT101 (others cut off in extraction).",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Computational Geometry",
+     "topics": [
+      "Introduction and applications of computational geometry",
+      "Geometric objects and their representations",
+      "Basic geometric primitives: points, lines, segments, polygons",
+      "Convex Hulls - Definition and properties",
+      "Graham's scan algorithm",
+      "Jarvis's march (gift wrapping) algorithm",
+      "Divide and conquer algorithm for convex hulls",
+      "Line Segment Intersection - Problem definition and applications",
+      "Plane sweep algorithm",
+      "Bentley-Ottmann algorithm"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Polygon Triangulation and Voronoi Diagrams",
+     "topics": [
+      "Polygon Triangulation - Definition and applications",
+      "Triangulation of monotone polygons",
+      "Ear clipping method",
+      "Chazelle's algorithm",
+      "Voronoi Diagrams - Definition and properties",
+      "Incremental construction algorithm",
+      "Fortune's sweep line algorithm",
+      "Delaunay Triangulations - Definition and properties, Relationship with Voronoi diagrams",
+      "Bowyer-Watson algorithm",
+      "Lawson's flip algorithm"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Range Searching and Point Location",
+     "topics": [
+      "Range Searching - Problem definition and applications",
+      "1-dimensional range searching",
+      "K-dimensional range trees",
+      "Fractional cascading",
+      "Point Location - Problem definition and applications",
+      "Trapezoidal map and randomized incremental algorithm",
+      "Kirkpatrick's point location algorithm",
+      "Binary Space Partitioning - BSP trees construction and properties",
+      "Use in computer graphics and collision detection"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Advanced Topics and Applications",
+     "topics": [
+      "Arrangements of lines and complexity",
+      "Zone theorem",
+      "Duality transform and its applications",
+      "Motion Planning and Geometric Optimization",
+      "Visibility graphs and shortest path problems",
+      "Art gallery problem",
+      "Linear programming in geometry",
+      "Computational geometry libraries and software",
+      "Applications in robotics, computer graphics, GIS"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST419",
+   "short": "CEPL",
+   "name": "Cyber Ethics, Privacy and Legal Issues",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-1",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; PE-1 from KTU Curriculum-2024 V26",
+   "note": "3:0:0:0, CIE 40 / ESE 60.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Fundamentals of Cyber Law and Cyber Space",
+     "topics": [
+      "Introduction to cyber law",
+      "Contract aspects in cyber law",
+      "Security aspects of cyber law",
+      "Intellectual property aspects in cyber law",
+      "Evidence aspects in cyber law",
+      "Criminal aspects in cyber law",
+      "Need for Indian cyber law",
+      "Cyberspace - Web space",
+      "Web hosting and web development agreement",
+      "Legal and Technological Significance of domain Names",
+      "Internet as a tool for global access"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Cyber crime and Cyber Ethics",
+     "topics": [
+      "Definition and Origins of Cyber crime",
+      "Classifications of Cybercrime",
+      "Cyber Offences - Strategic Attacks, Types of Attacks",
+      "Security Challenges Faced by Mobile Devices",
+      "Organizational Measures for Handling Mobile Phones",
+      "The Importance of Cyber Law",
+      "Significance of Cyber Ethics",
+      "Need for Cyber regulations Based on Cyber Ethics",
+      "Ethics in Information society",
+      "Artificial Intelligence Ethics - Ethical Issues in AI and core Principles",
+      "Block chain Ethics - Definition and Description"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Data Protection and Privacy Concerns in Cyberspace",
+     "topics": [
+      "Need to protect data in cyberspace",
+      "Types of data",
+      "Legal framework of data protection",
+      "Data protection bill - an overview",
+      "GDPR",
+      "Concept of privacy",
+      "Privacy concerns of cyberspace",
+      "Constitutional framework of privacy",
+      "Judicial interpretation of privacy in India",
+      "Privacy Law and Regulation",
+      "Organizational Response",
+      "Privacy and Data Surveillance"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Security Policies and Information Technology Act",
+     "topics": [
+      "Need for an Information Security policy",
+      "Information Security Standards - ISO",
+      "Introducing various security policies and their review process",
+      "Information Technology Act, 2000",
+      "Penalties, Adjudication and appeals under the IT Act, 2000",
+      "Offences under IT Act, 2000",
+      "Right to Information Act, 2005",
+      "IT Act, 2008 and its amendments"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST495",
+   "short": "ADS",
+   "name": "Advanced Data Structures",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-1",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; PE-1 from KTU Curriculum-2024 V26",
+   "note": "3:0:0:0, CIE 40. The 49x/95 code number suggests it is the honours-track-eligible PE in the basket (KTU pattern); not stated explicitly in the extracted text.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Foundational Data Structures",
+     "topics": [
+      "Overview of Arrays and Linked Lists",
+      "Implementation of pointers and objects",
+      "Representing rooted trees",
+      "Hashing - Hash Tables, Hash functions",
+      "Cuckoo Hashing",
+      "Bloom Filters",
+      "Count-Min Sketch",
+      "Click Stream Processing using Bloom Filters",
+      "Heavy Hitters and count-min structures"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Advanced Tree Data Structures",
+     "topics": [
+      "AVL Trees (review)",
+      "Red-Black Trees",
+      "Suffix Trees and Arrays",
+      "Segment Trees",
+      "Binomial heap",
+      "Fibonacci Heaps",
+      "Merkle Trees",
+      "AutoComplete using Tries"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Specialized Data Structures",
+     "topics": [
+      "Spatial Data Structures - Quadtree",
+      "K-D Trees (k-dimensional tree)",
+      "R-trees",
+      "Temporal Data Structures - Persistence, Retroactivity",
+      "Search and Optimization Trees - Skip List",
+      "Tango Trees",
+      "Approximate nearest neighbor search",
+      "Posting List intersection"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Data Structure applications",
+     "topics": [
+      "Distributed Hash Tables (DHTs)",
+      "Consistent Hashing",
+      "Distributed BST",
+      "Data Compression and Transformations - Burrows-Wheeler Transform",
+      "Histogram",
+      "Wavelet Trees",
+      "Cryptographic Applications - Hashing"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UCHUT346",
+   "short": "ECO4",
+   "name": "Economics for Engineers",
+   "category": "core",
+   "credits": 2,
+   "slot": "G",
+   "group": "Economics or Ethics",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus (listed in both S3 and S4 sections); KTU Curriculum-2024 V26 slot G S3/S4",
+   "note": "HMC, 2:0:0:0, CIE 50 / ESE 50. Offered in both S3 and S4: a student takes either UCHUT346 or UCHUT347 in S4 (the other in S3); the institution assigns which. Scheme calls it 'Engineering Economics'.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Basic Economics Concepts",
+     "topics": [
+      "Basic economic problems",
+      "Production Possibility Curve",
+      "Utility - Law of diminishing marginal utility",
+      "Law of Demand",
+      "Law of supply",
+      "Elasticity - measurement of elasticity and its applications",
+      "Equilibrium - Changes in demand and supply and its effects",
+      "Production function - Law of variable proportion",
+      "Economies of Scale - Internal and External Economies",
+      "Cobb-Douglas Production Function"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Cost, Revenue, Firms and Markets",
+     "topics": [
+      "Cost concepts - Social cost, private cost",
+      "Explicit and implicit cost",
+      "Sunk cost",
+      "Opportunity cost",
+      "Short run cost curves",
+      "Revenue concepts",
+      "Firms and their objectives - Types of firms",
+      "Markets - Perfect Competition, Monopoly, Monopolistic Competition, Oligopoly"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Monetary System, Taxation, National income and Stock Market",
+     "topics": [
+      "Money - Functions",
+      "Central Banking",
+      "Inflation - Causes and Effects, Measures to Control Inflation",
+      "Monetary and Fiscal policies",
+      "Deflation",
+      "Taxation - Direct and Indirect taxes (merits and demerits)",
+      "GST",
+      "National income - Concepts, Circular Flow, Methods of Estimation and Difficulties",
+      "Stock Market - Functions, Problems faced by the Indian stock market",
+      "Demat Account and Trading Account",
+      "Stock market Indicators - SENSEX and NIFTY"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Value Analysis and Value Engineering",
+     "topics": [
+      "Cost Value, Exchange Value, Use Value, Esteem Value",
+      "Aims, Advantages and Application areas of Value Engineering",
+      "Value Engineering Procedure",
+      "Break-even Analysis",
+      "Cost-Benefit Analysis",
+      "Capital Budgeting",
+      "Process planning"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UCHUT347",
+   "short": "EESD4",
+   "name": "Engineering Ethics and Sustainable Development",
+   "category": "core",
+   "credits": 2,
+   "slot": "G",
+   "group": "Economics or Ethics",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; KTU Curriculum-2024 V26 slot G S3/S4",
+   "note": "HMC, 2:0:0:0, CIE 50 / ESE 50. Alternative to UCHUT346 in slot G (whichever was not taken in S3). Gender Studies block placed in Module 1 based on PDF layout (module marker 2 appears at the environmental ethics block).",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Fundamentals of ethics and Gender Studies",
+     "topics": [
+      "Personal vs. professional ethics",
+      "Civic Virtue, Respect for others",
+      "Profession and Professionalism",
+      "Ingenuity, diligence and responsibility",
+      "Integrity in design, development, and research domains",
+      "Plagiarism",
+      "A balanced outlook on law - challenges - case studies",
+      "Technology and digital revolution - Data, information, and knowledge",
+      "Cybertrust and cybersecurity",
+      "Data collection & management",
+      "High technologies: connecting people and places - accessibility and social impacts",
+      "Managing conflict, Collective bargaining",
+      "Confidentiality, Role of confidentiality in moral integrity",
+      "Codes of Ethics",
+      "Basic concepts in Gender Studies - sex, gender, sexuality, gender spectrum: beyond the binary",
+      "Gender identity, gender expression, gender stereotypes",
+      "Gender disparity and discrimination in education, employment and everyday life",
+      "History of women in Science & Technology",
+      "Gendered technologies & innovations",
+      "Ethical values and practices in connection with gender - equity, diversity & gender justice",
+      "Gender policy and women/transgender empowerment initiatives"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Environmental Ethics, Sustainable Engineering and Ecosystems",
+     "topics": [
+      "Introduction to Environmental Ethics: Definition, importance and historical development",
+      "Key philosophical theories (anthropocentrism, biocentrism, ecocentrism)",
+      "Sustainable Engineering Principles: Definition and scope",
+      "Triple bottom line (economic, social and environmental sustainability)",
+      "Life cycle analysis and sustainability metrics",
+      "Basics of ecosystems and their functions",
+      "Importance of biodiversity and its conservation",
+      "Human impact on ecosystems and biodiversity loss",
+      "Overview of various ecosystems in Kerala/India",
+      "Principles of landscape ecology",
+      "Urbanization and its environmental impact",
+      "Sustainable urban planning and green infrastructure"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Water, Zero Waste, Circular Economy and Sustainable Mobility",
+     "topics": [
+      "Basics of hydrology and water cycle",
+      "Water scarcity and pollution issues",
+      "Sustainable water management practices",
+      "Environmental flow, disruptions and disasters",
+      "Zero waste and its principles",
+      "Strategies for waste reduction, reuse, reduce and recycling",
+      "Case studies of successful zero waste initiatives",
+      "Introduction to the circular economy model",
+      "Differences between linear and circular economies",
+      "Degrowth principles",
+      "Impacts of transportation on the environment and climate",
+      "Basic tenets of a Sustainable Transportation design",
+      "Sustainable urban mobility solutions, Integrated mobility systems",
+      "E-Mobility"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Renewable Energy, Climate Change and Environmental Policies",
+     "topics": [
+      "Overview of renewable energy sources (solar, wind, hydro, biomass)",
+      "Sustainable technologies in energy production and consumption",
+      "Challenges and opportunities in renewable energy adoption",
+      "Basics of climate change science",
+      "Impact of climate change on natural and human systems",
+      "Kerala/India and the Climate crisis",
+      "Engineering solutions to mitigate, adapt and build resilience to climate change",
+      "Overview of key environmental policies and regulations (national and international)",
+      "Role of engineers in policy implementation and compliance",
+      "Ethical considerations in environmental policy-making",
+      "Case Studies and Future Directions in environmental ethics and sustainability"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCSL407",
+   "short": "OSL",
+   "name": "Operating Systems Lab",
+   "category": "lab",
+   "credits": 2,
+   "slot": "L",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; slot L PC LAB-3 from KTU Curriculum-2024 V26",
+   "note": "0:0:3:0, CIE 50 / ESE 50, prerequisite GYEST204 (Programming in C). 16 experiments, listed as topics of one module.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Experiments",
+     "topics": [
+      "Familiarisation with basic Linux programming commands: ps, strace, gdb, strings, objdump, nm, file, od, xxd, time, fuser, top",
+      "Use /proc file system to gather basic information about the machine (CPU cores, memory, processes, context switches)",
+      "Use /proc to determine how long a program ran in user and kernel modes",
+      "Create a new process using fork; print parent and child process IDs; use pstree",
+      "fork + execvp: child adds two integers by replacing its image with 'myadder'",
+      "fork + wait system call to order parent and child output",
+      "Inter-process Communication using Pipe",
+      "Inter-process Communication using Message Queue (palindrome check)",
+      "Inter-process Communication using Shared Memory (string concatenation, flipped case)",
+      "Multithreaded program for mean, median and standard deviation",
+      "Simulate FCFS, SRTF, non-preemptive priority and RR scheduling algorithms",
+      "Semaphores to solve the readers-writers problem with writers priority",
+      "Simulate the banker's algorithm to determine a safe execution sequence",
+      "Determine if the system is deadlocked",
+      "Deadlock-free semaphore-based solution for the dining philosopher's problem",
+      "Simulate address translation in the paging scheme",
+      "Simulate FIFO, LRU and optimal page-replacement algorithms",
+      "Simulate SSTF, LOOK and CSCAN disk-scheduling algorithms"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCSL408",
+   "short": "DBL",
+   "name": "DBMS Lab",
+   "category": "lab",
+   "credits": 2,
+   "slot": "Q",
+   "source": "Carmel CE copy of KTU 2024 CSE syllabus; slot Q PC LAB-4 from KTU Curriculum-2024 V26",
+   "note": "0:0:3:0, CIE 50 / ESE 50. 14 experiments; experiment numbering is misaligned in the extracted text, order reconstructed.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Experiments",
+     "topics": [
+      "Design a database schema for an application with ER diagram from a problem description",
+      "Creation of database schema - DDL (create tables, set constraints, enforce relationships, create indices, delete and modify tables); export ER diagram and verify relationships",
+      "Database initialization - Data insert, Data import (bulk import using UI and SQL Commands)",
+      "SQL commands for DML (insertion, updating, altering, deletion, querying records based on condition)",
+      "Aggregate functions, Order By, Group By & Having clause",
+      "Set operators, nested queries, and join queries",
+      "SQL TCL commands - Rollback, Commit, Savepoint",
+      "SQL DCL commands for granting and revoking user privileges",
+      "Creation of views and assertions",
+      "Creation of Procedures, Triggers and Functions",
+      "Creation of Packages and cursors",
+      "Database application using any front-end tool (five or more tables)",
+      "CRUD operations on a Cassandra table; CQL queries",
+      "Simple application using MongoDB with Python"
+     ]
+    }
+   ]
+  }
+ ],
+ "openSlots": [
+  {
+   "slot": "R/M/H",
+   "name": "Remedial / Minor / Honours Course (S4)",
+   "category": "honours",
+   "credits": 4,
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 (TKM copy), Fourth Semester table row 9: 'R/M/H VAC Remedial/Minor/Honours Course 3 1 0 0, 4* credits'",
+   "note": "Slot exists in S4 (3:1:0:0, 4 extra credits, VAC, not counted in the 24-credit total; S4 total shown as 24/28*). No source found listing the minor or honours course baskets or codes for CSE; left without modules. Remedial course content also not found."
+  }
+ ],
+ "gaps": [
+  "Sources are college-hosted copies of KTU documents (Carmel CE full CSE syllabus with KTU page headers; TKM copy of KTU Curriculum-2024 V26), not ktu.edu.in URLs, because ktu.edu.in sits behind a Turnstile captcha.",
+  "S4 has no open elective (OE slots start in S6), no free elective, and no MOOC or mandatory non-credit course in the KTU 2024 scheme table.",
+  "Minor/Honours/Remedial (R/M/H slot, 4 extra credits) baskets and course codes for S4 not found in any source; entry marked unverified with empty modules.",
+  "Slot G: UCHUT346 Economics for Engineers and UCHUT347 Engineering Ethics and Sustainable Development are both listed; a student takes the one not taken in S3 (institution decides the split), so the pilot class's S4 slot-G course needs confirmation.",
+  "2024-scheme theory courses have 4 modules, not 5.",
+  "Module boundaries for PECST411 (1/2 and 3/4) and UCHUT347 (1/2) are ambiguous in the PDF text layout and were inferred.",
+  "PECST418 L:T:P:R and full prerequisite list, and PECST415 credit field ('5/3'), are garbled in extraction; credits taken as 3 from the scheme PE row.",
+  "Code aliases: scheme template GYMAT401 vs syllabus GAMAT401; OS Lab prerequisite printed as GYEST204 (syllabus code GXEST204).",
+  "PE-1 'Software Engineering' (PECST411) shares its name with S7 OE OECST723; short codes must not collide."
+ ]
+}

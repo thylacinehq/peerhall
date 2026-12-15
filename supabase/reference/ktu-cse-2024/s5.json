@@ -1,0 +1,983 @@
+{
+ "curriculum": "KTU B.Tech 2024",
+ "programme": "CSE",
+ "stage": 5,
+ "groups": [
+  {
+   "name": "PE-2",
+   "slot": "E",
+   "pick": 1,
+   "kind": "programme-elective"
+  }
+ ],
+ "courses": [
+  {
+   "code": "PCCST501",
+   "short": "CN",
+   "name": "Computer Networks",
+   "category": "core",
+   "credits": 4,
+   "slot": "A",
+   "source": "KTU B.Tech 2024 CSE syllabus (Carmel College of Engineering-hosted reproduction of the KTU PDF, carmelcet.in .../1763036078_2024 KTU Syllabus-CSE.pdf, PDF p.265); slot/credits from KTU B.Tech Curriculum-2024 V26 (tkmit.ac.in copy)",
+   "note": "L-T-P-R 3:1:0:0, CIE 40 / ESE 60. 4 modules (2024 scheme theory courses have 4 modules; ESE has 2 questions per module x 4). Common to CS/CD/CM/CR/CA/AD/AI/CB/CN/CU/CI. Modules and topics are the ones production already holds (migration 20261214000610, shortened from the module text).",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Internet and application layer",
+     "topics": [
+      "Layering (OSI, TCP/IP)",
+      "HTTP",
+      "FTP",
+      "Electronic mail",
+      "DNS",
+      "P2P and BitTorrent"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Transport and network layer",
+     "topics": [
+      "UDP",
+      "Stop-and-wait",
+      "Go-back-N",
+      "Selective repeat",
+      "TCP and congestion control",
+      "Socket programming",
+      "IPv4 addressing and CIDR",
+      "Subnetting",
+      "Distance vector routing",
+      "Link state routing",
+      "Multicast routing",
+      "IPv6 and QoS"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Data link layer and wireless",
+     "topics": [
+      "Error detection (CRC, checksum)",
+      "Data link control",
+      "Random access (ALOHA, CSMA)",
+      "Ethernet and VLAN",
+      "Connecting devices",
+      "Wireless LANs",
+      "Mobile IP"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Network management and physical layer",
+     "topics": [
+      "ASN.1 and SNMP",
+      "Data and signals",
+      "Digital transmission",
+      "Analog transmission",
+      "Bandwidth utilisation",
+      "Transmission media"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCST502",
+   "short": "DAA",
+   "name": "Design and Analysis of Algorithms",
+   "category": "core",
+   "credits": 4,
+   "slot": "B",
+   "source": "KTU 2024 CSE syllabus (Carmel-hosted reproduction, PDF p.269); slot/credits from KTU Curriculum-2024 V26",
+   "note": "L-T-P-R 3:1:0:0, prerequisite PCCST303. Common to CS/CD/CM/AM/CB/CN/CU/CG. Modules and topics are the ones production already holds (migration 20261214000610, shortened from the module text).",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Analysis, recurrences and AVL trees",
+     "topics": [
+      "Asymptotic notation",
+      "Best, worst and average case",
+      "Recurrences",
+      "Recursion tree and substitution",
+      "Master theorem",
+      "AVL trees"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Disjoint sets, graphs, divide and conquer",
+     "topics": [
+      "Disjoint sets",
+      "BFS and DFS",
+      "Strongly connected components",
+      "Topological sort",
+      "Merge sort",
+      "Strassen's matrix multiplication"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Greedy, dynamic programming, backtracking",
+     "topics": [
+      "Fractional knapsack",
+      "Kruskal",
+      "Prim",
+      "Dijkstra",
+      "Floyd-Warshall",
+      "0/1 knapsack",
+      "Matrix chain multiplication",
+      "N-Queens"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Branch and bound, complexity, randomized algorithms",
+     "topics": [
+      "Branch and bound",
+      "Travelling salesman",
+      "P, NP and NP-complete",
+      "Clique and vertex cover",
+      "Approximation algorithms",
+      "Bin packing",
+      "Monte Carlo and Las Vegas",
+      "Randomized quicksort"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCST503",
+   "short": "ML",
+   "name": "Machine Learning",
+   "category": "core",
+   "credits": 3,
+   "slot": "C",
+   "source": "KTU 2024 CSE syllabus (Carmel-hosted reproduction, PDF p.274, module split confirmed with pdftotext -raw); slot/credits from KTU Curriculum-2024 V26",
+   "note": "Programme Core-8, L-T-P-R 3:0:0:0. Common to CS/AD/CR/CA/CC/CD. Modules and topics are the ones production already holds (migration 20261214000610, shortened from the module text).",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction, estimation and regression",
+     "topics": [
+      "ML paradigms",
+      "MLE and MAP",
+      "Feature representation and loss",
+      "Linear regression",
+      "Gradient descent"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Classification",
+     "topics": [
+      "Logistic regression",
+      "Naive Bayes",
+      "KNN",
+      "Decision trees (ID3)"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "SVM and neural networks",
+     "topics": [
+      "Support vector machines",
+      "Kernel functions",
+      "Perceptron and neural networks",
+      "Activation functions",
+      "Backpropagation"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Unsupervised learning and ensembles",
+     "topics": [
+      "Hierarchical clustering",
+      "K-means",
+      "PCA",
+      "Multidimensional scaling",
+      "Ensemble learning",
+      "Cross validation and bias-variance"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PBCST504",
+   "short": "MC",
+   "name": "Microcontrollers",
+   "category": "core",
+   "credits": 4,
+   "slot": "D",
+   "source": "KTU 2024 CSE syllabus (Carmel-hosted reproduction, PDF p.278); slot/credits from KTU Curriculum-2024 V26 (PBXXT504, L-T-P-R 3:0:0:1)",
+   "note": "Project-based core (PB), CIE 60 / ESE 40. Common to CS/CC. Syllabus also lists suggested project topics (home automation, small home/office security system, ARM based voice response system). Modules and topics are the ones production already holds (migration 20261214000610, shortened from the module text).",
+   "modules": [
+    {
+     "n": 1,
+     "title": "ARM Cortex-M architecture",
+     "topics": [
+      "Embedded systems and embedded C",
+      "Cortex-M series",
+      "Registers, memory and buses"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "STM32 and peripheral programming",
+     "topics": [
+      "STM32U575 and the HAL",
+      "GPIO, displays and keypad",
+      "ADC and DAC",
+      "Interrupts and timers"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Communication protocols and USB",
+     "topics": [
+      "USART",
+      "I2C and SPI",
+      "CAN",
+      "USB HID"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "IoT, wireless, RTOS and TrustZone",
+     "topics": [
+      "IoT, MQTT and CoAP",
+      "GSM, Bluetooth and LoRa",
+      "RTOS and FreeRTOS",
+      "ARM TrustZone"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST521",
+   "short": "SPM",
+   "name": "Software Project Management",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-2",
+   "source": "KTU 2024 CSE syllabus (Carmel-hosted reproduction); slot/credits from KTU Curriculum-2024 V26 (PEXXT52N, 3:0:0:0)",
+   "note": "Common to CS/CD/CM/CR/CA/AD/AM.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Project scheduling and feasibility study",
+     "topics": [
+      "Project Overview and Feasibility Studies - Identification",
+      "Market and Demand Analysis",
+      "Project Cost Estimate",
+      "Financial Appraisal",
+      "Project Scheduling - Introduction to PERT and CPM",
+      "Critical Path Calculation",
+      "Precedence Relationship",
+      "Difference between PERT and CPM",
+      "Float Calculation and its importance",
+      "Cost reduction by Crashing of activity"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Resource Scheduling, Cost Control and Project management Features",
+     "topics": [
+      "Project Cost Control (PERT/Cost)",
+      "Resource Scheduling & Resource Levelling",
+      "Project Management Features - Risk Analysis",
+      "Project Control",
+      "Project Audit",
+      "Project Termination"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Agile Project Management",
+     "topics": [
+      "Agile Project Management - Introduction",
+      "Agile Principles",
+      "Agile methodologies",
+      "Relationship between Agile Scrum, Lean, DevOps and IT Service Management (ITIL)",
+      "Other Agile Methodologies - Introduction to XP, FDD, DSDM, Crystal"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Scrum and DevOps in project management",
+     "topics": [
+      "Scrum - terminologies (Sprint, product backlog, sprint backlog, sprint review, retrospective)",
+      "Roles in Scrum",
+      "Best practices of Scrum",
+      "Scrum Case Study",
+      "DevOps - Overview and its Components",
+      "Containerization Using Docker",
+      "Managing Source Code and Automating Builds",
+      "Automated Testing and Test-Driven Development",
+      "Continuous Integration",
+      "Configuration Management",
+      "Continuous Deployment",
+      "Automated Monitoring",
+      "DevOps Case Study"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST522",
+   "short": "AI",
+   "name": "Artificial Intelligence",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-2",
+   "source": "KTU 2024 CSE syllabus (Carmel-hosted reproduction, PDF p.289, module split confirmed with pdftotext -raw); slot/credits from KTU Curriculum-2024 V26",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to AI",
+     "topics": [
+      "Foundation and history of AI",
+      "Agents and environments",
+      "Problem-solving agents"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Search",
+     "topics": [
+      "Uninformed search",
+      "Heuristic functions",
+      "A* search",
+      "Constraint satisfaction",
+      "Minimax and alpha-beta"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Knowledge-based agents",
+     "topics": [
+      "Wumpus world",
+      "Propositional logic",
+      "First-order logic",
+      "Inference in first-order logic",
+      "Forward and backward chaining"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Reinforcement learning",
+     "topics": [
+      "Passive reinforcement learning",
+      "Active reinforcement learning (Q-learning)",
+      "Policy search",
+      "Apprenticeship and inverse RL"
+     ]
+    }
+   ],
+   "note": "Modules and topics are the ones production already holds (migration 20261214000610, shortened from the module text)."
+  },
+  {
+   "code": "PECST523",
+   "short": "DAN",
+   "name": "Data Analytics",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-2",
+   "source": "KTU 2024 CSE syllabus (Carmel-hosted reproduction); slot/credits from KTU Curriculum-2024 V26",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Data Analytics",
+     "topics": [
+      "Analytics Process Model",
+      "Analytical Model Requirements",
+      "Data Analytics Life Cycle overview",
+      "Association of two variables - Discrete variables, Ordinal and Continuous variable",
+      "Probability calculus - probability distributions",
+      "Hypothesis Testing - Basic definitions",
+      "Proximity Measures - Data Objects, Attribute types",
+      "Dissimilarity and Similarity measures"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Association of Two Variables",
+     "topics": [
+      "Summarizing the Distribution of Two Discrete Variables",
+      "Contingency Tables for Discrete Data",
+      "Joint, Marginal, and Conditional Frequency Distributions",
+      "Graphical Representation of Two Nominal or Ordinal Variables",
+      "Measures of Association for Two Discrete Variables",
+      "Association Between Ordinal and Continuous Variables",
+      "Visualization of Variables from Different Scales"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Statistical description, preprocessing, frequent patterns, classification and clustering",
+     "topics": [
+      "Statistical Description of data - Central tendency, Dispersion, Range, Quartiles, Variance, Standard Deviation, and Interquartile Range",
+      "Data Preprocessing - Cleaning, Integration, Reduction, Transformation, Discretization",
+      "Mining Frequent Patterns - Associations, Correlations, and Apriori Algorithms",
+      "Classification - General approach to classification, ID3, Attribute selection measures",
+      "Naive Bayesian Classification",
+      "Clustering - K-Means",
+      "Agglomerative versus Divisive Hierarchical Clustering",
+      "BIRCH",
+      "DBSCAN"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Text Processing",
+     "topics": [
+      "Boolean retrieval",
+      "Example IR problem",
+      "Inverted index",
+      "Processing Boolean queries",
+      "Tokenization",
+      "Stemming",
+      "Phrase queries",
+      "Vector space model",
+      "Finite automata and language model",
+      "Query likelihood model",
+      "Naive bayes text classification"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST524",
+   "short": "DC",
+   "name": "Data Compression",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-2",
+   "source": "KTU 2024 CSE syllabus (Carmel-hosted reproduction, PDF p.297, module split confirmed with pdftotext -raw); slot/credits from KTU Curriculum-2024 V26",
+   "note": "Common to CS/CD/CM/CR/AD/AI/AM/CN/CI.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Basic Compression Techniques",
+     "topics": [
+      "Data Compression Approaches - Variable-Length Codes",
+      "Run-Length Encoding",
+      "Space-Filling Curves",
+      "Dictionary-Based Methods",
+      "Transforms",
+      "Quantization",
+      "Huffman Encoding - Huffman Decoding",
+      "Adaptive Huffman Coding",
+      "Facsimile Compression",
+      "Run Length Encoding (RLE), RLE Text compression",
+      "Dictionary based Coding - LZ77, LZ78, LZW",
+      "Deflate: Zip and Gzip compression"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Advanced Techniques",
+     "topics": [
+      "Arithmetic Coding - The Basic Idea, Implementation, Underflow",
+      "Image Compression - Introduction, Approaches to Image Compression",
+      "History of Gray Codes",
+      "Image Transforms, Orthogonal Transforms",
+      "The Discrete Cosine Transform",
+      "Intermezzo: Statistical Distributions",
+      "JPEG",
+      "Human Vision and Color",
+      "The Wavelet Transform",
+      "Filter Banks",
+      "WSQ, Fingerprint Compression"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Video Compression",
+     "topics": [
+      "Analog video",
+      "Digital Video",
+      "Motion Compensation",
+      "MPEG standards - MPEG, H.261"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Audio Compression",
+     "topics": [
+      "Companding",
+      "The Human Auditory System",
+      "Heinrich Georg Barkhausen",
+      "Linear Prediction",
+      "mu-Law and A-Law Companding",
+      "Shorten"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST525",
+   "short": "DMIN",
+   "name": "Data Mining",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-2",
+   "source": "KTU 2024 CSE syllabus (Carmel-hosted reproduction); slot/credits from KTU Curriculum-2024 V26",
+   "note": "Common to CS/CD/CM/CA/AM.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Data Mining Fundamentals",
+     "topics": [
+      "Data Mining - concepts and applications",
+      "Knowledge Discovery in Database Vs Data mining",
+      "Architecture of typical data mining system",
+      "Data Mining Functionalities",
+      "Data warehouse - Differences between Operational Database Systems and Data Warehouses",
+      "Multidimensional data model - Warehouse schema",
+      "OLAP Operations",
+      "Data Warehouse Architecture"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Data Preprocessing",
+     "topics": [
+      "Need of data preprocessing",
+      "Data Cleaning - Missing values, Noisy data",
+      "Data Integration and Transformation",
+      "Data Reduction - Data cube aggregation",
+      "Attribute subset selection",
+      "Dimensionality reduction",
+      "Numerosity reduction",
+      "Discretization and concept hierarchy generation"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Classification And Clustering",
+     "topics": [
+      "Classification - Introduction",
+      "Decision tree construction principle",
+      "Information Gain, Gini index",
+      "Decision tree construction algorithm - ID3",
+      "Neural networks, back propagation",
+      "Evaluation measures - accuracy, precision, recall, F1 score",
+      "Clustering - Introduction to clustering, distance measures",
+      "Clustering Paradigms",
+      "Partitioning Algorithm - k means",
+      "Hierarchical Clustering",
+      "DBSCAN"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Association Rule Analysis And Advanced Data Mining",
+     "topics": [
+      "Association Rule Mining - Concepts",
+      "Apriori algorithm",
+      "FP Growth Algorithm",
+      "Web Mining - Web Content Mining",
+      "Web Structure Mining - Page Rank",
+      "Web Usage Mining - Preprocessing, Data structures, Pattern Discovery, Pattern Analysis",
+      "Text Mining - Text Data Analysis and information Retrieval",
+      "Basic measures for Text retrieval",
+      "Text Retrieval methods",
+      "Text Indexing Technique"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST526",
+   "short": "DSP",
+   "name": "Digital Signal Processing",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-2",
+   "source": "KTU 2024 CSE syllabus (Carmel-hosted reproduction, PDF p.301, module split confirmed with pdftotext -raw); slot/credits from KTU Curriculum-2024 V26",
+   "note": "Common to CS/CM/CA/AM.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "DFT, convolution and FFT",
+     "topics": [
+      "Definition of a digital signal processing system",
+      "Sampling, Sampling rate",
+      "DFT and IDFT (Properties of DFT)",
+      "Linear Convolution using Circular Convolution",
+      "Convolution of long data sequences - Overlap add method, overlap save method",
+      "Linear filtering methods based on DFT",
+      "FFT (DIT-FFT only)",
+      "Efficient computation of the DFT of a 2N point real sequences",
+      "Correlation",
+      "Use of FFT in linear filtering and correlation",
+      "Symmetries in the DFT"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Transfer functions and FIR filter design",
+     "topics": [
+      "Types of transfer functions - Ideal filters",
+      "Zero phase and linear phase transfer functions",
+      "Types of linear phase FIR transfer functions",
+      "Simple FIR digital filters (Low pass and high pass)",
+      "Simple IIR digital filters (Low pass and high pass)",
+      "All pass and minimum phase transfer function",
+      "Design of FIR filter: window based design (Rectangular, Hamming, Hanning windows)",
+      "Applications of DSP - Spectral analysis of sinusoidal signals"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Filter realization structures and computational accuracy",
+     "topics": [
+      "Realization structures for FIR filters - direct, cascade, parallel",
+      "IIR Filter realization structures (Direct form I, II, cascade and Parallel and transposed structures)",
+      "Computational accuracy in DSP implementation",
+      "Number formats for signals and coefficients in DSP systems",
+      "Dynamic range and precision",
+      "Sources of error in DSP implementation - A/D conversion error, DSP computational error, D/A Conversion error"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Fixed point realization, DSP architectures and hands-on",
+     "topics": [
+      "FFT and FIR Filter realization on a fixed point processor",
+      "Finite wordlength effects - Quantization, rounding and truncation, overflow and scaling",
+      "DSP Algorithm representations - data flow, control flow, signal flow graphs, block diagrams",
+      "Loop bound, iteration bound, critical path",
+      "Pipelining, parallel processing",
+      "Low power architectures - Retiming, folding and unfolding techniques, applications",
+      "Hands-on: FPGA based hardware realization of the FFT algorithm, circular convolution, IIR and FIR filter structures using iVerilog",
+      "Hands-on: DSP algorithms with multiply accumulation and shifting operations on a fixed point processor",
+      "Hands-on: Effect of finite wordlength on FFT and FIR filters with fixed point coefficients (Q7, Q15)",
+      "Hands-on: FIR low pass filter design in MATLAB/SCILAB applied to a recorded speech signal"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST527",
+   "short": "CGM",
+   "name": "Computer Graphics and Multimedia",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-2",
+   "source": "KTU 2024 CSE syllabus (Carmel-hosted reproduction, PDF p.306, module split confirmed with pdftotext -raw); slot/credits from KTU Curriculum-2024 V26",
+   "note": "Printed as 'Computer Graphics & Multimedia'. Common to CS/CD/CR/CA/AD.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Basics of graphics, display devices, line and circle drawing",
+     "topics": [
+      "Basics of Computer Graphics and its applications",
+      "Video Display devices - LED, OLED, LCD, PDP and FED and reflective displays",
+      "Random and Raster scan displays and systems",
+      "Line drawing algorithms - Bresenham's algorithm",
+      "Liang-Barsky Algorithm",
+      "Circle drawing algorithms - Midpoint Circle generation algorithm",
+      "Bresenham's Circle drawing algorithm"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Geometric transformations and filled area primitives",
+     "topics": [
+      "2D and 3D basic transformations - Translation, Rotation, Scaling, Reflection and Shearing",
+      "Matrix representations and homogeneous coordinates",
+      "Filled Area Primitives - Scan line polygon filling",
+      "Boundary filling and flood filling"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Clipping and three dimensional graphics",
+     "topics": [
+      "Window to viewport transformation",
+      "Cohen Sutherland line clipping algorithm",
+      "Midpoint subdivision line clipping algorithm",
+      "Sutherland Hodgeman Polygon clipping algorithm",
+      "Weiler Atherton Polygon clipping algorithm",
+      "Three dimensional viewing pipeline",
+      "Projections - Parallel and Perspective projections",
+      "Visible surface detection algorithms - Back face detection",
+      "Depth buffer algorithm",
+      "Scan line algorithm",
+      "A buffer algorithm"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Multimedia fundamentals and compression",
+     "topics": [
+      "Introduction to Multimedia",
+      "Authoring and Tools",
+      "Graphics and Image Data Representations",
+      "Popular File Formats",
+      "Fundamental Concepts and types of Video",
+      "Basics of Digital Audio and its types",
+      "Lossless Compression Algorithms - Run-Length Coding, Arithmetic Coding",
+      "Lossy Compression Algorithms - Transform Coding",
+      "JPEG and JPEG-LS Standard Image Compression",
+      "H.261",
+      "Video Compression Technique"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST528",
+   "short": "ACA",
+   "name": "Advanced Computer Architecture",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-2",
+   "source": "KTU 2024 CSE syllabus (Carmel-hosted reproduction, PDF p.310, module split confirmed with pdftotext -raw); slot/credits from KTU Curriculum-2024 V26",
+   "note": "Contact hours per module not printed in the copy read. 'Beyond the books' activities (SPEC benchmarks, identifying your own CPU) omitted from topics.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Fundamentals and performance",
+     "topics": [
+      "The impact of hardware and software technology trends",
+      "Self review - Instruction set Architecture, Memory addressing, addressing modes",
+      "Class of Computers",
+      "Concept of Computer Hardware and Organization",
+      "Measuring, Reporting and Summarizing Performance",
+      "Benchmarks - Desktop and Server",
+      "Amdahl's Law",
+      "Processor Performance Equation"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Instruction level parallelism",
+     "topics": [
+      "Review of Parallel Processing and Pipelining",
+      "Instruction Level Parallelism, data dependencies and hazards",
+      "Different types of dependences",
+      "Compiler Techniques for ILP",
+      "Branch Prediction - Correlating branch predictor",
+      "Dynamic Scheduling - Idea, Introduction to Tomasulo's scheme",
+      "Register Renaming",
+      "Hardware Speculation, Reorder Buffers",
+      "Multiple issue and static scheduling, VLIW"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Data level parallelism and multiprocessors",
+     "topics": [
+      "Data Level Parallelism",
+      "Vector Processors - How do they work, Memory Banks, Stride, Scatter Gather",
+      "SIMD - comparison with vector GPU",
+      "Comparison of loops in C vs CUDA",
+      "NVIDIA GPU Memory structure",
+      "Vector Processor vs GPU, Multimedia SIMD computers vs GPU",
+      "Multiprocessor Architecture, Centralized shared memory architecture",
+      "Cache coherence and snooping protocol",
+      "Performance of Symmetric Shared-Memory Processors",
+      "Distributed Shared Memory and Directory based protocol - basics",
+      "Synchronization - Basic Hardware Primitives",
+      "Memory Consistency Models - Sequential and relaxed"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Warehouse scale computers and heterogeneous architectures",
+     "topics": [
+      "Warehouse Scale Computers - Goals and requirements",
+      "Programming frameworks for Batch processing - Map reduce and Hadoop",
+      "Computer Architecture of Warehouse-scale computers",
+      "Moore's Law, Dennard Scaling, Dark Silicon",
+      "Transition towards Heterogeneous Architectures",
+      "Asymmetric multi-core architecture - Static and Dynamic",
+      "Functional Heterogeneous Multicore architecture - GPUs, Accelerators, Reconfigurable Computing"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST595",
+   "short": "AGA",
+   "name": "Advanced Graph Algorithms",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "E",
+   "group": "PE-2",
+   "source": "KTU 2024 CSE syllabus (Carmel-hosted reproduction); slot/credits from KTU Curriculum-2024 V26",
+   "note": "L-T-P-R 3:0:0:0; credits printed as '5/3' in the extracted copy (layout garble; PE slot is 3 credits). Prerequisites GAMAT401, PCCST303, PCCST502. Each module also lists two implementation assignments, omitted from topics.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Flow algorithms",
+     "topics": [
+      "Maximum Flow Algorithms - Dinic's Algorithm",
+      "Push-Relabel Algorithm",
+      "Applications - network bandwidth allocation, data center resource management",
+      "Minimum Cost Flow - Cycle-Canceling Algorithm",
+      "Capacity Scaling Algorithm",
+      "Applications - transportation logistics, network routing with cost constraints"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Connectivity",
+     "topics": [
+      "Strongly Connected Components (SCC) - Tarjan's Algorithm",
+      "Kosaraju's Algorithm",
+      "Applications - analyzing web page link structures, connected components in social networks",
+      "Dynamic Graph Connectivity - Dynamic connectivity algorithms",
+      "Eulerian and Hamiltonian paths",
+      "Applications - real-time network monitoring, dynamic route planning"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Matching and coloring",
+     "topics": [
+      "Graph Matching - Edmonds' Algorithm for finding maximum matchings",
+      "Applications - job assignment, network design",
+      "Graph Coloring - Colorings for special classes of graphs (planar graphs, interval graphs)",
+      "Applications - frequency assignment in wireless networks, scheduling problems"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Partitioning and parameterized algorithms",
+     "topics": [
+      "Graph Partitioning and Community Detection - Kernighan-Lin Algorithm",
+      "Spectral Partitioning",
+      "Applications - social network community detection, large-scale data clustering",
+      "Parameterized Algorithms for Graph Problems - Fixed-parameter tractability for vertex cover, feedback vertex set",
+      "Applications - network security, bioinformatics"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UCHUM506",
+   "short": "COI",
+   "name": "Constitution of India (MOOC)",
+   "category": "mooc",
+   "credits": 1,
+   "slot": "I",
+   "source": "KTU B.Tech Curriculum-2024 V26 S5 table (tkmit.ac.in copy)",
+   "note": "HMC, UC category, MOOC; scheme lists 1 credit with no grade points awarded. Not in the CSE syllabus book, so no module content.",
+   "modules": []
+  },
+  {
+   "code": "PCCSL507",
+   "short": "NL",
+   "name": "Networks Lab",
+   "category": "lab",
+   "credits": 2,
+   "slot": "L",
+   "source": "KTU 2024 CSE syllabus (Carmel-hosted reproduction); slot/credits from KTU Curriculum-2024 V26 (0:0:3:0)",
+   "note": "CIE 50 / ESE 50. Common to CS/CD/CM/CB/CU/CI. 17 experiments in one list; grouped here into one pseudo-module by experiment.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Experiments",
+     "topics": [
+      "Expt 1: Warm up",
+      "Expt 2: Familiarize Linux networking commands - ifconfig, ifplugstatus, iftop, ping, ip, traceroute, mtr, netstat, whois, nmap, nmcli, speedtest-cli, bmon, nslookup, tcpdump",
+      "Expt 3: Wireshark - capture and analyse HTTP messages",
+      "Expt 4: Wireshark - capture and analyse SMTP packets",
+      "Expt 5: Wireshark - capture and analyse DNS query and response messages",
+      "Expt 6: Client-Server communication using TCP (matrix type identification)",
+      "Expt 7: Client-Server communication using UDP (abbreviation translation)",
+      "Expt 8: Multi-user chat server using TCP",
+      "Expt 9: Concurrent Time Server application using UDP",
+      "Expt 10: Concurrent file server returning file and server PID",
+      "Expt 11: Packet-capturing application using raw sockets",
+      "Expt 12: Cisco Packet Tracer - familiarizing router commands and configuring serial and ethernet interfaces",
+      "Expt 13: Static routing",
+      "Expt 14: RIPv2 routing",
+      "Expt 15: OSPF routing",
+      "Expt 16: Access control so only one host reaches a network",
+      "Expt 17: Subnetting and blocking website access from one subnet",
+      "Expt 18: Interconnecting IPv6 subnets using RIPng"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PCCSL508",
+   "short": "MLL",
+   "name": "Machine Learning Lab",
+   "category": "lab",
+   "credits": 2,
+   "slot": "Q",
+   "source": "KTU 2024 CSE syllabus (Carmel-hosted reproduction, PDF p.335); slot/credits from KTU Curriculum-2024 V26 (0:0:3:0)",
+   "note": "CIE 50 / ESE 50. Common to CS/CA. 20 experiments, each with a named dataset; listed as one pseudo-module.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Experiments",
+     "topics": [
+      "Linear regression with one variable (gradient descent and normal equation) on California Housing",
+      "Polynomial regression vs linear regression on Auto MPG",
+      "Ridge and Lasso regression on Diabetes dataset",
+      "Logistic regression parameter estimation with MLE and MAP on Breast Cancer Wisconsin",
+      "MLE and MAP for multinomial distribution on 20 Newsgroups",
+      "Logistic regression with and without feature scaling on Pima Indians Diabetes",
+      "Multinomial vs Bernoulli Naive Bayes text classification on 20 Newsgroups",
+      "KNN image classification on Fashion MNIST",
+      "Decision Tree (ID3) on Online Retail dataset",
+      "Logistic Regression vs Decision Trees on Adult Income",
+      "Linear SVM on Iris with decision boundary and margin",
+      "SVM with linear, polynomial and RBF kernels on Fashion MNIST",
+      "Multilayer Feed-Forward Network (MLP) on Wine Quality",
+      "Neural network activation functions (Sigmoid, ReLU, Tanh) on MNIST",
+      "Neural network hyperparameter tuning on Fashion MNIST",
+      "Hierarchical (agglomerative) vs K-means clustering on Mall Customers",
+      "K-means clustering with varying K on Digits dataset",
+      "Bootstrapping and cross-validation on Iris",
+      "Bagging and boosting on Titanic",
+      "Bias-variance tradeoff using polynomial regression on Boston Housing"
+     ]
+    }
+   ]
+  }
+ ],
+ "openSlots": [
+  {
+   "slot": "R/M/H",
+   "name": "Remedial / Minor / Honours course (S5)",
+   "category": "minor",
+   "credits": 4,
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 S5 table (row 9: R/M/H, VAC, 3:1:0:0, 4* credits)",
+   "note": "Slot exists in S5 as an extra 4 credits (VAC). No minor or honours basket or course codes found in any source read; course list unknown."
+  },
+  {
+   "slot": null,
+   "name": "Industrial Visit / Industrial Training",
+   "category": "mandatory_noncredit",
+   "credits": null,
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 S5 table footnote",
+   "note": "Scheme row 'S5/S6 Industrial Visit (Maximum 10 Days, not exceeding 5 working days) / Industrial Training'; no code or credits given."
+  }
+ ],
+ "gaps": [
+  "Every module text comes from a college-hosted copy (carmelcet.in) of the KTU 2024 CSE syllabus. It has KTU page headers and looks like a reproduction, but it is not a ktu.edu.in URL. The ktu.edu.in syllabus API needs a captcha token and was not called.",
+  "Four modules per theory course, confirmed by the ESE pattern of 8 Part A questions, 2 per module. Module boundaries for ML, AI, Data Compression, DSP, CG and ACA were garbled in the -layout text and were re-checked with pdftotext -raw on carmel_cse.pdf.",
+  "Module titles in the CN, DAA, DSP, CG, ACA and Advanced Graph Algorithms entries are my own short labels, because the syllabus gives no module headings for those courses. Topics follow the syllabus wording, split at its own commas and semicolons.",
+  "Open electives: the S5 scheme has no OE slot. The first OE is in S6, so no S5 open or free electives exist.",
+  "Minor/Honours: the R/M/H slot (4 extra credits, 3:1:0:0) runs in S5, but no basket or course codes were found. It is entered as an unverified placeholder with code 'R/M/H-S5'. That code is invented and must not be loaded into the course codes table.",
+  "UCHUM506 Constitution of India (MOOC): code, slot and 1 credit with no grade points come from the scheme table. There is no syllabus module content.",
+  "PECST595 credits are printed as '5/3' in the extracted text. That is layout garble: the PE-2 slot is 3 credits and L-T-P-R is 3:0:0:0.",
+  "The Networks Lab numbering in the source is messy. 'Warm up' is item 1 and the Linux commands item is numbered 2, so the experiment numbers in the topics may be off by one against the printed list. 18 items were captured.",
+  "SJCET Palai (autonomous) lists an extra S5 elective, PECST529, that is not in the KTU document. It was excluded.",
+  "The industrial visit/training row (S5/S6) has no code or credits. It is entered as an unverified placeholder with the invented code 'IV-S5S6'."
+ ]
+}

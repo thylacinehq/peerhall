@@ -12,24 +12,26 @@ describe('KTU reference data (production migration, no seed)', () => {
   let db;
   beforeAll(async () => { db = await makeDb({ seed: false }); });
 
+  // 20261215000030 (S1 to S8, ktu-s1-s8.test.js) adds to it; these counts are the S5 rows 20261214000610 loaded.
+  const S5 = `('AI', 'CN', 'DAA', 'ML', 'MC')`;
+  const s5 = `public.subjects where code in ${S5}`;
   it('loads the S5 CSE scheme the app ships', async () => {
     expect(await n(db, 'public.universities')).toBe(1);
     expect(await n(db, 'public.programs')).toBe(1);
-    expect(await n(db, 'public.subjects')).toBe(5);
-    expect(await n(db, 'public.modules')).toBe(20);
-    expect(await n(db, 'public.topics')).toBe(111);
+    expect(await n(db, s5)).toBe(5);
+    expect(await n(db, `public.modules where subject_id in (select id from ${s5})`)).toBe(20);
+    expect(await n(db, `public.topics where module_id in (select m.id from public.modules m where m.subject_id in (select id from ${s5}))`)).toBe(111);
     expect(await n(db, 'public.topic_keys')).toBe(111);
-    const codes = (await db.query(`select code, course_code, semester from public.subjects order by code`)).rows;
+    const codes = (await db.query(`select code, course_code, semester from public.subjects where code in ${S5} order by code`)).rows;
     expect(codes.map((r) => r.code)).toEqual(['AI', 'CN', 'DAA', 'ML', 'MC'].sort());
     expect(codes.find((r) => r.code === 'DAA')).toMatchObject({ course_code: 'PCCST502', semester: 5 });
   });
 
   it('mirrors it into the academic model', async () => {
     expect(await n(db, `public.curricula where name = 'KTU B.Tech 2024' and status = 'published'`)).toBe(1);
-    expect(await n(db, 'public.courses')).toBe(5);
-    expect(await n(db, 'public.curriculum_courses where stage = 5')).toBe(5);
-    expect(await n(db, `public.syllabus_nodes where kind = 'module'`)).toBe(20);
-    expect(await n(db, `public.syllabus_nodes where kind = 'topic'`)).toBe(111);
+    expect(await n(db, `public.courses where id in (select id from ${s5})`)).toBe(5);
+    expect(await n(db, `public.syllabus_nodes where kind = 'module' and course_id in (select id from ${s5})`)).toBe(20);
+    expect(await n(db, `public.syllabus_nodes where kind = 'topic' and course_id in (select id from ${s5})`)).toBe(111);
     expect(await n(db, 'public.concepts')).toBe(111);
     expect(await n(db, 'public.orgs')).toBe(2);
   });

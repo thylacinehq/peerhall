@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { REAL } from './mode';
-import { fillLookups, useApp } from './store';
+import { fillLookups, fillNodes, useApp } from './store';
 import { SUBJECTS, examPortion } from './seed-student';
 import { files as seedFiles, setHomeCollege } from './seed-notes';
 import { pastQuestions } from './seed-pyq';
 import { otherSlots } from './seed-week';
+import { otherCourses } from './seed';
 import type { Institution, KNode, Person } from './types';
+import type { Syllabus } from './api/types';
 
 /** The student's class as the server names it, for headings. Empty in the demo, which has its own. */
 export const realClass = { label: '', college: '' };
@@ -28,7 +30,7 @@ export async function loadRealData(): Promise<void> {
   const institutions: Institution[] = n ? Object.entries(n.colleges).map(([id, short]) => ({ id, name: short, short, city: '', boardId: '' })) : [];
   fillLookups({ nodes, people, institutions, resources, knowledge: kept.status === 'fulfilled' ? kept.value : [] });
 
-  SUBJECTS.splice(0, SUBJECTS.length, ...syl.subjectIds);
+  applyCourses(syl);
   examPortion.series2 = syl.examPortion;
   if (n) setHomeCollege(n.homeCollege);
   seedFiles.splice(0, seedFiles.length, ...resources);
@@ -41,6 +43,20 @@ export async function loadRealData(): Promise<void> {
     realClass.label = tt.value.tt.classLabel;
     realClass.college = tt.value.collegeShort;
   }
+}
+
+/** The student's own subjects and the stage's other courses (labs, projects) into the shared lists, in place. */
+function applyCourses(syl: Syllabus) {
+  SUBJECTS.splice(0, SUBJECTS.length, ...syl.subjectIds);
+  otherCourses.splice(0, otherCourses.length, ...(syl.otherCourses ?? []));
+}
+
+/** After a pick from an elective basket: read the syllabus again and refill only its lookups. Demo: nothing to do. */
+export async function refreshRealSyllabus(): Promise<void> {
+  if (!REAL) return;
+  const syl = await api.syllabus();
+  fillNodes(syl.nodes);
+  applyCourses(syl);
 }
 
 let once: Promise<void> | undefined;

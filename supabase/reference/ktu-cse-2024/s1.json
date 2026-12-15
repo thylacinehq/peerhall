@@ -1,0 +1,753 @@
+{
+ "curriculum": "KTU B.Tech 2024",
+ "programme": "CSE",
+ "stage": 1,
+ "groups": [
+  {
+   "name": "Physics or Chemistry",
+   "slot": "B",
+   "pick": 1,
+   "kind": "slot-choice"
+  },
+  {
+   "name": "Health and Wellness or Life Skills",
+   "slot": "I",
+   "pick": 1,
+   "kind": "slot-choice"
+  }
+ ],
+ "courses": [
+  {
+   "code": "GAMAT101",
+   "short": "MIS1",
+   "name": "Mathematics for Information Science-1",
+   "category": "core",
+   "credits": 3,
+   "slot": "A",
+   "source": "KTU B.Tech 2024 First Year Syllabus (Group A), Carmel College of Engineering copy reproducing KTU pages: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf ; credits/slot from KTU B.Tech Curriculum-2024 V26 (TKM copy) https://tkmit.ac.in/uploads/2024/07/1-KTU-_B-Tech_Curriculum-2024-V-26_240515_231126.pdf",
+   "note": "BSC, L-T-P-R 3:0:0:0, CIE 40 / ESE 60. Syllabus has 4 modules (2024 first-year theory courses use 4, not 5). Scheme table labels it 'Group Specific Maths-1 (Linear Algebra)' but the syllabus content is calculus/multivariable calculus/optimisation; use the syllabus.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Single variable calculus",
+     "topics": [
+      "Limits of Function Values",
+      "Continuity at a point",
+      "Continuous Functions",
+      "Rates of Change: Derivative at a Point",
+      "Derivative as a Function",
+      "Second- and Higher-Order Derivatives",
+      "Instantaneous Rates of Change",
+      "Chain Rule",
+      "Implicit Differentiation",
+      "Tangents and Normal Lines",
+      "Linearization",
+      "Concavity: The Second Derivative Test for Concavity"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Functions of several variables",
+     "topics": [
+      "Functions of Several Variables: Domains and Ranges",
+      "Level curves of two variables",
+      "Limits for functions of two variables",
+      "Continuity for functions of two variables",
+      "Partial derivatives of functions of more than two variables",
+      "Partial derivatives and continuity",
+      "Second-Order partial derivatives",
+      "The mixed derivative theorem",
+      "The Chain Rule: Functions of two variables"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Directional derivatives and extreme values",
+     "topics": [
+      "The Chain Rule: Functions of three Variables",
+      "Directional Derivatives in the Plane",
+      "Interpretation of the Directional Derivative",
+      "Gradient",
+      "Properties of the Directional Derivative",
+      "Local Extreme Values for Functions of Two Variables: Relative extrema",
+      "First derivative theorem for local extreme values",
+      "Critical point, saddle point",
+      "Second Derivative Test for Local Extreme Values",
+      "Absolute Maxima and Minima on Closed Bounded Regions"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Constrained optimisation and LPP",
+     "topics": [
+      "Constrained Maxima and Minima",
+      "The Method of Lagrange Multipliers with one constraint",
+      "The Method of Lagrange Multipliers with two constraints",
+      "Method of Steepest Descent (only two variables)",
+      "LPP - Formation",
+      "Solution of LPP using graphic method"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "GAPHT121",
+   "short": "PHY",
+   "name": "Physics for Information Science",
+   "category": "core",
+   "credits": 4,
+   "slot": "B",
+   "group": "Physics or Chemistry",
+   "source": "KTU B.Tech 2024 First Year Syllabus (Group A), Carmel copy: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf",
+   "note": "BSC, Theory + Lab, L-T-P-R 3:0:2:0. Offered in S1 OR S2: a student takes either Physics or Chemistry (GXCYT122) in S1 and the other in S2, decided by the college. Scheme table title: 'Solid State and Quantum Physics'. Module 5 below holds the lab experiment list (minimum 10), not a theory module.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Electrical conductivity",
+     "topics": [
+      "Classical free electron theory",
+      "Electrical conductivity in metals",
+      "Fermi Dirac distribution",
+      "Variation of Fermi function with temperature",
+      "Fermi Energy",
+      "Energy bands",
+      "Classification of materials into conductor, semiconductor and insulator",
+      "Superconductivity, Transition temperature, Critical field",
+      "Meissner effect",
+      "Type I and Type II Super conductors",
+      "BCS Theory",
+      "Applications of superconductors"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Quantum Mechanics",
+     "topics": [
+      "Concept of uncertainty and conjugate observables (qualitative)",
+      "Uncertainty principle (statement only)",
+      "Application of uncertainty principle - Absence of electron inside nucleus",
+      "Natural line broadening",
+      "Wave function - properties - physical interpretation",
+      "Formulation of time dependent and time independent Schrodinger equations",
+      "Particle in a one-dimensional box - Derivation of energy eigen values and normalized wave function",
+      "Quantum Mechanical Tunnelling (Qualitative)"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Semiconductor Physics",
+     "topics": [
+      "Intrinsic semiconductor",
+      "Derivation of density of electrons in conduction band and density of holes in valence band",
+      "Intrinsic carrier concentration",
+      "Variation of Intrinsic carrier concentration with temperature",
+      "Extrinsic semiconductor (qualitative)",
+      "Formation of p-n junction",
+      "Fermi level in semiconductors - intrinsic and extrinsic",
+      "Energy band diagram of p-n junction",
+      "Qualitative description of charge flow across a p-n junction",
+      "Forward and reverse biased p-n junctions",
+      "Diode equation (Derivation)",
+      "I-V Characteristics of p-n junction"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Semiconductor Devices",
+     "topics": [
+      "Rectifiers - Full wave and Half wave",
+      "Zener diode - VI characteristics",
+      "Tunnel diode - VI characteristics",
+      "Semiconductor Laser (Construction and working), Applications",
+      "Photo detectors (Junction and PIN photodiodes)",
+      "Solar cells - IV Characteristics, Efficiency",
+      "Stringing of Solar cells to solar panel",
+      "Light Emitting Diode, Applications"
+     ]
+    },
+    {
+     "n": 5,
+     "title": "Lab experiments",
+     "topics": [
+      "Diode characteristics",
+      "Zener diode - V-I characteristics",
+      "Tunnel diode - V-I characteristics",
+      "Half wave rectifier",
+      "Full wave rectifier",
+      "Hall effect in semiconductors",
+      "Determination of band gap energy of a semiconductor",
+      "Characteristics of LED",
+      "Solar Cell - V-I and Intensity Characteristics",
+      "Laser - Determination of wavelength using diffraction grating",
+      "Laser - To measure the wavelength using a millimetre scale as a grating",
+      "Compare the variation of current with potential difference, for a metal, filament bulb and semiconductor diode",
+      "Determination of dielectric constant",
+      "CRO - Measurement of frequency and amplitude of wave forms",
+      "Photo diode - V-I Characteristics",
+      "Numerical aperture of optical fiber"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "GXCYT122",
+   "short": "CHEM",
+   "name": "Chemistry for Information Science and Electrical Science",
+   "category": "core",
+   "credits": 4,
+   "slot": "B",
+   "group": "Physics or Chemistry",
+   "aliases": [
+    "GACYT122"
+   ],
+   "source": "KTU B.Tech 2024 First Year Syllabus (Group A), Carmel copy: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf",
+   "note": "BSC, Theory + Lab, L-T-P-R 3:0:2:0. S1 OR S2 (alternates with Physics GAPHT121). Scheme table code alias GACYT122 ('Chemistry for Computer Engineers'); syllabus code GXCYT122 used here. Self-study (not for ESE): Lead acid, Nickel cadmium and Nickel metal hydride batteries. Module 5 is the lab list (any 10 mandatory).",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Electrochemistry and Corrosion Science",
+     "topics": [
+      "Electrochemical Cell - Electrode potential",
+      "Nernst equation for single electrode and cell (Numerical problems)",
+      "Reference electrodes - SHE & Calomel electrode - Construction and Working",
+      "Electrochemical series - Applications",
+      "Glass Electrode & pH Measurement",
+      "Conductivity - Measurement using Digital conductivity meter",
+      "Li-ion battery & H2-O2 fuel cell (acid electrolyte only) construction and working",
+      "Corrosion - Electrochemical corrosion mechanism (acidic & alkaline medium)",
+      "Galvanic series",
+      "Corrosion control methods - Cathodic Protection",
+      "Sacrificial anodic protection and impressed current cathodic protection",
+      "Electroplating of copper",
+      "Electroless plating of copper"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Materials for Electronic Applications",
+     "topics": [
+      "Nanomaterials - Classification based on Dimension & Materials",
+      "Synthesis - Sol gel & Chemical Reduction",
+      "Applications of nanomaterials",
+      "Carbon Nanotubes, Fullerenes, Graphene & Carbon Quantum Dots - structure, properties & application",
+      "Polymers - Fire Retardant Polymers - Halogenated & Non-halogenated polymers (Examples only)",
+      "Conducting Polymers - Classification",
+      "Polyaniline & Polypyrrole - synthesis, properties and applications",
+      "Organic Light Emitting Diode (OLED)",
+      "Dye-Sensitized Solar Cells (DSSC)",
+      "Materials used in Quantum computing Technology",
+      "Super capacitors",
+      "Spintronics"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Molecular Spectroscopy and Analytical Techniques",
+     "topics": [
+      "Spectroscopy - Types of spectra",
+      "Molecular energy levels",
+      "Beer Lambert's law - Numerical problems",
+      "Electronic Spectroscopy - Principle, Types of electronic transitions",
+      "Role of conjugation in absorption maxima",
+      "Instrumentation - Applications",
+      "Vibrational spectroscopy - Principle",
+      "Number of vibrational modes - Vibrational modes of CO2 and H2O - Applications",
+      "Dielectric Thermal Analysis (DETA) of Polymers - Working and Application",
+      "SEM - Principle, instrumentation and Applications"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Environmental Chemistry",
+     "topics": [
+      "Water characteristics - Hardness - Types of hardness - Temporary and Permanent",
+      "Disadvantages of hard water",
+      "Degree of hardness (Numericals)",
+      "Water softening methods - Ion exchange process",
+      "Reverse osmosis - principle, process and advantages",
+      "Water disinfection methods - chlorination - Break point chlorination, ozone and UV irradiation",
+      "Dissolved oxygen (DO), BOD and COD - Definition & Significance",
+      "Sewage water treatment - Primary, Secondary and Tertiary - Flow diagram",
+      "Trickling filter and UASB process",
+      "E Waste, Methods of disposal - recycle, recovery and reuse",
+      "Chemistry of climate change - Greenhouse Gases - Ozone Depletion",
+      "Sustainable Development - introduction to Sustainable Development Goals"
+     ]
+    },
+    {
+     "n": 5,
+     "title": "Lab experiments",
+     "topics": [
+      "Estimation of iron in iron ore",
+      "Estimation of copper in brass",
+      "Determination of cell constant and conductance of solutions",
+      "Calibration of pH meter and determination of pH of a solution",
+      "Synthesis of polymers (Urea-formaldehyde resin, Phenol-formaldehyde resin)",
+      "Determination of wavelength of absorption maximum and colorimetric estimation of Fe3+ in solution",
+      "Determination of molar absorptivity of a compound (KMnO4 or any water-soluble food colorant)",
+      "Analysis of IR spectra",
+      "Identification of drugs using TLC",
+      "Estimation of total hardness of water - EDTA method",
+      "Estimation of dissolved oxygen by Winkler's method",
+      "Determination of calorific value using Bomb calorimeter",
+      "Determination of saponification value of a given vegetable oil",
+      "Determination of acid value of a given vegetable oil",
+      "Verification of Nernst equation for electrochemical cell"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "GMEST103",
+   "short": "EG",
+   "name": "Engineering Graphics and Computer Aided Drawing",
+   "category": "core",
+   "credits": 3,
+   "slot": "C",
+   "aliases": [
+    "GYEST103"
+   ],
+   "source": "KTU B.Tech 2024 First Year Syllabus (Group A), Carmel copy: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf",
+   "note": "ESC, Theory & Lab, L-T-P-R 2:0:2:0, CIE 40 / ESE 60. Scheme table code alias GYEST103. CAD portion is internal evaluation only.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction, projection of points and lines",
+     "topics": [
+      "Relevance of technical drawing in engineering field",
+      "Types of lines, Dimensioning, BIS code of practice for technical drawing (no ESE questions)",
+      "Projection of points in different quadrants",
+      "Projection of straight lines inclined to one plane and inclined to both planes",
+      "Trace of a line",
+      "Inclination of lines with reference planes",
+      "True length and true inclinations of line inclined to both the reference planes"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Projection of solids",
+     "topics": [
+      "Projection of Simple solids: Triangular, Rectangle, Square, Pentagonal and Hexagonal Prisms, Pyramids, Cone and Cylinder",
+      "Projection of solids in simple position including profile view",
+      "Projection of solids with axis inclined to one of the reference planes",
+      "Projection of solids with axis inclined to both reference planes"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Sections and development of surfaces",
+     "topics": [
+      "Sections of Prisms, Pyramids, Cone and Cylinder with axis in vertical position cut by different section planes",
+      "True shape of the sections",
+      "Development of surfaces of the solids",
+      "Development of surfaces of solids cut by different section planes"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Isometric projection and CAD",
+     "topics": [
+      "Isometric scale",
+      "Isometric View and Projections of Prisms, Pyramids, Cone, Cylinder, Sphere, Hemisphere and their combinations",
+      "Computer Aided Drawing (CAD): Introduction",
+      "Role of CAD in design and development of new products",
+      "Advantages of CAD",
+      "Creating two-dimensional drawing with dimensions using suitable software"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "GXEST104",
+   "short": "IEEE",
+   "name": "Introduction to Electrical and Electronics Engineering",
+   "category": "core",
+   "credits": 4,
+   "slot": "D",
+   "aliases": [
+    "GAEST104"
+   ],
+   "source": "KTU B.Tech 2024 First Year Syllabus (Group A), Carmel copy: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf ; scheme split from TKM copy of Curriculum-2024 V26",
+   "note": "ESC, L-T-P-R 4:0:0:0. Scheme code alias GAEST104; scheme splits it into Part 1 Electrical Engineering (2 credits, modules 1-2) and Part 2 Electronics Engineering (2 credits, modules 3-4).",
+   "modules": [
+    {
+     "n": 1,
+     "title": "DC circuits, magnetic circuits and electromagnetic induction",
+     "topics": [
+      "Current and Voltage Division Rule - Relative potential",
+      "Capacitors & Inductors: V-I relations and Energy stored",
+      "Ohms Law and Kirchhoff's laws - numerical problems",
+      "Star-delta conversion (resistive networks only)",
+      "Mesh current method - matrix representation - Solution of network equations",
+      "Node voltage methods - matrix representation - solution of network equations by matrix methods",
+      "Magnetic Circuits: MMF, field strength, flux density, reluctance",
+      "Comparison between electric and magnetic circuits",
+      "Series and parallel magnetic circuits with composite materials",
+      "Faraday's laws, Lenz's law",
+      "Statically induced and dynamically induced emf",
+      "Self-inductance and mutual inductance, coefficient of coupling"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Alternating current fundamentals and three phase systems",
+     "topics": [
+      "Generation of alternating voltages",
+      "Representation of sinusoidal waveforms: frequency, period, average value, RMS value and form factor",
+      "Phasor representation of sinusoidal quantities: Trigonometric, Rectangular, Polar and complex forms",
+      "Purely resistive, inductive & capacitive circuits",
+      "Inductive and capacitive reactance, concept of impedance",
+      "RL, RC and RLC series circuits - power factor, active, reactive and apparent power",
+      "Generation of three phase voltages, advantages of three phase systems",
+      "Star and delta connections (balanced only)",
+      "Relation between line and phase voltages, line and phase currents"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Introduction to Electronic devices",
+     "topics": [
+      "Passive and active components in electronics",
+      "Working of PN junction diode, V-I characteristics",
+      "Zener diode and avalanche breakdown, Basics of Zener voltage regulator",
+      "Block diagram of DC power supply",
+      "Half wave, full wave and bridge rectifiers, ripple factor (with and without capacitor filters)",
+      "Construction, working and V-I Characteristics of BJT",
+      "Input output characteristics of CE configuration, Comparison of CE, CB and CC configurations",
+      "Concept of biasing and load line",
+      "Transistor as a switch, Transistor as an amplifier",
+      "RC coupled amplifier - Circuit diagram and frequency response",
+      "Introduction to FET, Construction and working of N-channel and P-Channel MOSFETs"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Modern Electronics and its applications",
+     "topics": [
+      "General block diagram of a Communication system",
+      "Block diagram of Fiber optic Communication system",
+      "Concept of AM and FM, Block diagram of AM and FM super-heterodyne receiver",
+      "Basic concepts of Wired and Wireless communication",
+      "Block diagram of GSM",
+      "Comparison of 3G, 4G, 5G and 6G communication technologies",
+      "Block diagrams of Electronic instrumentation system, Digital Multimeter, Function generator",
+      "Introduction to CRO and Lissajous patterns",
+      "Applications of modern electronics - IoT based smart homes, healthcare and agriculture (Case study)"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UCEST105",
+   "short": "ATP",
+   "name": "Algorithmic Thinking with Python",
+   "category": "core",
+   "credits": 4,
+   "slot": "F",
+   "source": "KTU B.Tech 2024 First Year Syllabus (Group A), Carmel copy: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf",
+   "note": "ESC, L-T-P-R 3:0:2:0 (theory with lab hours). Module 5 holds the official LAB Experiments list.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Problem-solving strategies and essentials of Python",
+     "topics": [
+      "Problem-solving strategies defined",
+      "Importance of understanding multiple problem-solving strategies",
+      "Trial and Error, Heuristics, Means-Ends Analysis, Backtracking (Working backward)",
+      "Computer as a model of computation",
+      "Understanding the problem, Formulating a model, Developing an algorithm",
+      "Writing the program, Testing the program, Evaluating the solution",
+      "Creating and using variables in Python",
+      "Numeric and String data types in Python",
+      "Using the math module",
+      "Python Standard Library for basic I/O - print, input",
+      "Python operators and their precedence"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Algorithm, pseudocode and flowcharts",
+     "topics": [
+      "Meaning and Definition of Pseudocode, Reasons for using pseudocode",
+      "Constructs of pseudocode - Sequencing, selection (if-else, case) and repetition (for, while, repeat-until)",
+      "Sample problems (simple interest, larger of two numbers, smallest of three, KTU grade, factorial, largest of n numbers)",
+      "Flowcharts: symbols - start and end, arithmetic calculations, input/output, decision, module call, for loop (Hexagon), flow-lines, on-page and off-page connectors"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Selection, iteration, decomposition and recursion in Python",
+     "topics": [
+      "if-else, elif, for loop, range, while loop",
+      "Sequence data types - list, tuple, set, strings, dictionary",
+      "Creating and using Arrays in Python (Numpy)",
+      "Problem decomposition as a strategy for solving complex problems",
+      "Modularization and motivation for modularization",
+      "Defining and using functions in Python, Functions with multiple return values",
+      "Recursion defined, Reasons for using Recursion",
+      "The Call Stack, Recursion and the Stack, Avoiding Circularity in Recursion",
+      "Sample problems - nth Fibonacci number, GCD, factorial, adding two positive integers, sum of digits"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Computational approaches to problem-solving",
+     "topics": [
+      "Brute-force Approach (Padlock, Password guessing)",
+      "Divide-and-conquer Approach - Merge Sort, advantages and disadvantages",
+      "Dynamic Programming Approach - Fibonacci series, Recursion vs Dynamic Programming",
+      "Greedy Algorithm Approach - motivations, characteristics, Greedy vs Dynamic Programming",
+      "Randomized Approach - coupon collector, hat-check problem, motivations"
+     ]
+    },
+    {
+     "n": 5,
+     "title": "Lab experiments",
+     "topics": [
+      "Simple desktop calculator using Python (five basic arithmetic operators)",
+      "Create, concatenate, print a string and access a sub-string",
+      "Familiarize time and date in various formats",
+      "Create, append and remove lists in Python using NumPy",
+      "Largest of three numbers",
+      "Convert temperature between Celsius and Fahrenheit",
+      "Patterns of stars using a nested for loop",
+      "Prime numbers less than N",
+      "Factorial of a number using Recursion",
+      "Recursive function to add two positive numbers",
+      "Recursive function to multiply two positive numbers",
+      "Recursive function to find the greatest common divisor of two positive numbers",
+      "Right triangle check from three sides using functions",
+      "Module to find Fibonacci Numbers and import it into another program",
+      "Valid mobile number check using functions",
+      "Merge two lists with even numbers first then odd, both sorted",
+      "Sticks game with 16 sticks",
+      "Monty Hall problem"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "GXESL106",
+   "short": "BEEW",
+   "name": "Basic Electrical and Electronics Engineering Workshop",
+   "category": "lab",
+   "credits": 1,
+   "slot": "L",
+   "aliases": [
+    "GAESL106"
+   ],
+   "source": "KTU B.Tech 2024 First Year Syllabus (Group A), Carmel copy: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf",
+   "note": "ESC lab, L-T-P-R 0:0:2:0, CIE 50 / ESE 50 (internal only). Scheme code alias GAESL106. Two parts, minimum 7 experiments each; experiment numbering in the PDF text is garbled, items listed in order.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Electrical Workshop",
+     "topics": [
+      "Precautionary steps in case of electrical shocks; identify cables, wires, switches, fuses, fuse carriers, MCB, ELCB and MCCB and their ratings",
+      "Wiring of a simple light circuit for light/fan point (PVC conduit wiring) and a 6A plug socket with individual control",
+      "Wiring of light/fan circuit using two-way switches (Staircase wiring)",
+      "Wiring of fluorescent lamp and a power plug (16 A) socket with a control switch",
+      "Wiring of power distribution arrangement using single phase MCB distribution board with ELCB, main switch and Energy meter",
+      "Familiarisation of step up and step-down transformers; measurement of voltage and waveform with CRO",
+      "Familiarisation of rheostats, measurement of potential across resistance elements, concept of relative potential",
+      "Battery specifications (Lead acid, Li Ion, NiCd); types of earthing (Pipe, Plate, Mat) and ground enhancing materials"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Electronics Workshop",
+     "topics": [
+      "Familiarization/Identification of electronic components with specification",
+      "Drawing electronic circuit diagrams using BIS/IEEE symbols and interpreting data sheets",
+      "Familiarization of testing instruments and tools - Multimeter, Function generator, Power supply, CRO, DSO, soldering and desoldering tools",
+      "Testing of electronic components using multimeter - Resistor, Capacitor, Diode, Transistor and JFET",
+      "Printed circuit boards - types, processing; design and fabrication of a single sided PCB",
+      "Inter-connection methods and soldering practice - bread board, wrapping, crimping",
+      "Assembling an electronic circuit on general purpose PCB (power supply, rectifier, capacitor filter, Zener/IC regulator, 555 square wave)",
+      "Assembling electronic circuits using SMT stations",
+      "Introduction to EDA tools (KiCad or XCircuit)"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UCHWT127",
+   "short": "HW",
+   "name": "Health and Wellness",
+   "category": "mandatory_noncredit",
+   "credits": 1,
+   "slot": "I",
+   "group": "Health and Wellness or Life Skills",
+   "aliases": [
+    "UCPST127"
+   ],
+   "source": "KTU B.Tech 2024 First Year Syllabus (Group A), Carmel copy: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf",
+   "note": "Theory and Practical, L-T-P-R 1:0:1:0, CIE 50 only, no ESE. 1 credit but no grade points per scout notes. Scheme code alias UCPST127 (PS). S1 OR S2, alternating with UCHUT128.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Human body systems and physical activity",
+     "topics": [
+      "Respiratory System - Cardiovascular System",
+      "Musculoskeletal System and Major Muscle groups",
+      "Physical Activity Energy Expenditure and Metabolic equivalent of task (MET)",
+      "Exercise Continuum: Light, Moderate and Vigorous intensity physical activity",
+      "Aerobic and Anaerobic Physical Activity, Exercise and Health-Related Physical Fitness",
+      "FITT principle to design an Exercise programme",
+      "Components of Health related Physical Fitness"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Health, wellness and nutrition",
+     "topics": [
+      "Health and wellness differentiation, Factors affecting health and wellness",
+      "Mental health and Factors affecting mental health",
+      "Sports and character building - Leadership through Physical Activity and Sports",
+      "Micro and Macronutrients, Balanced diet",
+      "Carbohydrate & the Glycemic Index",
+      "Animal & Plant-based Proteins",
+      "Dietary Fats",
+      "Essential Vitamins and Minerals"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Lifestyle disorders, yoga and substance abuse",
+     "topics": [
+      "Hypokinetic diseases - Obesity, Cardiovascular diseases, Diabetes, Osteoporosis",
+      "Musculoskeletal disorders (osteoarthritis, Low back pain, Kyphosis, lordosis, flat foot, Knock knee)",
+      "Meaning, Aims and objectives of yoga",
+      "Classification and importance of Yogic Asanas, Pranayama and Its Types",
+      "Stress Management Through Yoga",
+      "Substance abuse and addiction - Psychoactive substances and ill effects"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "First aid and sports injuries",
+     "topics": [
+      "Principles of First Aid: Primary survey ABC",
+      "Qualities of a Good First Aider",
+      "First aid for cuts, bruises, sprains, strains, fractures, burns, nosebleeds",
+      "Cardiopulmonary Resuscitation (CPR), Heimlich Maneuver, Applying a sling",
+      "Sports injuries: Soft Tissue Injuries - Abrasion, Contusion, Laceration, Incision, Sprain & Strain"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UCHUT128",
+   "short": "LSPC",
+   "name": "Life Skills and Professional Communication",
+   "category": "mandatory_noncredit",
+   "credits": 1,
+   "slot": "I",
+   "group": "Health and Wellness or Life Skills",
+   "source": "KTU B.Tech 2024 First Year Syllabus (Group A), Carmel copy: https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf",
+   "note": "HMC, activity-based learning, L-T-P-R 2:0:1:0, CIE 100, no ESE. No modules in the syllabus: it is an activity table. Modules below group the activity table by theme (grouping is ours, activity names are the syllabus's). S1 OR S2, alternating with UCHWT127.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Self-awareness and goal setting",
+     "topics": [
+      "Group formation and Gantt chart time plan",
+      "Online personality development test and self-reflection",
+      "Role-storming exercises and mind map",
+      "Presentation on instances of empathy"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Workplace awareness and networking",
+     "topics": [
+      "Networking with professionals (including LinkedIn)",
+      "Interaction on workplace skills and documentation",
+      "Group discussion, minutes and report",
+      "Role-play on workplace dynamics",
+      "Personal goal and action plan"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Problem solving",
+     "topics": [
+      "Select a real-life problem needing a technical solution",
+      "TED talks and lecture summaries",
+      "Online tech forums for ideas",
+      "Six thinking hats exercise",
+      "Problem-solving report"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Profile building and communication",
+     "topics": [
+      "LinkedIn profile creation",
+      "Resume preparation",
+      "Self-introduction video",
+      "Emotional intelligence presentation",
+      "Diversity video",
+      "Interview skills sessions",
+      "Listening test",
+      "English vocabulary, usage errors, misspelled and mispronounced words",
+      "Podcast on technological interventions in Kerala"
+     ]
+    },
+    {
+     "n": 5,
+     "title": "Lab hour activities",
+     "topics": [
+      "Drilling, cutting, filing and hack saw practice",
+      "Measuring instruments",
+      "Welding of MS, SS work pieces",
+      "Pipe bending, water tap fitting, valves and foot valve fitting",
+      "Water pump seal and bearing changing",
+      "Language Lab sessions"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UCSEM129",
+   "short": "D101",
+   "name": "Skill Enhancement Course: Digital 101 (NASSCOM MOOC, 30 hours)",
+   "category": "mooc",
+   "credits": 1,
+   "slot": null,
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 scheme table (TKM copy): https://tkmit.ac.in/uploads/2024/07/1-KTU-_B-Tech_Curriculum-2024-V-26_240515_231126.pdf",
+   "note": "SEC, S1 or S2. Credit: summary table lists SEC (Digital 101) = 1 credit; the semester row is ambiguous ('MOOC 2 -'), so credits marked unverified. No KTU syllabus page; topics are the scheme's 'Technologies Covered' list.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Technologies covered",
+     "topics": [
+      "Artificial intelligence and Big Data Analytics (11 h)",
+      "Internet of Things (2.5 h)",
+      "Cyber Security (2.5 h)",
+      "Block Chain (2.5 h)",
+      "Robotic Process Automation (1.5 h)",
+      "Augmented and Virtual Reality (2.5 h)",
+      "Cloud Computing (2.5 h)",
+      "3D Printing and Modelling (2 h)",
+      "Web, Mobile Dev and Marketing (2 h)",
+      "Responsible AI (1 h)"
+     ]
+    }
+   ]
+  }
+ ],
+ "openSlots": [],
+ "gaps": [
+  "S1 has no program electives, open electives, free electives or minor/honours: the R/M/H slot starts in S3 per the Curriculum-2024 scheme tables.",
+  "Physics (GAPHT121) and Chemistry (GXCYT122) are S1-or-S2 alternatives in slot B, as are UCHWT127/UCHUT128 in slot I. Which one a CSE class took in S1 depends on the college, so ask the class.",
+  "Scheme vs syllabus code mismatches: GYEST103 vs GMEST103, GAEST104 vs GXEST104, GAESL106 vs GXESL106, UCPST127 vs UCHWT127, GACYT122 vs GXCYT122. Syllabus codes used; keep scheme codes as aliases.",
+  "Theory courses in the 2024 first-year syllabus have 4 modules, not 5. For theory+lab courses, module 5 here is the lab experiment list, not an official module.",
+  "Source is a college-hosted reproduction (Carmel CET) with ktu.edu.in headers, not a ktu.edu.in URL; ktu.edu.in sits behind a captcha.",
+  "UCSEM129 Digital 101 credits are ambiguous in the scheme (summary table says 1 credit SEC). No syllabus page exists; topics come from the scheme's list.",
+  "UCHUT128 has no module structure (it is activity-based); the module grouping is our own.",
+  "Credit/grade-point treatment of UCHWT127 and UCHUT128 (1 credit, no grade points) comes from scout notes and the scheme, not re-checked against the regulations PDF.",
+  "Bridge Course (Mathematics or Introduction to Computer Science, 15 h, non-credit) is in the S1 scheme but has no syllabus; left out."
+ ]
+}

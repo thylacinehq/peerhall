@@ -229,11 +229,17 @@ export function fillLookups(d: { nodes: KNode[]; people: Person[]; institutions:
     map.clear();
     next.forEach((x) => map.set(x.id, x));
   };
-  swap(seed.nodes, nodesById, d.nodes);
+  fillNodes(d.nodes);
   swap(seed.people, peopleById, d.people);
   swap(seed.institutions, institutionsById, d.institutions);
   swap(seed.resources, resourcesById, d.resources);
   swap(seed.knowledge, knowledgeById, d.knowledge);
+}
+/** Only the syllabus part of fillLookups: a student who picks an elective gets its subject without a reload. */
+export function fillNodes(next: KNode[]) {
+  seed.nodes.splice(0, seed.nodes.length, ...next);
+  nodesById.clear();
+  next.forEach((n) => nodesById.set(n.id, n));
 }
 export const messagesById = byId(seed.messages);
 

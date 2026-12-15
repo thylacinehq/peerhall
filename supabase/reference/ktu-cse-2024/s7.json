@@ -1,0 +1,1937 @@
+{
+ "curriculum": "KTU B.Tech 2024",
+ "programme": "CSE",
+ "stage": 7,
+ "groups": [
+  {
+   "name": "PE-4",
+   "slot": "A",
+   "pick": 1,
+   "kind": "programme-elective"
+  },
+  {
+   "name": "PE-5",
+   "slot": "B",
+   "pick": 1,
+   "kind": "programme-elective"
+  },
+  {
+   "name": "Major Project or Internship",
+   "slot": "P",
+   "pick": 1,
+   "kind": "slot-choice"
+  }
+ ],
+ "courses": [
+  {
+   "code": "PECST741",
+   "short": "FMSE",
+   "name": "Formal Methods in Software Engineering",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-4",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel College of Engineering copy, PDF p.433 (https://carmelcet.in/documents/curriculum_syllabus/1763036078_2024%20KTU%20Syllabus-CSE.pdf); reproduction of KTU pages, not a ktu.edu.in URL",
+   "note": "L-T-P-R 2:1:0:0. Only 4 modules (2024 scheme theory courses have 4). Common to CS/CR/CM/CA/AD/AM.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction",
+     "topics": [
+      "Stages in software development",
+      "Software defects - causes of software defects",
+      "Techniques for dealing with software defects - Testing and verification",
+      "Formal methods and tools"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Ensuring reliability in the design phase",
+     "topics": [
+      "Conceptual modelling",
+      "The tool Alloy",
+      "Conceptual modelling in Alloy",
+      "Analysing Alloy models",
+      "Fixing bugs in modelling",
+      "How Alloy works",
+      "Show that the Konigsberg Bridge Problem has no solution"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Verification by Model Checking",
+     "topics": [
+      "Verifier for Concurrent C (VCC)",
+      "Hoare-Triple based tool for verifying Concurrent C",
+      "Intra procedure verification of programs",
+      "Ghost statements"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Program Verification",
+     "topics": [
+      "Inter-procedure verification of programs in VCC",
+      "Function contracts",
+      "Pure functions",
+      "Loop invariants",
+      "Proving total correctness of programs in VCC"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST742",
+   "short": "WP",
+   "name": "Web Programming",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-4",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.436-437",
+   "note": "L-T-P-R 3:0:0:0. Common to CS/CA/CM/CD/CR/AD/AM.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "HTML5, CSS and XML",
+     "topics": [
+      "Creating Web Page using HTML5 - Introduction, First HTML5 example",
+      "Headings, Linking, Images, Special Characters and Horizontal Rules",
+      "Lists, Tables, Forms",
+      "Internal Linking, meta Elements",
+      "HTML5 Form input Types",
+      "Input and datalist Elements and autocomplete Attribute",
+      "Page-Structure Elements",
+      "Styling Web Page using CSS - Inline Styles, Embedded Style Sheets, Linking External Style Sheets",
+      "Positioning Elements - Absolute Positioning, z-index, Relative Positioning, span",
+      "Backgrounds, Element Dimensions",
+      "Box Model and Text Flow",
+      "Media Types and Media Queries",
+      "Drop-Down Menus",
+      "Extensible Markup Language - Introduction, XML Basics, Structuring Data",
+      "XML Namespaces",
+      "Document Type Definitions (DTDs)",
+      "XML Vocabularies"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Client-side scripting, DOM, AJAX and jQuery",
+     "topics": [
+      "Client-Side Scripting",
+      "Data Types, Conditionals, Loops",
+      "Arrays, Objects",
+      "Function Declarations vs. Function Expressions",
+      "Nested Functions",
+      "The Document Object Model (DOM) - Nodes and NodeLists",
+      "Document Object, Selection Methods",
+      "Element Node Object",
+      "Event Types",
+      "AJAX - Making Asynchronous Requests",
+      "Complete Control over AJAX",
+      "Cross-Origin Resource Sharing",
+      "jQuery Foundations - Including jQuery",
+      "jQuery Selectors",
+      "Common Element Manipulations in jQuery",
+      "Event Handling in jQuery"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Node.js, PHP and React",
+     "topics": [
+      "The Architecture of Node.js",
+      "Working with Node.js",
+      "Adding Express to Node.js",
+      "What Is Server-Side Development?",
+      "Quick tour of PHP",
+      "PHP Program Control, Functions, Arrays",
+      "Classes and Objects in PHP",
+      "Object-Oriented Design",
+      "ReactJS Foundations - The Philosophy of React",
+      "What is a component? Built-in components",
+      "User-defined components - Types of components",
+      "Function Components",
+      "Differences between Function and Class Components"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "SPA, databases, web application design and web services",
+     "topics": [
+      "SPA - Basics",
+      "Angular JS",
+      "Databases and Web Development",
+      "SQL",
+      "Database APIs",
+      "Accessing MySQL in PHP",
+      "Real World Web Software Design",
+      "Principle of Layering",
+      "Software Design Patterns in the Web Context",
+      "Testing",
+      "Overview of Web Services",
+      "SOAP Services",
+      "REST Services",
+      "An Example Web Service",
+      "Web server - hosting options"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST743",
+   "short": "BIO",
+   "name": "Bioinformatics",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-4",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.440-441",
+   "note": "L-T-P-R 3:0:0:0. Module 4 also lists indicative laboratory/microproject tasks: biological databases, BLAST family, FASTA, ClustalW multiple sequence alignment, phylogenetics software, homology modeling and model evaluation, related programs in R.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Molecular Biology Primer and Sequence Alignment",
+     "topics": [
+      "Genes, DNAs, RNAs, Proteins",
+      "Genomics",
+      "Sequencing techniques",
+      "Bioinformatics overview and scope",
+      "Global and local sequence alignment - dynamic programming algorithms",
+      "Edit distance",
+      "Similarity",
+      "Needleman Wunsch Algorithm",
+      "Smith Waterman Algorithm"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Biological Databases and Data Formats; Phylogenetics",
+     "topics": [
+      "Genomic and Sequence Data Formats",
+      "GenBank, EMBL-Bank, and DDBJ",
+      "PROSITE",
+      "NCBI",
+      "Database Searching: BLAST, FASTA",
+      "Phylogenetic Tree basics and Construction Methods",
+      "UPGMA",
+      "Neighbour joining",
+      "Parsimonious trees",
+      "Additive trees",
+      "Bootstrapping"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Combinatorial Pattern Matching",
+     "topics": [
+      "Combinatorial Pattern Matching",
+      "Repeat finding",
+      "Keyword Trees",
+      "Suffix Trees",
+      "Heuristic similarity search algorithms",
+      "Approximate Pattern Matching"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "R for Bioinformatics",
+     "topics": [
+      "Variables, Data types, control flow constructs",
+      "String manipulation",
+      "Pattern Matching",
+      "Arrays, lists and hashes",
+      "File handling",
+      "Programs to handle biological data and parse output files for interpretation",
+      "Packages for sequence alignment, FASTA, BLAST (Bioconductor, msa, Biostrings)"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST744",
+   "short": "IS",
+   "name": "Information Security",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-4",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.444-445",
+   "note": "L-T-P-R 3:0:0:0. Prerequisite PECST637 (Fundamentals of Cryptography). Common to CS/CM/CA/AM.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Information Security and Access Control",
+     "topics": [
+      "CIA triad",
+      "OSI Security Architecture",
+      "Security Goals",
+      "Security Services and Mechanisms",
+      "Threats",
+      "Attacks - Malicious code, Brute force, Timing attack, Sniffers",
+      "Access Control",
+      "Access control matrix",
+      "Access control in OS - Discretionary and Mandatory access control",
+      "Role-based access control"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Software Vulnerabilities and Malwares",
+     "topics": [
+      "Buffer and Stack Overflow",
+      "Cross-site Scripting (XSS) and vulnerabilities",
+      "SQL Injection and vulnerabilities",
+      "Phishing",
+      "Viruses, Worms and Trojans",
+      "Topological worms",
+      "Trapdoors",
+      "Salami attack",
+      "Man-in-the-middle attacks",
+      "Covert channels"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Information Security Management and Authentication",
+     "topics": [
+      "Security of information storage, processing and transmission",
+      "The ISO Standards relating to Information Security",
+      "Other Information Security Management Frameworks",
+      "Security Policies",
+      "Security Controls",
+      "The Risk Management Process",
+      "Regulations and legal frameworks",
+      "User Authentication",
+      "Token Based Authentication",
+      "Biometric Authentication",
+      "Remote User Authentication",
+      "Multifactor Authentication"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Security in Networks",
+     "topics": [
+      "Threats in networks",
+      "Network Security Controls - Architecture, Encryption, Content Integrity, Strong Authentication, Access Controls",
+      "Wireless Security",
+      "Honeypots",
+      "Traffic flow security",
+      "Firewalls - Design and Types of Firewalls",
+      "Personal Firewalls",
+      "IDS",
+      "Email Security - PGP, S/MIME"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST745",
+   "short": "CV",
+   "name": "Computer Vision",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-4",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.462-463",
+   "note": "L-T-P-R 3:0:0:0. Credits cell printed as '5/3' in the source (apparent typo); scheme gives PE = 3 credits.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Fundamentals in Computer Vision",
+     "topics": [
+      "Camera Calibration - Pinhole camera model",
+      "Geometric Image Features - Curves, Surfaces",
+      "Analytical Image Features - Elements of Analytical Euclidean Geometry",
+      "Geometric Camera Parameters",
+      "Stereopsis - Binocular Camera Geometry",
+      "Epipolar Constraint",
+      "Binocular Reconstruction",
+      "Local Methods for Binocular Fusion",
+      "Global Methods for Binocular Fusion"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Features and Filters",
+     "topics": [
+      "Linear Filters and Convolution",
+      "Shift Invariant Linear Systems",
+      "Estimating Derivatives with Finite Differences",
+      "Noise",
+      "Edges and Gradient-based Edge Detectors",
+      "Computing the Image Gradient",
+      "Gradient Based Edge and Corner Detection",
+      "Filters as Templates - Normalized Correlation and Finding Patterns"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Machine Learning for Computer Vision",
+     "topics": [
+      "Machine Learning - Introduction",
+      "Dataset for Machine Perception - Labelled and Unlabelled Data",
+      "Basics of Classification and Clustering",
+      "Multi-Class Perspective",
+      "Machine Learning and Deep Learning Use Cases",
+      "Image Vision - Pretrained Model",
+      "Transfer Learning",
+      "Fine-Tuning",
+      "Convolutional Networks, Convolutional Filters",
+      "Stacking Convolutional Layers",
+      "Pooling Layers",
+      "AlexNet, VGG19",
+      "Modular architecture - ResNet",
+      "Neural Architecture Search Design - NASNet"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Segmentation and Object detection",
+     "topics": [
+      "Segmentation Using Clustering Methods - Human vision, Grouping and Gestalt",
+      "Applications - Shot Boundary Detection, Background Subtraction",
+      "Image Segmentation by Clustering Pixels - Simple Clustering Methods",
+      "Clustering and Segmentation by K-means",
+      "Object detection - YOLO",
+      "Segmentation - Mask R-CNN and Instance Segmentation",
+      "U-Net and Semantic Segmentation",
+      "Model Quality Metrics",
+      "Case study comparing performance of various models on a suitable dataset"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST746",
+   "short": "ES",
+   "name": "Embedded Systems",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-4",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.447-448",
+   "note": "L-T-P-R 3:0:0:0. Common to CS/CM/AM.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Embedded Systems",
+     "topics": [
+      "Definition of Embedded System",
+      "Embedded Systems Vs General Computing Systems",
+      "History, Classification",
+      "Major application areas of Embedded Systems",
+      "Purpose of Embedded Systems",
+      "Core of the Embedded System",
+      "Memory",
+      "Sensors and Actuators",
+      "Communication Interface",
+      "Embedded Firmware",
+      "Other System components",
+      "Characteristics and Quality attributes of Embedded Systems"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Designing with 8051",
+     "topics": [
+      "Factors to be Considered in Selecting a Controller",
+      "Why 8051 Microcontroller",
+      "Designing with 8051",
+      "The 8052 Microcontroller",
+      "8051/52 Variants",
+      "Addressing Modes Supported by 8051",
+      "The 8051 Instruction Set",
+      "Fundamental Issues in Hardware Software Co-Design",
+      "Computational Models in Embedded Design",
+      "Introduction to Unified Modelling Language (UML)",
+      "Hardware Software Trade-offs"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Design and Development",
+     "topics": [
+      "VLSI and Integrated Circuit Design",
+      "Recap of Electronic Design Automation (EDA) Tools",
+      "The PCB Layout Design",
+      "Printed Circuit Board (PCB) Fabrication",
+      "Embedded Firmware Design",
+      "Embedded Firmware Development Languages",
+      "Programming in Embedded C"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Integration and Testing of Embedded Hardware and Firmware",
+     "topics": [
+      "Integration of Hardware and Firmware",
+      "Boards Bring up",
+      "The Embedded System Development Environment - The Integrated Development Environment (IDE)",
+      "Types of files generated on Cross-Compilation",
+      "Disassembler/Decompiler",
+      "Simulators, Emulators and Debugging",
+      "Target Hardware Debugging",
+      "Boundary Scan"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST747",
+   "short": "BCC",
+   "name": "Blockchain and Cryptocurrencies",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-4",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.451-452",
+   "note": "L-T-P-R 3:0:0:0. Prerequisite PBCST604 (Fundamentals of Cyber Security).",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Blockchain Fundamentals",
+     "topics": [
+      "Introduction, Blockchain Definition",
+      "Deciphering the Blockchain",
+      "Features and challenges of Blockchain",
+      "Applications in Blockchain",
+      "Decentralisation",
+      "Distributed Ledger Technology",
+      "Blockchain variants"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Cryptography in Blockchain and Consensus Mechanisms",
+     "topics": [
+      "Concept of Hashing",
+      "Creating a Transaction Hash",
+      "Merkle Trees - Importance of Merkle tree",
+      "Chaining of Blocks",
+      "Building the Network",
+      "Accessing the network",
+      "Types of Wallets",
+      "Need for Consensus",
+      "Two Generals' Problem",
+      "Byzantine Generals' Problem",
+      "Byzantine Fault Tolerance (BFT)",
+      "Practical Byzantine Fault Tolerance (PBFT) - working",
+      "Paxos and Raft Algorithms"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Cryptocurrencies - Bitcoin and Ethereum",
+     "topics": [
+      "Bitcoin: Components",
+      "Nodes in Bitcoin network",
+      "Transactions and memory pools",
+      "Proof of Work - Mining Cryptocurrencies",
+      "Hard and Soft Forks",
+      "Tracking Bitcoins - Unspent Transaction Outputs",
+      "Transition from Bitcoin to Ethereum",
+      "Concept of Ethereum World Computer",
+      "Ethereum Virtual Machine",
+      "Ethereum Network",
+      "Transition from PoW to PoS - Working of PoS",
+      "Smart Contracts in Ethereum",
+      "Decentralised Applications in Ethereum",
+      "Tools used in Ethereum"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Blockchain Ethereum Platform using Solidity and Use Cases in Blockchain",
+     "topics": [
+      "Solidity Language - Remix IDE",
+      "Structure of a Smart Contract Program",
+      "Modifiers, Events, Functions",
+      "Inheritance, External Libraries, Error Handling",
+      "Permissioned Blockchains",
+      "Introduction to Hyperledger Foundation",
+      "Hyperledger Distributed Ledger frameworks",
+      "Hyperledger Fabric",
+      "Use Cases in Blockchain - Finance, Education, Government, Healthcare and Supply Chain Management"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST748",
+   "short": "RTS",
+   "name": "Real Time Systems",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-4",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.455",
+   "note": "L-T-P-R 3:0:0:0. Prerequisites PCCST402, PCCST403. Common to CS/CM/CA/AM.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Real-Time systems",
+     "topics": [
+      "Basic concepts",
+      "Applications of Real-Time systems",
+      "Basic model of Real-Time systems",
+      "Characteristics of Real-Time systems",
+      "Types of Real-Time systems: hard, firm, soft",
+      "Timing constraints",
+      "Modelling timing constraints"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Real-Time task scheduling",
+     "topics": [
+      "Basic concepts",
+      "Clock driven scheduling",
+      "Table driven scheduling",
+      "Cyclic schedulers",
+      "Hybrid schedulers",
+      "Event driven scheduling",
+      "EDF Scheduling",
+      "RMA",
+      "DMA",
+      "Resource sharing among RT tasks",
+      "Priority inversion",
+      "Priority Inheritance Protocol",
+      "Highest Locker Protocol",
+      "Priority Ceiling Protocol",
+      "Scheduling Real-Time tasks in multiprocessor and distributed systems",
+      "Fault tolerant scheduling of tasks",
+      "Clocks in distributed Real-Time systems"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Commercial Real-Time Operating Systems",
+     "topics": [
+      "Time services",
+      "Features of real-time operating systems",
+      "UNIX and Windows as RTOS",
+      "POSIX",
+      "PSOS, VRTX, QNX, RT Linux, Lynx, other RTOS",
+      "Benchmarking RT OS",
+      "Real-Time OS: OS services",
+      "I/O subsystem",
+      "Network OS"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "RT communications and RT databases",
+     "topics": [
+      "QoS framework, models",
+      "Real-Time Communication in a LAN",
+      "IEEE 802.4",
+      "RETHER",
+      "Communication over Packet Switched Networks",
+      "Routing algorithms",
+      "RSVP",
+      "Rate control",
+      "RT databases - Applications",
+      "Characteristics of temporal data",
+      "Concurrency control",
+      "Commercial RT databases",
+      "Special topics in Real-Time systems"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST749",
+   "short": "AA",
+   "name": "Approximation Algorithms",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-4",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.458-459",
+   "note": "L-T-P-R 3:0:0:0. Module grouping taken from the syllabus table (pdfplumber); the plain-text layout is misleading.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Basics, Greedy and Local Search Algorithms",
+     "topics": [
+      "Introduction to approximation algorithms",
+      "Performance guarantees: approximation ratio and factor",
+      "Examples of approximation problems",
+      "Introduction to greedy algorithms",
+      "Set cover problem",
+      "Vertex cover problem",
+      "Local search techniques",
+      "k-Median and k-Center problems",
+      "Analysis of local search algorithms"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "LP Relaxation, Rounding and Integer Programming",
+     "topics": [
+      "Introduction to linear programming (LP)",
+      "LP relaxation of combinatorial problems",
+      "Primal-dual method",
+      "Randomized rounding",
+      "Deterministic rounding",
+      "Applications of rounding to various problems",
+      "Integer programming formulation",
+      "Cutting plane methods",
+      "Applications in network design"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Semi-Definite Programming and Approximation Schemes",
+     "topics": [
+      "Introduction to semi-definite programming (SDP)",
+      "Goemans-Williamson algorithm for MAX-CUT",
+      "Other applications of SDP",
+      "Polynomial-time approximation schemes (PTAS)",
+      "Fully polynomial-time approximation schemes (FPTAS)",
+      "Examples: knapsack problem, Euclidean TSP"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Inapproximability and Network Design Problems",
+     "topics": [
+      "Introduction to inapproximability",
+      "Reductions and hardness of approximation",
+      "PCP theorem and its implications",
+      "Steiner tree problem",
+      "Traveling Salesman Problem (TSP)",
+      "Multicommodity flow problem"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST795",
+   "short": "TTCS",
+   "name": "Topics in Theoretical Computer Science",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "A",
+   "group": "PE-4",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.466-468",
+   "note": "L-T-P-R 3:0:0:0. Prerequisites PCCST303, PCCST502. Credits cell printed '5/3' (apparent typo). Each module also lists programming assignments (Cheeger's inequality on sample graphs, spectral clustering on Iris, expander codes, LP/SDP Max-Cut); omitted from topics. The 9x code suggests an honours-track style elective but it appears in the PE-4 list.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Spectral Graph Theory",
+     "topics": [
+      "Introduction to Spectral Graph Theory",
+      "Graph Laplacians: Definition and Properties",
+      "Eigenvalues and Eigenvectors of Laplacian matrices",
+      "Cheeger's Inequality",
+      "Graph Partitioning"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Spectral Clustering",
+     "topics": [
+      "Introduction to Clustering and Spectral Clustering",
+      "Normalized Cut",
+      "Eigenvalue Techniques for Clustering",
+      "Spectral Clustering Algorithm",
+      "Applications of Spectral Clustering"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Expanders",
+     "topics": [
+      "Introduction to Expander Graphs",
+      "Properties and Construction of Expanders",
+      "Edge-expanders, vertex-expanders, spectral-expanders",
+      "Expander Mixing Lemma",
+      "Random walks on expander graphs",
+      "Applications of Expander Graphs: Error-Correcting Codes"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "LP- and SDP-based Approximation Algorithms for NP-Hard Problems",
+     "topics": [
+      "Linear Programming (LP) Relaxations and their Use in Approximation",
+      "Vertex Cover and Set Cover",
+      "Semidefinite Programming (SDP) and its Applications",
+      "Max-Cut Problem"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST751",
+   "short": "ACN",
+   "name": "Advanced Computer Networks",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "B",
+   "group": "PE-5",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.471-472",
+   "note": "L-T-P-R 3:0:0:0.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Review of Networking Fundamentals, QoS, MPLS, VPNs",
+     "topics": [
+      "OSI and TCP/IP Models, Layers and Protocols",
+      "IP Addressing and Subnetting",
+      "Routing Protocols - RIP, OSPF, BGP",
+      "QoS in IP networks - Random Early Detection",
+      "Protocols for QoS support - RSVP, RTP",
+      "Multiprotocol Label Switching (MPLS): Overview and Use Cases",
+      "Network Security Basics - Firewalls, ACLs, and NAT",
+      "Working of NAT",
+      "Virtual Private Networks (VPNs) - Types and Architectures",
+      "Overview of Data Center Networks: Key Components and Topologies"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "DLL Switching and Data Center Networks",
+     "topics": [
+      "DLL switching - Overview",
+      "VLANs",
+      "Inter-VLAN Routing",
+      "Spanning Tree Protocol (STP) - IEEE 802.1D",
+      "Rapid Spanning Tree Protocol (RSTP) - IEEE 802.1w",
+      "Multiple Spanning Tree Protocol (MSTP) - IEEE 802.1s",
+      "STP Enhancements - BPDU Guard, Root Guard, and Loop Guard",
+      "Traditional vs. Modern Data Center Designs (Spine-Leaf, Clos Networks)",
+      "Ethernet Fabrics and TRILL",
+      "Data Center Design Considerations - Scalability, Redundancy, and Latency"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "SDN and NFV",
+     "topics": [
+      "SDN Architecture and Components - Control Plane, Data Plane, and Application Plane",
+      "OpenFlow Protocol and its Role in SDN",
+      "SDN Controllers - Ryu, OpenDaylight, and ONOS",
+      "SDN Use Cases - Traffic Engineering",
+      "Network Function Virtualization (NFV) - NFV Concepts",
+      "Virtualizing Network Functions and Services",
+      "NFV Infrastructure (NFVI) and Management (MANO)",
+      "Service Function Chaining (SFC)",
+      "NFV in Telecom Networks"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "DCI, Intent-Based Networking, ICN and Automation",
+     "topics": [
+      "Data Center Interconnect (DCI) - Technologies (VPLS, OTV, and VXLAN)",
+      "DCI Design and Deployment Considerations",
+      "Introduction to Intent-Based Networking (IBN)",
+      "Architectures for Information-Centric Networking",
+      "Content Naming, Routing and Caching",
+      "Security in Named Data Networking",
+      "Network Automation and Orchestration",
+      "Automation Tools - Ansible, Terraform",
+      "Orchestration Frameworks - Kubernetes"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST752",
+   "short": "RAI",
+   "name": "Responsible Artificial Intelligence",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "B",
+   "group": "PE-5",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.475-476",
+   "note": "L-T-P-R 3:0:0:0.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Foundations of Responsible AI",
+     "topics": [
+      "Introduction to Responsible AI",
+      "Overview of AI and its societal impact",
+      "Fairness and Bias - Sources of Biases",
+      "Exploratory data analysis",
+      "Limitation of a dataset",
+      "Preprocessing, inprocessing and postprocessing to remove bias"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Interpretability and explainability",
+     "topics": [
+      "Interpretability through simplification and visualization",
+      "Intrinsic interpretable methods",
+      "Post Hoc interpretability",
+      "Explainability through causality",
+      "Model agnostic Interpretation",
+      "SHAP (SHapley Additive exPlanation)",
+      "LIME (Local Interpretable Model-agnostic Explanations)"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Ethics, Privacy and Security",
+     "topics": [
+      "Ethics and Accountability - Auditing AI models",
+      "Fairness assessment",
+      "Principles for ethical practices",
+      "Privacy preservation - Attack models",
+      "Privacy-preserving Learning",
+      "Differential privacy - Working",
+      "The Laplace Mechanism",
+      "Introduction to Federated learning",
+      "Security in AI Systems",
+      "Strategies for securing AI systems and protecting against adversarial attacks"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Future of Responsible AI and Case Studies",
+     "topics": [
+      "Emerging trends and technologies in AI ethics and responsibility",
+      "Case Study - Recommendation systems",
+      "Case Study - Medical diagnosis",
+      "Case Study - Computer Vision",
+      "Case Study - Natural Language Processing"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST753",
+   "short": "FS",
+   "name": "Fuzzy Systems",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "B",
+   "group": "PE-5",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.479-480",
+   "note": "L-T-P-R 3:0:0:0. Common to CS/CA. Same code PECST753 is also printed for Game Theory and Mechanism Design in the source.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Basic Fuzzy Set Theory",
+     "topics": [
+      "Uncertainty, Imprecision and Vagueness",
+      "Crisp vs Fuzzy sets",
+      "Representation of Fuzzy sets",
+      "Membership Functions - Types",
+      "Basic operations - dilation, concentration, normalization",
+      "Linguistic hedges",
+      "Properties of fuzzy set - Level Sets - Alpha cut representation",
+      "Operations on fuzzy sets - fuzzy complement, fuzzy intersection, fuzzy union",
+      "Aggregation operations"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Fuzzy Relations",
+     "topics": [
+      "Operations on Fuzzy relations: union, intersection, complement, cartesian product",
+      "Fuzzy composition - Max-min, Max-product",
+      "Extension Principle",
+      "Fuzzy arithmetic - fuzzy numbers, arithmetic operations on fuzzy numbers",
+      "Fuzzy Reasoning - Generalized Modus Ponens (GMP) and Generalized Modus Tollens (GMT)"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Fuzzification and Defuzzification Methods",
+     "topics": [
+      "Fuzzy inference - Zadeh rule, Mamdani rule",
+      "Development of membership Functions - Intuition, Inference, Rank ordering, Inductive reasoning",
+      "Defuzzification to Scalars - Max membership principle",
+      "Centroid method",
+      "Weighted average method",
+      "Mean max membership",
+      "Center of sums",
+      "Center of largest area",
+      "First (or last) of maxima"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Fuzzy Inference Systems",
+     "topics": [
+      "Approximate Reasoning",
+      "Fuzzy (Rule-Based) Systems - Multiple conjunctive antecedents, Multiple disjunctive antecedents",
+      "Aggregation of fuzzy rules",
+      "Graphical Techniques of Inference",
+      "Fuzzy Controllers - Mamdani FIS",
+      "Larsen Model"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST754",
+   "short": "DF",
+   "name": "Digital Forensics",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "B",
+   "group": "PE-5",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.483-484",
+   "note": "L-T-P-R 3:0:0:0. Common with CS/CM/CA/CD/CR/AI/AM/AD. Tools suggested per module: Hex Viewer, FTK Imager, OS Forensics, Autopsy, RegRipper, Volatility, Dumpit, MobileCheck, BlueStacks, SQLite viewer, Wireshark, Apache Log Viewer.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Digital Forensics, Storage Media and File Systems",
+     "topics": [
+      "Principles in Digital Forensics",
+      "Stages in Digital Forensics Investigation",
+      "Forensics Imaging & Cloning",
+      "Concept of Chain of Custody",
+      "Digital Evidence Handling at Crime Scene",
+      "Collection/Acquisition and Preservation of Digital Evidence",
+      "Processing & Analysis, Compilation of Findings & Reporting",
+      "Types of Storage Media - HDD, SSD, USB Flash Drives, Optical Discs, Memory Cards, Cloud Storage",
+      "Drive Geometry - Cylinders, Heads, and Sectors",
+      "Logical Block Addressing (LBA)",
+      "Overview of File Systems in Digital Forensics",
+      "FAT12, FAT16, FAT32 - Structure and Characteristics",
+      "NTFS - Structure and Characteristics, Master File Table (MFT)",
+      "EXT2, EXT3, EXT4 - Journaling in EXT3 and EXT4",
+      "HFS and HFS+ Structure and Characteristics",
+      "Metadata and Attributes"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Windows Forensics, Memory Forensics and Anti Forensics",
+     "topics": [
+      "Windows Forensics - OS Artefacts",
+      "Registry Analysis",
+      "Analysis of USB Connections",
+      "Event Logs, Applications",
+      "Slack Space, Overwritten Files",
+      "Data Recovery Techniques",
+      "Volatile and Non-Volatile Data",
+      "Hibernation file analysis, Pagefile analysis",
+      "Prefetch files, thumbnails, Timestamps",
+      "File Signatures",
+      "File System Analysis Tools",
+      "Techniques for Recovering Deleted Files, File Carving",
+      "Memory Forensics - RAM dump and analysis",
+      "Linux and MAC Forensics",
+      "Anti Forensics Methods - Steganography, Encryption, Alternate Data Streams"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Mobile Forensics",
+     "topics": [
+      "Introduction to Mobile Forensics",
+      "Mobile Forensics Fundamentals",
+      "Understanding Mobile Device Storage",
+      "Android, iOS, Windows OS Artifacts",
+      "ADB (Android Debug Bridge)",
+      "APK Files",
+      "Techniques for Acquiring Data from Mobile Devices",
+      "Rooting, Jailbreaking",
+      "Analysis of Application Files - Social Media Files, Messages",
+      "Understanding and Analyzing APK Files",
+      "Malware Analysis",
+      "Cloud Data in Mobile Forensics",
+      "Analyzing Backups and Cloud Data",
+      "Advanced Data Recovery Techniques (Bypassing Encryption, Password Cracking)",
+      "Challenges in Mobile Forensics"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Network Forensics and Digital Signatures",
+     "topics": [
+      "Introduction to Network Forensics",
+      "Overview of Network Architectures and Protocols",
+      "Capturing and Analyzing Network Traffic using Wireshark/Tcpdump",
+      "Log Analysis",
+      "Email and Web Forensics",
+      "Email Header Analysis",
+      "Endpoint Security systems - Intrusion Detection Systems, Firewall",
+      "Router Forensics, NAS, Proxy, VPN",
+      "Public Key Infrastructure Systems",
+      "Digital Signature - Concepts of Public Key and Private Key",
+      "Certification Authorities and Their Role",
+      "Creation and Authentication of Digital Signature"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST753",
+   "short": "GTMD",
+   "name": "Game Theory and Mechanism Design",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "B",
+   "group": "PE-5",
+   "unverified": true,
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.487-488",
+   "note": "Course code printed as PECST753 in the source, which duplicates Fuzzy Systems; the PE-5 sequence has no PECST756, so the real code may differ. Needs confirmation from ktu.edu.in. Module text itself is from the syllabus. L-T-P-R 3:0:0:0.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Game Theory and Strategic Games",
+     "topics": [
+      "Competitive equilibrium, Rationality",
+      "Strategic Games - Dominance",
+      "Nash equilibrium",
+      "Maxmin strategies",
+      "Elimination of dominated strategies",
+      "Preservation of pure Nash equilibrium (PSNE)",
+      "Matrix games",
+      "Relation between maxmin and PSNE in matrix games",
+      "Mixed strategies, mixed strategy Nash equilibrium (MSNE)",
+      "Finding MSNE",
+      "MSNE characterization theorem",
+      "Algorithm to find MSNE"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Correlated equilibrium, extensive form and Bayesian games",
+     "topics": [
+      "Correlated equilibrium (CE) - Computing CE",
+      "Extensive form games",
+      "Subgame perfection",
+      "Limitations of subgame perfect Nash equilibrium",
+      "Imperfect information extensive form games (IIEFG) - strategies in IIEFGs",
+      "Equivalence of strategies in IIEFGs",
+      "Perfect recall",
+      "Equilibrium in IIEFG",
+      "Game theory application - P2P file sharing",
+      "Bayesian games - strategy and utility",
+      "Equilibrium in Bayesian games"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Introduction to mechanism design",
+     "topics": [
+      "Revelation principle",
+      "Introduction and proof of Arrow's impossibility result",
+      "Introduction to social choice setup",
+      "Introduction and proof of Gibbard-Satterthwaite theorem",
+      "Domain restriction",
+      "Median voter theorem",
+      "Task sharing domain, uniform rule",
+      "Mechanism design with transfers",
+      "Examples of quasi-linear preferences",
+      "Pareto optimality and Groves payments"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "VCG mechanism and optimal mechanism design",
+     "topics": [
+      "Introduction to VCG mechanism",
+      "VCG in Combinatorial allocations",
+      "Applications to Internet advertising",
+      "Slot allocation and payments in position auctions",
+      "Pros and cons of VCG mechanism",
+      "Affine maximizers",
+      "Single object allocation",
+      "Myerson's lemma",
+      "Optimal mechanism design",
+      "Single and multi-agent optimal mechanism design",
+      "Examples of optimal mechanisms"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST755",
+   "short": "IOT",
+   "name": "Internet of Things",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "B",
+   "group": "PE-5",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.501-502",
+   "note": "L-T-P-R 3:0:0:0. Common to CS/CM/CA. Credits cell printed '5/3' (apparent typo).",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction and IoT Ecosystem",
+     "topics": [
+      "Why IoT? Trends in IT Space",
+      "Internet of Things Era",
+      "Device-to-Device/Machine-to-Machine Integration",
+      "Device-to-Cloud (D2C) Integration",
+      "IoT Platform as a Service (PaaS)",
+      "Cloud-to-Cloud (C2C) Integration",
+      "IoT Key Application Domains",
+      "Emerging IoT Flavors",
+      "IoT Ecosystem - Architecture for IoT",
+      "Mobile Technologies",
+      "Mobile Application Development Platforms",
+      "LPWAN"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Infrastructure and Service Discovery Protocols; Integration Technologies",
+     "topics": [
+      "Layered Architecture for IoT",
+      "Protocol Architecture of IoT",
+      "Infrastructure Protocols",
+      "Device or Service Discovery for IoT",
+      "Protocols & products for IoT Service Discovery",
+      "Smart Enterprises and Environments",
+      "Sensor and Actuator Networks",
+      "The IoT Device Integration Concepts, Standards, and Implementations",
+      "The Device Integration Protocols and Middleware",
+      "The Protocol Landscape"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Platforms and Clouds for IoT Applications and Analytics",
+     "topics": [
+      "The IoT Building Blocks",
+      "Use cases",
+      "M2M Application Platform",
+      "IoT Architectural Building Blocks",
+      "Data Analytics Platforms",
+      "IoT Data Virtualization Platforms and capabilities",
+      "The IoT Edge Data Analytics",
+      "Reflecting the Cloud Journey",
+      "The Key Motivations for Cloud-Enabled Environments",
+      "IoT and Cloud-Inspired Smarter Environments",
+      "Hybrid, Federated, and Special-purpose cloud",
+      "The Emergence of Edge/Fog Clouds",
+      "SDN and SDS"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Raspberry Pi projects",
+     "topics": [
+      "Introduction to Raspberry Pi",
+      "Creating your first project",
+      "Creating a Sensor to Measure Ambient Light",
+      "Creating an Actuator for Controlling Illumination",
+      "Publishing Information Using MQTT & HTTP",
+      "Creating Web Pages for Your Devices"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST757",
+   "short": "HPC",
+   "name": "High Performance Computing",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "B",
+   "group": "PE-5",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.490-491",
+   "note": "L-T-P-R 3:0:0:0. Common to CS/CR/CM/CD/CA/AM/AD.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Modern processors",
+     "topics": [
+      "Stored-program computer architecture",
+      "General-purpose cache-based microprocessor architecture",
+      "Performance metrics and benchmarks",
+      "Moore's Law",
+      "Pipelining",
+      "Superscalarity",
+      "SIMD",
+      "Memory hierarchies - Cache, Cache mapping, Prefetch",
+      "Multicore processors",
+      "Multithreaded processors",
+      "Vector processors - Design principles",
+      "Maximum performance estimates",
+      "Programming for vector architectures"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Parallel computers",
+     "topics": [
+      "Taxonomy of parallel computing paradigms",
+      "Shared-memory computers",
+      "Cache coherence",
+      "UMA, ccNUMA",
+      "Distributed-memory computers",
+      "Hierarchical (hybrid) systems",
+      "Networks - Basic performance characteristics of networks",
+      "Buses",
+      "Switched and fat-tree networks",
+      "Mesh networks",
+      "Hybrids"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Shared-memory parallel programming with OpenMP",
+     "topics": [
+      "Short introduction to OpenMP",
+      "Parallel execution",
+      "Data scoping",
+      "OpenMP worksharing for loops",
+      "Synchronization",
+      "Reductions",
+      "Loop scheduling",
+      "Tasking",
+      "Case study: OpenMP-parallel Jacobi algorithm"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Distributed-memory parallel programming with MPI",
+     "topics": [
+      "Message passing - A short introduction to MPI",
+      "A simple example",
+      "Messages and point-to-point communication",
+      "Collective communication",
+      "Nonblocking point-to-point communication",
+      "Virtual topologies",
+      "Example - MPI parallelization of a Jacobi solver",
+      "MPI implementation - Performance properties"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST758",
+   "short": "PL",
+   "name": "Programming Languages",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "B",
+   "group": "PE-5",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.493-494",
+   "note": "L-T-P-R 3:0:0:0. Common to CS/CR/CM/CA/AD/AM.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction, Language Design Criteria, Syntax and Analysis",
+     "topics": [
+      "The Origins of Programming Languages",
+      "Abstractions in Programming Languages",
+      "Computational Paradigms",
+      "Language Definition",
+      "Language Translation",
+      "The Future of Programming Languages",
+      "Language Design Criteria - Historical Overview, Efficiency, Regularity, Security, Extensibility",
+      "C++: An Object-Oriented Extension of C",
+      "Python: A General-Purpose Scripting Language",
+      "Lexical Structure of Programming Languages",
+      "Context-Free Grammars and BNFs",
+      "Parse Trees and Abstract Syntax Trees",
+      "Ambiguity, Associativity, and Precedence",
+      "EBNFs and Syntax Diagrams",
+      "Parsing Techniques and Tools",
+      "Lexics vs. Syntax vs. Semantics",
+      "Case Study: Building a Syntax Analyzer for TinyAda"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Basic Semantics and Data Types",
+     "topics": [
+      "Attributes, Binding, and Semantic Functions",
+      "Declarations, Blocks, and Scope",
+      "The Symbol Table",
+      "Name Resolution and Overloading",
+      "Allocation, Lifetimes, and the Environment",
+      "Variables and Constants",
+      "Aliases, Dangling References, and Garbage",
+      "Case Study: Initial Static Semantic Analysis of TinyAda",
+      "Data Types and Type Information",
+      "Simple Types",
+      "Type Constructors",
+      "Type Nomenclature in Sample Languages",
+      "Type Equivalence",
+      "Type Checking",
+      "Type Conversion",
+      "Polymorphic Type Checking",
+      "Explicit Polymorphism",
+      "Case Study: Type Checking in TinyAda"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Expressions and Statements; Procedures and Environments",
+     "topics": [
+      "Expressions",
+      "Conditional Statements and Guards",
+      "Loops and Variations on WHILE",
+      "The GOTO Controversy and Loop Exits",
+      "Exception Handling",
+      "Case Study: Computing the Values of Static Expressions in TinyAda",
+      "Procedure Definition and Activation",
+      "Procedure Semantics",
+      "Parameter-Passing Mechanisms",
+      "Procedure Environments, Activations, and Allocation",
+      "Dynamic Memory Management",
+      "Exception Handling and Environments",
+      "Case Study: Processing Parameter Modes in TinyAda"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Abstract Data Types and Modules",
+     "topics": [
+      "The Algebraic Specification of Abstract Data Types",
+      "Abstract Data Type Mechanisms and Modules",
+      "Separate Compilation in C, C++ Namespaces, and Java Packages",
+      "Ada Packages",
+      "Modules in ML",
+      "Modules in Earlier Languages",
+      "Problems with Abstract Data Type Mechanisms",
+      "The Mathematics of Abstract Data Types"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST759",
+   "short": "PA",
+   "name": "Parallel Algorithms",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "B",
+   "group": "PE-5",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.497-498",
+   "note": "L-T-P-R 3:0:0:0. Prerequisites PCCST303, PCCST502. Common to CS/CM/CD/AM.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction, Parallel Programming Models and Performance Metrics",
+     "topics": [
+      "Overview of parallel computing and its importance",
+      "Types of parallelism: data parallelism, task parallelism",
+      "Parallel computing architectures: SIMD, MIMD, shared memory, distributed memory",
+      "Parallel Random Access Machine (PRAM)",
+      "Bulk synchronous parallel (BSP)",
+      "LogP",
+      "Shared memory vs. distributed memory models",
+      "Performance metrics: speedup, efficiency, scalability",
+      "Amdahl's Law and Gustafson's Law"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Parallel Algorithms for Basic Operations and Sorting",
+     "topics": [
+      "Parallel algorithms for matrix addition, matrix multiplication, and reduction",
+      "Parallel prefix sum (Parallel scan) algorithms",
+      "Case Studies of Parallel Addition, Multiplication, Reduction, and Prefix Sum in Modern Computing Systems",
+      "Parallel merge sort",
+      "Parallel quicksort",
+      "Bitonic merge sort",
+      "Comparison of parallel sorting techniques"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Parallel Graph and Search Algorithms",
+     "topics": [
+      "Parallel algorithms for graph traversal: BFS, DFS",
+      "Parallel algorithms for minimum spanning tree (MST)",
+      "Parallel algorithms for shortest path",
+      "Parallel binary search",
+      "Parallel search trees",
+      "Applications and analysis"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "OpenMP, MPI and Parallel Numerical Algorithms",
+     "topics": [
+      "Introduction to OpenMP",
+      "Parallel programming constructs in OpenMP",
+      "Performance tuning and optimization",
+      "Introduction to MPI",
+      "Message passing model and MPI basics",
+      "Advanced MPI features and applications",
+      "Parallel Gaussian elimination",
+      "Parallel LU decomposition",
+      "Parallel algorithms for eigenvalue problems"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "PECST785",
+   "short": "ADSC",
+   "name": "Algorithms for Data Science",
+   "category": "program_elective",
+   "credits": 3,
+   "slot": "B",
+   "group": "PE-5",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.505-507",
+   "note": "L-T-P-R 3:0:0:0. Prerequisites PCCST303, PCCST502. Common to CS/AM/CM. Credits cell printed '5/3' (apparent typo). Each module also has a project (Adult dataset preprocessing, Titanic EDA, House Prices modeling, Spark scalable processing).",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Foundations of Data Science Algorithms",
+     "topics": [
+      "Overview of data science and its significance",
+      "Role of algorithms in data science",
+      "Data cleaning, transformation, and normalization",
+      "Handling missing data, outliers, and data imputation techniques",
+      "Principal Component Analysis (PCA)",
+      "t-Distributed Stochastic Neighbor Embedding (t-SNE)",
+      "Random sampling, stratified sampling, and bootstrapping",
+      "Importance of representative sampling in data analysis"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Algorithms for Data Summarization and Visualization",
+     "topics": [
+      "Central tendency measures: mean, median, mode",
+      "Dispersion measures - variance, standard deviation, Interquartile range (IQR)",
+      "Quantiles, percentiles, and outlier detection",
+      "Basics of data visualization - histograms, bar charts, scatter plots",
+      "Advanced visualization - heatmaps, correlation matrices, and pair plots",
+      "Visualization tools and libraries - Matplotlib, Seaborn, Plotly",
+      "Clustering: k-means, hierarchical clustering, DBSCAN",
+      "Association rule learning - Apriori, FP-Growth"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Algorithms for Data Modeling",
+     "topics": [
+      "Linear regression and polynomial regression",
+      "Regularization techniques - Ridge, Lasso, Elastic Net",
+      "Evaluation metrics - RMSE, MAE, R squared",
+      "Logistic regression, decision trees, and k-Nearest Neighbors (k-NN)",
+      "Performance metrics - accuracy, precision, recall, F1-score, ROC-AUC",
+      "Gradient descent and its variants: stochastic, mini-batch",
+      "Hyperparameter tuning - grid search, random search, Bayesian optimization"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Algorithms for Big Data and Scalability",
+     "topics": [
+      "Overview of big data challenges and processing techniques",
+      "Distributed computing frameworks - Hadoop, Spark",
+      "MapReduce paradigm - concepts and applications",
+      "Algorithms for large-scale data processing: sorting, searching, filtering",
+      "Data partitioning and shuffling techniques in distributed systems",
+      "Handling data with memory constraints - external memory algorithms"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "UEHUT704",
+   "short": "HMC7",
+   "name": "HMC Elective (Project Management: Planning, Execution, Evaluation and Control / foreign-language MOOCs)",
+   "category": "other",
+   "credits": 2,
+   "slot": "I",
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 (scheme), S7 table and Slot I list (https://tkmit.ac.in/uploads/2024/07/1-KTU-_B-Tech_Curriculum-2024-V-26_240515_231126.pdf)",
+   "note": "Code from the scheme template (UEHUT704 / UEHUM70N). Options listed in the scheme: Project Management: Planning, Execution, Evaluation and Control; Proficiency course in French (B1, MOOC); German (B1, MOOC); Spanish (B1, MOOC); Introduction to Japanese Language and Culture (N5, MOOC). 2:0:0:0, CIA 50 / ESE 50, no grade points awarded for I-slot courses. No syllabus text found.",
+   "modules": []
+  },
+  {
+   "code": "PCCSS705",
+   "short": "SEM",
+   "name": "Seminar",
+   "category": "seminar",
+   "credits": 2,
+   "slot": "S",
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 scheme, S7 table",
+   "note": "Code derived from scheme template PCXXS705; not in the CSE syllabus PDF. L-T-P-R 0:0:3:0, CIA 50, no ESE.",
+   "modules": []
+  },
+  {
+   "code": "PCCSP706",
+   "short": "MPRJ",
+   "name": "Major Project (Option 1)",
+   "category": "project",
+   "credits": 4,
+   "slot": "P",
+   "group": "Major Project or Internship",
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 scheme, S7 table",
+   "note": "Code derived from scheme template PCXXP706. Option 1 of slot P: project in the institute under faculty mentorship. L-T-P-R 0:0:0:12, CIA 100. Students take internship in either S7 or S8.",
+   "modules": []
+  },
+  {
+   "code": "PCCSI706",
+   "short": "INT",
+   "name": "Internship (4-6 Months) (Option 2)",
+   "category": "internship",
+   "credits": 4,
+   "slot": "P",
+   "group": "Major Project or Internship",
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 scheme, S7 table",
+   "note": "Code derived from scheme template PCXXI706. Full-semester industry internship; internship students do PE-4, PE-5, OE-2 and the HMC elective via self study/MOOC/online classes approved by the University.",
+   "modules": []
+  }
+ ],
+ "openSlots": [
+  {
+   "slot": "R/M/H",
+   "name": "Remedial / Minor / Honours Course (S7)",
+   "category": "honours",
+   "credits": 4,
+   "unverified": true,
+   "source": "KTU B.Tech Curriculum-2024 V26 scheme, S7 table",
+   "note": "Value-added slot, 4 extra credits, L-T-P-R 0:0:0:4 in S7 (project-type, unlike the 3:1:0:0 courses in S3-S6). No course codes or baskets found for CSE minor/honours. Placeholder only; not a real course code."
+  }
+ ],
+ "offeredToOtherBranches": [
+  {
+   "code": "OECST721",
+   "name": "Cyber Security",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.510-511",
+   "note": "Open elective that CSE offers to OTHER branches. The scheme says open electives are offered by other departments, so a CSE student's OE-2 comes from another branch's list (not in this source). L-T-P-R 3:0:0:0.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Cyber Security",
+     "topics": [
+      "Basic Cyber Security Concepts",
+      "Layers of Security",
+      "Vulnerability, Threats",
+      "Computer Criminals",
+      "CIA Triad",
+      "Motive of Attackers",
+      "Active attacks, Passive attacks",
+      "Software attacks, Hardware attacks",
+      "Cyber Threats and its Classifications - Malware, Social Engineering, DoS/DDoS, Insider Threats",
+      "Advanced Persistent Threats (APTs)",
+      "Data Breaches and Information Theft"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Cybercrime and CyberLaw",
+     "topics": [
+      "Cybercrime",
+      "Classification of Cybercrimes",
+      "The legal perspectives - Indian perspective, Global perspective",
+      "Categories of Cybercrime",
+      "Fundamentals of cyber law",
+      "Outline of legislative framework for cyber Law",
+      "History and emergence of cyber law",
+      "Outreach and impact of cyber law",
+      "Major amendments in various statutes"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Malwares and Protection against Malwares",
+     "topics": [
+      "Virus, Worms, Trojans, Spyware, Adware, Key-logger, Ransomware",
+      "Common Methods of Malware Propagation - Email Attachments, Malicious Websites, Removable Media, File Sharing Networks, Malvertising",
+      "Antivirus/Antimalware Software",
+      "Regular Software Updates",
+      "Email Filtering, Web Filtering",
+      "Data Backup and Recovery",
+      "Strong Passwords and Multi-Factor Authentication (MFA)"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Mobile App Security",
+     "topics": [
+      "Security Implications of Mobile Apps",
+      "Mobile App Permission Management and Best Practices",
+      "Risks of Location-Based Social Networks",
+      "Data Security on Mobile Devices",
+      "Risks of Unencrypted Data Storage and Communication on Mobile Platforms",
+      "Benefits of Device Encryption",
+      "Secure Messaging Apps",
+      "Encrypted Storage Solutions"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "OECST722",
+   "name": "Cloud Computing",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.513",
+   "note": "Offered by CSE to other branches; not normally available to CSE students. L-T-P-R 3:0:0:0.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction and Cloud Computing Architecture",
+     "topics": [
+      "Cloud Computing",
+      "Types of Cloud",
+      "Working of Cloud Computing",
+      "Cloud Computing Technology",
+      "Cloud Architecture",
+      "Cloud Modelling and Design"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Virtualization and Data Storage",
+     "topics": [
+      "Virtualization - Foundations",
+      "Grid, Cloud and Virtualization",
+      "Virtualization and Cloud Computing",
+      "Data Storage",
+      "Cloud Storage",
+      "Cloud Storage from LANs to WANs"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Cloud Computing Services and Security",
+     "topics": [
+      "Cloud Computing Elements",
+      "Understanding Services and Applications by Type",
+      "Cloud Services",
+      "Risks in Cloud Computing",
+      "Data Security in Cloud",
+      "Cloud Security Services"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Cloud Computing Tools and Applications",
+     "topics": [
+      "Tools and Technologies for Cloud",
+      "Apache Hadoop",
+      "Cloud Tools",
+      "Moving Applications to the Cloud",
+      "Microsoft Cloud Services",
+      "Google Cloud Applications",
+      "Amazon Cloud Services"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "OECST723",
+   "name": "Software Engineering",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.516-517",
+   "note": "Offered by CSE to other branches; distinct from S4 PECST411 Software Engineering (short-code collision risk). L-T-P-R 3:0:0:0.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction, Process Models and Requirement Engineering",
+     "topics": [
+      "Software engineering, Software characteristics and types",
+      "Layers of Software Engineering - Process, Methods, Tools and Quality focus",
+      "Software Process models - Waterfall, Prototype, Spiral, Incremental",
+      "Agile model - Values and Principles",
+      "Functional, Non-functional, System and User requirements",
+      "Requirement elicitation techniques",
+      "Requirement validation",
+      "Feasibility analysis and its types",
+      "SRS document characteristics and its structure",
+      "Case study: SRS for College Library Management Software"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Software Design, OO Design and Design Patterns",
+     "topics": [
+      "Software architecture and its importance",
+      "Software architecture patterns: Component and Connector, Layered, Repository, Client-Server, Publish-Subscribe",
+      "Functional independence - Coupling and Cohesion",
+      "Case study: Ariane launch failure",
+      "UML diagrams and relationships - Static and dynamic models",
+      "Class diagram, State diagram, Use case diagram, Sequence diagram",
+      "Case Studies: Voice mail system, ATM Example",
+      "Model View Controller",
+      "Creational Design Patterns - Factory method, Abstract Factory, Singleton, Prototype, Builder",
+      "Structural Design Patterns - Adapter, Bridge, Proxy, Composite, Decorator, Facade, Flyweight",
+      "Behavioral Design Pattern"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Coding, Testing and Maintenance",
+     "topics": [
+      "Coding guidelines - Code review, Code walkthrough and Code inspection",
+      "Code debugging and its methods",
+      "Unit testing, Integration testing",
+      "System testing and its types",
+      "Black box testing and White box testing",
+      "Regression testing",
+      "Overview of DevOps and Code Management",
+      "DevOps automation",
+      "Continuous Integration, Delivery, and Deployment (CI/CD/CD)",
+      "Case study - Netflix",
+      "Software maintenance types - Adaptive, Preventive, Corrective and Perfective",
+      "Boehm's maintenance models"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Software Project Management",
+     "topics": [
+      "Project size metrics - LOC, Function points and Object points",
+      "Cost estimation using Basic COCOMO",
+      "Risk management: Risk and its types, Risk monitoring and management model",
+      "Planning, Staffing, Organisational structures",
+      "Scheduling using Gantt chart",
+      "Software Configuration Management and its phases",
+      "Software Quality Management - ISO 9000, CMM, Six Sigma"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "OECST724",
+   "name": "Computer Networks",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.521",
+   "note": "Offered by CSE to other branches; distinct from S5 PCCST501 Computer Networks (short-code collision risk). L-T-P-R 3:0:0:0.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Introduction to Computer Networks",
+     "topics": [
+      "Network Components",
+      "Network Models, ISO/OSI, TCP/IP",
+      "Physical Topology",
+      "Overview of the Internet",
+      "Protocol layering",
+      "Physical Layer - Transmission media (copper, fiber, wireless)",
+      "Datagram Networks",
+      "Virtual Circuit networks",
+      "Performance"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "Data Link Layer",
+     "topics": [
+      "Error Detection and Correction - Introduction",
+      "Hamming Code",
+      "CRC",
+      "Checksum",
+      "Framing - Methods",
+      "Flow Control - Noiseless Channels, Noisy Channels",
+      "Medium Access Control - Random Access, Controlled Access",
+      "Wired LANs - IEEE Standards, Ethernet",
+      "IEEE 802.11"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Network Layer",
+     "topics": [
+      "Logical Addressing - IPv4 and IPv6 Addresses",
+      "Internet Protocol - IPv4 and IPv6",
+      "Unicast Routing Protocols - Distance Vector Routing, Link State Routing",
+      "Multicast Routing Protocols"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Transport and Application Layer",
+     "topics": [
+      "Transport Layer Protocols - UDP, TCP",
+      "Congestion Control - Open Loop Vs Closed Loop",
+      "Congestion Control in TCP",
+      "Application Layer Paradigms",
+      "Client-server applications",
+      "World Wide Web and HTTP",
+      "FTP",
+      "Electronic Mail",
+      "DNS",
+      "Peer-to-peer paradigm - P2P Networks"
+     ]
+    }
+   ]
+  },
+  {
+   "code": "OECST725",
+   "name": "Mobile Application Development",
+   "category": "open_elective",
+   "credits": 3,
+   "slot": "O",
+   "source": "KTU B.Tech 2024 CSE syllabus, Carmel copy, PDF p.524-525",
+   "note": "Offered by CSE to other branches. Credits cell printed '0' in the source (apparent typo; scheme gives OE = 3). Prerequisite GXEST204 or OECST615. Common to CS/CA/CM/CD/CR/AI/AM/AD.",
+   "modules": [
+    {
+     "n": 1,
+     "title": "Fundamentals of Mobile Application Development",
+     "topics": [
+      "Introduction to Mobile Application Development",
+      "Overview of Mobile Platforms: iOS and Android",
+      "Introduction to Flutter: History, Features, and Benefits",
+      "Setting Up the Flutter Development Environment",
+      "Mobile App Architectures (MVC, MVVM, and BLoC)",
+      "Basics of Dart Programming Language"
+     ]
+    },
+    {
+     "n": 2,
+     "title": "User Interface Design and User Experience",
+     "topics": [
+      "Principles of Mobile UI/UX Design",
+      "Designing Responsive UIs with Flutter",
+      "Using Flutter Widgets: StatelessWidget and StatefulWidget",
+      "Layouts in Flutter: Container, Column, Row, Stack",
+      "Navigation and Routing in Flutter",
+      "Customizing UI with Themes and Styles"
+     ]
+    },
+    {
+     "n": 3,
+     "title": "Advanced Flutter Development",
+     "topics": [
+      "State Management in Flutter: Provider, Riverpod, and BLoC",
+      "Networking in Flutter: HTTP Requests, JSON Parsing, RESTful APIs",
+      "Data Persistence: SQLite, SharedPreferences, Hive",
+      "Asynchronous Programming with Dart: Futures, async/await, and Streams"
+     ]
+    },
+    {
+     "n": 4,
+     "title": "Industry Practices and App Deployment",
+     "topics": [
+      "Advanced UI Components and Animations",
+      "App Security Best Practices",
+      "Testing and Debugging Flutter Applications",
+      "Publishing Apps to Google Play Store and Apple App Store",
+      "Industry Trends and Future of Mobile Development with Flutter"
+     ]
+    }
+   ]
+  }
+ ],
+ "gaps": [
+  "All module text comes from the Carmel College copy of the KTU 2024 CSE syllabus (KTU-branded pages, not a ktu.edu.in URL). The ktu.edu.in syllabus API needs a captcha token and was not used. Module boundaries were taken from pdfplumber table extraction (PDF pages 431-526), because the -layout text puts some module numbers in the wrong place.",
+  "S7 has no core theory courses and no labs. It is PE-4 (slot A), PE-5 (slot B), OE-2 (slot O), HMC elective (slot I), Seminar (S), Major Project or Internship (P), plus the optional R/M/H slot.",
+  "Game Theory and Mechanism Design is printed as PECST753, the same code as Fuzzy Systems. PECST756 is missing from the PE-5 sequence. Its real code is unconfirmed.",
+  "Credits cells have typos in the source: '5/3' for PECST745, PECST795, PECST755 and PECST785, and '0' for OECST725. The scheme gives 3 credits for every PE and OE, so 3 is used.",
+  "OE-2 for CSE students comes from other departments' open-elective lists, which are not in this source. OECST721-725 are the open electives CSE offers to other branches. The scheme also allows industry-linked electives (IEXXT72N) and MOOC versions (OEXXM72N, PEXXM74N/75N); none of these were found.",
+  "The Seminar, Major Project, Internship and HMC-elective codes come from scheme templates (PCXXS705, PCXXP706, PCXXI706, UEHUT704/UEHUM70N). No syllabus text was found for them, and the HMC elective syllabi (Project Management, language MOOCs) were not found either.",
+  "No Minor or Honours course list or codes were found for CSE. In S7 the R/M/H slot is 0:0:0:4 with 4 extra credits. The placeholder code 'R/M/H-S7' is not a real code.",
+  "Internship students take PE-4, PE-5, OE-2 and the HMC elective through University-approved self study, MOOCs or online classes. Which MOOCs count was not found.",
+  "Short-code collisions to watch: OECST723 Software Engineering vs S4 PECST411, OECST724 Computer Networks vs S5 PCCST501, PECST759/PECST757 vs OpenMP/MPI topics, and HPC vs Parallel Algorithms topic names (e.g. 'Introduction to MPI'). These matter because keywords.json and topic_keys are global."
+ ]
+}

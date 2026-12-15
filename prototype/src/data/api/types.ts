@@ -10,6 +10,7 @@ import type {
   KnowledgeEntry,
   KNode,
   Message,
+  OtherCourse,
   Progress,
   Resource,
   StudyBlock,
@@ -37,6 +38,24 @@ export interface Syllabus {
   subjectIds: ID[];
   /** Modules in the next exam's portion. Empty where there is no exam data. */
   examPortion: ID[];
+  /**
+   * Pick-one baskets in the class's current stage (a programme elective, or a slot filled by one course of two). Their
+   * options are subject nodes in `nodes`; only the chosen ones are in `subjectIds`. Absent where the curriculum has none.
+   */
+  electives?: ElectiveGroup[];
+  /** The rest of the stage: labs, projects, MOOCs. Courses with nothing to file notes under. */
+  otherCourses?: OtherCourse[];
+}
+
+export interface ElectiveGroup {
+  id: ID;
+  /** As the curriculum names it, e.g. "PE-3" or "Physics or Chemistry". */
+  name: string;
+  /** How many options to choose. */
+  pick: number;
+  options: { id: ID; code: string; courseCode?: string; name: string }[];
+  /** The options this student chose. Empty until they choose. */
+  chosen: ID[];
 }
 
 export interface PageTag {
@@ -258,6 +277,8 @@ export interface Api {
   subscribe(topic: Topic, cb: () => void): () => void;
 
   syllabus(report?: Report): Promise<Syllabus>;
+  /** Records this student's choice in one pick-one basket (`Syllabus.electives`), replacing any earlier one. */
+  chooseElectives(groupId: ID, optionIds: ID[]): Promise<void>;
 
   /** Looks a join code up without joining. Null when no class has that code. Works signed out. */
   peekClass(code: string): Promise<ClassPreview | null>;
