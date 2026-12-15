@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { buildIdMap } from '../idmap';
+import { describe, expect, it, vi } from 'vitest';
+import { buildIdMap, idMapLoader } from '../idmap';
 import { nodes as seed } from '../../seed';
 import type { KNode } from '../../types';
 
@@ -30,5 +30,31 @@ describe('idmap', () => {
     const self = buildIdMap(seed.map((n) => ({ ...n, id: `s:${n.id}`, parentId: n.parentId ? `s:${n.parentId}` : null })), seed);
     const mapped = seed.filter((n) => n.kind === 'subject' || n.kind === 'module').every((n) => self.toServer(n.id) === `s:${n.id}`);
     expect(mapped).toBe(true);
+  });
+});
+
+describe('idMapLoader', () => {
+  it('real class: the identity, and the syllabus is never read', async () => {
+    const load = vi.fn(async () => server);
+    const m = await idMapLoader(true, load, [])();
+    expect(m.toServer('uuid-cn')).toBe('uuid-cn');
+    expect(m.toSeed('uuid-daa-3')).toBe('uuid-daa-3');
+    expect(load).not.toHaveBeenCalled();
+  });
+  it('never keeps a map built while the seed list is empty', async () => {
+    const list: KNode[] = [];
+    const load = vi.fn(async () => server);
+    const get = idMapLoader(false, load, list);
+    expect((await get()).toSeed('uuid-daa')).toBeUndefined();
+    list.push(...seed);
+    expect((await get()).toSeed('uuid-daa')).toBe('daa');
+    await get();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+  it('a failed read is tried again next time', async () => {
+    const load = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(server);
+    const get = idMapLoader(false, load, seed);
+    await expect(get()).rejects.toThrow('offline');
+    expect((await get()).toServer('daa')).toBe('uuid-daa');
   });
 });

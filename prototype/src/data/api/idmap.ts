@@ -43,3 +43,27 @@ export function buildIdMap(server: KNode[], seed: KNode[]): IdMap {
   }
   return { toServer: (id) => (id ? toServer.get(id) : undefined), toSeed: (id) => (id ? toSeed.get(id) : undefined) };
 }
+
+/** Server ids on both sides: in the signed-in app the store's subjects and modules ARE the server's rows. */
+export const sameIds: IdMap = { toServer: (id) => id, toSeed: (id) => id };
+
+/**
+ * The map a sync module uses, read once and kept. With a real class (`real`) the device already holds server ids,
+ * so it is the identity and nothing is read. Otherwise the server's syllabus is matched to the seed by code. A map
+ * built while the seed list is still empty matches nothing, so it is used for that one call and never kept: the
+ * next call builds it again. A failed read is not kept either.
+ */
+export function idMapLoader(real: boolean, load: () => Promise<KNode[]>, seed: KNode[]): () => Promise<IdMap> {
+  let kept: Promise<IdMap> | undefined;
+  return () => {
+    if (real) return Promise.resolve(sameIds);
+    if (kept) return kept;
+    if (!seed.length) return load().then((server) => buildIdMap(server, seed));
+    const p = load().then((server) => buildIdMap(server, seed));
+    kept = p;
+    p.catch(() => {
+      if (kept === p) kept = undefined;
+    });
+    return p;
+  };
+}

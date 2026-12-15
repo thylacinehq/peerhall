@@ -4,6 +4,7 @@ import type { MyClass } from '../../data/api/classes-types';
 import { explain } from '../../data/api/errors';
 import { Icon } from '../../ui/Icon';
 import { inviteLink, inviteText, whatsappShare } from '../auth/classStart';
+import { expiryLine, inviteFreshness } from './invite-expiry';
 
 /** The signed-in person's class and its current invite code, read from the server each time the screen opens. */
 export function useMyClass(): { status: 'loading' | 'ready' | 'error'; cls: MyClass | null; error: string; retry: () => void } {
@@ -23,6 +24,18 @@ export function useMyClass(): { status: 'loading' | 'ready' | 'error'; cls: MyCl
   return { ...state, retry: () => setTick((t) => t + 1) };
 }
 
+// One rotation per class at a time in this tab: two cards open at once (Classroom and a first-run card) must not
+// each make a new link, because the second would kill the link the first one shows.
+const rotating = new Map<string, Promise<string>>();
+const rotateOnce = (classId: string) => {
+  let p = rotating.get(classId);
+  if (!p) {
+    p = auth.rotateInviteCode(classId).finally(() => rotating.delete(classId));
+    rotating.set(classId, p);
+  }
+  return p;
+};
+
 /**
  * "Invite classmates": the class link with copy, the phone's share sheet where there is one, and WhatsApp. Any member
  * sees it on any device, because the code comes from the server, not from the browser that started the class.
@@ -30,6 +43,25 @@ export function useMyClass(): { status: 'loading' | 'ready' | 'error'; cls: MyCl
 export function InviteClassmates({ className = '' }: { className?: string }) {
   const { status, cls, error, retry } = useMyClass();
   const [copied, setCopied] = useState(false);
+  // A link that has ended, or ends within two days, is replaced as the card opens, so what gets copied works.
+  // Done once per card; if it fails, "Make a new link" tries again by hand.
+  const [renew, setRenew] = useState<{ busy: boolean; error: string; tried: boolean }>({ busy: false, error: '', tried: false });
+  const freshness = cls ? inviteFreshness(cls.codeExpiresAt, new Date()) : 'unknown';
+  const stale = freshness === 'renew' || freshness === 'expired';
+  const makeNew = async () => {
+    if (!cls) return;
+    setRenew({ busy: true, error: '', tried: true });
+    try {
+      await rotateOnce(cls.classId);
+      setRenew({ busy: false, error: '', tried: true });
+      retry();
+    } catch (e) {
+      setRenew({ busy: false, error: explain(e), tried: true });
+    }
+  };
+  useEffect(() => {
+    if (stale && !renew.tried) void makeNew();
+  }, [stale, renew.tried]);
   if (status === 'loading' || (status === 'ready' && !cls?.code)) return null;
   if (status === 'error') {
     return (
@@ -59,14 +91,37 @@ export function InviteClassmates({ className = '' }: { className?: string }) {
     <section aria-labelledby="invite-h" className={`rounded-tile border border-rule bg-sheet p-5 lg:p-6 ${className}`} data-testid="invite-classmates">
       <h2 id="invite-h" className="text-[17px] font-semibold tracking-[-0.01em]">Invite classmates</h2>
       <p className="mt-1 max-w-read text-[13.5px] text-ink-2">Anyone with this link can ask to join your class. Send it to your class group.</p>
-      <p className="mt-3 break-all rounded-[14px] bg-sunk px-3.5 py-2.5 font-mono text-[13px]" data-testid="invite-link">{link}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      {freshness === 'expired' ? (
+        <p className="mt-3 text-[13px] font-semibold text-ink" data-testid="invite-expiry">
+          {renew.busy ? 'This link has stopped working. Making a new one.' : 'This link has stopped working.'}
+        </p>
+      ) : (
+        <>
+          <p className="mt-3 break-all rounded-[14px] bg-sunk px-3.5 py-2.5 font-mono text-[13px]" data-testid="invite-link">{link}</p>
+          <p className="mt-1.5 text-[12.5px] text-ink-3" data-testid="invite-expiry">
+            {renew.busy ? 'Making a new link.' : expiryLine(cls!.codeExpiresAt, new Date(), cls!.dateOrder, cls!.timezone)}
+          </p>
+        </>
+      )}
+      {renew.error && (
+        <p role="alert" className="mt-2 text-[13px] text-bad-ink">
+          Could not make a new link. {renew.error}
+        </p>
+      )}
+      {stale && !renew.busy ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button onClick={() => void makeNew()} className={freshness === 'expired' ? 'btn btn-primary' : 'btn btn-secondary'}>
+            Make a new link
+          </button>
+        </div>
+      ) : null}
+      {freshness !== 'expired' && <div className="mt-3 flex flex-wrap items-center gap-2">
         <button onClick={() => void copy()} className="btn btn-primary">
           {copied ? <><Icon name="check" size={14} /> Copied</> : 'Copy link'}
         </button>
         {canShare && <button onClick={share} className="btn btn-secondary">Share</button>}
         <a href={whatsappShare(inviteText(link))} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">Share on WhatsApp</a>
-      </div>
+      </div>}
     </section>
   );
 }

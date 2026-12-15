@@ -16,7 +16,7 @@ vi.mock('../../../data/api', () => ({
   },
 }));
 
-const { pushCard, toCard, pullNotices, isServerId } = await import('../notice-sync');
+const { pushCard, toCard, pullNotices, isServerId, removeCard } = await import('../notice-sync');
 const { useApp } = await import('../../../data/store');
 const { buildIdMap } = await import('../../../data/api/idmap');
 
@@ -69,5 +69,35 @@ describe('notice sync', () => {
     useApp.setState({ noticeCards: [card({ id: 'device-only' }), { ...card(), id: '88888888-8888-4888-8888-888888888888', title: 'stale' }] });
     await pullNotices();
     expect(useApp.getState().noticeCards.map((c) => c.title)).toEqual(['fresh', 'DAA test']);
+  });
+
+  it('carries who posted it onto the card', () => {
+    const c = toCard(item({ postedBy: 'Meera', postedByMe: false }) as never, buildIdMap(serverNodes, nodes));
+    expect(c).toMatchObject({ postedBy: 'Meera', postedByMe: false });
+  });
+
+  it('a removed class notice leaves only after the server agrees; a refusal keeps it and throws', async () => {
+    const { api } = await import('../../../data/api');
+    const retract = api.notices.retract as ReturnType<typeof vi.fn>;
+    const server = { ...card(), id: ITEM_ID };
+    useApp.setState({ noticeCards: [server] });
+    retract.mockRejectedValueOnce(new Error('you did not post this'));
+    await expect(removeCard(server)).rejects.toThrow('did not post');
+    expect(useApp.getState().noticeCards.map((c) => c.id)).toEqual([ITEM_ID]);
+    retract.mockClear();
+    await removeCard(server);
+    expect(useApp.getState().noticeCards).toEqual([]);
+    // Taken back once, by this call, not a second time by the store watcher.
+    expect(retract).toHaveBeenCalledTimes(1);
+  });
+
+  it('a device-only card is removed without asking the server', async () => {
+    const { api } = await import('../../../data/api');
+    const retract = api.notices.retract as ReturnType<typeof vi.fn>;
+    retract.mockClear();
+    useApp.setState({ noticeCards: [card()] });
+    await removeCard(card());
+    expect(useApp.getState().noticeCards).toEqual([]);
+    expect(retract).not.toHaveBeenCalled();
   });
 });

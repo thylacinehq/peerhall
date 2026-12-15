@@ -22,6 +22,8 @@ export interface ItemRow {
   seen_via: number;
   flag_count: number;
   created_at: string;
+  /** Who first posted it. Null once that account is deleted. */
+  created_by?: string | null;
 }
 
 /** What the screen shows for a server item: a card-shaped view without the client-only parsing detail. */
@@ -37,6 +39,10 @@ export interface ClassItem {
   createdAt: string;
   /** This person has posted, merged or confirmed it. Set by the adapter, which knows who is asking. */
   seenByMe?: boolean;
+  /** This person posted it (first, or the same notice again), so they may take it back. Set by the adapter. */
+  postedByMe?: boolean;
+  /** The first poster's display name, when the app may show it. Unset: "a classmate". */
+  postedBy?: string;
 }
 
 export function toItem(r: ItemRow): ClassItem {

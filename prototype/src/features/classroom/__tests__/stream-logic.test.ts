@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClassTimetable } from '../../../data/types';
-import { countNew, dueLine, missingLine, nowStrip, seenLabel, shakiestWithDeck } from '../stream-logic';
+import { byline, canRemove, countNew, dueLine, missingLine, nowStrip, seenLabel, shakiestWithDeck } from '../stream-logic';
 
 const TT: ClassTimetable = {
   classLabel: 'X',
@@ -85,5 +85,25 @@ describe('shakiestWithDeck', () => {
     const st: Record<string, 'shaky' | 'solid' | 'untouched' | 'due'> = { a: 'untouched', b: 'shaky', c: 'solid', d: 'shaky' };
     expect(shakiestWithDeck(['a', 'b', 'c', 'd'], (m) => st[m], (m) => m !== 'b')).toBe('d');
     expect(shakiestWithDeck(['c'], (m) => st[m], () => true)).toBeUndefined();
+  });
+});
+
+describe('notice byline and Remove', () => {
+  const SERVER = '99999999-9999-4999-8999-999999999999';
+  it('a card only on this device is yours, and you can remove it', () => {
+    expect(byline({ id: 'hash1' })).toBe('Posted by you');
+    expect(canRemove({ id: 'hash1' })).toBe(true);
+  });
+  it("a classmate's notice names them and offers no Remove", () => {
+    expect(byline({ id: SERVER, postedBy: 'Meera' })).toBe('Posted by Meera');
+    expect(byline({ id: SERVER })).toBe('Posted by a classmate');
+    expect(canRemove({ id: SERVER, postedBy: 'Meera' })).toBe(false);
+  });
+  it('your own class notice says you, and can be taken back', () => {
+    expect(byline({ id: SERVER, postedByMe: true, postedBy: 'Meera' })).toBe('Posted by you');
+    expect(canRemove({ id: SERVER, postedByMe: true })).toBe(true);
+  });
+  it('a chat export keeps its author', () => {
+    expect(byline({ id: 'h', from: { kind: 'whatsapp', author: 'Rep', sentAt: '' } })).toBe('Rep');
   });
 });

@@ -15,6 +15,9 @@ import { QueryView } from '../../ui/QueryView';
 import { Segmented, Tile } from '../../ui/Tile';
 import { Sheet } from '../../ui/Sheet';
 import { SuccessCheck } from '../../ui/Feedback';
+import { showToast } from '../../ui/Toast';
+import { SetUpWeek } from './SetUpWeek';
+import { slotChangeLine } from './week-setup';
 
 /** True from the laptop breakpoint up: there the period detail sits in the page; below it, it is a bottom sheet. */
 const WIDE = '(min-width: 1024px)';
@@ -56,6 +59,8 @@ function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   const { run, error } = useAction();
   const setBy = td.setByName;
+  // With a server there is one shared week: an edit changes it for everyone, and the labels say so.
+  const shared = td.editableBy === 'member';
 
   return (
     <div className={box}>
@@ -73,7 +78,7 @@ function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex
             onChange={setMode}
             options={[
               { id: 'view', label: 'Week' },
-              { id: 'edit', label: 'Edit my copy' },
+              { id: 'edit', label: shared ? 'Edit for the class' : 'Edit my copy' },
             ]}
           />
         )}
@@ -95,7 +100,7 @@ function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex
       )}
 
       <div className="mt-4 grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-        <WeekGrid td={td} syl={syl} mode={mode} run={run} />
+        <WeekGrid td={td} syl={syl} mode={mode} run={run} onSetUp={() => setMode('edit')} />
         <MyBlocks syl={syl} />
       </div>
     </div>
@@ -106,11 +111,21 @@ function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex
 
 type Run = ReturnType<typeof useAction>['run'];
 
-function WeekGrid({ td, syl, mode, run }: { td: TimetableData; syl: SyllabusIndex; mode: 'view' | 'edit'; run: Run }) {
+function WeekGrid({ td, syl, mode, run, onSetUp }: { td: TimetableData; syl: SyllabusIndex; mode: 'view' | 'edit'; run: Run; onSetUp: () => void }) {
   const { tt } = td;
   const slotInfo = (id: ID | null | undefined): SlotInfo | undefined => (id ? td.slots[id] : undefined);
   const isLab = (id: ID) => !!td.slots[id]?.lab;
-  const setSlot = (d: Weekday, p: number, slot: ID | null) => void run(() => api.timetable.setSlot(d, p, slot));
+  const shared = td.editableBy === 'member';
+  // A change to the shared week is live for everyone at once, so it gets an Undo right there.
+  const setSlot = (d: Weekday, p: number, slot: ID | null) => {
+    const was = tt.grid[d]?.[p] ?? null;
+    void run(async () => {
+      await api.timetable.setSlot(d, p, slot);
+      if (shared && was !== slot) {
+        showToast({ text: slotChangeLine(DAY_SHORT[d], fmtTime(tt.periods[p].start), slotInfo(slot)?.code), undo: () => void run(() => api.timetable.setSlot(d, p, was)) });
+      }
+    });
+  };
   const [brush, setBrush] = useState<ID | null>(td.slotOrder[0] ?? null);
   const [picked, setPicked] = useState<{ day: Weekday; period: number } | undefined>();
   const now = new Date();
@@ -141,17 +156,22 @@ function WeekGrid({ td, syl, mode, run }: { td: TimetableData; syl: SyllabusInde
       <Tile title="This week">
         <p className="text-[14px] font-semibold text-ink">No timetable yet</p>
         <p className="mt-1 max-w-[46ch] text-[13px] leading-relaxed text-ink-2">
-          Anyone in your class can set the week for everyone. When someone does, it shows here, and you can change your own copy.
+          {td.editableBy === 'none'
+            ? 'Anyone in your class can set the week for everyone. When someone does, it shows here.'
+            : 'Anyone in your class can set the week for everyone. Pick the days and bell times, then fill in the subjects.'}
         </p>
+        {td.editableBy !== 'none' && <SetUpWeek onDone={onSetUp} />}
       </Tile>
     );
   }
 
   return (
-    <Tile title={editing ? 'Edit your copy' : 'This week'} className="max-sm:px-3" action={!editing && <span className="text-[12px] text-ink-3">Tap a period</span>}>
+    <Tile title={editing ? (shared ? 'Edit for the class' : 'Edit your copy') : 'This week'} className="max-sm:px-3" action={!editing && <span className="text-[12px] text-ink-3">Tap a period</span>}>
       {editing && (
         <div className="mt-2">
-          <p className="text-[13px] text-ink-2">Pick a subject, then tap the periods it goes in.</p>
+          <p className="text-[13px] text-ink-2">
+            {shared ? 'Pick a subject, then tap the periods it goes in. Each tap changes the week for your whole class.' : 'Pick a subject, then tap the periods it goes in.'}
+          </p>
           <div className="-mx-1 mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Subject to place">
             {[...td.slotOrder, null].map((id) => {
               const info = slotInfo(id);

@@ -20,11 +20,44 @@ describe('notices on the server', () => {
   it('lists the class items newest first with the server ids', async () => {
     const { client, calls } = fakeClient({ class_members: [member], class_items: [item, { ...item, id: 'i-2' }], item_sightings: [{ item_id: 'i-2' }] });
     const out = await createSupabaseApi(client).notices.list();
-    expect(out?.[0]).toEqual({ id: 'i-1', kind: 'series-test', title: 'DAA test', subjectId: 's-daa', due: { start: '2026-12-16T04:00:00Z', allDay: false }, dateState: 'inferred', seenVia: 2, createdAt: '2026-12-10T00:00:00Z', seenByMe: false });
+    expect(out?.[0]).toEqual({ id: 'i-1', kind: 'series-test', title: 'DAA test', subjectId: 's-daa', due: { start: '2026-12-16T04:00:00Z', allDay: false }, dateState: 'inferred', seenVia: 2, createdAt: '2026-12-10T00:00:00Z', seenByMe: false, postedByMe: false, postedBy: undefined });
     // Only the person's own sightings decide whether "Looks right" is still offered.
     expect(out?.map((i) => i.seenByMe)).toEqual([false, true]);
     expect(ops(callsTo(calls, 'class_items')[0])).toContain('eq("class_id","class-1")');
     expect(ops(callsTo(calls, 'item_sightings')[0])).toContain('eq("user_id","u1")');
+  });
+
+  it('names the first poster, and only the poster (first, or again) may take it back', async () => {
+    const items = [
+      { ...item, id: 'i-a', created_by: 'u2' },
+      { ...item, id: 'i-b', created_by: 'u1' },
+      { ...item, id: 'i-c', created_by: 'u2' },
+      { ...item, id: 'i-d', created_by: 'u2' },
+      { ...item, id: 'i-e', created_by: null },
+    ];
+    const sightings = [{ item_id: 'i-c', kind: 'merge' }, { item_id: 'i-d', kind: 'confirm' }];
+    const { client, calls } = fakeClient({ class_members: [member], class_items: items, item_sightings: sightings, profiles: [{ id: 'u2', display_name: ' Meera ' }] });
+    const out = (await createSupabaseApi(client).notices.list())!;
+    expect(out.map((i) => [i.id, i.postedBy, i.postedByMe, i.seenByMe])).toEqual([
+      ['i-a', 'Meera', false, false],
+      ['i-b', undefined, true, false],
+      ['i-c', 'Meera', true, true],
+      ['i-d', 'Meera', false, true],
+      ['i-e', undefined, false, false],
+    ]);
+    expect(ops(callsTo(calls, 'class_items')[0])[0]).toContain('created_by');
+    // Only other people's names are read, never the reader's own.
+    expect(ops(callsTo(calls, 'profiles')[0])).toContain('in("id",["u2"])');
+  });
+
+  it('a failed name read keeps the notices, without names', async () => {
+    const { client } = fakeClient(
+      { class_members: [member], class_items: [{ ...item, created_by: 'u2' }], item_sightings: [] },
+      { respond: (c) => (c.table === 'profiles' ? { data: null, error: { message: 'boom' } } : undefined) },
+    );
+    const out = (await createSupabaseApi(client).notices.list())!;
+    expect(out[0]).toMatchObject({ id: 'i-1', postedByMe: false });
+    expect(out[0].postedBy).toBeUndefined();
   });
 
   it('posts a card through post_or_merge with its source, and returns the merged item', async () => {

@@ -17,6 +17,7 @@ import { confirmersOf, createDemoGroups } from './demo-groups';
 import { onChatChange } from './chat-bus';
 import { lazyChat } from './lazy-chat';
 import { lazyMod } from './lazy-mod';
+import { emptyWeek } from '../../features/classroom/week-setup';
 import { settled, type Api, type ClassPreview, type NotesData, type Syllabus, type Topic } from './types';
 
 /** Demo only: how many times "I am under 18" was answered in this browser. */
@@ -136,6 +137,7 @@ export const demoApi: Api = {
     get: () => settled(timetableData()),
     setSlot: (d, p, slot) => (useApp.getState().setSlot(d as never, p, slot), settled(undefined)),
     copyDay: (from, to) => (useApp.getState().copyDay(from as never, to as never[]), settled(undefined)),
+    setUp: (week) => (useApp.setState((s) => ({ timetable: { ...s.timetable, ...emptyWeek(week.days, week.periods) }, timetableEdited: true })), settled(undefined)),
     reset: () => (useApp.getState().resetTimetable(), settled(undefined)),
   },
   studyBlocks: {

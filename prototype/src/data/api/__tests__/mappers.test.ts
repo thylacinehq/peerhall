@@ -129,7 +129,17 @@ describe('toTimetable', () => {
     const back = timetableToRows(tt);
     expect(back).toContainEqual({ weekday: 1, starts_at: '14:00', ends_at: '16:00', subject_id: null, room: 'Networks lab' });
     expect(back).toContainEqual({ weekday: 7, starts_at: '09:00', ends_at: '10:00', subject_id: 'daa', room: null });
-    expect(back).toHaveLength(7);
+    // 7 taken entries, and each free period as its own empty row so the bell times survive.
+    expect(back.filter((r) => r.subject_id || r.room)).toHaveLength(7);
+    expect(back).toContainEqual({ weekday: 2, starts_at: '10:00', ends_at: '11:00', subject_id: null, room: null });
+    expect(back).toHaveLength(11);
+  });
+  it('an empty week round-trips: its days and bell times come back with every period free', () => {
+    const week = { ...tt, days: [1, 3] as never[], periods: [{ start: '09:00', end: '09:50' }, { start: '10:00', end: '10:50' }], grid: { 1: [null, null], 3: [null, null] } };
+    const again = toTimetable(timetableToRows(week).map((r, i) => row(r.weekday, r.starts_at, r.ends_at, { id: `e${i}` })), { classLabel: 'X' }).tt;
+    expect(again.days).toEqual([1, 3]);
+    expect(again.periods).toEqual(week.periods);
+    expect(again.grid).toEqual({ 1: [null, null], 3: [null, null] });
   });
 });
 

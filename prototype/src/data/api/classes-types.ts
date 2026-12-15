@@ -51,6 +51,11 @@ export interface MyClass {
   programId: string;
   stage: number;
   code: string;
+  /** When the invite code stops working (ISO). Unset: it does not expire (the demo). */
+  codeExpiresAt?: string;
+  /** How the class's college writes dates, and its zone, for showing that day. Unset when the college gave none. */
+  dateOrder?: DateOrder;
+  timezone?: string;
 }
 
 /** The four answers that make a class what it is. `division` is already normalised. */

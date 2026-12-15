@@ -305,6 +305,8 @@ export interface Api {
     /** Demo: the student's own copy. Supabase: rewrites the class timetable (any member; the server keeps a history). */
     setSlot(day: number, period: number, slot: ID | null): Promise<void>;
     copyDay(from: number, to: number[]): Promise<void>;
+    /** A class with no timetable yet: its days and bell times, every period free. Refused once the class has a week. */
+    setUp(week: Pick<ClassTimetable, 'days' | 'periods'>): Promise<void>;
     reset(): Promise<void>;
   };
   studyBlocks: {
