@@ -44,8 +44,8 @@ const one = (draw) => cleanExplanation({ explanation: 'x', steps: [{ say: 's', d
 
 describe('prompt version 6 (the v4 text: the v3 tutor plus focus, with a tighter red pen)', () => {
   const ins = JOBS.explain_page.instruction;
-  it('is version 7 (v6 text plus picture and area), so older answers stop matching the cache', () => {
-    expect(JOBS.explain_page.promptVersion).toBe(7);
+  it('is version 8 (v6 text plus picture and area in v7, worked cells in v8), so older answers stop matching the cache', () => {
+    expect(JOBS.explain_page.promptVersion).toBe(8);
   });
   it('asks for teaching on the sheet, a traced example, the trap in red, and few highlights', () => {
     expect(ins).toMatch(/at least one note, table or graph for every two steps/);
@@ -65,12 +65,15 @@ describe('prompt version 6 (the v4 text: the v3 tutor plus focus, with a tighter
     expect(BANNED_OPENERS.test('Finally, remember')).toBe(true);
     expect(BANNED_OPENERS.test('This is the trick: sort first.')).toBe(false);
   });
-  it('carries two few-shot plans that pass the schema and meet the bar they teach', () => {
+  it('carries three few-shot plans that pass the schema and meet the bar they teach', () => {
     const shots = ins.split('\n').filter((l) => l.startsWith('{"steps"')).map((l) => JSON.parse(l));
-    expect(shots).toHaveLength(2);
+    expect(shots).toHaveLength(3);
     expect(ins).toMatch(/Example A, a shortest-paths page/);
     expect(ins).toMatch(/Example B, a formula page/);
-    for (const s of shots) {
+    expect(ins).toMatch(/Example C, a 0\/1 knapsack table/);
+    for (const s of shots) expect(validate({ explanation: 'x', ...s }, EXPLAIN_SCHEMA)).toBeNull();
+    // A and B have a trap; C (a worked cell, checked on its real page in explain-v5.test.js) has none, so no red.
+    for (const s of shots.slice(0, 2)) {
       expect(validate({ explanation: 'x', ...s }, EXPLAIN_SCHEMA)).toBeNull();
       const ex = cleanExplanation({ explanation: 'x', ...s }, new Set(Array.from({ length: 40 }, (_, i) => `t${i}`)));
       expect(planProblems(ex)).toEqual([]);
@@ -82,8 +85,9 @@ describe('prompt version 6 (the v4 text: the v3 tutor plus focus, with a tighter
   it('stays a reasonable size (about 1,500 tokens at 4 characters a token)', () => {
     // v3 was held under 5,600; v4 adds the focus paragraph for a looped part (about 450 characters); v6 is v4 plus one
     // red-pen clause (v5's work field, about 915 characters more, is gone). v7 adds the picture sentences and the area
-    // mark: 6,054 to 6,465 characters.
-    expect(ins.length).toBeLessThan(6500);
+    // mark: 6,054 to 6,465 characters. v8 adds the table's fill and arrows, the worked-cell rule and Example C, a
+    // knapsack cell: 7,995 characters (about 2,000 tokens).
+    expect(ins.length).toBeLessThan(8100);
   });
 });
 

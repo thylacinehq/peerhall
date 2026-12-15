@@ -117,7 +117,7 @@ describe('explain-page with focus', () => {
   });
 
   it('prompt version 7 still knows about the focus block', () => {
-    expect(JOBS.explain_page.promptVersion).toBe(7);
+    expect(JOBS.explain_page.promptVersion).toBe(8);
     expect(JOBS.explain_page.instruction).toMatch(/loops one part of the page/);
   });
 });
