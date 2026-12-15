@@ -5,6 +5,7 @@ import { explain } from '../../data/api/errors';
 import { BusyLabel, ErrorLine, FieldHelper, SuccessCheck, SUCCESS_HOLD_MS, type Busy } from '../../ui/Feedback';
 import { Skel } from '../../ui/Skeleton';
 import { CollegeStep } from './CollegeStep';
+import { collegeEmailInfo, mayBeCollege } from './collegeEmail';
 import { field } from './Centered';
 import { MAX_DIVISION, matches, normalizeDivision, saveNewClass, stageOptions } from './classStart';
 import { classLabel, clearDraft, draftSummary, regionLine, isNightHour, lastChecked, loadDraft, progressFor, requestedBody, saveDraft, slipLine, slipRows, type SlipRow, type WizardStep as Step } from './joinSteps';
@@ -110,6 +111,8 @@ export function StartClass({ auth, email, onBack, onHaveCode, onDone }: Props) {
     }
     setUniv(u);
     setCollege(c);
+    // The person chose this college: their sign-in domain counts for it (in the background, never a step).
+    if (c.id !== college?.id && mayBeCollege(collegeEmailInfo(email))) void api.confirmCollegeEmail(c.id);
     go('prog');
   };
 

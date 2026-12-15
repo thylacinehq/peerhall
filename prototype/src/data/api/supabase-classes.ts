@@ -121,6 +121,13 @@ export function createSupabaseClasses(client: SupabaseClient): ClassesApi {
         return null;
       }
     },
+    async confirmCollegeEmail(collegeId) {
+      try {
+        await client.rpc('confirm_college_email', { p_college: collegeId });
+      } catch {
+        /* a hint for the next person, never worth an error on this screen */
+      }
+    },
     async programmes(universityId) {
       const { data, error } = await client.from('programs').select('id,name,code').eq('university_id', universityId).order('name');
       if (error) return fail(error);
