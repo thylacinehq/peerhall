@@ -4,6 +4,7 @@
  */
 import type { Origin, UploadShare } from '../../data/legal-rules';
 import type { ShareReach } from '../../data/api/types';
+import { stageCode } from '../../data/stage';
 
 /** "Everyone on KTU", or a plain fallback when the name is not known. */
 export const wideLabel = (r: ShareReach | null) => (r?.label ? `Everyone on ${r.label}` : 'Everyone on your syllabus');
@@ -36,3 +37,6 @@ export function sentLine(share: UploadShare | undefined, r: ShareReach | null, o
   if (!onServer) return '';
   return share === 'ktu' ? `${wideLabel(r)} can find it now, and a copy stays on this device.` : 'Your class can see it now, and a copy stays on this device.';
 }
+
+/** The share sheet's line when the pages look like a subject from another stage: "This looks like S5 Machine Learning. Keep it?" */
+export const stageLine = (stage: number, subject: string) => `This looks like ${stageCode(stage)} ${subject}. Keep it?`;

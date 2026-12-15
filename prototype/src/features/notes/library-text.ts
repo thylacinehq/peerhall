@@ -83,3 +83,8 @@ export function moduleChip(code: string | undefined, name: string, max = 18): st
   const n = name.length > max ? `${name.slice(0, max - 1).trimEnd()}…` : name;
   return code ? `${code} ${n}` : n;
 }
+
+/** The reader's line for a file with no placed pages: it still sits under the subject it was filed under. */
+export function unplacedLine(subjectCode: string | undefined): string {
+  return subjectCode ? `No page is placed on a module yet. The file is filed under ${subjectCode}.` : 'No page is placed on the syllabus yet.';
+}

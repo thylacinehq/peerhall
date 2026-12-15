@@ -29,8 +29,9 @@ import { plural } from '../../ui/plural';
 import { LibraryViews, type LibraryView } from './LibraryViews';
 import { useLibrary } from '../../data/library-store';
 import { inMyView } from '../../data/library';
-import { matching, pagesText, useNotesBundle, whereTag, type Circle, type NotesBundle, type PageTag } from './data';
-import { boardShort, circleLabel, circleWhere, isNewSince, moduleChip, namedList, shownName, uploaderName } from './library-text';
+import { byStage, matching, pagesText, useNotesBundle, whereTag, type Circle, type NotesBundle, type PageTag } from './data';
+import { OtherTerms } from './OtherTerms';
+import { boardShort, circleLabel, circleWhere, isNewSince, moduleChip, namedList, shownName, unplacedLine, uploaderName } from './library-text';
 import { showToast } from '../../ui/Toast';
 
 /**
@@ -107,12 +108,16 @@ function usePageCounts(b: NotesBundle) {
   const counts = new Map<string, number>();
   b.notes.files
     .filter((nf) => keep.has(nf.file.id) && !gone.has(nf.file.id))
-    .forEach((nf) =>
+    .forEach((nf) => {
       nf.tags.forEach((t) => {
         const n = t.to - t.from + 1;
         for (const k of [t.nodeId, b.syl.node(t.nodeId)?.parentId ?? '', `${t.nodeId}|${t.topic}`]) counts.set(k, (counts.get(k) ?? 0) + n);
-      }),
-    );
+      });
+      // A scan or an unplaced file counts under the subject (and module) it was filed under, so the tree never says "-" for it.
+      if (nf.tags.length === 0 && nf.file.nodeId) {
+        for (const k of [nf.file.nodeId, b.syl.node(nf.file.nodeId)?.parentId ?? '']) if (k) counts.set(k, (counts.get(k) ?? 0) + (nf.file.pages ?? 1));
+      }
+    });
   return counts;
 }
 
@@ -184,9 +189,10 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
   const gone = usePendingIds();
   // What this student sees: hidden and archived files are out of the list and out of the header's counts.
   const keep = useMemo(() => new Set(inMyView(notes.files.map((nf) => ({ id: nf.file.id, at: nf.file.at })), prefs).map((x) => x.id)), [notes.files, prefs]);
-  const list = useMemo(() => matching(notes.files, syl, node, topic).filter((x) => keep.has(x.f.id)), [notes.files, syl, node, topic, keep]);
+  // Files on another stage's subjects (an S5 file in an S6 class) sit in one folded row under the list, out of the counts.
+  const { here: list, other } = useMemo(() => byStage(matching(notes.files, syl, node, topic).filter((x) => keep.has(x.f.id)), syl), [notes.files, syl, node, topic, keep]);
   // A file waiting out its undo window is already out of every count.
-  const all = notes.files.filter((nf) => keep.has(nf.file.id) && !gone.has(nf.file.id));
+  const all = notes.files.filter((nf) => keep.has(nf.file.id) && !gone.has(nf.file.id) && !syl.elsewhere(nf.file.nodeId));
   const listCount = list.filter((x) => !gone.has(x.f.id)).length;
   const empty = useEmptyAfterExit(listCount);
   const pages = all.reduce((n, nf) => n + (nf.file.pages ?? 1), 0);
@@ -308,6 +314,13 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
                     <FileCard key={f.id} b={b} f={f} tags={tags.length ? tags : placed} narrowed={!!(node || topic)} fresh={isNewSince(f.at, seen)} order={i} />
                   ))}
                 </ul>
+              )}
+              {!unknown && (
+                <OtherTerms
+                  list={other.filter((x) => !gone.has(x.f.id))}
+                  syl={syl}
+                  card={({ f, tags, all: placed }) => <FileCard key={f.id} b={b} f={f} tags={tags.length ? tags : placed} narrowed={false} fresh={isNewSince(f.at, seen)} />}
+                />
               )}
             </Tile>
             {notes.arrivals && notes.arrivals.length > 0 && <ArrivalsTile b={b} arrivals={notes.arrivals} />}
@@ -1070,7 +1083,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
                 );
               })}
             </ol>
-            {tags.length === 0 && <p className="mt-2 text-[13px] text-ink-2">This file covers the whole class, not one module.</p>}
+            {tags.length === 0 && <p className="mt-2 text-[13px] text-ink-2">{unplacedLine(syl.subjectOf(f?.nodeId)?.code)}</p>}
           </section>
         </aside>
         )}

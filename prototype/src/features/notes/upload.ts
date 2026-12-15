@@ -4,6 +4,8 @@
  * src/placement, the same code the Node scripts use.
  */
 import { nodes } from '../../data/seed';
+import { SUBJECTS } from '../../data/seed-student';
+import { makeStageLookup } from '../../data/stage';
 import { isStorageFull, requestPersist } from '../../data/storage-errors';
 import { LOCAL_PREFIX, dbAddTagEvent, dbGetBytes, type LocalFile } from '../../data/local-db';
 import { useLocalFiles } from '../../data/local-files';
@@ -222,17 +224,27 @@ export async function shareLocal(
   return out;
 }
 
+export interface SubjectGuess {
+  id: string;
+  code: string;
+  name: string;
+  /** Set when the guessed subject sits in another stage than the student's own subjects ("This looks like S5 ML"). */
+  stage?: number;
+}
+
 /** The subject most pages look like, when it is not the one picked ("Most pages look like CN, not DAA"). */
-export async function subjectCheck(file: LocalFile): Promise<{ id: string; code: string } | null> {
-  const { betterSubject } = await import('../../placement/subject-check');
+export async function subjectCheck(file: LocalFile): Promise<SubjectGuess | null> {
+  const { betterSubject, withModuleNames } = await import('../../placement/subject-check');
   const v = betterSubject(
     file.pages.map((p) => p.text),
-    syllabusFromNodes(nodes),
+    withModuleNames(syllabusFromNodes(nodes)),
     file.subjectId,
     keywords,
   );
   const n = v && nodes.find((x) => x.id === v.better);
-  return n ? { id: n.id, code: n.code ?? n.name } : null;
+  if (!n) return null;
+  const other = makeStageLookup(nodes, SUBJECTS).elsewhere(n.id);
+  return { id: n.id, code: n.code ?? n.name, name: n.name, ...(other?.stage ? { stage: other.stage } : {}) };
 }
 
 /** Places every page again under another subject and saves it; the tags and the student's answers stay. */
