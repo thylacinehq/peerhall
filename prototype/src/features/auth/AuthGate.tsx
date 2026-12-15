@@ -18,6 +18,11 @@ const JoinFlow = lazy(() => import('./JoinFlow').then((m) => ({ default: m.JoinF
 const SessionExpired = lazy(() => import('./SessionEnded').then((m) => ({ default: m.SessionExpired })));
 const AccountDeleted = lazy(() => import('./SessionEnded').then((m) => ({ default: m.AccountDeleted })));
 
+// Staging only: the site is for the team (admin, developer); anyone else signed in gets a notice. The constant folds at
+// build time, so production drops the import, the chunk and the note below, exactly like WhatsNewTour in App.tsx.
+const STAGING = import.meta.env.VITE_STAGING_TOUR === '1';
+const StagingGate = STAGING ? lazy(() => import('../staging/StagingGate').then((m) => ({ default: m.StagingGate }))) : null;
+
 /** Pages anyone may open without an account: the legal pages, the takedown form (a rights holder has no account) and the states gallery. */
 const OPEN = ['/terms', '/privacy', '/help', '/takedown', '/takedown/log', '/dev/states'];
 
@@ -100,7 +105,7 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
   if (beat.on) return signedOut();
   switch (state.status) {
     case 'ready':
-      return <>{children}</>;
+      return team(<>{children}</>);
     case 'loading':
       return <Checking onRetry={state.refresh} />;
     case 'error':
@@ -116,12 +121,12 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
     case 'needsClass':
       // join_class and create_class refuse without the server's consent rows: wait until they are read or written.
       if (!serverChecked) return <Checking onRetry={state.refresh} />;
-      return (
+      return team(
         <>
           <JoinFlow auth={auth} userId={state.userId} email={state.email} needsName={state.needsName} suggestedName={state.suggestedName} onDone={state.refresh} />
           {/* Signed in with no consent anywhere: joining would fail with PH001, so ask here, with a way out. */}
           <ConsentWhenNeeded />
-        </>
+        </>,
       );
     case 'expired':
       return <SessionExpired auth={auth} />;
@@ -132,6 +137,10 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
   }
   }
   function signedOut(): ReactNode {
-    return matchPath('/j/:code', pathname) ? <InvitePreview auth={auth} home="/" /> : <Landing auth={auth} />;
+    return matchPath('/j/:code', pathname) ? <InvitePreview auth={auth} home="/" /> : <Landing auth={auth} note={STAGING ? 'This test site is for the Peerhall team.' : undefined} />;
+  }
+  /** Signed in on staging: only the team gets past this. Elsewhere it returns the screen untouched. */
+  function team(node: ReactNode): ReactNode {
+    return StagingGate && signedInId ? <StagingGate auth={auth} userId={signedInId}>{node}</StagingGate> : node;
   }
 }

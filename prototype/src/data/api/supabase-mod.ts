@@ -23,9 +23,13 @@ const account = (a: AccountJson | null | undefined): AccountHistory | undefined 
 
 export function createSupabaseMod(client: SupabaseClient): ModApi {
   return {
+    /** Moderators are admins: the JWT claim, or an admin row in staff_roles (migration 20261215000100). */
     async access() {
       const { data } = await client.auth.getSession();
-      return data.session?.user.app_metadata?.role === 'admin';
+      if (data.session?.user.app_metadata?.role === 'admin') return true;
+      if (!data.session) return false;
+      const r = await client.rpc('my_staff_role');
+      return !r.error && r.data === 'admin';
     },
     async queue() {
       return must<QueueRow[]>(await client.rpc('mod_queue')).map((r): CaseSummary => ({

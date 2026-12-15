@@ -56,6 +56,15 @@ export function createAuthApi(client: SupabaseClient) {
       if (!error) return 'ok';
       return userGone(error) ? 'gone' : sessionDead(error) ? 'revoked' : 'unknown';
     },
+    /**
+     * The signed-in person's team role (migration 20261215000100): 'admin', 'developer' or null for everyone else.
+     * Throws when the server cannot answer, so a caller that gates on it can fail closed.
+     */
+    async staffRole(): Promise<StaffRole | null> {
+      const { data, error } = await client.rpc('my_staff_role');
+      if (error) throw new Error(explain(new Error(error.message)));
+      return data === 'admin' || data === 'developer' ? data : null;
+    },
     /** Drops the stored session on this device without a server call. */
     async dropLocalSession(opts: { keepMarker?: boolean } = {}) {
       if (!opts.keepMarker) markSignedOutByUser();
@@ -169,6 +178,8 @@ interface PeekRow { institution: string; programme: string; term_label: string; 
 export interface ClassPreview { institution: string; programme: string; termLabel: string; group: string; members: number }
 
 export type AuthApi = ReturnType<typeof createAuthApi>;
+/** Peerhall's own team. admin (the founder) > developer. Everyone else has no role. */
+export type StaffRole = 'admin' | 'developer';
 
 export function joinMessage(e: { code?: string; message?: string }): string {
   if (e.code === 'P0002') return 'That code does not match a class. Check it with someone in your class.';

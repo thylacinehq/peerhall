@@ -29,7 +29,7 @@ function heading(step: Step, email: string, demo: boolean): [string, string] {
  * With `auth` it is the signed-out home. Without it (demo) it is /welcome and the sign-in buttons give way
  * to a door into the demo class, since there is no account to make.
  */
-export function Landing({ auth }: { auth: AuthApi | null }) {
+export function Landing({ auth, note }: { auth: AuthApi | null; note?: string }) {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [code, setCode] = useState('');
@@ -107,6 +107,7 @@ export function Landing({ auth }: { auth: AuthApi | null }) {
         >
           {auth ? (
             <>
+              {note && <p className="mb-2 text-[12.5px] font-semibold text-ink-2">{note}</p>}
               <p className="text-[12.5px] text-ink-3">{greeting}</p>
               <div key={step} className="anim-appear" aria-live="polite">
                 <h2 className="mt-1 text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>

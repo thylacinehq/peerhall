@@ -1,6 +1,6 @@
 import { clearOnSignOut } from '../signout-clear';
 import type { Session } from '@supabase/supabase-js';
-import type { AuthApi, ClassPreview } from './auth';
+import type { AuthApi, ClassPreview, StaffRole } from './auth';
 import { createDemoClasses } from './demo-classes';
 import { markSignedIn, markSignedOutByUser, normalizeCode, pendingCode, rememberCode, type StorageLike } from '../../features/auth/onboarding';
 
@@ -103,6 +103,18 @@ export function createDemoAuth(st: StorageLike | null = local()) {
       emit();
     },
     userStatus: async (): Promise<'ok' | 'gone' | 'revoked' | 'unknown'> => 'ok',
+    /**
+     * The demo has no accounts and no data to protect, so whoever opens it is treated as the team; a gate here would
+     * only lock the team out of its own demo. Set the demo staff role to 'none' in localStorage to see the notice.
+     */
+    staffRole: async (): Promise<StaffRole | null> => {
+      try {
+        if (st?.getItem('peerhall-demo-staff') === 'none') return null;
+      } catch {
+        /* storage blocked: treat as the team */
+      }
+      return 'developer';
+    },
     async dropLocalSession(_opts: { keepMarker?: boolean } = {}) {
       write(null);
     },
