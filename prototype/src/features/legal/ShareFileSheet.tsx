@@ -9,7 +9,8 @@ import { useLegal } from '../../data/legal';
 import type { LocalFile } from '../../data/local-db';
 import { subjects } from '../../data/store';
 import { counts } from '../../placement/review';
-import { MAX_BYTES, UploadError, addPdf, checkFile, duplicateNotice, moveSubject, shareLocal, subjectCheck, type Progress } from '../notes/upload';
+import { MAX_BYTES, UploadError, addPdf, checkFile, duplicateNotice, moveSubject, shareLocal, subjectCheck, type Progress, type SubjectGuess } from '../notes/upload';
+import { stageLine } from './share-copy';
 import { cleanTitle, savedName } from '../notes/library-text';
 import { BusyLabel } from '../../ui/Feedback';
 import { plural } from '../../ui/plural';
@@ -74,7 +75,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState('');
   const [over, setOver] = useState(false);
-  const [wrong, setWrong] = useState<{ id: string; code: string } | null>(null);
+  const [wrong, setWrong] = useState<SubjectGuess | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const result = useRef<HTMLDivElement>(null);
   const [subjectId, setSubjectId] = useState('');
@@ -184,7 +185,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
   const topics = placed ? topicCount(placed.pages) : 0;
   const pickedCode = subjects().find((x) => x.id === (placed?.subjectId ?? subjectId))?.code ?? '';
   const hint = off ? null : !file ? 'Pick a PDF' : problem ? null : !subjectId ? 'Pick a subject' : null;
-  const move = (to: { id: string; code: string }) =>
+  const move = (to: SubjectGuess) =>
     run(async () => {
       if (!placed) return;
       setWork({ step: 'place' });
@@ -287,7 +288,20 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
             void send();
           }}
         >
-          {wrong && (
+          {wrong?.stage ? (
+            // A subject from another stage than the class's own: one line, keep it where it is or change it.
+            <div role="status" className="anim-appear rounded-card border border-dashed border-copper px-3.5 py-3 text-[13.5px]">
+              <p className="text-ink">{stageLine(wrong.stage, wrong.name)}</p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <button type="button" onClick={() => setWrong(null)} disabled={!!work} className="btn btn-secondary h-9 px-3.5 text-[12.5px]">
+                  Keep
+                </button>
+                <button type="button" onClick={() => void move(wrong)} disabled={!!work} aria-label={`Change subject to ${wrong.code}`} className="btn btn-tertiary h-9 text-[12.5px]">
+                  Change subject
+                </button>
+              </div>
+            </div>
+          ) : wrong && (
             <div role="status" className="anim-appear rounded-card border border-dashed border-copper px-3.5 py-3 text-[13.5px]">
               <p className="text-ink">
                 Most pages look like <b className="font-semibold">{wrong.code}</b>, not {pickedCode}. Move it to {wrong.code}?

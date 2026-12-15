@@ -166,6 +166,7 @@ export function toNodes(subjects: SubjectRow[], modules: ModuleRow[], topics: To
     out.push({
       id: s.id, kind: 'subject', name: s.name, code: s.code, parentId: null,
       course: { code: s.course_code ?? s.code, credits: s.credits ?? '', slot: '', ...(electiveOf?.has(s.id) ? { elective: electiveOf.get(s.id) } : {}) },
+      ...(s.semester > 0 ? { stage: s.semester } : {}),
     });
     for (const m of modules.filter((x) => x.subject_id === s.id).sort((a, b) => a.position - b.position)) {
       out.push({ id: m.id, kind: 'module', name: m.name, code: `M${m.position}`, parentId: s.id, topics: topicsOf.get(m.id) ?? [] });

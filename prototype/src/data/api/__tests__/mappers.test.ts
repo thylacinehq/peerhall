@@ -24,6 +24,10 @@ describe('toNodes', () => {
     ]);
     expect(nodes[1].topics).toEqual(['Big O', 'Recurrences']);
     expect(nodes[0].course).toMatchObject({ code: 'PCCST502', credits: '4' });
+    expect(nodes[0].stage).toBe(5);
+  });
+  it('leaves the stage unset for an unstaged course', () => {
+    expect(toNodes([{ id: 's1', code: 'X', course_code: 'X1', name: 'X', credits: null, semester: 0 }], [], [])[0].stage).toBeUndefined();
   });
 });
 

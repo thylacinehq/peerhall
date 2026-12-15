@@ -6,7 +6,7 @@ import {
   dueDates, isBlockedHash, laneOf, nextDue, removalState, restoreFrom, sanitizeLegal, shareFor, statusOf, type Removal, type Takedown,
 } from '../legal-rules';
 import { useLegal } from '../legal';
-import { originNote, reachLine, sentLine, topicCount, wideLabel } from '../../features/legal/share-copy';
+import { originNote, reachLine, sentLine, stageLine, topicCount, wideLabel } from '../../features/legal/share-copy';
 
 const SHA = 'ab'.repeat(32);
 const at = (d: number, h = 9) => new Date(2026, 11, d, h, 0).toISOString();
@@ -188,5 +188,11 @@ describe('the app and the migration agree', () => {
     expect(sql).toContain(`select interval '${RESTORE_WAIT_DAYS} days'`);
     expect(sql).toMatch(new RegExp(`repeat_infringer_limit\\(\\) returns int\\s+language sql immutable set search_path = '' as \\$\\$ select ${REPEAT_INFRINGER_LIMIT} \\$\\$`));
     expect(sql).toContain(`origin in (${ORIGINS.map((o) => `'${o.id}'`).join(', ')})`);
+  });
+});
+
+describe('stageLine: a file that looks like another stage', () => {
+  it('names the stage and the subject in one line', () => {
+    expect(stageLine(5, 'Machine Learning')).toBe('This looks like S5 Machine Learning. Keep it?');
   });
 });

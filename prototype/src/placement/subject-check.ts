@@ -48,3 +48,16 @@ export function betterSubject(texts: string[], subjects: Subjects, picked: strin
   const mine = votes.get(picked) ?? 0;
   return better && n * 2 > voters && n >= mine * 2 ? { better, votes: n, voters } : null;
 }
+
+/**
+ * The real syllabus reads topic names for the class's own stage only, so a subject from another stage arrives with
+ * bare modules. Give each such module its own name as its one topic, so those subjects can still win a vote (an S5
+ * file shared into an S6 class). Modules that have topics are left as they are.
+ */
+export function withModuleNames(subjects: Subjects): Subjects {
+  const out: Subjects = {};
+  for (const [id, s] of Object.entries(subjects)) {
+    out[id] = { ...s, modules: s.modules.map((m) => (m.topics.length ? m : { ...m, topics: [m.name] })) };
+  }
+  return out;
+}

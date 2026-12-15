@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { A_CLASSMATE, boardShort, circleLabel, circleWhere, cleanTitle, isNewSince, moduleChip, namedList, savedName, shownName, uploaderName } from '../library-text';
+import { A_CLASSMATE, boardShort, circleLabel, circleWhere, cleanTitle, isNewSince, moduleChip, namedList, savedName, shownName, unplacedLine, uploaderName } from '../library-text';
 
 describe('uploaderName: the one way a byline names someone', () => {
   const people = { u1: 'Arjun Nair', u2: 'Prof. Meera Das', u3: 'Dr Sam K', u4: '   ' };
@@ -65,5 +65,12 @@ describe('namedList and moduleChip', () => {
     expect(moduleChip('M1', 'Analysis')).toBe('M1 Analysis');
     expect(moduleChip('M2', 'Divide and conquer and greedy strategies')).toBe('M2 Divide and conque…');
     expect(moduleChip(undefined, 'Intro')).toBe('Intro');
+  });
+});
+
+describe('unplacedLine: the reader on a file with no placed page', () => {
+  it('names the subject it was filed under, and never says it covers the whole class', () => {
+    expect(unplacedLine('CD')).toBe('No page is placed on a module yet. The file is filed under CD.');
+    expect(unplacedLine(undefined)).toBe('No page is placed on the syllabus yet.');
   });
 });

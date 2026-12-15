@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { ID, KNode } from '../types';
+import { makeStageLookup } from '../stage';
 import { useQuery, type Query } from './hooks';
 import { api } from './index';
 import type { Syllabus } from './types';
@@ -17,6 +18,8 @@ export interface SyllabusIndex {
   subjects(): KNode[];
   /** "DAA M3": a module's subject code and its own. Empty when the node is not in this syllabus. */
   where(id: ID | undefined): string;
+  /** The subject of `id` when it sits in another stage than the student's own subjects (an S5 file in an S6 class). */
+  elsewhere(id: ID | undefined): KNode | undefined;
 }
 
 export function buildIndex(s: Syllabus): SyllabusIndex {
@@ -33,6 +36,7 @@ export function buildIndex(s: Syllabus): SyllabusIndex {
     return out;
   };
   const subjectOf = (id: ID | undefined) => path(id).find((n) => n.kind === 'subject');
+  const { elsewhere } = makeStageLookup(s.nodes, s.subjectIds);
   return {
     nodes: s.nodes,
     examPortion: s.examPortion,
@@ -45,6 +49,7 @@ export function buildIndex(s: Syllabus): SyllabusIndex {
       const n = id ? byId.get(id) : undefined;
       return n ? `${subjectOf(id)?.code ?? ''} ${n.code ?? ''}`.trim() : '';
     },
+    elsewhere,
   };
 }
 
