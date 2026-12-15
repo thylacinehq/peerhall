@@ -170,6 +170,15 @@ describe('explain-page handler', () => {
     }
   });
 
+  it('a provider still rate limited or overloaded after the retry is "busy"; any other failure stays "error"', async () => {
+    for (const [code, state] of [['http_429', 'busy'], ['http_503', 'busy'], ['timeout', 'error'], ['bad_output', 'error'], [undefined, 'error']]) {
+      const r = await handle(body(), USER, deps({ result: { outcome: 'error', reason: 'x', ...(code ? { code } : {}) } }));
+      expect([code, r]).toEqual([code, { status: 200, body: { state } }]);
+    }
+    // A cap is never "busy", whatever the code.
+    expect((await handle(body(), USER, deps({ result: { outcome: 'over_cap', reason: 'x', code: 'http_429' } }))).body).toEqual({ state: 'over_cap' });
+  });
+
   it('end to end through callAI: a student is not_team, a team member gets the cleaned answer, then a cache hit', async () => {
     const store = {
       cache: new Map(), n: 0,

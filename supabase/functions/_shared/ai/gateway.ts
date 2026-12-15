@@ -2,7 +2,9 @@
 // vitest drives it with the fake provider. index.ts wires the real environment and database.
 //
 // Order: job -> kill switch -> team check (devOnly jobs) -> cache -> reserve worst case (caps) -> call (timeout, one retry on a transient error,
-// same provider) -> validate against the schema -> settle actual cost -> cache. Every non-ok result is a typed refusal
+// same provider) -> validate against the schema -> settle actual cost -> cache. A call that does not end ok is settled
+// with a short reason code (ai_usage.reason: 'http_429', 'timeout', 'bad_output'...), so a failure can be told apart
+// later without logging any content. Every non-ok result is a typed refusal
 // ('ai_off' | 'not_team' | 'over_cap' | 'error'): the caller shows its non-AI fallback. Nothing here publishes anything.
 //
 // devOnly jobs (founder decision 2026-12-15) run on the provider's FREE dev key, which Google may train on and people
@@ -47,6 +49,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PROVIDER_NAME = /^[a-z][a-z0-9]{1,20}$/;
 const RETRY_BASE_MS = 250;
 const RETRY_JITTER_MS = 500;
+/** Rate limited (429) or overloaded (503): the provider needs a moment, so the one retry waits longer. A Retry-After
+ * is kept if it is at most BUSY_MAX_WAIT_MS; a longer one means the retry would fail too, so there is none. */
+export const BUSY_BASE_MS = 1500;
+export const BUSY_JITTER_MS = 1500;
+export const BUSY_MAX_WAIT_MS = 5000;
+/** The provider codes that mean "busy, try again soon". */
+export const BUSY_CODES: ReadonlySet<string> = new Set(['http_429', 'http_503']);
 const DEFAULT_TIMEOUT_MS = 20000;
 const PROMPT_OVERHEAD_TOKENS = 50;
 /** Worst case for one picture. Gemini bills 258 tokens per 768px tile; a small page JPEG is a few tiles. */
@@ -94,6 +103,15 @@ export const costMicros = (cfg: JobConfig, tokensIn: number, tokensOut: number) 
   Math.ceil(tokensIn * cfg.priceInPerM + tokensOut * cfg.priceOutPerM);
 
 class Timeout extends Error {}
+
+/** How long to wait before the one retry, or null for no retry. A busy provider (429, 503) gets 1.5 to 3 s, or its own
+ * Retry-After when that is 5 s or less; a longer Retry-After means no retry. Anything else transient: 250 to 750 ms. */
+export function retryWait(e: unknown, random: () => number): number | null {
+  const after = e instanceof ProviderError ? e.retryAfterMs : undefined;
+  if (after !== undefined && Number.isFinite(after)) return after > BUSY_MAX_WAIT_MS ? null : Math.max(0, Math.round(after));
+  if (e instanceof ProviderError && BUSY_CODES.has(e.code)) return BUSY_BASE_MS + Math.floor(random() * BUSY_JITTER_MS);
+  return RETRY_BASE_MS + Math.floor(random() * RETRY_JITTER_MS);
+}
 
 export function createGateway(deps: GatewayDeps) {
   const jobs = deps.jobs ?? (JOBS as Record<string, JobConfig>);
@@ -188,12 +206,14 @@ export function createGateway(deps: GatewayDeps) {
     }
     if (!usageId) return { outcome: 'over_cap', reason: 'a spending cap would be passed' };
 
-    const settle = (tokensIn: number, tokensOut: number, cost: number, outcome: 'ok' | 'error' | 'invalid_output' | 'timeout') =>
-      deps.store.settle(usageId!, { tokensIn, tokensOut, costMicros: cost, outcome }).catch(() => log('ai: settle failed; the reservation stands'));
+    const settle = (tokensIn: number, tokensOut: number, cost: number, outcome: 'ok' | 'error' | 'invalid_output' | 'timeout', reason?: string) =>
+      deps.store.settle(usageId!, { tokensIn, tokensOut, costMicros: cost, outcome, ...(reason ? { reason } : {}) })
+        .catch(() => log('ai: settle failed; the reservation stands'));
 
     let res = null;
     let timeouts = 0;
     let lastFail: 'timeout' | 'error' = 'error';
+    let lastCode = 'provider';
     for (let attempt = 0; attempt < 2 && !res; attempt++) {
       const ctrl = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -208,9 +228,12 @@ export function createGateway(deps: GatewayDeps) {
       } catch (e) {
         const transient = e instanceof Timeout || (e instanceof ProviderError && e.transient);
         if (e instanceof Timeout) { timeouts++; lastFail = 'timeout'; } else { lastFail = 'error'; }
-        log(`ai: ${args.job} attempt ${attempt + 1} failed (${e instanceof Timeout ? 'timeout' : transient ? 'transient' : 'fatal'})`);
-        if (!transient) break;
-        if (attempt === 0) await sleep(RETRY_BASE_MS + Math.floor(random() * RETRY_JITTER_MS));
+        lastCode = e instanceof Timeout ? 'timeout' : e instanceof ProviderError ? e.code : 'adapter';
+        log(`ai: ${args.job} attempt ${attempt + 1} failed (${e instanceof Timeout ? 'timeout' : transient ? 'transient' : 'fatal'}, ${lastCode})`);
+        if (!transient || attempt > 0) break;
+        const wait = retryWait(e, random);
+        if (wait === null) break;
+        await sleep(wait);
       } finally {
         clearTimeout(timer);
       }
@@ -218,8 +241,8 @@ export function createGateway(deps: GatewayDeps) {
     // A call that timed out may still have been billed: count it at the worst case.
     const unknownCost = timeouts * perCall;
     if (!res) {
-      await settle(0, 0, unknownCost, lastFail);
-      return { outcome: 'error', reason: lastFail === 'timeout' ? 'timed out' : 'provider error' };
+      await settle(0, 0, unknownCost, lastFail, lastCode);
+      return { outcome: 'error', reason: lastFail === 'timeout' ? 'timed out' : 'provider error', code: lastCode };
     }
     const cost = costMicros(cfg, res.tokensIn, res.tokensOut) + unknownCost;
 
@@ -227,13 +250,13 @@ export function createGateway(deps: GatewayDeps) {
     try {
       data = parseReply(res.text);
     } catch {
-      await settle(res.tokensIn, res.tokensOut, cost, 'invalid_output');
-      return { outcome: 'error', reason: 'output is not JSON' };
+      await settle(res.tokensIn, res.tokensOut, cost, 'invalid_output', 'bad_output');
+      return { outcome: 'error', reason: 'output is not JSON', code: 'bad_output' };
     }
     const bad = validate(data, args.schema);
     if (bad) {
-      await settle(res.tokensIn, res.tokensOut, cost, 'invalid_output');
-      return { outcome: 'error', reason: 'output does not match the schema' };
+      await settle(res.tokensIn, res.tokensOut, cost, 'invalid_output', 'bad_output');
+      return { outcome: 'error', reason: 'output does not match the schema', code: 'bad_output' };
     }
     await settle(res.tokensIn, res.tokensOut, cost, 'ok');
 

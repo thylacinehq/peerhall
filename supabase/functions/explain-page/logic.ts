@@ -8,7 +8,7 @@ import {
   type Explanation,
 } from '../_shared/ai/explain-core.ts';
 import type { AIResult, JsonSchema } from '../_shared/ai/types.ts';
-import type { CallArgs } from '../_shared/ai/gateway.ts';
+import { BUSY_CODES, type CallArgs } from '../_shared/ai/gateway.ts';
 import { JOBS } from '../_shared/ai/jobs.ts';
 import { DEMO_FOOTER, DEMO_SAMPLE_SHA256 } from './samples.ts';
 
@@ -22,7 +22,12 @@ export const MAX_TOPIC = 120;
 /** Base64 characters of the page picture (about 300 KB of JPEG). The reader sends a small one. */
 export const MAX_IMAGE_CHARS = 400_000;
 
-export type OffState = 'ai_off' | 'not_team' | 'over_cap' | 'error';
+/** 'busy': the provider was rate limited or overloaded (429, 503) even after the gateway's one retry. The reader says
+ * "try again in a moment". A reader from before 'busy' shows its plain error, which is also right. */
+export type OffState = 'ai_off' | 'not_team' | 'over_cap' | 'error' | 'busy';
+/** The corrective retry (a second model call) is skipped once the first answer took this long: the reader gives up at
+ * 45 s, and a plan that is late is worth less than one that is a little worse. */
+export const RETRY_WITHIN_MS = 20000;
 /** What the reader shows for 'demo_only'. */
 export const DEMO_ONLY_MESSAGE = 'Explain on real notes turns on when the paid AI is connected.';
 export type Reply =
@@ -50,6 +55,13 @@ export interface Deps {
   isTeam(userId: string): Promise<boolean>;
   /** Secret FREE_KEY_REAL_CONTENT=1: the founder allows real notes on the free key. Unset: demo samples only. */
   freeKeyRealContent?: boolean;
+  /** Tests: the clock. */
+  now?: () => number;
+}
+
+/** The reader's state for a refusal from the gateway. */
+export function offState(r: { outcome: 'ai_off' | 'not_team' | 'over_cap' | 'error'; code?: string }): OffState {
+  return r.outcome === 'error' && BUSY_CODES.has(r.code ?? '') ? 'busy' : r.outcome;
 }
 
 /** The free dev key is the active provider while the job is devOnly (the gateway then reads GEMINI_FREE_DEV_KEY). */
@@ -160,8 +172,10 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
     schema: EXPLAIN_ASK_SCHEMA as JsonSchema,
   });
   const ids = new Set(list.map((i) => i.id));
+  const now = deps.now ?? Date.now;
+  const started = now();
   const r = await ask();
-  if (r.outcome !== 'ok') return { status: 200, body: { state: r.outcome } };
+  if (r.outcome !== 'ok') return { status: 200, body: { state: offState(r) } };
   // A looped part: marks far from it are dropped (the retry is held to the same part).
   const scope = focus ? focusScope(focus.polygon, list) : undefined;
   let clean = cleanExplanation(r.data, ids, list, scope);
@@ -173,7 +187,7 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
   // check looks at the looped part only, when there is one.
   const about = focus ? caught : list;
   const why = retryProblems(planProblems(clean, about));
-  if (why.length) {
+  if (why.length && now() - started < RETRY_WITHIN_MS) {
     const r2 = await ask(retryNote(why), why.join('+'));
     if (r2.outcome === 'ok') {
       const c2 = cleanExplanation(r2.data, ids, list, scope);

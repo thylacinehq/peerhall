@@ -9,7 +9,7 @@ import { validate } from '../functions/_shared/ai/schema.ts';
 import {
   BANNED_OPENERS, EXPLAIN_SCHEMA, NO_SHEET_RETRY, REDO_SAY, cleanExplanation, lineClusters, pageShape, planProblems, resumePlan,
 } from '../functions/_shared/ai/explain-core.ts';
-import { handle } from '../functions/explain-page/logic.ts';
+import { handle, RETRY_WITHIN_MS } from '../functions/explain-page/logic.ts';
 
 const FILE = 'f0000000-0000-4000-8000-000000000001';
 const CLASS = 'c0000000-0000-4000-8000-000000000001';
@@ -206,6 +206,15 @@ describe('one retry for a plan that wrote nothing on the sheet', () => {
     expect(calls[1].cacheKey).toBe(`${FILE}#2#no_sheet`);
     expect(calls[1].input.untrusted).toEqual(calls[0].input.untrusted);
     expect(r.body.explanation).toBe(TAUGHT.explanation);
+  });
+  it('no retry once the first answer took 20 s or more: the reader is about to give up', async () => {
+    const calls = [];
+    let t = 0;
+    const d = { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, now: () => t,
+      callAI: async (a) => { calls.push(a); t += RETRY_WITHIN_MS; return { outcome: 'ok', data: BARE, cached: false }; } };
+    const r = await handle(body, USER, d);
+    expect(calls).toHaveLength(1);
+    expect(r.body).toMatchObject({ state: 'ok', explanation: BARE.explanation });
   });
   it('a plan with notes is not retried', async () => {
     const calls = [];

@@ -1,9 +1,9 @@
 // callAI with the fake provider and an in-memory store. The database half (caps race, dedupe, purge, RLS) is in
 // ai-gateway-db.test.js.
 import { describe, it, expect } from 'vitest';
-import { createGateway, aiSwitch, normalizeInput, IMAGE_TOKENS, MAX_IMAGE_CHARS } from '../functions/_shared/ai/gateway.ts';
-import { fakeProvider, gemini, toGeminiSchema, PROVIDERS } from '../functions/_shared/ai/providers.ts';
-import { ProviderError } from '../functions/_shared/ai/types.ts';
+import { createGateway, aiSwitch, normalizeInput, retryWait, IMAGE_TOKENS, MAX_IMAGE_CHARS } from '../functions/_shared/ai/gateway.ts';
+import { fakeProvider, gemini, retryAfterMs, toGeminiSchema, PROVIDERS } from '../functions/_shared/ai/providers.ts';
+import { ProviderError, reasonCode } from '../functions/_shared/ai/types.ts';
 import { JOBS } from '../functions/_shared/ai/jobs.ts';
 import { UNTRUSTED_SYSTEM_RULE, defuse } from '../functions/_shared/ai/prompt.ts';
 import { validate } from '../functions/_shared/ai/schema.ts';
@@ -281,6 +281,37 @@ describe('gemini adapter', () => {
       }
     } finally { restore(); }
   });
+  it('every failure carries a short reason code, and a Retry-After header in ms', async () => {
+    const cases = [
+      [{ status: 429, headers: { 'retry-after': '3' } }, 'http_429', 3000],
+      [{ status: 503 }, 'http_503', undefined],
+      [{ status: 400, body: { error: { message: 'secret page text' } } }, 'http_400', undefined],
+      [new TypeError('fetch failed'), 'network', undefined],
+      [{ body: { promptFeedback: { blockReason: 'SAFETY' } } }, 'blocked', undefined],
+      [{ body: { candidates: [{ content: { parts: [] }, finishReason: 'SAFETY' }] } }, 'no_text_safety', undefined],
+      [{ body: { candidates: [{ content: { parts: [{ text: '{"a":' }] }, finishReason: 'MAX_TOKENS' }] } }, 'stopped_max_tokens', undefined],
+    ];
+    try {
+      for (const [res, code, after] of cases) {
+        globalThis.fetch = async () => {
+          if (res instanceof Error) throw res;
+          return new Response(JSON.stringify(res.body ?? {}), { status: res.status ?? 200, headers: res.headers ?? {} });
+        };
+        const e = await gemini.call(req()).catch((x) => x);
+        expect([e.code, e.retryAfterMs]).toEqual([code, after]);
+        expect(e.code).toMatch(/^[a-z0-9_]{1,40}$/);
+      }
+    } finally { restore(); }
+  });
+  it('reads Retry-After as seconds or a date; reason codes are always short and plain', () => {
+    expect(retryAfterMs('2')).toBe(2000);
+    expect(retryAfterMs(new Date(10_000).toUTCString(), 7_000)).toBe(3000);
+    expect(retryAfterMs('soon')).toBeUndefined();
+    expect(retryAfterMs(null)).toBeUndefined();
+    expect(reasonCode('No text (SAFETY)!')).toBe('no_text_safety');
+    expect(reasonCode('x'.repeat(90)).length).toBe(40);
+    expect(reasonCode('...')).toBe('provider');
+  });
   it('drops thought parts and refuses a model id that could change the URL', async () => {
     stub({ body: { candidates: [{ content: { parts: [{ text: 'thinking...', thought: true }, { text: '{"a":[]}' }] }, finishReason: 'STOP' }] } });
     try {
@@ -363,7 +394,7 @@ describe('caps and cost', () => {
 describe('output validation', () => {
   it('output that misses the schema is an error, settled as invalid_output, never cached', async () => {
     const g = gw({ provider: fakeProvider({ reply: { choice: 'heaps' } }) });
-    expect(await g.callAI(args())).toEqual({ outcome: 'error', reason: 'output does not match the schema' });
+    expect(await g.callAI(args())).toEqual({ outcome: 'error', reason: 'output does not match the schema', code: 'bad_output' });
     expect([...g.store.usage.values()][0].outcome).toBe('invalid_output');
     expect(g.store.cache.size).toBe(0);
   });
@@ -390,7 +421,7 @@ describe('retry and timeout', () => {
   });
   it('two transient failures: gives up after the one retry', async () => {
     const g = gw({ provider: fakeProvider({ reply: { choice: 0 }, failTransient: 5 }) });
-    expect(await g.callAI(args())).toEqual({ outcome: 'error', reason: 'provider error' });
+    expect(await g.callAI(args())).toEqual({ outcome: 'error', reason: 'provider error', code: 'network' });
     expect(g.provider.calls.length).toBe(2);
     expect([...g.store.usage.values()][0]).toMatchObject({ outcome: 'error', costMicros: 0 });
   });
@@ -402,11 +433,54 @@ describe('retry and timeout', () => {
   });
   it('a hanging provider times out, is retried once, and both attempts are charged at the worst case', async () => {
     const g = gw({ provider: fakeProvider({ hang: true }) });
-    expect(await g.callAI(args())).toEqual({ outcome: 'error', reason: 'timed out' });
+    expect(await g.callAI(args())).toEqual({ outcome: 'error', reason: 'timed out', code: 'timeout' });
     expect(g.provider.calls.length).toBe(2);
     expect(g.provider.calls.every((c) => c.signal.aborted)).toBe(true);
     const [u] = [...g.store.usage.values()];
-    expect(u).toMatchObject({ outcome: 'timeout', costMicros: u.reserveMicros });
+    expect(u).toMatchObject({ outcome: 'timeout', costMicros: u.reserveMicros, reason: 'timeout' });
+  });
+  it('rate limited (429): the one retry waits 1.5 to 3 s, then answers; nothing is settled with a reason', async () => {
+    const g = gw({ provider: fakeProvider({ reply: { choice: 0 }, failTransient: 1, failStatus: 429 }) });
+    expect((await g.callAI(args())).outcome).toBe('ok');
+    expect(g.provider.calls.length).toBe(2);
+    expect(g.sleeps).toEqual([2250]); // 1500 + 0.5 * 1500
+    const [u] = [...g.store.usage.values()];
+    expect(u.outcome).toBe('ok');
+    expect(u.reason).toBeUndefined();
+  });
+  it('overloaded twice (503): gives up after the one retry, with the reason in the ledger and the result', async () => {
+    const g = gw({ provider: fakeProvider({ failTransient: 5, failStatus: 503 }) });
+    expect(await g.callAI(args())).toEqual({ outcome: 'error', reason: 'provider error', code: 'http_503' });
+    expect(g.provider.calls.length).toBe(2);
+    expect([...g.store.usage.values()][0]).toMatchObject({ outcome: 'error', reason: 'http_503' });
+  });
+  it('a Retry-After of 5 s or less is kept; a longer one means no retry at all', async () => {
+    const soon = gw({ provider: fakeProvider({ reply: { choice: 0 }, failTransient: 1, failStatus: 429, retryAfterMs: 4000 }) });
+    expect((await soon.callAI(args())).outcome).toBe('ok');
+    expect(soon.sleeps).toEqual([4000]);
+    const late = gw({ provider: fakeProvider({ reply: { choice: 0 }, failTransient: 1, failStatus: 429, retryAfterMs: 30000 }) });
+    expect(await late.callAI(args())).toEqual({ outcome: 'error', reason: 'provider error', code: 'http_429' });
+    expect(late.provider.calls.length).toBe(1);
+    expect(late.sleeps).toEqual([]);
+    expect([...late.store.usage.values()][0]).toMatchObject({ outcome: 'error', reason: 'http_429' });
+  });
+  it('the wait is bounded: never more than 5 s for any transient failure', () => {
+    for (const r of [0, 0.5, 0.999]) {
+      for (const e of [new ProviderError('x', true, 'http_429'), new ProviderError('x', true, 'http_503'), new ProviderError('x', true, 'network'), new Error('t')]) {
+        const w = retryWait(e, () => r);
+        expect(w).toBeGreaterThanOrEqual(250);
+        expect(w).toBeLessThanOrEqual(5000);
+      }
+    }
+    expect(retryWait(new ProviderError('x', true, 'http_429', 5001), () => 0)).toBeNull();
+  });
+  it('a fatal error and a bad reply are settled with their reason too', async () => {
+    const fatal = gw({ provider: fakeProvider({ failFatal: true }) });
+    expect(await fatal.callAI(args())).toMatchObject({ outcome: 'error', code: 'http_400' });
+    expect([...fatal.store.usage.values()][0]).toMatchObject({ outcome: 'error', reason: 'http_400' });
+    const junk = gw({ provider: fakeProvider({ reply: 'not json', raw: true }) });
+    expect(await junk.callAI(args())).toMatchObject({ outcome: 'error', code: 'bad_output' });
+    expect([...junk.store.usage.values()][0]).toMatchObject({ outcome: 'invalid_output', reason: 'bad_output' });
   });
 });
 

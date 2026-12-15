@@ -14,6 +14,7 @@ const FUNCS = [
   'ai_record(text, text, text, uuid, uuid, text)', 'ai_cache_put(text, text, text, jsonb, uuid[])', 'ai_cache_get(text, text, text)',
   'ai_enqueue(text, text, uuid, integer, uuid)', 'ai_claim_jobs(integer, integer)', 'ai_finish_job(uuid, text, text, integer)',
   'ai_is_team(uuid)', 'ai_reserve_calls(text, text, text, uuid, uuid, integer, integer)',
+  'ai_settle(uuid, integer, integer, bigint, text, text)',
 ];
 const KEY = (n) => String(n).padStart(64, '0');
 const BIG = 1e12;
@@ -94,7 +95,35 @@ describe('spend caps', () => {
 
   it('the ledger has no column that could hold prompt or response text', async () => {
     const cols = (await db.query(`select column_name from information_schema.columns where table_name = 'ai_usage' order by ordinal_position`)).rows.map((r) => r.column_name);
-    expect(cols).toEqual(['id', 'created_at', 'job', 'provider', 'model', 'user_id', 'class_id', 'tokens_in', 'tokens_out', 'cost_micros', 'reserved_micros', 'cache_hit', 'outcome']);
+    expect(cols).toEqual(['id', 'created_at', 'job', 'provider', 'model', 'user_id', 'class_id', 'tokens_in', 'tokens_out', 'cost_micros', 'reserved_micros', 'cache_hit', 'outcome', 'reason']);
+    // reason (migration 20261216000100) holds a short code only: text with a space or a capital is refused.
+    const id = await reserve({ user: U.ana, micros: 1 });
+    await expect(db.query(`update public.ai_usage set reason = 'The page says x' where id = $1`, [id])).rejects.toThrow(/ai_usage_reason_check/);
+    await expect(db.query(`update public.ai_usage set reason = $2 where id = $1`, [id, 'a'.repeat(121)])).rejects.toThrow(/ai_usage_reason_check/);
+  });
+
+  it('settling with a reason keeps the short code; free text is stored as other; a settled row is not touched', async () => {
+    const [a, b] = [await reserve({ user: U.ana, micros: 100 }), await reserve({ user: U.ana, micros: 100 })];
+    await rpc('ai_settle', { p_usage: a, p_tokens_in: 0, p_tokens_out: 0, p_cost_micros: 0, p_outcome: 'error', p_reason: 'http_429' });
+    await rpc('ai_settle', { p_usage: b, p_tokens_in: 0, p_tokens_out: 0, p_cost_micros: 0, p_outcome: 'timeout', p_reason: 'Secret page text' });
+    // Settling again (another outcome, another reason) does nothing.
+    await rpc('ai_settle', { p_usage: a, p_tokens_in: 5, p_tokens_out: 5, p_cost_micros: 0, p_outcome: 'ok', p_reason: 'http_503' });
+    const row = async (id) => (await db.query(`select outcome, reason, tokens_in from public.ai_usage where id = $1`, [id])).rows[0];
+    expect(await row(a)).toEqual({ outcome: 'error', reason: 'http_429', tokens_in: 0 });
+    expect(await row(b)).toEqual({ outcome: 'timeout', reason: 'other', tokens_in: 0 });
+    expect(await spent('user')).toBe(0);
+    // A bad outcome is still refused, and the reason is not written either.
+    const c = await reserve({ user: U.ana, micros: 100 });
+    expect((await rpc('ai_settle', { p_usage: c, p_tokens_in: 0, p_tokens_out: 0, p_cost_micros: 0, p_outcome: 'nope', p_reason: 'x' })).error.message).toMatch(/bad outcome/);
+    expect(await row(c)).toEqual({ outcome: 'reserved', reason: null, tokens_in: 0 });
+  });
+
+  it('the migration is safe to run twice', async () => {
+    const { readFileSync } = await import('node:fs');
+    const sql = readFileSync(new URL('../migrations/20261216000100_ai_usage_reason.sql', import.meta.url), 'utf8');
+    await db.exec(sql);
+    const n = (await db.query(`select count(*)::int n from pg_constraint where conname = 'ai_usage_reason_check'`)).rows[0].n;
+    expect(n).toBe(1);
   });
 });
 
@@ -196,6 +225,18 @@ describe('dev-only jobs (migration 20261215000200)', () => {
     expect((await db.query(`select outcome, tokens_in, cost_micros::int c from public.ai_usage where id = $1`, [id])).rows).toEqual([{ outcome: 'ok', tokens_in: 900, c: 0 }]);
     expect(await resCalls(U.ana, { mine: 1 })).toBeNull();
     expect(await resCalls(U.ana, { mine: 2 })).toBeTruthy();
+  });
+
+  it('end to end: a provider that stays rate limited leaves its reason in the ledger', async () => {
+    const jobs = { dev: { provider: 'fake', model: 'fake-1', maxTokens: 50, promptVersion: 1, priceInPerM: 0, priceOutPerM: 0, cacheScope: 'class',
+      perUserDaily: 0, perClassDaily: 0, instruction: 'Pick.', timeoutMs: 1000, devOnly: true, callCaps: { perUserDaily: 5, perJobDaily: 10 } } };
+    const p = fakeProvider({ failTransient: 9, failStatus: 429 });
+    const callAI = createGateway({ env: { get: (n) => ({ AI_ENABLED: '1', FAKE_FREE_DEV_KEY: 'k' })[n] }, store: rpcStore(rpc), isTeam: async () => true,
+      providers: { fake: p }, jobs, sleep: async () => {}, log: () => {} });
+    const r = await callAI({ job: 'dev', input: { untrusted: { page: 'x' } }, schema: { type: 'object' }, userId: U.eli, classId: C(1) });
+    expect(r).toMatchObject({ outcome: 'error', code: 'http_429' });
+    expect(p.calls.length).toBe(2);
+    expect((await db.query(`select outcome, reason from public.ai_usage`)).rows).toEqual([{ outcome: 'error', reason: 'http_429' }]);
   });
 
   it('end to end: a devOnly job over SQL refuses a student and serves a team member', async () => {

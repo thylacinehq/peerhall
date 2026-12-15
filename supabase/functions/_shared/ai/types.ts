@@ -60,7 +60,7 @@ export interface AIImage {
 export type Outcome = 'ok' | 'ai_off' | 'not_team' | 'over_cap' | 'error';
 export type AIResult<T> =
   | { outcome: 'ok'; data: T; cached: boolean }
-  | { outcome: 'ai_off' | 'not_team' | 'over_cap' | 'error'; reason: string };
+  | { outcome: 'ai_off' | 'not_team' | 'over_cap' | 'error'; reason: string; code?: string };
 
 export interface ProviderRequest {
   model: string;
@@ -83,11 +83,21 @@ export interface AIProvider {
   call(req: ProviderRequest): Promise<ProviderResponse>;
 }
 
-/** Throw this from an adapter. transient = worth one retry (429, 5xx, network). */
+/** Throw this from an adapter. transient = worth one retry (429, 5xx, network). `code` is the short failure reason the
+ * ledger keeps (ai_usage.reason): 'http_429', 'http_503', 'network', 'blocked'... lower case, digits and _ only, never
+ * text from the prompt or the reply. `retryAfterMs`: the provider's Retry-After, when it sent one. */
 export class ProviderError extends Error {
-  constructor(message: string, readonly transient: boolean) {
+  readonly code: string;
+  constructor(message: string, readonly transient: boolean, code = 'provider', readonly retryAfterMs?: number) {
     super(message);
+    this.code = reasonCode(code);
   }
+}
+
+/** A failure reason as the ledger stores it: lower case letters, digits and _, at most 40 characters. */
+export function reasonCode(s: string): string {
+  const c = String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  return c || 'provider';
 }
 
 /** The database side, service role only. supabase-store.ts is the real one; tests pass fakes or PGlite. */
@@ -100,7 +110,8 @@ export interface AIStore {
     job: string; provider: string; model: string; userId: string | null; classId: string | null;
     reserveMicros: number; userDailyMicros: number; classDailyMicros: number;
   }): Promise<string | null>;
-  settle(usageId: string, a: { tokensIn: number; tokensOut: number; costMicros: number; outcome: 'ok' | 'error' | 'invalid_output' | 'timeout' }): Promise<void>;
+  /** `reason`: the short failure code (see ProviderError.code) for a call that did not end ok. */
+  settle(usageId: string, a: { tokensIn: number; tokensOut: number; costMicros: number; outcome: 'ok' | 'error' | 'invalid_output' | 'timeout'; reason?: string }): Promise<void>;
   record(a: { job: string; provider: string; model: string; userId: string | null; classId: string | null; outcome: 'cache_hit' }): Promise<void>;
   /** Counted caps (jobs with `callCaps`): the ai_usage id, or null when a cap would be passed. */
   reserveCalls?(a: {

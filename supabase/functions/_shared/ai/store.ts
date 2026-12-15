@@ -1,4 +1,4 @@
-// The AIStore over the SQL functions in migration 20261215000100_ai_gateway.sql. Takes any rpc function shaped like
+// The AIStore over the SQL functions in migration 20261215000100_ai_gateway.sql (ai_settle with a reason: 20261216000100). Takes any rpc function shaped like
 // supabase-js's (service role), so tests can run it against PGlite.
 import type { AIStore, TeamCheck } from './types.ts';
 
@@ -25,7 +25,18 @@ export function rpcStore(rpc: Rpc): AIStore {
       return typeof id === 'string' ? id : null;
     },
     async settle(id, a) {
-      await call('ai_settle', { p_usage: id, p_tokens_in: a.tokensIn, p_tokens_out: a.tokensOut, p_cost_micros: a.costMicros, p_outcome: a.outcome });
+      const base = { p_usage: id, p_tokens_in: a.tokensIn, p_tokens_out: a.tokensOut, p_cost_micros: a.costMicros, p_outcome: a.outcome };
+      if (!a.reason) {
+        await call('ai_settle', base);
+        return;
+      }
+      // With a reason: the 6-argument ai_settle (migration 20261216000100). Until that migration is applied the call
+      // fails, and the reservation is still settled the old way, without the reason.
+      try {
+        await call('ai_settle', { ...base, p_reason: a.reason });
+      } catch {
+        await call('ai_settle', base);
+      }
     },
     async record(a) {
       await call('ai_record', { p_job: a.job, p_provider: a.provider, p_model: a.model, p_user: a.userId, p_class: a.classId, p_outcome: a.outcome });
