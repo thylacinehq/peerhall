@@ -19,7 +19,7 @@ import { inMargin, onSheet } from '../player';
 import { streams, type Rng } from './rand';
 import { arrow, box, bracket, check, circle, cross, highlight, length, line, underline, resample, type Gesture, type P, type Tool } from './strokes';
 import { gestureMs, handPace, penStroke, pressures, sampleTimes, writeMs, type Shape } from './timing';
-import { handEm, measure, write, writeWidth, type Font } from './hand';
+import { descentOf, handEm, measure, write, writeWidth, type Font } from './hand';
 
 export type Layer = 'page' | 'cross' | 'sheet';
 export type MarkKind = Prim['kind'] | 'tag';
@@ -238,9 +238,9 @@ function cardBody(p: Prim, w: number, font: Font | null): CardBody | null {
   const textCard = (text: string): CardBody => {
     const m = measure(text, font, size, inner);
     return {
-      // The last line's descenders need the room under it: his run deeper than the plotter font's (0.7 of the size,
-      // against 0.33), so a note in his hand keeps a little more.
-      h: m.h + CARD_PAD * 2 - size * (font?.hand ? 0.4 : 0.6),
+      // The last line's descenders need the room under it: EMS Tech's run deeper than the plotter font's (0.64 of the
+      // size, against 0.33), and so do the founder's (0.7), so a note in either keeps more.
+      h: m.h + CARD_PAD * 2 - size * (font?.hand ? 0.4 : 0.93 - descentOf(font)),
       draw: (c, key, layer, g, t) => writing(c, key, layer, text, CARD_PAD, CARD_PAD + size, size, inner, g, t).strokes,
     };
   };

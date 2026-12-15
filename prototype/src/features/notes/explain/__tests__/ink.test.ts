@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import fontJson from '../ink/hershey-simplex.json';
 import handJson from '../ink/hand-glyphs.json';
+import emsJson from '../ink/ems-tech.json';
+import oflText from '../ink/OFL-EMS-Tech.txt?raw';
 import handSrc from '../ink/hand.ts?raw';
 import { streams } from '../ink/rand';
 import { arrow, box, check, circle, cross, highlight, length, line, resample, underline, type P } from '../ink/strokes';
 import { corners, gestureMs, penStroke, pressures, sampleTimes, speeds, travelMs, writeMs, CM, GESTURE_MAX, GESTURE_MIN, WRITE_MS_CM } from '../ink/timing';
 import { rng } from '../ink/rand';
-import { measure, write, writable, type Font, type HandFont } from '../ink/hand';
+import { loadFont, measure, write, writable, USE_FOUNDER_HAND, type Font, type HandFont } from '../ink/hand';
 import { plan, pathCount, writeWidth, CARD_WRITING, SHEET_MARGIN, type PlanIn } from '../ink/plan';
 import { bracket } from '../ink/strokes';
 import { buildTimeline, penAt, PEN_FADE, PEN_HOLD, type Offsets } from '../ink/timeline';
@@ -22,6 +24,9 @@ const font = fontJson as unknown as Font;
 const hand = handJson as unknown as HandFont;
 /** Hershey with the founder's hand on top, as loadFont gives it. */
 const handFont: Font = { ...font, hand };
+/** EMS Tech with Hershey under it, as loadFont gives it. */
+const ems = emsJson as unknown as Font;
+const emsFont: Font = { ...ems, fallback: font };
 const word = { x: 100, y: 100, w: 120, h: 14 };
 
 describe('pen gestures', () => {
@@ -607,6 +612,160 @@ describe("the founder's handwriting", () => {
     // Only a dynamic import, as for the Hershey font: never in the first-load bundle.
     expect(handSrc).toMatch(/import\('\.\/hand-glyphs\.json'\)/);
     expect(handSrc).not.toMatch(/^import .*hand-glyphs/m);
+  });
+});
+
+describe('EMS Tech, the default pen font', () => {
+  const SYMBOLS = ['[', ']', '(', ')', '=', '+', '-', '<', '>', '/', '^', '|'];
+  const ALNUM = [...'abcdefghijklmnopqrstuvwxyz', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...'0123456789'];
+  const pts = (flat: number[]): P[] => {
+    const out: P[] = [];
+    for (let i = 0; i + 1 < flat.length; i += 2) out.push([flat[i], flat[i + 1]]);
+    return out;
+  };
+  const strokesOf = (c: string) => (ems.glyphs[c].slice(1) as number[][]).map(pts);
+  const dense = (s: P[]) => resample(s, 0.25);
+  const pathLen = (s: P[]) => s.reduce((a, p, i) => (i ? a + Math.hypot(p[0] - s[i - 1][0], p[1] - s[i - 1][1]) : 0), 0);
+
+  it('loads as the primary font with Hershey under it, and the founder\'s hand stays off', async () => {
+    const f = await loadFont();
+    expect(f.notice).toMatch(/EMS Tech/);
+    expect(f.notice).toMatch(/Licence text: \S*OFL-EMS-Tech[^ ]*\.txt/);
+    expect(f.glyphs).toEqual(ems.glyphs);
+    expect(f.fallback?.notice).toMatch(/Hershey/);
+    expect(USE_FOUNDER_HAND).toBe(false);
+    expect(f.hand ?? null).toBeNull();
+  });
+
+  it('covers a-z, A-Z, 0-9 and the maths symbols itself; Hershey only fills what it lacks', () => {
+    for (const c of [...ALNUM, ...SYMBOLS]) expect(ems.glyphs[c], c).toBeDefined();
+    expect(writable('dist[s] = 0, K[1][2] = 7, 2^n | a < b > c / d', emsFont)).toBe(true);
+    // A character only Hershey has is still written, in Hershey.
+    const only = Object.keys(font.glyphs).find((c) => !ems.glyphs[c]);
+    if (only) expect(writable(only, emsFont)).toBe(true);
+  });
+
+  it('carries the OFL credit, and the licence text ships beside it', () => {
+    expect(ems.notice).toMatch(/Architects Daughter/);
+    expect(ems.notice).toMatch(/Kimberly Geswein/);
+    expect(ems.notice).toMatch(/Evil Mad Scientist/);
+    expect(ems.notice).toMatch(/SIL Open Font License, Version 1\.1/);
+    expect(oflText).toMatch(/SIL OPEN FONT LICENSE Version 1\.1/);
+    expect(oflText).toMatch(/Copyright \(c\) 2010, Kimberly Geswein/);
+  });
+
+  it('pen order: dots and tiny strokes last, straight verticals downward, straight horizontals left to right', () => {
+    for (const c of Object.keys(ems.glyphs)) {
+      const ss = strokesOf(c);
+      const tiny = ss.map((s) => {
+        const xs = s.map((p) => p[0]);
+        const ys = s.map((p) => p[1]);
+        return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) <= 2.6;
+      });
+      // Once a tiny stroke is written, only tiny ones follow.
+      const first = tiny.indexOf(true);
+      if (first >= 0) expect(tiny.slice(first).every(Boolean), c).toBe(true);
+      for (const s of ss) {
+        const a = s[0];
+        const b = s[s.length - 1];
+        const dx = b[0] - a[0];
+        const dy = b[1] - a[1];
+        const chord = Math.hypot(dx, dy);
+        // Curves and loops keep the font's way; a straight stroke obeys the hand's.
+        if (chord < 1.2 || pathLen(s) > 1.05 * chord) continue;
+        if (Math.abs(dy) >= 1.6 * Math.abs(dx)) expect(dy, `${c} vertical`).toBeGreaterThan(0);
+        if (Math.abs(dx) >= 1.6 * Math.abs(dy)) expect(dx, `${c} horizontal`).toBeGreaterThan(0);
+      }
+    }
+    // The dot of i and j comes after the stem.
+    for (const c of ['i', 'j']) {
+      const ss = strokesOf(c);
+      expect(Math.min(...ss[ss.length - 1].map((p) => p[1])), c).toBeLessThan(Math.min(...ss[0].map((p) => p[1])));
+    }
+  });
+
+  it('no retracing: no stroke runs back over its own ink or a stroke before it (the converter\'s E, H, t, n did)', () => {
+    const NEAR = 0.6;
+    for (const c of Object.keys(ems.glyphs)) {
+      const laid: P[] = [];
+      for (const s of strokesOf(c)) {
+        const d = dense(s);
+        const arc = [0];
+        for (let i = 1; i < d.length; i++) arc.push(arc[i - 1] + Math.hypot(d[i][0] - d[i - 1][0], d[i][1] - d[i - 1][1]));
+        let onOld = 0;
+        let onSelf = 0;
+        for (let i = 0; i < d.length; i++) {
+          const step = i ? arc[i] - arc[i - 1] : 0;
+          onOld = laid.some((q) => Math.hypot(d[i][0] - q[0], d[i][1] - q[1]) < NEAR) ? onOld + step : 0;
+          let self = false;
+          for (let j = 0; j < i && arc[i] - arc[j] > 2.4 && !self; j++) self = Math.hypot(d[i][0] - d[j][0], d[i][1] - d[j][1]) < NEAR;
+          onSelf = self ? onSelf + step : 0;
+          // Under the pen's own width (about 3 units here): a touch or a crossing, never a visible retrace.
+          expect(onOld, `${c} over an earlier stroke`).toBeLessThan(2.5);
+          expect(onSelf, `${c} over itself`).toBeLessThan(2.5);
+        }
+        laid.push(...d);
+      }
+    }
+  });
+
+  it('is the size Hershey was: x-height 14 units, so a note keeps its size', () => {
+    const top = (c: string) => -Math.min(...strokesOf(c).flat().map((p) => p[1]));
+    expect(top('x')).toBeCloseTo(14, 0);
+    for (const c of ['H', 'l', 'd']) {
+      expect(top(c), c).toBeGreaterThan(19);
+      expect(top(c), c).toBeLessThan(23);
+    }
+  });
+
+  it('writing never crosses the sheet\'s margin rule nor leaves its note\'s box, at every sheet width', () => {
+    for (const sheetW of [220, 280, 360]) {
+      const p = plan({ ...base(), font: emsFont, summary: true, step: 0, sheetW, sheet: null });
+      let n = 0;
+      for (const m of p.marks) {
+        if (!m.card || m.kind === 'tag') continue;
+        for (const s of m.strokes) {
+          if (!/\.w\d+$/.test(s.key)) continue;
+          for (const [x, y] of s.pts) {
+            n++;
+            const half = s.w / 2;
+            expect(x - half).toBeGreaterThan(SHEET_MARGIN);
+            expect(x + half).toBeLessThanOrEqual(m.card.x + m.card.w + 1);
+            expect(y - half).toBeGreaterThanOrEqual(m.card.y - 1);
+            expect(y + half).toBeLessThanOrEqual(m.card.y + m.card.h + 1);
+          }
+        }
+      }
+      expect(n).toBeGreaterThan(100);
+    }
+  });
+
+  it('one line\'s descenders never meet the next line\'s ascenders', () => {
+    const pen = writeWidth(12);
+    for (let i = 0; i < 30; i++) {
+      const r = write('gypsy jog quietly by gravel; hold the black kite, bold lad', emsFont, { x: 0, y: 20, size: 12, maxW: 120, g: streams(`elg${i}`).geo, maxLines: 6 });
+      if (r.kind !== 'ink') throw new Error('ink');
+      const rows = new Map<number, P[]>();
+      for (const w of r.words) {
+        const ys = w.strokes.flat().map((p) => p[1]).sort((x, y) => x - y);
+        const li = Math.round((ys[ys.length >> 1] + 3 - 20) / (12 * 1.9));
+        rows.set(li, [...(rows.get(li) ?? []), ...w.strokes.flat()]);
+      }
+      expect(rows.size).toBeGreaterThan(2);
+      for (const [li, up] of rows) {
+        const down = rows.get(li + 1);
+        if (!down) continue;
+        for (const a of up) for (const b of down) if (Math.abs(a[0] - b[0]) < pen) expect(b[1] - a[1]).toBeGreaterThan(pen * 0.5);
+      }
+    }
+  });
+
+  it('budgets: small, and loaded only when the tutor opens; the founder\'s hand only behind its switch', () => {
+    expect(JSON.stringify(emsJson).length).toBeLessThan(16 * 1024);
+    expect(handSrc).toMatch(/import\('\.\/ems-tech\.json'\)/);
+    expect(handSrc).not.toMatch(/^import .*(ems-tech|hand-glyphs)/m);
+    expect(handSrc).toMatch(/USE_FOUNDER_HAND \? import\('\.\/hand-glyphs\.json'\)/);
+    expect(handSrc).toMatch(/export const USE_FOUNDER_HAND = false;/);
   });
 });
 

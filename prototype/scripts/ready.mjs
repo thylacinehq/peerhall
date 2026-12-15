@@ -6,6 +6,7 @@
 // 3. build     the Pages build succeeds
 // 3b. cf-headers  the Cloudflare build's _headers CSP covers every origin the bundle names
 // 4. budget    first-load JS and CSS stay under the gzip budget below
+// 4b. private-glyphs  the founder's recorded hand (hand-glyphs.json) is not in the build; the EMS Tech pen font is in it
 // 5. e2e       the click-through passes against the built site, phone width, no errors
 //              (uses CHROME, else the Windows Playwright download, else Playwright's own Chromium; see scripts/browser.mjs)
 // 5b. layout   every route x 12 viewports (320 phone to 4K TV, plus 200% zoom): no sideways scroll, dialogs and
@@ -72,6 +73,15 @@ if (built) {
     js <= BUDGET.firstLoadJsKB && css <= BUDGET.cssKB,
     `first-load JS ${js.toFixed(0)}/${BUDGET.firstLoadJsKB} KB gz, CSS ${css.toFixed(1)}/${BUDGET.cssKB} KB gz, all assets ${(total / 1024).toFixed(1)} MB raw`,
   );
+
+  // The founder's recorded handwriting (ink/hand-glyphs.json) is not approved for publishing: it must not be in any
+  // build. hand.ts keeps it behind USE_FOUNDER_HAND = false, so the bundler drops it; this catches a slip.
+  {
+    const files = readdirSync(join(out, 'assets'));
+    const leaked = files.filter((f) => /\.(js|json)$/.test(f) && readFileSync(join(out, 'assets', f), 'utf8').includes("Peerhall founder's own"));
+    const pen = files.some((f) => f.endsWith('.js') && readFileSync(join(out, 'assets', f), 'utf8').includes('EMS Tech, a single-line font'));
+    record('private-glyphs', !leaked.length && pen, leaked.length ? `founder hand in ${leaked.join(', ')}` : pen ? 'founder hand absent; EMS Tech pen font present' : 'EMS Tech pen font missing');
+  }
 
   const server = spawn(`npx vite preview --outDir "${out}" --port ${PORT} --strictPort`, {
     cwd: root, shell: true, env: { ...process.env, PAGES: '1' }, detached: process.platform !== 'win32',

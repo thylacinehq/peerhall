@@ -1,22 +1,28 @@
 /**
- * The tutor's handwriting: the founder's own. Latin text is written stroke by stroke from glyphs recorded in his hand
- * (hand-glyphs.json, built by scripts/build-hand-glyphs.mjs from a phone recording that stays outside the repo), in
- * his stroke order and at his recorded rhythm. A character he did not record (or one dropped as a finger slip) is
- * written with a single-line Hershey font (the public-domain plotter font: real pen paths, not outlines), sized to
- * his x-height and given his slant. Text neither can write (Malayalam, Hindi) is revealed instead, left to right,
- * like ink being wiped on: never faked with an outline font's dashoffset.
+ * The tutor's handwriting. Latin text is written stroke by stroke in EMS Tech (ems-tech.json: Evil Mad Scientist's
+ * single-line conversion of Architects Daughter, SIL OFL 1.1, notice in the JSON and OFL-EMS-Tech.txt beside it; built
+ * by scripts/build-ems-tech.mjs with a pen-order pass: no retracing, dots last, verticals down, bars left to right). A
+ * character it lacks is written with the single-line Hershey simplex font (the public-domain plotter font) at the same
+ * x-height. Text neither can write (Malayalam, Hindi) is revealed instead, left to right, like ink being wiped on:
+ * never faked with an outline font's dashoffset.
+ *
+ * The founder's own recorded hand (hand-glyphs.json, scripts/build-hand-glyphs.mjs) is still supported below but OFF:
+ * USE_FOUNDER_HAND is false, so the bundler drops its import and the file is not in the build. Publishing his
+ * handwriting is not approved. With it on, his glyphs come first, in his stroke order and recorded rhythm:
  *
  * No two instances of a letter are the same ink. The jitter is his own, measured from the recording: size, slant and
  * where a letter sits on the line spread across his letters by sizeCV, slantSD and baseSD (hand-glyphs.json stats).
  * The recorded glyph is already one draw from that spread, so each instance is re-drawn around it at half the spread
  * (Gaussian, cut at 2 SD): the total spread stays close to his (sqrt(1 + 1/4) = 1.12x) and he stays legible.
  *
- * Both glyph files are loaded only when the tutor opens. Their notices travel inside the JSON. Pure apart from
+ * The glyph files are loaded only when the tutor opens. Their notices travel inside the JSON. Pure apart from
  * loadFont, for tests.
  */
 import type { Rng } from './rand';
 import type { P } from './strokes';
 import { resample } from './strokes';
+// The OFL text travels in the build beside the glyph data (OFL 1.1, condition 2): an asset, linked from the notice.
+import emsLicenceUrl from './OFL-EMS-Tech.txt?url';
 
 export interface HandFont {
   notice: string;
@@ -44,31 +50,55 @@ export interface Font {
   notice: string;
   /** Advance of a space, font units. */
   space: number;
-  /** char -> [advance, ...strokes as flat x, y lists]. Baseline y = 0, cap height 21 units, y down. */
+  /** char -> [advance, ...strokes as flat x, y lists]. Baseline y = 0, x-height 14 units (Hershey cap height 21), y down. */
   glyphs: Record<string, [number, ...number[][]]>;
-  /** The founder's handwriting, used first; Hershey writes whatever it lacks. */
+  /** Forward lean, degrees: Hershey's upright plotter letters get 8 to read as handwriting; EMS Tech is drawn upright. */
+  slant?: number;
+  /** Share of each advance kept: Hershey letters carry wide side bearings (0.8); EMS Tech's are a hand's (1). */
+  track?: number;
+  /** Deepest descender, units (Hershey 7). */
+  descent?: number;
+  /** Writes what this font lacks (Hershey under EMS Tech), at the same scale. */
+  fallback?: Font | null;
+  /** The founder's handwriting, used first when USE_FOUNDER_HAND is on; the fonts above write whatever it lacks. */
   hand?: HandFont | null;
 }
+
+/** The founder's recorded hand is not approved for publishing: off, so hand-glyphs.json is not even in the build. */
+export const USE_FOUNDER_HAND = false;
 
 let fontP: Promise<Font> | null = null;
 export function loadFont(): Promise<Font> {
   const unwrap = <T,>(m: unknown) => ((m as { default?: T }).default ?? (m as T));
   fontP ??= Promise.all([
-    import('./hershey-simplex.json').then((m) => unwrap<Font>(m)),
-    // Without it the pen still writes, in Hershey.
-    import('./hand-glyphs.json').then((m) => unwrap<HandFont>(m)).catch(() => null),
-  ]).then(([f, hand]) => ({ ...f, hand }));
+    import('./ems-tech.json').then((m) => unwrap<Font>(m)),
+    // Without it the pen still writes every letter EMS Tech has.
+    import('./hershey-simplex.json').then((m) => unwrap<Font>(m)).catch(() => null),
+    USE_FOUNDER_HAND ? import('./hand-glyphs.json').then((m) => unwrap<HandFont>(m)).catch(() => null) : null,
+  ]).then(([f, fallback, hand]) => ({ ...f, notice: `${f.notice} Licence text: ${emsLicenceUrl}`, fallback, hand }));
   return fontP;
+}
+
+/** The glyph for `c` and the font it comes from: the font itself, else its fallback. */
+function glyphOf(c: string, font: Font): { g: [number, ...number[][]]; f: Font } | null {
+  const g = font.glyphs[c];
+  if (g) return { g, f: font };
+  const fb = font.fallback?.glyphs[c];
+  return fb ? { g: fb, f: font.fallback! } : null;
 }
 
 /** Cap height in font units. */
 const CAP = 21;
 /** Hershey simplex x-height, font units. */
 const HERSHEY_XH = 14;
-/** Hershey's slant when there is no recorded hand to match. */
-const SLANT = Math.tan(8 * (Math.PI / 180));
+/** Hershey's slant when there is no recorded hand to match, degrees. */
+const SLANT = 8;
 /** Hershey letters carry wide side bearings; handwriting sits closer. */
 const TRACK = 0.8;
+/** Hershey's deepest descender, units. */
+const DESCENT = 7;
+/** The deepest descender of the fonts that write, as a share of the cap height `size` (no recorded hand). */
+export const descentOf = (font: Font | null) => Math.max(font?.descent ?? DESCENT, font?.fallback?.descent ?? (font?.fallback ? DESCENT : 0)) / CAP;
 /** Share of his measured spread each instance is re-drawn with (see the header). */
 const JITTER = 0.5;
 const DEG = Math.PI / 180;
@@ -82,7 +112,7 @@ export const normalise = (s: string) => s.replace(/[‘’“”–—…→←�
 
 /** Can the pen write all of it (his hand, or Hershey for what he did not record)? */
 export function writable(text: string, font: Font): boolean {
-  for (const c of normalise(text)) if (c !== ' ' && !font.hand?.glyphs[c] && !font.glyphs[c]) return false;
+  for (const c of normalise(text)) if (c !== ' ' && !font.hand?.glyphs[c] && !glyphOf(c, font)) return false;
   return true;
 }
 
@@ -162,7 +192,8 @@ function scales(font: Font, size: number) {
 function adv(c: string, font: Font, s: ReturnType<typeof scales>): number {
   const h = s.hand?.glyphs[c];
   if (h) return (h[0] as number) * s.em + s.pen;
-  return ((font.glyphs[c]?.[0] as number | undefined) ?? font.space) * s.hershey * TRACK + s.pen;
+  const o = glyphOf(c, font);
+  return ((o?.g[0] as number | undefined) ?? font.space) * s.hershey * (o?.f.track ?? font.track ?? TRACK) + s.pen;
 }
 
 /** Width of a word, px, before jitter. */
@@ -249,7 +280,7 @@ export function write(text: string, font: Font | null, o: WriteOpts): Written | 
   const sizeSD = st ? st.sizeCV * JITTER : 0.029;
   const slantSD = st ? Math.tan(st.slantSD * JITTER * DEG) : 0.017;
   const baseSD = st ? st.baseSD * JITTER * sc.em : 0.017 * o.size;
-  const lean = st ? Math.tan(st.slant * DEG) : SLANT;
+  const lean = Math.tan((st ? st.slant : font.slant ?? SLANT) * DEG);
   const lines = cut(wrapWords(clean.split(' '), (w) => wordW(w, font, sc), sc.space, o.maxW), max);
   const words: WrittenWord[] = [];
   let maxX = 0;
@@ -266,9 +297,10 @@ export function write(text: string, font: Font | null, o: WriteOpts): Written | 
       let prevRight = -Infinity;
       for (const c of word) {
         const hg = hand?.glyphs[c];
-        const gl = hg ? null : font.glyphs[c];
+        const go = hg ? null : glyphOf(c, font);
+        const gl = go?.g;
         if (!hg && !gl) {
-          x += font.space * sc.hershey * TRACK;
+          x += font.space * sc.hershey * (font.track ?? TRACK);
           continue;
         }
         const k = 1 + gauss(o.g) * sizeSD;
@@ -318,7 +350,7 @@ export function write(text: string, font: Font | null, o: WriteOpts): Written | 
             ls.push(resample(pts, 1.6));
             lr.push(null);
           }
-          adv0 = (gl![0] as number) * sc.hershey * TRACK + sc.pen;
+          adv0 = (gl![0] as number) * sc.hershey * (go!.f.track ?? TRACK) + sc.pen;
         }
         // Inside its line's band: a letter whose jitter and drift took it past is pulled in toward the baseline.
         if (hand) {
