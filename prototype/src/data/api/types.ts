@@ -161,10 +161,20 @@ export interface ServerHit {
   kind: 'page' | 'pyq' | 'kept' | 'message';
   refId: ID;
   page?: number;
-  /** 0 = your class, 1 = college, 2 = KTU. */
+  /** 0 = your class, 1 = college, 2 = the university, 3 = elsewhere. */
   ring: number;
   rank: number;
+  /** ts_headline text: the matched words are wrapped in <b></b>. Plain text otherwise, never rendered as HTML. */
   snippet: string;
+  /** A page hit's file as this person may see it (files_shown). Absent when the row could not be read. */
+  file?: Resource;
+}
+
+export interface ServerSearchOptions {
+  /** The class's current-stage subjects: their hits come first within each ring. */
+  subjects?: ID[];
+  /** Only these kinds. All of them when absent. */
+  kinds?: ServerHit['kind'][];
 }
 
 /** What a join code points at, shown before anyone signs in. Nothing here identifies a person. */
@@ -358,7 +368,7 @@ export interface Api {
   };
 
   /** Page-text search on the server (search_all). Null where the screen's own index does it. */
-  search: { pages(query: string, limit?: number): Promise<ServerHit[] | null> };
+  search: { pages(query: string, limit?: number, opts?: ServerSearchOptions): Promise<ServerHit[] | null> };
   groups: {
     /** Invites waiting for this person. */
     invites(): Promise<GroupInvite[]>;

@@ -2,6 +2,7 @@ import { REAL } from '../../data/mode';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { CIRCLES, CIRCLE_LABEL, publishCounts, radioKey, useSearchState } from './state';
+import { inCurrentStage, useServerSearch, type ServerSearch } from './server';
 import clsx from 'clsx';
 import { files, type Circle } from '../../data/seed-notes';
 import { pastQuestions, timesAsked } from '../../data/seed-pyq';
@@ -154,8 +155,15 @@ export function SearchPage() {
       window.clearTimeout(timer);
     };
   }, [locals]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const res = useMemo(() => search(q, circle, kind, exact), [q, circle, kind, exact, synced]);
+  // Real build: classmates' and other colleges' files come from the server's search, merged with this device's.
+  const server = useServerSearch(q);
+  const serverHits = server.status === 'ready' && server.q === q.trim() ? server.hits : undefined;
+  const asking = server.status === 'loading' || (server.status === 'ready' && server.q !== q.trim());
+  const res = useMemo(
+    () => search(q, circle, kind, exact, REAL ? { server: serverHits, preferred: inCurrentStage } : {}),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [q, circle, kind, exact, synced, serverHits],
+  );
   useEffect(() => {
     publishCounts(res.query ? res.counts : null);
   }, [res]);
@@ -199,7 +207,7 @@ export function SearchPage() {
               }
             }}
             enterKeyHint="search"
-            aria-label="Search notes, past questions, kept answers and messages"
+            aria-label={REAL ? 'Search shared notes and past questions' : 'Search notes, past questions, kept answers and messages'}
             placeholder="Search, or paste an exam question"
             className="block min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-[14px] text-[15.5px] leading-6 outline-none placeholder:text-[var(--ph)] focus-visible:shadow-none focus-visible:outline-none"
           />
@@ -212,6 +220,7 @@ export function SearchPage() {
       </div>
 
       {indexing && <IndexingLine {...indexing} />}
+      {res.query && <ServerLine server={server} asking={asking} />}
 
       {!res.query ? (
         <Start onPick={type} />
@@ -254,7 +263,8 @@ export function SearchPage() {
           {res.question && res.topic && <TopicCard nodeId={res.topic.nodeId} topic={res.topic.topic} query={res.query} />}
 
           {res.groups.length === 0 ? (
-            <Nothing query={res.query} circle={circle} total={res.counts.ktu} suggestion={res.suggestion} onPick={type} nodeId={res.topic?.nodeId} />
+            // Not "nothing" yet while the server may still have it.
+            asking ? null : <Nothing query={res.query} circle={circle} total={res.counts.ktu} suggestion={res.suggestion} onPick={type} nodeId={res.topic?.nodeId} />
           ) : (
             <ol ref={list} className="mt-4 space-y-3">
               {res.groups.map((g, i) => (
@@ -268,6 +278,27 @@ export function SearchPage() {
         </>
       )}
     </div>
+  );
+}
+
+/** The server's part of a search: still looking, or could not reach it. Silent once it answered. */
+function ServerLine({ server, asking }: { server: ServerSearch; asking: boolean }) {
+  if (asking) {
+    return (
+      <p role="status" className="anim-appear mt-2 flex items-center gap-2.5 text-[13px] text-ink-2">
+        <span aria-hidden="true" className="anim-cell-wait h-1.5 w-4 rounded-full bg-ink-2" />
+        Searching shared files
+      </p>
+    );
+  }
+  if (server.status !== 'error') return null;
+  return (
+    <p role="status" className="anim-appear mt-2 text-[13px] text-ink-2">
+      Could not search shared files. These are from this device only.{' '}
+      <button type="button" onClick={server.retry} className="hit font-semibold text-ink underline-offset-4 hoverable:underline">
+        Try again
+      </button>
+    </p>
   );
 }
 
@@ -472,7 +503,10 @@ function Result({ g }: { g: Group }) {
 
   if (g.kind === 'page') {
     const local = locals.find((x) => x.id === d.ref);
-    const f = local ? asResource(local) : files.find((x) => x.id === d.ref)!;
+    // A device file already shared is shown as the shared file: its server id, its class, not "only on this device".
+    const shared = local?.serverId ? d.file ?? files.find((x) => x.id === local.serverId) : undefined;
+    const f = shared ?? (local ? asResource(local) : d.file ?? files.find((x) => x.id === d.ref));
+    if (!f) return null;
     // Who shared it, only where the student may know (their own class, not a teacher's file or a past paper). On the
     // real build the server already left the name out; the demo asks the same rule.
     const sharer = peopleById.get(f.uploaderId);
