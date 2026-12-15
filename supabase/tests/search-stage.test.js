@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { makeDb, as, U, F } from './setup.js';
 
-// search_all's optional subject and kind filters (migration 20261216000100).
+// search_all's optional subject and kind filters (migration 20261216000200).
 let db;
 beforeAll(async () => {
   db = await makeDb();
@@ -81,7 +81,7 @@ describe('search_all filters', () => {
   });
 
   it('running the migration a second time changes nothing', async () => {
-    const sql = readFileSync(new URL('../migrations/20261216000100_search_all_subject_filter.sql', import.meta.url), 'utf8');
+    const sql = readFileSync(new URL('../migrations/20261216000200_search_all_subject_filter.sql', import.meta.url), 'utf8');
     await db.exec(sql);
     const r = await q(U.ana, `select ref_id from public.search_all('dijkstra', 1, $1::uuid[], array['page'])`, [[DAA]]);
     expect(r.rows.map((x) => x.ref_id)).toEqual([F(1)]);

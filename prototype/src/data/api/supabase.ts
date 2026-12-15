@@ -370,7 +370,7 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         const subjects = (opts.subjects ?? []).filter((id) => UUID.test(id));
         const extra = { ...(subjects.length ? { p_subjects: subjects } : {}), ...(opts.kinds?.length ? { p_kinds: opts.kinds } : {}) };
         let res = await client.rpc('search_all', { ...base, ...extra });
-        // A server without migration 20261216000100 has only (p_query, p_limit): ask again the old way, filter here.
+        // A server without migration 20261216000200 has only (p_query, p_limit): ask again the old way, filter here.
         if (res.error?.code === 'PGRST202' && Object.keys(extra).length) res = await client.rpc('search_all', base);
         const rows = must<HitRow[]>(res).filter((r) => !opts.kinds?.length || opts.kinds.includes(r.kind));
         // A page hit names only its file id; the card needs the title, subject and college. RLS gives the same rows.
