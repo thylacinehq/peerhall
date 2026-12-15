@@ -11,7 +11,7 @@ import { offText, runFocused } from './lasso/ask-region';
 import { FocusAnswer } from './lasso/FocusAnswer';
 import { union, type Rect } from './geometry';
 import { marginPrims, markedLine, paceSteps, pageMarks, sayFor, stepRects } from './player';
-import { OFF_TEXT, PHASE_TEXT, runExplain, type DocLike, type Invoke, type Outcome, type Phase } from './explain-source';
+import { OFF_TEXT, PHASE_TEXT, RETRYABLE, runExplain, withDeadline, type DocLike, type Invoke, type Outcome, type Phase } from './explain-source';
 import { DEMO_FILE, DEMO_PAGE } from './demo-script';
 import { ClassicOverlay, MarginBlock, STEP_GAP_MS, reduced, type Geo } from './ClassicMarks';
 import { loadFont, type Font } from './ink/hand';
@@ -139,7 +139,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
   }, [classic]);
 
   const invoke = useMemo<Invoke | undefined>(
-    () => (supabaseClient ? (body) => supabaseClient!.functions.invoke('explain-page', { body }) : undefined),
+    () => (supabaseClient ? (body, signal) => supabaseClient!.functions.invoke('explain-page', { body, ...(signal ? { signal } : {}) }) : undefined),
     [],
   );
 
@@ -147,27 +147,37 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
   useEffect(() => {
     if (!doc) return;
     let live = true;
+    // Every run has a time limit (withDeadline): past it the request is aborted and the panel says so, with Retry.
+    // Closing the panel or asking again aborts it too.
+    const ctrl = new AbortController();
+    let streamed = false;
     setView({ kind: 'loading', phases: [] });
     setStep(0);
     setSaved('no');
+    const onPhase = (p: Phase) => live && setView((v) => (v.kind === 'loading' ? { kind: 'loading', phases: [...v.phases.filter((x) => x !== p), p] } : v));
     // A looped part (lasso): the answer stays on that part, and a follow-up question too.
     if (focus) {
-      const onPhase = (p: Phase) => live && setView((v) => (v.kind === 'loading' ? { kind: 'loading', phases: [...v.phases.filter((x) => x !== p), p] } : v));
-      void runFocused({ doc: doc as unknown as DocLike, fileId, page, topic, invoke, onPhase, focus: asked ? { ...focus, question: asked } : focus }).then((out) => live && setView({ kind: 'done', out }));
+      void withDeadline((signal) => runFocused({ doc: doc as unknown as DocLike, fileId, page, topic, invoke, onPhase, signal, focus: asked ? { ...focus, question: asked } : focus }), undefined, ctrl)
+        .then((out) => live && setView({ kind: 'done', out }));
       return () => {
         live = false;
+        ctrl.abort();
       };
     }
-    runExplain({
+    void withDeadline((signal) => runExplain({
       doc: doc as unknown as DocLike,
       fileId,
       page,
       topic,
       question: asked,
       invoke,
-      onPhase: (p) => live && setView((v) => (v.kind === 'loading' ? { kind: 'loading', phases: [...v.phases.filter((x) => x !== p), p] } : v)),
-      onPartial: (out) => live && setView({ kind: 'done', out, partial: true }),
-    }).then((out) => {
+      signal,
+      onPhase,
+      onPartial: (out) => {
+        streamed = true;
+        if (live) setView({ kind: 'done', out, partial: true });
+      },
+    }), undefined, ctrl, () => streamed).then((out) => {
       if (!live) return;
       setView({ kind: 'done', out });
       // The dev proxy started its answer over after a failed stream: play it from the top.
@@ -178,6 +188,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     });
     return () => {
       live = false;
+      ctrl.abort();
     };
   }, [doc, fileId, page, topic, asked, run, invoke, focus]);
 
@@ -713,8 +724,8 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
               Open that page
             </Link>
           ))}
-          {out.state === 'error' && (
-            <button type="button" className="btn btn-secondary self-start" onClick={() => setRun((r) => r + 1)}>
+          {RETRYABLE.has(out.state) && (
+            <button type="button" className="btn btn-secondary self-start" onClick={() => setRun((r) => r + 1)} data-explain="retry">
               Try again
             </button>
           )}
@@ -738,7 +749,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
           <Transport step={step} n={pending ? n + 1 : n} summary={summary} drawing={drawing} onBack={back} onFinish={skip} onReplay={summary ? fromTop : again} onNext={next} onDone={onClose} />
         </>
       )}
-      {(ex || (out && out.state === 'error')) && (
+      {(ex || (out && RETRYABLE.has(out.state))) && (
         <form onSubmit={ask} className="flex items-center gap-2">
           <input
             value={question}
