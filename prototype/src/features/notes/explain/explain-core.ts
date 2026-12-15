@@ -12,21 +12,35 @@ export const HIGHLIGHT_STYLES = ['marker', 'underline', 'bracket'] as const;
 /** How a circle is drawn: a ring (the default), a box, a tick or a cross just after the words, or 'warn': a ring in
  * the red pen, for a mistake or a counter-example. Added later: a reader that does not know it draws a plain ring. */
 export const CIRCLE_STYLES = ['ring', 'box', 'check', 'cross', 'warn'] as const;
+/** How an area is drawn: a ring (the default) or a box. */
+export const AREA_STYLES = ['ring', 'box'] as const;
 export type HighlightStyle = (typeof HIGHLIGHT_STYLES)[number];
 export type CircleStyle = (typeof CIRCLE_STYLES)[number];
+export type AreaStyle = (typeof AREA_STYLES)[number];
+/** How a table fills in: 'step' writes the plain cells first, then each result cell after the arrows into it, so the
+ * pen works the cell out in front of the student. Without it the cells go row by row. */
+export const TABLE_FILLS = ['step'] as const;
+export type TableFill = (typeof TABLE_FILLS)[number];
+/** A short arrow on a table from a source cell to a result cell: [row, col, row, col], counted from 0. */
+export type CellArrow = [number, number, number, number];
 export type Prim =
   | { kind: 'highlight'; items: string[]; style?: HighlightStyle }
   | { kind: 'circle'; items: string[]; style?: CircleStyle }
   | { kind: 'arrow'; fromItem: string; to: Pt; label?: string }
   | { kind: 'note'; at: Pt; text: string }
-  | { kind: 'table'; at?: Pt; rows: string[][] }
-  | { kind: 'graph'; at?: Pt; nodes: { id: string; label: string }[]; edges: [string, string, string?][] };
+  /** `fill` and `arrows` were added with prompt v8 and are optional: a reader that does not know them writes the
+   * cells row by row and draws no arrows. */
+  | { kind: 'table'; at?: Pt; rows: string[][]; fill?: TableFill; arrows?: CellArrow[] }
+  | { kind: 'graph'; at?: Pt; nodes: { id: string; label: string }[]; edges: [string, string, string?][] }
+  /** Part of the page picture with no text items in it (a piece of a figure, a formula, a scan): [x0, y0, x1, y1] in
+   * page coordinates 0..1. Added with prompt v7; a reader that does not know it draws nothing for it. */
+  | { kind: 'area'; box: [number, number, number, number]; style?: AreaStyle };
 export type Step = { say: string; draw: Prim[] };
 export type Explanation = { explanation: string; steps: Step[] };
 
 export const LIMITS = {
   words: 120, steps: 6, prims: 8, items: 12, say: 300, label: 60, note: 80, rows: 6, cols: 4, cell: 40,
-  nodes: 10, edges: 16, nodeLabel: 24,
+  nodes: 10, edges: 16, nodeLabel: 24, arrows: 6,
 } as const;
 
 type S = {
@@ -62,7 +76,7 @@ export const EXPLAIN_SCHEMA: S = {
             items: {
               type: 'object', required: ['kind'], additionalProperties: false,
               properties: {
-                kind: { type: 'string', enum: ['highlight', 'circle', 'arrow', 'note', 'table', 'graph'] },
+                kind: { type: 'string', enum: ['highlight', 'circle', 'arrow', 'note', 'table', 'graph', 'area'] },
                 items: { type: 'array', maxItems: 40, items: str(12) },
                 style: { type: 'string', enum: [...HIGHLIGHT_STYLES, ...CIRCLE_STYLES] },
                 fromItem: str(12),
@@ -76,6 +90,11 @@ export const EXPLAIN_SCHEMA: S = {
                   items: { type: 'object', required: ['id', 'label'], additionalProperties: false, properties: { id: str(24), label: str(80) } },
                 },
                 edges: { type: 'array', maxItems: 40, items: { type: 'array', maxItems: 3, items: str(80) } },
+                box: { type: 'array', maxItems: 4, items: { type: 'number' } },
+                // A free string and plain numbers, not an enum and integers: a stray value is dropped by the cleaner
+                // instead of failing the whole plan.
+                fill: str(12),
+                arrows: { type: 'array', maxItems: 20, items: { type: 'array', maxItems: 4, items: { type: 'number' } } },
               },
             },
           },
@@ -103,13 +122,36 @@ function pt(v: unknown): Pt | null {
   return x === null || y === null ? null : { x, y };
 }
 
+/** An area mark smaller than this on a side (a share of the page) is a slip, not a part of a figure. */
+export const AREA_MIN_SIDE = 0.01;
+/** A ring (an area, or a circle round words) over more than this share of the page marks nothing in particular: a loop
+ * round the whole page is not teaching. */
+export const AREA_MAX_SHARE = 0.35;
+/** ...and a ring round more than this share of the page's text items marks nothing in particular either. */
+export const RING_MAX_ITEMS = 0.6;
+/** The item-share rule only counts on a page with at least this many items: on a tiny page two of three is a normal ring. */
+const RING_MIN_PAGE_ITEMS = 5;
+
+/** An area's box, checked: 4 finite numbers, clamped to the page, corners put in order, rounded to 3 decimals. Null when
+ * it is too thin to see or covers too much of the page to mean anything. */
+export function areaBox(v: unknown): [number, number, number, number] | null {
+  if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
+  const c = (n: number) => Math.round(Math.min(1, Math.max(0, n)) * 1000) / 1000;
+  const [a, b, x, y] = (v as number[]).map(c);
+  const box: [number, number, number, number] = [Math.min(a, x), Math.min(b, y), Math.max(a, x), Math.max(b, y)];
+  const w = box[2] - box[0];
+  const h = box[3] - box[1];
+  if (w < AREA_MIN_SIDE || h < AREA_MIN_SIDE || w * h > AREA_MAX_SHARE) return null;
+  return box;
+}
+
 /** At most `n` words; a cut ends with an ellipsis. */
 export function capWords(s: string, n: number): string {
   const w = s.split(' ').filter(Boolean);
   return w.length <= n ? w.join(' ') : `${w.slice(0, n).join(' ')}…`;
 }
 
-function prim(v: unknown, ids: ReadonlySet<string>, scope?: FocusScope): Prim | null {
+function prim(v: unknown, ids: ReadonlySet<string>, scope?: FocusScope, shape?: PageShape | null): Prim | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;
   // A question about one part of the page: marks stay on that part (ids near it, page points inside its box). The
@@ -119,11 +161,14 @@ function prim(v: unknown, ids: ReadonlySet<string>, scope?: FocusScope): Prim | 
   switch (o.kind) {
     case 'highlight':
     case 'circle': {
-      const items = [...new Set((Array.isArray(o.items) ? o.items : []).filter((i): i is string => typeof i === 'string' && nearId(i)))].slice(0, LIMITS.items);
+      const all = [...new Set((Array.isArray(o.items) ? o.items : []).filter((i): i is string => typeof i === 'string' && nearId(i)))];
+      const items = all.slice(0, LIMITS.items);
       if (!items.length) return null;
       // A style that belongs to the other kind (or to nothing) is dropped, not guessed at.
       const styles: readonly string[] = o.kind === 'highlight' ? HIGHLIGHT_STYLES : CIRCLE_STYLES;
       const style = typeof o.style === 'string' && styles.includes(o.style) ? o.style : null;
+      // A ring round most of the page is judged on every item it named, before the cut to LIMITS.items.
+      if (o.kind === 'circle' && shape && hugeRing({ kind: 'circle', items: all, ...(style ? { style: style as CircleStyle } : {}) }, shape)) return null;
       return o.kind === 'highlight'
         ? { kind: 'highlight', items, ...(style ? { style: style as HighlightStyle } : {}) }
         : { kind: 'circle', items, ...(style ? { style: style as CircleStyle } : {}) };
@@ -140,15 +185,18 @@ function prim(v: unknown, ids: ReadonlySet<string>, scope?: FocusScope): Prim | 
       return at && t && onPart(at) ? { kind: 'note', at, text: t } : null;
     }
     case 'table': {
-      const rows = (Array.isArray(o.rows) ? o.rows : [])
-        .filter(Array.isArray)
+      // Row numbers in `arrows` count the rows as sent, so the kept rows remember where they came from.
+      const kept = (Array.isArray(o.rows) ? o.rows : [])
         .slice(0, LIMITS.rows)
-        .map((r) => (r as unknown[]).slice(0, LIMITS.cols).map((c) => text(typeof c === 'number' ? String(c) : c, LIMITS.cell)))
-        .filter((r) => r.some(Boolean));
-      if (!rows.length) return null;
+        .map((r, i) => ({ i, r: Array.isArray(r) ? (r as unknown[]).slice(0, LIMITS.cols).map((c) => text(typeof c === 'number' ? String(c) : c, LIMITS.cell)) : [] }))
+        .filter((k) => k.r.some(Boolean));
+      if (!kept.length) return null;
+      const rows = kept.map((k) => k.r);
       const at0 = pt(o.at);
       const at = at0 && onPart(at0) ? at0 : null;
-      return { kind: 'table', ...(at ? { at } : {}), rows };
+      const fill = typeof o.fill === 'string' && (TABLE_FILLS as readonly string[]).includes(o.fill) ? (o.fill as TableFill) : null;
+      const arrows = cellArrows(o.arrows, kept.map((k) => k.i), rows);
+      return { kind: 'table', ...(at ? { at } : {}), rows, ...(fill ? { fill } : {}), ...(arrows.length ? { arrows } : {}) };
     }
     case 'graph': {
       const seen = new Set<string>();
@@ -173,9 +221,40 @@ function prim(v: unknown, ids: ReadonlySet<string>, scope?: FocusScope): Prim | 
       const at = at0 && onPart(at0) ? at0 : null;
       return { kind: 'graph', ...(at ? { at } : {}), nodes, edges };
     }
+    case 'area': {
+      const box = areaBox(o.box);
+      // On a looped part, the area's middle must be on that part.
+      if (!box || !onPart({ x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2 })) return null;
+      const style = typeof o.style === 'string' && (AREA_STYLES as readonly string[]).includes(o.style) ? (o.style as AreaStyle) : null;
+      return { kind: 'area', box, ...(style ? { style } : {}) };
+    }
     default:
       return null;
   }
+}
+
+/** A table's arrows, checked: whole numbers, both cells in the table, the result cell written, not a cell to itself,
+ * no repeats, at most LIMITS.arrows. `from` maps a row as sent to its row in `rows` (empty rows are dropped). */
+function cellArrows(v: unknown, from: readonly number[], rows: readonly string[][]): CellArrow[] {
+  const out: CellArrow[] = [];
+  const seen = new Set<string>();
+  const cell = (r: unknown, c: unknown): [number, number] | null => {
+    if (!Number.isInteger(r) || !Number.isInteger(c)) return null;
+    const i = from.indexOf(r as number);
+    return i >= 0 && (c as number) >= 0 && (c as number) < rows[i].length ? [i, c as number] : null;
+  };
+  for (const a of Array.isArray(v) ? v : []) {
+    if (out.length >= LIMITS.arrows) break;
+    if (!Array.isArray(a) || a.length !== 4) continue;
+    const s = cell(a[0], a[1]);
+    const d = cell(a[2], a[3]);
+    if (!s || !d || (s[0] === d[0] && s[1] === d[1]) || !rows[d[0]][d[1]]) continue;
+    const k = [...s, ...d].join(',');
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push([s[0], s[1], d[0], d[1]]);
+  }
+  return out;
 }
 
 /** A text item with its box (page coordinates 0..1, [x, y, w, h]), as the page was sent to the model. */
@@ -297,12 +376,45 @@ export function dropHeadings(p: Prim & { kind: 'highlight' }, shape: PageShape):
   return items.length === p.items.length ? p : { ...p, items };
 }
 
-/** The geometry guards for one step's marks, in order: rings split, headings unmarked, at most two highlights. */
+/** The share of the page (0..1) that the box round these items covers. */
+function itemsShare(items: readonly string[], shape: PageShape): number {
+  const bs = items.map((id) => shape.by.get(id)?.box).filter((b): b is readonly number[] => !!b);
+  if (!bs.length) return 0;
+  const w = Math.max(...bs.map((b) => b[0] + b[2])) - Math.min(...bs.map((b) => b[0]));
+  const h = Math.max(...bs.map((b) => b[1] + b[3])) - Math.min(...bs.map((b) => b[1]));
+  return w * h;
+}
+
+/** Too many of the page's items to mean anything (see RING_MAX_ITEMS). */
+const mostOfPage = (n: number, shape: PageShape) => shape.by.size >= RING_MIN_PAGE_ITEMS && n > RING_MAX_ITEMS * shape.by.size;
+
+/** A ring that loops most of the page: over AREA_MAX_SHARE of its area or RING_MAX_ITEMS of its items. A loop round
+ * the whole page (seen on a knapsack table, 2026-12-15) points at nothing. Ticks and crosses are not rings. */
+export function hugeRing(p: Prim, shape: PageShape): boolean {
+  if (p.kind === 'circle') {
+    if (p.style === 'check' || p.style === 'cross') return false;
+    return mostOfPage(p.items.length, shape) || itemsShare(p.items, shape) > AREA_MAX_SHARE;
+  }
+  if (p.kind === 'area') {
+    const [x0, y0, x1, y1] = p.box;
+    const inside = [...shape.by.values()].filter((i) => {
+      const cx = i.box[0] + i.box[2] / 2;
+      const c = cy(i.box);
+      return cx >= x0 && cx <= x1 && c >= y0 && c <= y1;
+    }).length;
+    return (x1 - x0) * (y1 - y0) > AREA_MAX_SHARE || mostOfPage(inside, shape);
+  }
+  return false;
+}
+
+/** The geometry guards for one step's marks, in order: rings that loop most of the page dropped, rings split,
+ * headings unmarked, at most two highlights. */
 function guard(draw: Prim[], shape: PageShape): Prim[] {
   const out: Prim[] = [];
   let highlights = 0;
   for (const p of draw) {
-    if (p.kind === 'circle') out.push(...splitRing(p, shape));
+    if (hugeRing(p, shape)) continue;
+    if (p.kind === 'circle') out.push(...splitRing(p, shape).filter((q) => !hugeRing(q, shape)));
     else if (p.kind === 'highlight') {
       const h = dropHeadings(p, shape);
       if (h && highlights < HIGHLIGHTS_PER_STEP) {
@@ -326,7 +438,7 @@ export function cleanExplanation(raw: unknown, ids: ReadonlySet<string>, page?: 
     if (steps.length >= LIMITS.steps || !s || typeof s !== 'object') continue;
     const so = s as Record<string, unknown>;
     const say = text(so.say, LIMITS.say);
-    let draw = (Array.isArray(so.draw) ? so.draw : []).map((p) => prim(p, ids, scope)).filter((p): p is Prim => !!p);
+    let draw = (Array.isArray(so.draw) ? so.draw : []).map((p) => prim(p, ids, scope, shape)).filter((p): p is Prim => !!p);
     if (shape) draw = guard(draw, shape);
     draw = draw.slice(0, LIMITS.prims);
     if (say || draw.length) steps.push({ say, draw });
@@ -363,10 +475,48 @@ export function pageHasFigure(items: readonly ItemBox[]): boolean {
   return false;
 }
 
-/** What is wrong with a cleaned plan, as short codes. 'no_sheet' (nothing written on the sheet) and 'needs_sketch'
- * (the page has a figure, see pageHasFigure, and the plan redrew nothing as a graph or table) are the ones the job
+const NUMBER = /^[-+]?\d+(?:\.\d+)?$/;
+/** Plain numbers joined by operators, with brackets: "1500 + 3000", "(3 - 2) x 4". A times x needs spaces round it,
+ * so hex (0x683) and sizes (10x30) are not sums. */
+const SUM = String.raw`\(?\s*-?\d+(?:\.\d+)?(?:\s*\)?\s*(?:[-+*/\u00d7\u2212]|(?<=\s)x(?=\s))\s*\(?\s*-?\d+(?:\.\d+)?)+\s*\)?`;
+/** A line that works numbers out: a SUM on one side of '=' that ends there ("= 1500 + 3000 = 4500", "3 - 2 = 1"). A
+ * formula with letters in it ("1 / (1 + 2a)", "T(n) = 2T(n/2) + n") is not one. */
+const WORKED_LINE = new RegExp(String.raw`=\s*${SUM}(?=\s*(?:[=,;)]|\.(?!\d)|$))|(?:^|[^\w.\])])${SUM}\s*=`);
+/**
+ * Whether the page holds a worked numeric example: a grid of at least 9 short numbers in at least 3 rows of at least
+ * 3 (a DP table, a matrix; an item may hold one number or a run of them), or a line that works numbers out (see
+ * WORKED_LINE). The running header and footer bands do not count (page numbers), as in pageHasFigure.
+ */
+export function pageHasWorking(items: readonly ItemBox[]): boolean {
+  const body = items.filter((i) => cy(i.box) > 0.07 && cy(i.box) < 0.93).map((i) => ({ box: i.box, s: (i.str ?? '').replace(/\s+/g, ' ').trim() })).filter((i) => i.s);
+  if (body.some((i) => WORKED_LINE.test(i.s))) return true;
+  const nums = body.map((i) => ({ box: i.box, n: i.s.split(' ') })).filter((i) => i.n.every((t) => t.length <= 6 && NUMBER.test(t)));
+  const lines: { box: readonly number[]; n: number }[][] = [];
+  for (const i of nums) {
+    const line = lines.find((l) => sameLine(l[0].box, i.box));
+    if (line) line.push({ box: i.box, n: i.n.length });
+    else lines.push([{ box: i.box, n: i.n.length }]);
+  }
+  const rows = lines.map((l) => l.reduce((a, b) => a + b.n, 0)).filter((n) => n >= 3);
+  return rows.length >= 3 && rows.reduce((a, b) => a + b, 0) >= 9;
+}
+
+/** Working with numbers: a digit, an operator (+ - x * / max min) and another digit, or '=' beside a digit. */
+const ARITHMETIC = /\d\s*(?:[-+*/\u00d7\u00f7\u2212]|(?<=\s)x(?=\s)|max|min)\s*\(?\s*\d|=\s*\(?\s*-?\d|\d\s*\)?\s*=|\b(?:max|min)\s*\(\s*-?\d/i;
+/** Whether a plan works any numbers out where the student sees it: in what it says, a note, a table row or an
+ * arrow's label. */
+export function planHasArithmetic(ex: Explanation): boolean {
+  const texts = ex.steps.flatMap((s) => [s.say, ...s.draw.flatMap((p) =>
+    p.kind === 'note' ? [p.text] : p.kind === 'table' ? p.rows.map((r) => r.join(' ; ')) : p.kind === 'arrow' && p.label ? [p.label] : [])]);
+  // "0/1" is a name (0/1 knapsack), not a division.
+  return texts.some((t) => ARITHMETIC.test(t.replace(/\b0\/1\b/g, '')));
+}
+
+/** What is wrong with a cleaned plan, as short codes. 'no_sheet' (nothing written on the sheet), 'needs_sketch'
+ * (the page has a figure, see pageHasFigure, and the plan redrew nothing as a graph or table) and 'needs_working'
+ * (the page has a worked numeric example, see pageHasWorking, and the plan worked no numbers out) are the ones the job
  * retries, once in total; the rest are signal for the logs and the examples page. `page` is the items the plan is
- * about (the looped ones for a focused question); without it there is no sketch check. */
+ * about (the looped ones for a focused question); without it there is no sketch or working check. */
 export function planProblems(ex: Explanation, page?: readonly ItemBox[]): string[] {
   const out: string[] = [];
   const all = ex.steps.flatMap((s) => s.draw);
@@ -376,11 +526,12 @@ export function planProblems(ex: Explanation, page?: readonly ItemBox[]): string
   if (ex.steps.some((s) => BANNED_OPENERS.test(s.say))) out.push('reads_back');
   if (ex.steps.length && all.every((p) => p.kind === 'highlight')) out.push('only_highlights');
   if (page && ex.steps.length && pageHasFigure(page) && !all.some((p) => p.kind === 'graph' || p.kind === 'table')) out.push('needs_sketch');
+  if (page && ex.steps.length && pageHasWorking(page) && !planHasArithmetic(ex)) out.push('needs_working');
   return out;
 }
 
 /** The problems that earn the one corrective retry. */
-export const RETRY_ON = ['no_sheet', 'needs_sketch'] as const;
+export const RETRY_ON = ['no_sheet', 'needs_sketch', 'needs_working'] as const;
 /** Of a plan's problems, the ones the retry is for, in RETRY_ON order. Empty: no retry. */
 export const retryProblems = (problems: readonly string[]): string[] => RETRY_ON.filter((p) => problems.includes(p));
 
@@ -392,10 +543,15 @@ export const NO_SHEET_RETRY =
 export const SKETCH_RETRY =
   'The page has a diagram, grid or table and your plan redrew none of it. Plan it again: redraw it small on the sheet with a graph (nodes and links, nested sets, a flow) or a table (a grid, values), with the numbers on the page.';
 
+/** The short correction for a page with a worked numeric example (a DP table, a calculation) that the plan copied
+ * without working any of it. */
+export const WORKING_RETRY =
+  'Your plan worked none of the numbers on the page. Plan it again: work one non-trivial cell or result with real numbers: show where it comes from (for a table, the source cells and the rule), in a table or note on the sheet.';
+
 /** The one correction sent with the one retry, for every retry problem the plan has. */
 export function retryNote(problems: readonly string[]): string {
   const p = retryProblems(problems);
-  return [p.includes('no_sheet') ? NO_SHEET_RETRY : '', p.includes('needs_sketch') ? SKETCH_RETRY : ''].filter(Boolean).join(' ');
+  return [p.includes('no_sheet') ? NO_SHEET_RETRY : '', p.includes('needs_sketch') ? SKETCH_RETRY : '', p.includes('needs_working') ? WORKING_RETRY : ''].filter(Boolean).join(' ');
 }
 
 type RawStep = { say?: unknown; draw?: unknown };

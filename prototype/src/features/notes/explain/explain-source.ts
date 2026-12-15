@@ -8,7 +8,7 @@
 import { REAL } from '../../../data/mode';
 import { cleanExplanation, type Explanation } from './explain-core';
 import { DEMO_EXPLANATION, DEMO_FILE, DEMO_PAGE } from './demo-script';
-import { LITTLE_TEXT, pageItems, textLength, type PageItem, type RawItem } from './page-items';
+import { pageItems, type PageItem, type RawItem } from './page-items';
 
 /** The steps the loading state names, in order. Each is real work, shown as it happens. */
 export type Phase = 'reading' | 'looking' | 'planning';
@@ -18,7 +18,14 @@ export const PHASE_TEXT: Record<Phase, string> = {
   planning: 'Planning the drawing',
 };
 
-export type OffState = 'ai_off' | 'not_team' | 'over_cap' | 'error' | 'demo_page' | 'no_text' | 'local_file' | 'demo_only';
+/** 'busy': the model was rate limited or overloaded (the server already retried once). Like 'error', it offers Retry. */
+export type OffState = 'ai_off' | 'not_team' | 'over_cap' | 'error' | 'busy' | 'demo_page' | 'no_text' | 'local_file' | 'demo_only';
+/** The states that end in a Retry button. */
+export const RETRYABLE: ReadonlySet<string> = new Set(['error', 'busy']);
+/** The longest the reader waits for an answer, from "Reading the page" on. Then it says so and offers Retry, so it
+ * never sits on "Planning the drawing" for good. The server's own budget (two tries of 30 s) can run past this; a
+ * late answer is still cached there, so Retry often gets it at once. */
+export const EXPLAIN_TIMEOUT_MS = 45_000;
 /** redo: the dev proxy's stream failed after some steps were drawn and its second answer starts differently, so the
  * reader goes back to step 1 (the first step says "let me redo that"). */
 export type Outcome = { state: 'ok'; ex: Explanation; items: PageItem[]; cached: boolean; redo?: boolean } | { state: OffState };
@@ -34,13 +41,46 @@ export interface DocLike {
 }
 
 export interface Invoke {
-  (body: Record<string, unknown>): Promise<{ data: unknown; error: unknown }>;
+  /** `signal` aborts the request (the reader gave up, or the panel closed). */
+  (body: Record<string, unknown>, signal?: AbortSignal): Promise<{ data: unknown; error: unknown }>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** A question about a figure sends the page picture even when the page has text. */
-const ABOUT_A_PICTURE = /diagram|figure|graph|picture|image|drawing|draw|chart|sketch|tree|circuit/i;
-const OFF = new Set(['ai_off', 'not_team', 'over_cap', 'error', 'demo_only']);
+const OFF = new Set(['ai_off', 'not_team', 'over_cap', 'error', 'busy', 'demo_only']);
+
+/** One call to the explain-page function: its reply when the state is ok, else the off state. A throw, an error, a
+ * reply with no state or a state this reader does not know are all 'error'. */
+export async function callFunction(invoke: Invoke, body: Record<string, unknown>, signal?: AbortSignal): Promise<{ state: 'ok'; d: Record<string, unknown> } | { state: OffState }> {
+  const { data, error } = await invoke(body, signal).catch(() => ({ data: null, error: true }));
+  if (error) return { state: await invokeError(error) };
+  const d = (data ?? {}) as Record<string, unknown>;
+  if (typeof d.state !== 'string') return { state: 'error' };
+  if (d.state !== 'ok') return { state: OFF.has(d.state) ? (d.state as OffState) : 'error' };
+  return { state: 'ok', d };
+}
+
+/**
+ * Runs an explanation with a time limit. Past `ms` the request is aborted and the answer is { state: 'error' }, which
+ * the reader shows with Retry. `streaming`: steps are already on screen (the dev proxy), so the stream is left to end
+ * on its own instead. A run that throws is 'error' too.
+ */
+export function withDeadline(run: (signal: AbortSignal) => Promise<Outcome>, ms = EXPLAIN_TIMEOUT_MS, ctrl = new AbortController(), streaming?: () => boolean): Promise<Outcome> {
+  return new Promise((resolve) => {
+    let over = false;
+    const timer = setTimeout(() => {
+      if (streaming?.()) return;
+      over = true;
+      ctrl.abort();
+      resolve({ state: 'error' });
+    }, ms);
+    const end = (o: Outcome) => {
+      if (over) return;
+      clearTimeout(timer);
+      resolve(o);
+    };
+    run(ctrl.signal).then(end, () => end({ state: 'error' }));
+  });
+}
 
 /**
  * The off state for a failed function call. supabase-js hands a non-2xx reply back as an error whose `context` is the
@@ -49,6 +89,8 @@ const OFF = new Set(['ai_off', 'not_team', 'over_cap', 'error', 'demo_only']);
  */
 export async function invokeError(error: unknown): Promise<OffState> {
   const res = (error as { context?: unknown } | null)?.context as { status?: number; clone?: () => { json(): Promise<unknown> } } | undefined;
+  // The platform itself turned the call away: too many requests, or no worker free just now.
+  if (res?.status === 429 || res?.status === 503) return 'busy';
   if (res?.status === 403 && typeof res.clone === 'function') {
     try {
       if (((await res.clone().json()) as { error?: unknown } | null)?.error === 'demo_only') return 'demo_only';
@@ -66,8 +108,12 @@ export async function readItems(doc: DocLike, page: number): Promise<PageItem[]>
   return pageItems(tc.items.filter((i): i is RawItem => !!i && typeof i === 'object' && 'str' in i && 'transform' in i), vp);
 }
 
-/** A small JPEG of the page (768 px wide), base64 without the data: prefix. */
-async function pageJpeg(doc: DocLike, page: number): Promise<string | null> {
+/** Base64 characters of the page picture at most (about 280 KB of JPEG); the server takes up to 400,000. */
+export const MAX_JPEG_CHARS = 380_000;
+
+/** A small JPEG of the page (768 px wide), base64 without the data: prefix. Null when it cannot be drawn or is too big:
+ * the page then goes as text only. */
+export async function pageJpeg(doc: DocLike, page: number): Promise<string | null> {
   try {
     const pg = await doc.getPage(page);
     const base = pg.getViewport({ scale: 1, rotation: pg.rotate });
@@ -84,7 +130,7 @@ async function pageJpeg(doc: DocLike, page: number): Promise<string | null> {
     c.width = 0;
     c.height = 0;
     const data = url.slice(url.indexOf(',') + 1);
-    return data.length > 380_000 ? null : data;
+    return data.length > MAX_JPEG_CHARS ? null : data;
   } catch {
     return null;
   }
@@ -99,6 +145,8 @@ export interface RunArgs {
   onPhase: (p: Phase) => void;
   /** Real build only: calls the explain-page function. */
   invoke?: Invoke;
+  /** Aborts the request (see withDeadline). */
+  signal?: AbortSignal;
   /** Demo only: how long "Planning the drawing" stays up (the script is instant). */
   demoPauseMs?: number;
   /** Dev proxy only: the steps that have arrived so far, while the rest of the answer is still being written. */
@@ -122,6 +170,7 @@ async function askProxy(base: string, a: RunArgs, items: PageItem[], ids: Readon
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/x-ndjson' },
       body: JSON.stringify({ fileId: a.fileId, page: a.page, items, ...(a.topic ? { topic: a.topic.slice(0, 120) } : {}) }),
+      signal: a.signal,
     });
   } catch {
     return null;
@@ -205,25 +254,22 @@ export async function runExplain(a: RunArgs): Promise<Outcome> {
 
   if (!UUID.test(a.fileId)) return { state: 'local_file' };
   const question = a.question?.trim().slice(0, 300) || undefined;
-  let image: string | null = null;
-  if (textLength(items) < LITTLE_TEXT || (question && ABOUT_A_PICTURE.test(question))) {
-    a.onPhase('looking');
-    image = await pageJpeg(a.doc, a.page);
-  }
+  // The picture always goes: the text layer misses figures, scans and math (LaTeX formulas extract as junk), and the
+  // model reads those from the picture. If it cannot be drawn, the page goes as text only.
+  a.onPhase('looking');
+  const image = await pageJpeg(a.doc, a.page);
   if (!items.length && !image) return { state: 'no_text' };
   a.onPhase('planning');
-  const { data, error } = await a.invoke({
+  const r = await callFunction(a.invoke, {
     fileId: a.fileId,
     page: a.page,
     items,
     ...(question ? { question } : {}),
     ...(a.topic ? { topic: a.topic.slice(0, 120) } : {}),
     ...(image ? { image: { mime: 'image/jpeg', data: image } } : {}),
-  }).catch(() => ({ data: null, error: true }));
-  if (error) return { state: await invokeError(error) };
-  const d = (data ?? {}) as Record<string, unknown>;
-  if (typeof d.state !== 'string') return { state: 'error' };
-  if (d.state !== 'ok') return { state: OFF.has(d.state) ? (d.state as OffState) : 'error' };
+  }, a.signal);
+  if (r.state !== 'ok') return r;
+  const d = r.d;
   const ex = cleanExplanation(d, ids, items);
   if (!ex.explanation && !ex.steps.length) return { state: 'error' };
   return { state: 'ok', ex, items, cached: d.cached === true };
@@ -233,7 +279,8 @@ export const OFF_TEXT: Record<OffState, string> = {
   ai_off: 'The tutor is switched off right now.',
   not_team: 'Explain this page is for the Peerhall team while it is being tested.',
   over_cap: "Today's explanations are used up. Try again tomorrow.",
-  error: "Couldn't explain this page just now.",
+  error: 'The tutor could not answer just now.',
+  busy: 'Busy right now. Try again in a moment.',
   demo_page: 'In the demo the tutor has a few pages ready, such as Greedy method notes, page 4 (Dijkstra).',
   no_text: 'This page has no text the tutor can read yet.',
   local_file: 'Only files shared with your class can be explained.',

@@ -9,7 +9,7 @@
  */
 import { REAL } from '../../../../data/mode';
 import { cleanExplanation, focusScope, itemsInPolygon, type Focus } from '../explain-core';
-import { DEV_PROXY, OFF_TEXT, invokeError, readItems, type DocLike, type Invoke, type Outcome, type OffState, type Phase } from '../explain-source';
+import { DEV_PROXY, OFF_TEXT, callFunction, pageJpeg, readItems, type DocLike, type Invoke, type Outcome, type OffState, type Phase } from '../explain-source';
 import { demoFocusAnswer } from './demo-focus';
 
 export type FocusState = OffState | 'demo_region' | 'empty_region';
@@ -22,8 +22,6 @@ export const FOCUS_TEXT: Record<'demo_region' | 'empty_region', string> = {
 export const offText = (s: string) => (FOCUS_TEXT as Record<string, string>)[s] ?? (OFF_TEXT as Record<string, string>)[s] ?? OFF_TEXT.error;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const OFF = new Set(['ai_off', 'not_team', 'over_cap', 'error', 'demo_only']);
-
 
 export interface FocusRunArgs {
   doc: DocLike;
@@ -33,6 +31,8 @@ export interface FocusRunArgs {
   topic?: string;
   onPhase: (p: Phase) => void;
   invoke?: Invoke;
+  /** Aborts the request (see withDeadline). */
+  signal?: AbortSignal;
   demoPauseMs?: number;
   /** Tests: a fetch to use for the proxy. */
   fetcher?: typeof fetch;
@@ -69,13 +69,13 @@ export async function runFocused(a: FocusRunArgs): Promise<Outcome> {
 
   if (REAL && a.invoke) {
     if (!UUID.test(a.fileId)) return { state: 'local_file' };
+    // The page picture goes too, as for the whole page: a looped formula or figure is read from it.
+    a.onPhase('looking');
+    const image = await pageJpeg(a.doc, a.page);
     a.onPhase('planning');
-    const { data, error } = await a.invoke(body).catch(() => ({ data: null, error: true }));
-    if (error) return { state: await invokeError(error) };
-    const d = (data ?? {}) as Record<string, unknown>;
-    if (typeof d.state !== 'string') return { state: 'error' };
-    if (d.state !== 'ok') return { state: OFF.has(d.state) ? (d.state as OffState) : 'error' };
-    return fromReply(d, d.cached === true) ?? { state: 'error' };
+    const r = await callFunction(a.invoke, { ...body, ...(image ? { image: { mime: 'image/jpeg', data: image } } : {}) }, a.signal);
+    if (r.state !== 'ok') return r;
+    return fromReply(r.d, r.d.cached === true) ?? { state: 'error' };
   }
 
   // Dev demo only: the same local proxy (and the same address check) as a whole-page explanation.
@@ -83,7 +83,7 @@ export async function runFocused(a: FocusRunArgs): Promise<Outcome> {
   if (base) {
     a.onPhase('planning');
     try {
-      const res = await (a.fetcher ?? fetch)(`${base}/explain-page`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const res = await (a.fetcher ?? fetch)(`${base}/explain-page`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: a.signal });
       const d = (await res.json()) as Record<string, unknown>;
       const live = res.ok && d.state === 'ok' ? fromReply(d, d.cached === true) : null;
       if (live) return live;

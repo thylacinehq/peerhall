@@ -69,27 +69,39 @@ export const gemini: AIProvider = {
         signal: req.signal,
       });
     } catch {
-      throw new ProviderError('gemini: network', true);
+      // An abort (the gateway's timeout) lands here too; the gateway records that one as 'timeout'.
+      throw new ProviderError('gemini: network', true, 'network');
     }
     if (!res.ok) {
+      const after = retryAfterMs(res.headers.get('retry-after'));
       await res.body?.cancel().catch(() => {});
-      throw new ProviderError(`gemini: http ${res.status}`, res.status === 429 || res.status >= 500);
+      throw new ProviderError(`gemini: http ${res.status}`, res.status === 429 || res.status >= 500, `http_${res.status}`, after);
     }
     let j: GeminiReply;
     try {
       j = (await res.json()) as GeminiReply;
     } catch {
-      throw new ProviderError('gemini: unreadable reply', true);
+      throw new ProviderError('gemini: unreadable reply', true, 'bad_reply');
     }
-    if (j.promptFeedback?.blockReason) throw new ProviderError('gemini: prompt blocked', false);
+    if (j.promptFeedback?.blockReason) throw new ProviderError('gemini: prompt blocked', false, 'blocked');
     const c = j.candidates?.[0];
     const text = (c?.content?.parts ?? []).filter((p) => !p.thought && typeof p.text === 'string').map((p) => p.text).join('');
-    if (!text) throw new ProviderError(`gemini: no text (${String(c?.finishReason ?? 'none').slice(0, 30)})`, false);
-    if (c?.finishReason && c.finishReason !== 'STOP') throw new ProviderError(`gemini: stopped (${String(c.finishReason).slice(0, 30)})`, false);
+    const finish = String(c?.finishReason ?? 'none').slice(0, 30);
+    if (!text) throw new ProviderError(`gemini: no text (${finish})`, false, `no_text_${finish}`);
+    if (c?.finishReason && c.finishReason !== 'STOP') throw new ProviderError(`gemini: stopped (${finish})`, false, `stopped_${finish}`);
     const u = j.usageMetadata ?? {};
     return { text, tokensIn: u.promptTokenCount ?? 0, tokensOut: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0) };
   },
 };
+
+/** A Retry-After header in ms: seconds or an HTTP date. Missing or unreadable: undefined. */
+export function retryAfterMs(v: string | null, now = Date.now()): number | undefined {
+  if (!v) return undefined;
+  const t = v.trim();
+  if (/^\d{1,6}$/.test(t)) return Number(t) * 1000;
+  const at = Date.parse(t);
+  return Number.isFinite(at) ? Math.max(0, at - now) : undefined;
+}
 
 export const PROVIDERS: Record<string, AIProvider> = { gemini };
 
@@ -99,6 +111,10 @@ export interface FakeOptions {
   raw?: boolean;
   /** Fail this many calls with a transient error before answering. */
   failTransient?: number;
+  /** The HTTP status those transient failures carry (429 or 503 wait longer before the retry). Unset: a network error. */
+  failStatus?: number;
+  /** The Retry-After those failures carry, in ms. */
+  retryAfterMs?: number;
   /** Every call fails with a fatal error. */
   failFatal?: boolean;
   /** Never answer (until the gateway's timeout aborts). */
@@ -119,10 +135,10 @@ export function fakeProvider(opts: FakeOptions = {}): AIProvider & { calls: Prov
       if (opts.hang) {
         await new Promise((_res, rej) => req.signal.addEventListener('abort', () => rej(new ProviderError('aborted', true))));
       }
-      if (opts.failFatal) throw new ProviderError('fake fatal', false);
+      if (opts.failFatal) throw new ProviderError('fake fatal', false, 'http_400');
       if (transientLeft > 0) {
         transientLeft--;
-        throw new ProviderError('fake 503', true);
+        throw new ProviderError('fake transient', true, opts.failStatus ? `http_${opts.failStatus}` : 'network', opts.retryAfterMs);
       }
       const v = typeof opts.reply === 'function' ? (opts.reply as (r: ProviderRequest) => unknown)(req) : (opts.reply ?? {});
       const text = opts.raw ? String(v) : JSON.stringify(v);

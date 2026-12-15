@@ -2,8 +2,9 @@
 // no better and slower, so v6 is the v4 text again and the request no longer asks for `work`. Kept: `work` as an
 // optional, unused schema field the reader never sees, and the needs_sketch problem (a page with a figure must be
 // redrawn on the sheet), which joins no_sheet in one corrective retry in total.
-// The figure check runs on real geometry: explain-sample-pages.json is the pageItems() output of six bundled demo
-// sample pages (public/samples), extracted with pdf.js.
+// The figure check runs on real geometry: explain-sample-pages.json is the pageItems() output of nine bundled demo
+// sample pages (public/samples), extracted with pdf.js. The r-daa-dp-photos pages (a 0/1 knapsack table, its prose
+// title page and a matrix-chain sum) were added for the needs_working check (prompt v8).
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -137,7 +138,7 @@ describe('one corrective retry in total', () => {
 describe('prompt version 6', () => {
   const ins = JOBS.explain_page.instruction;
   it('is the v4 text again: no work field, no work rules', () => {
-    expect(JOBS.explain_page.promptVersion).toBe(6);
+    expect(JOBS.explain_page.promptVersion).toBe(8);
     expect(ins).not.toMatch(/- work:/);
     expect(ins).not.toMatch(/Uses the work/);
     expect(ins).not.toMatch(/"work"/);
@@ -153,7 +154,7 @@ describe('prompt version 6', () => {
   });
   it('each example passes the request schema', () => {
     const shots = ins.split('\n').filter((l) => l.startsWith('{"steps"')).map((l) => JSON.parse(l));
-    expect(shots).toHaveLength(2);
+    expect(shots).toHaveLength(3); // v8 added Example C, a knapsack cell.
     for (const s of shots) expect(validate({ explanation: 'x', ...s }, EXPLAIN_ASK_SCHEMA)).toBeNull();
   });
 });

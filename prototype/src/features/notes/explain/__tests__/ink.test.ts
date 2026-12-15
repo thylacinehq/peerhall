@@ -817,6 +817,59 @@ const demoPlan = (step: number, over: Partial<PlanIn> = {}) => plan({ ...base(),
 const OFF: Offsets = { page: [20, 30], cross: [0, 0], sheet: [0, 0] };
 
 describe('the plan', () => {
+  it('an area (part of a figure with no words) is ringed by hand on the page, or boxed; it gets the step tag', () => {
+    const at = (style?: 'ring' | 'box'): Explanation => ({ explanation: '', steps: [{ say: 'This part of the curve.', draw: [{ kind: 'area', box: [0.5, 0.6, 0.7, 0.7], ...(style ? { style } : {}) }, { kind: 'note', at: { x: 1.2, y: 0.65 }, text: 'the minimum' }] }] });
+    const p = demoPlan(0, { ex: at() });
+    const m = p.marks.find((x) => x.kind === 'area')!;
+    expect(m.strokes.length).toBeGreaterThan(0);
+    expect(m.strokes.every((st) => st.layer === 'page')).toBe(true);
+    // Round the area: page 540 x 760, area x 270..378, y 456..532.
+    const xs = m.strokes.flatMap((st) => st.pts.map((q) => q[0]));
+    const ys = m.strokes.flatMap((st) => st.pts.map((q) => q[1]));
+    expect(Math.min(...xs)).toBeLessThan(275);
+    expect(Math.max(...xs)).toBeGreaterThan(373);
+    expect(Math.min(...ys)).toBeLessThan(461);
+    expect(Math.max(...ys)).toBeGreaterThan(527);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(180);
+    expect(p.marks.some((x) => x.kind === 'tag')).toBe(true);
+    const boxed = demoPlan(0, { ex: at('box') }).marks.find((x) => x.kind === 'area')!;
+    expect(JSON.stringify(boxed.strokes)).not.toBe(JSON.stringify(m.strokes));
+  });
+
+  it('a worked table (prompt v8): fill "step" writes the result last, after short arrows from its source cells', () => {
+    const rows = [['', 'w=2', 'w=5'], ['K[1]', '3', '3'], ['K[2]', '', 'max(3, 4 + 3) = 7']];
+    const arrows: [number, number, number, number][] = [[1, 2, 2, 2], [1, 1, 2, 2]];
+    const at = (t: Record<string, unknown>): Explanation => ({ explanation: '', steps: [{ say: 'Now K[2][5].', draw: [{ kind: 'table', at: { x: 1.1, y: 0.5 }, rows, ...t }] }] });
+    const tableOf = (t: Record<string, unknown>) => demoPlan(0, { ex: at(t) }).marks.find((m) => m.kind === 'table')!;
+    const keys = (t: Record<string, unknown>) => tableOf(t).strokes.map((s) => s.key);
+    const first = (ks: string[], re: RegExp) => ks.findIndex((k) => re.test(k));
+    const last = (ks: string[], re: RegExp) => ks.length - 1 - [...ks].reverse().findIndex((k) => re.test(k));
+    const step = keys({ fill: 'step', arrows });
+    // Both arrows are drawn: a shaft and a head each.
+    expect(step.filter((k) => /\.a0\.pen$/.test(k))).toHaveLength(2);
+    expect(step.filter((k) => /\.a1\.pen$/.test(k))).toHaveLength(2);
+    // The plain cells, then the arrows, then the result.
+    expect(last(step, /\.c1\.1\./)).toBeLessThan(first(step, /\.a\d\.pen$/));
+    expect(last(step, /\.a\d\.pen$/)).toBeLessThan(first(step, /\.c2\.2\./));
+    // Row by row without fill: the result before the arrows.
+    const rowWise = keys({ arrows });
+    expect(last(rowWise, /\.c2\.2\./)).toBeLessThan(first(rowWise, /\.a\d\.pen$/));
+    // The arrows stay inside the table's card.
+    const m = tableOf({ fill: 'step', arrows });
+    for (const s of m.strokes.filter((x) => /\.a\d\.pen$/.test(x.key)))
+      for (const [x, y] of s.pts) {
+        expect(x).toBeGreaterThan(0);
+        expect(x).toBeLessThan(m.card!.w);
+        expect(y).toBeGreaterThan(0);
+        expect(y).toBeLessThan(m.card!.h);
+      }
+    // A table with neither is drawn exactly as before, and fill alone, with no arrows, changes nothing.
+    expect(JSON.stringify(tableOf({ fill: 'step' }).strokes)).toBe(JSON.stringify(tableOf({}).strokes));
+    // It plays.
+    const tl = buildTimeline(demoPlan(0, { ex: at({ fill: 'step', arrows }) }).marks, OFF);
+    expect(tl.strokes.length).toBeGreaterThan(0);
+  });
+
   it('Replay plans the very same ink', () => {
     expect(JSON.stringify(demoPlan(3))).toBe(JSON.stringify(demoPlan(3)));
   });

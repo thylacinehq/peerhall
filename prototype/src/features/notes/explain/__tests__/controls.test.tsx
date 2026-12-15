@@ -88,3 +88,31 @@ describe('read aloud', () => {
     expect(renderToStaticMarkup(<SpeedMenu speed={1} open onToggle={noop} onPick={noop} />)).not.toMatch(/Read aloud/);
   });
 });
+
+describe('classic look: an area mark', () => {
+  it('draws one pen path round the area on the page: a ring, or a box', async () => {
+    const { MarkView } = await import('../ClassicMarks');
+    const geo = { page: { x: 0, y: 0, w: 500, h: 800 }, view: { x: 0, y: 0, w: 500, h: 800 }, lane: null };
+    const html = (style?: 'ring' | 'box') =>
+      renderToStaticMarkup(
+        <svg>
+          <MarkView m={{ prim: { kind: 'area', box: [0.2, 0.25, 0.6, 0.5], ...(style ? { style } : {}) }, step: 0, current: true, order: 0 }} items={new Map()} geo={geo} quarter={0} k="a" dim={false} />
+        </svg>,
+      );
+    expect(html()).toContain('data-mark="area"');
+    expect(html().match(/<path/g)).toHaveLength(1);
+    // The box runs round x 100..300, y 200..400, 4 px out.
+    expect(html('box')).toContain('M96 196h208v208h-208Z');
+  });
+});
+
+describe('the classic overlay, a worked table', () => {
+  it('shows the result cell of its arrows in bold; a plain table has none', async () => {
+    const { MarginBlock } = await import('../ClassicMarks');
+    const rows = [['', 'w=2', 'w=5'], ['K[1]', '3', '3'], ['K[2]', '', '7']];
+    const worked = renderToStaticMarkup(<MarginBlock p={{ kind: 'table', rows, fill: 'step', arrows: [[1, 2, 2, 2], [1, 1, 2, 2]] }} on k="t" delay={0} />);
+    expect(worked.match(/font-weight:600/g)).toHaveLength(1);
+    expect(worked).toMatch(/font-weight:600[^>]*>7</);
+    expect(renderToStaticMarkup(<MarginBlock p={{ kind: 'table', rows }} on k="t" delay={0} />)).not.toContain('font-weight');
+  });
+});

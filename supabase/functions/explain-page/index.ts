@@ -5,7 +5,8 @@
 //          question?, topic?, focus?: { polygon: [{ x, y }], items: ["t3"], text, question } }
 //     focus (optional, added with the lasso): one looped part of the page; the answer stays on it
 //     -> { state: "ok", explanation, steps, cached }
-//      | { state: "ai_off" | "not_team" | "over_cap" | "error" }      the reader shows a plain note, never a fake answer
+//      | { state: "ai_off" | "not_team" | "over_cap" | "error" | "busy" }   the reader shows a plain note, never a fake
+//                                                                    answer ("busy": rate limited or overloaded, try again)
 //      | 403 { error: "demo_only", state: "demo_only", message }    on the free key, a file that is not a bundled demo
 //                                                                    sample (secret FREE_KEY_REAL_CONTENT=1 lifts it)
 //

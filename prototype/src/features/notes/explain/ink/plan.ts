@@ -15,7 +15,7 @@
 import type { Explanation, Prim } from '../explain-core';
 import type { PageItem } from '../page-items';
 import { itemRect, overlaps, placePt, tagSpot, union, type Rect } from '../geometry';
-import { inMargin, onSheet } from '../player';
+import { areaToBox, inMargin, onSheet } from '../player';
 import { streams, type Rng } from './rand';
 import { arrow, box, bracket, check, circle, cross, highlight, length, line, underline, resample, type Gesture, type P, type Tool } from './strokes';
 import { gestureMs, handPace, penStroke, pressures, sampleTimes, writeMs, type Shape } from './timing';
@@ -282,12 +282,46 @@ function cardBody(p: Prim, w: number, font: Font | null): CardBody | null {
             rules.push(...line([x, y0 + 2], [x + g.range(-1, 1), y0 + h - 2], g, 0));
           }
           rules.forEach((r, i) => out.push(...gestures(c, `${key}.r${i}`, layer, [r], t)));
-          p.rows.forEach((row, i) => {
-            row.forEach((cell, j) => {
-              if (!cell) return;
-              out.push(...writing(c, `${key}.c${i}.${j}`, layer, cell, xs[j] + 7, y0 + i * rowH + rowH / 2 + s / 2, s, widths[j] - 10, g, t, 1).strokes);
+          const cell = (i: number, j: number) => {
+            if (p.rows[i]?.[j]) out.push(...writing(c, `${key}.c${i}.${j}`, layer, p.rows[i][j], xs[j] + 7, y0 + i * rowH + rowH / 2 + s / 2, s, widths[j] - 10, g, t, 1).strokes);
+          };
+          const arrows = p.arrows ?? [];
+          // A short arrow from a source cell to a result cell, from the edge of one cell's words to the other's.
+          const cellArrow = (a: readonly number[], n: number) => {
+            const mid = (i: number, j: number): P => [xs[j] + widths[j] / 2, y0 + i * rowH + rowH / 2];
+            const half = (i: number, j: number) => ({ w: Math.min(widths[j] / 2, measure(p.rows[i][j] ?? '', c.font, s, 999, 1).w / 2 + 6), h: rowH * 0.32 });
+            const from = mid(a[0], a[1]);
+            const to = mid(a[2], a[3]);
+            const d = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+            const ux = (to[0] - from[0]) / d;
+            const uy = (to[1] - from[1]) / d;
+            const edge = (hb: { w: number; h: number }) => Math.min(ux ? hb.w / Math.abs(ux) : Infinity, uy ? hb.h / Math.abs(uy) : Infinity);
+            const e0 = edge(half(a[0], a[1]));
+            const e1 = edge(half(a[2], a[3]));
+            // Cells side by side: no room for an arrow between the words, so it runs centre to centre, kept short.
+            const [k0, k1] = e0 + e1 + 8 < d ? [e0, e1] : [d * 0.25, d * 0.25];
+            const g0: P = [from[0] + ux * k0, from[1] + uy * k0];
+            const g1: P = [to[0] - ux * k1, to[1] - uy * k1];
+            out.push(...gestures(c, `${key}.a${n}`, layer, arrow(g0, g1, g, 0.6), t));
+          };
+          if (p.fill === 'step' && arrows.length) {
+            // Worked out in front of the student: the plain cells first, then for each result its arrows, then the
+            // result itself, so the pen reaches the answer last.
+            const result = (i: number, j: number) => arrows.some((a) => a[2] === i && a[3] === j);
+            p.rows.forEach((row, i) => row.forEach((_, j) => !result(i, j) && cell(i, j)));
+            const done = new Set<string>();
+            arrows.forEach((a) => {
+              const k = `${a[2]},${a[3]}`;
+              if (done.has(k)) return;
+              done.add(k);
+              arrows.forEach((b, n) => b[2] === a[2] && b[3] === a[3] && cellArrow(b, n));
+              cell(a[2], a[3]);
             });
-          });
+          } else {
+            // The cells row by row, then any arrows.
+            p.rows.forEach((row, i) => row.forEach((_, j) => cell(i, j)));
+            arrows.forEach((a, n) => cellArrow(a, n));
+          }
           return out;
         },
       };
@@ -373,6 +407,11 @@ function pageInk(c: Ctx, id: string, p: Prim, rect: (ids: string[]) => Boxed[], 
       const gs = p.style === 'box' ? box(u, g) : p.style === 'check' ? check(u, g) : p.style === 'cross' ? cross(u, g) : circle(u, g);
       return gestures(c, id, 'page', gs, t, { shape, warn });
     }
+    case 'area': {
+      // Part of the picture with no words in it: ringed (or boxed) by hand, like a circle round words.
+      const u = areaRect(p.box, page, quarter);
+      return gestures(c, id, 'page', p.style === 'box' ? box(u, g) : circle(u, g), t, { shape: p.style === 'box' ? 'box' : 'ring' });
+    }
     case 'arrow': {
       // An arrow from words to another spot on the page.
       const from = union(rect([p.fromItem]).map((b) => b.r));
@@ -403,8 +442,13 @@ function pageInk(c: Ctx, id: string, p: Prim, rect: (ids: string[]) => Boxed[], 
   }
 }
 
-/** Where a step's numbered tag goes: after the words its arrow leaves, else after the last words it marks. */
-function tagAnchor(draw: readonly Prim[], rect: (ids: string[]) => Boxed[]): Boxed | null {
+/** An area mark's box ([x0, y0, x1, y1], page 0..1) in page-card pixels, turned with the page. */
+export const areaRect = (b: readonly number[], page: Rect, quarter: number): Rect =>
+  itemRect(areaToBox(b), { x: 0, y: 0, w: page.w, h: page.h }, quarter);
+
+/** Where a step's numbered tag goes: after the words its arrow leaves, else after the last words it marks, else beside
+ * an area it rings. */
+function tagAnchor(draw: readonly Prim[], rect: (ids: string[]) => Boxed[], page: Rect, quarter: number): Boxed | null {
   for (const p of draw) if (p.kind === 'arrow') {
     const b = rect([p.fromItem])[0];
     if (b) return b;
@@ -413,6 +457,7 @@ function tagAnchor(draw: readonly Prim[], rect: (ids: string[]) => Boxed[]): Box
     const bs = rect(p.items);
     if (bs.length) return bs[bs.length - 1];
   }
+  for (const p of draw) if (p.kind === 'area') return { r: areaRect(p.box, page, quarter), str: '' };
   return null;
 }
 
@@ -522,7 +567,7 @@ export function plan(a: PlanIn): Plan {
     // A small circled step number beside the page mark, the same number as beside its note on the sheet.
     let tag: Rect | null = null;
     if (mine.length) {
-      const r = tagAnchor(draw, rect);
+      const r = tagAnchor(draw, rect, page, quarter);
       const spot = r && tagSpot(r.r, texts, local, tagD, tagGap(r));
       if (spot) {
         tag = spot;
