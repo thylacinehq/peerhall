@@ -3,7 +3,10 @@
 // gateway, service role). The gateway, not this file, enforces that the job is team only.
 // The function does not stream (the gemini adapter calls generateContent), so a reply cut off mid-JSON is an invalid
 // reply to the gateway, not a half-drawn plan. Only the dev proxy streams; its truncation retry is resumePlan().
-import { EXPLAIN_SCHEMA, NO_SHEET_RETRY, cleanExplanation, itemLines, planProblems, type Explanation } from '../_shared/ai/explain-core.ts';
+import {
+  EXPLAIN_SCHEMA, NO_SHEET_RETRY, cleanExplanation, cleanFocus, focusScope, itemLines, itemsInPolygon, planProblems, polygonBounds,
+  type Explanation,
+} from '../_shared/ai/explain-core.ts';
 import type { AIResult, JsonSchema } from '../_shared/ai/types.ts';
 import type { CallArgs } from '../_shared/ai/gateway.ts';
 
@@ -82,6 +85,13 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
     image = { mime: 'image/jpeg', data: im.data };
   }
   if (!list.length && !image) return bad('empty page');
+  // Optional: the student looped one part of the page and asked about it. The words inside are worked out here from
+  // the loop, not taken from the request, with the same function the reader uses.
+  const focus = cleanFocus(b.focus, new Set(list.map((i) => i.id)));
+  if (focus === null) return bad('focus');
+  const caught = focus ? itemsInPolygon(focus.polygon, list) : [];
+  if (focus && !caught.length && !image) return bad('focus');
+  const asked = focus ? focus.question : question;
 
   const file = await deps.getFile(b.fileId);
   if (!file || file.taken_down_at || !['ready', 'uploaded'].includes(file.status)) return { status: 404, body: { error: 'file' } };
@@ -93,7 +103,12 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
     job: 'explain_page',
     input: {
       trusted: extra ? `${trusted}\n\n${extra}` : trusted,
-      untrusted: { page_items: itemLines(list), ...(topic ? { topic } : {}), ...(question ? { question } : {}) },
+      untrusted: {
+        page_items: itemLines(list),
+        ...(topic ? { topic } : {}),
+        ...(asked ? { question: asked } : {}),
+        ...(focus ? { focus: focusLines(focus.polygon, caught) } : {}),
+      },
       ...(image ? { images: [image] } : {}),
     },
     // The retry's input differs (the correction is in it), so it is cached apart from the first answer.
@@ -106,7 +121,9 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
   const ids = new Set(list.map((i) => i.id));
   const r = await ask();
   if (r.outcome !== 'ok') return { status: 200, body: { state: r.outcome } };
-  let clean = cleanExplanation(r.data, ids, list);
+  // A looped part: marks far from it are dropped (the retry is held to the same part).
+  const scope = focus ? focusScope(focus.polygon, list) : undefined;
+  let clean = cleanExplanation(r.data, ids, list, scope);
   let cached = r.cached;
   if (!clean.explanation && !clean.steps.length) return { status: 200, body: { state: 'error' } };
   // A plan that wrote nothing on the sheet only marked the page: asked once more with a short correction. The retry
@@ -114,7 +131,7 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
   if (planProblems(clean).includes('no_sheet')) {
     const r2 = await ask(NO_SHEET_RETRY);
     if (r2.outcome === 'ok') {
-      const c2 = cleanExplanation(r2.data, ids, list);
+      const c2 = cleanExplanation(r2.data, ids, list, scope);
       if (c2.steps.length && !planProblems(c2).includes('no_sheet')) {
         clean = c2;
         cached = r2.cached;
@@ -122,4 +139,11 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
     }
   }
   return { status: 200, body: { state: 'ok', cached, ...clean } };
+}
+
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+/** The looped part as the model reads it: its box on the page, then the ids inside, one item per line. */
+export function focusLines(polygon: { x: number; y: number }[], caught: Item[]): string {
+  const [x0, y0, x1, y1] = polygonBounds(polygon);
+  return `box [${[x0, y0, x1 - x0, y1 - y0].map(r3).join(', ')}]\n${itemLines(caught)}`;
 }

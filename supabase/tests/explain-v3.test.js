@@ -42,10 +42,10 @@ const PAGE = [
 const IDS = new Set(PAGE.map((i) => i.id));
 const one = (draw) => cleanExplanation({ explanation: 'x', steps: [{ say: 's', draw }] }, IDS, PAGE).steps[0]?.draw ?? [];
 
-describe('prompt version 3', () => {
+describe('prompt version 4 (the v3 tutor plus focus)', () => {
   const ins = JOBS.explain_page.instruction;
-  it('is version 3, so v2 answers stop matching the cache', () => {
-    expect(JOBS.explain_page.promptVersion).toBe(3);
+  it('is version 4, so v2 and v3 answers stop matching the cache', () => {
+    expect(JOBS.explain_page.promptVersion).toBe(4);
   });
   it('asks for teaching on the sheet, a traced example, the trap in red, and few highlights', () => {
     expect(ins).toMatch(/at least one note, table or graph for every two steps/);
@@ -79,8 +79,9 @@ describe('prompt version 3', () => {
       for (const st of ex.steps) expect(st.draw.filter((p) => p.kind === 'highlight').length).toBeLessThanOrEqual(1);
     }
   });
-  it('stays a reasonable size (about 1,300 tokens at 4 characters a token)', () => {
-    expect(ins.length).toBeLessThan(5600);
+  it('stays a reasonable size (about 1,450 tokens at 4 characters a token)', () => {
+    // v3 was held under 5,600; v4 adds the focus paragraph for a looped part (about 450 characters).
+    expect(ins.length).toBeLessThan(6100);
   });
 });
 

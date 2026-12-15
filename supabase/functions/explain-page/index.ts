@@ -2,7 +2,8 @@
 //
 //   POST { check: true }  -> { team }     the reader's "show the button?" probe: the same SQL team check, no model call
 //   POST { fileId, page, items: [{ id: "t0", str, box: [x, y, w, h] }], image?: { mime: "image/jpeg", data },
-//          question?, topic? }
+//          question?, topic?, focus?: { polygon: [{ x, y }], items: ["t3"], text, question } }
+//     focus (optional, added with the lasso): one looped part of the page; the answer stays on it
 //     -> { state: "ok", explanation, steps, cached }
 //      | { state: "ai_off" | "not_team" | "over_cap" | "error" }      the reader shows a plain note, never a fake answer
 //

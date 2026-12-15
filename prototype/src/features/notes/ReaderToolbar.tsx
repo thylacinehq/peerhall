@@ -104,6 +104,9 @@ export interface ToolbarProps {
   /** "Explain this page": absent when the feature is not shown to this person. */
   onExplain?: () => void;
   explaining?: boolean;
+  /** Lasso-to-ask: loop part of the page and ask about it. Shown with Explain. */
+  onLasso?: () => void;
+  lassoing?: boolean;
 }
 
 const FIT_TIP = { page: 'Fit page (whole page)', width: 'Fit width' } as const;
@@ -213,6 +216,7 @@ export function ReaderToolbar(t: ToolbarProps) {
         </div>
         <IconBtn icon="find" label="Find in this PDF" tip={`Find in this PDF (${MOD} F)`} keys="Control+F Meta+F" onClick={t.onFind} pressed={t.finding} data="find" />
         {t.onExplain && <IconBtn icon="explain" label="Explain this page" tip="Explain this page (E)" keys="E" onClick={t.onExplain} pressed={t.explaining} data="explain" />}
+        {t.onLasso && <IconBtn icon="lasso" label="Ask about part of the page" tip="Loop part of the page to ask about it (L)" keys="L" onClick={t.onLasso} pressed={t.lassoing} data="lasso" />}
         {wide ? (
           <div className="flex items-center gap-1">
             <IconBtn

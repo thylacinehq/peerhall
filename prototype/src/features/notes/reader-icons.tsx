@@ -23,6 +23,7 @@ const paths = {
   fitPage: 'M7 3.5h10v17H7zM12 7.5v9M10 9.5l2-2 2 2M10 14.5l2 2 2-2',
   fitWidth: 'M3.5 5v14M20.5 5v14M7 12h10M9 10l-2 2 2 2M15 10l2 2-2 2',
   explain: 'M4 20l3.5-.8L18 8.7a2 2 0 0 0-2.8-2.8L4.8 16.5zM14 7l3 3M13 20h7',
+  lasso: 'M12.5 4.5c4.4 0 7.5 2.2 7.5 4.9s-3.4 4.9-7.6 4.9c-4.2 0-7.4-2.1-7.4-4.8 0-1.9 1.6-3.5 4.1-4.3M7.6 13.2c-.9 1.2-.6 2.9 1 3.3 1.3.3 1.6 1.6.6 3.5',
 } as const;
 
 export type ReaderIcon = keyof typeof paths;

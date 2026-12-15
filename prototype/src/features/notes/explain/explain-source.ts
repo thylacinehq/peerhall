@@ -90,7 +90,7 @@ export interface RunArgs {
 
 /** Dev demo only: the local explain proxy (scratchpad proxy.mjs), same request and reply as the explain-page function.
  * Unset in every real and public build. */
-const DEV_PROXY: string | undefined = (() => {
+export const DEV_PROXY: string | undefined = (() => {
   const v = REAL ? undefined : (import.meta.env?.VITE_EXPLAIN_PROXY as string | undefined);
   return v && /^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}$/.test(v) ? v : undefined;
 })();

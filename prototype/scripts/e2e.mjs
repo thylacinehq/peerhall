@@ -596,6 +596,76 @@ await step('explain this page: the demo tutor draws step 1, Space finishes it, N
     if (size) await p.setViewportSize(size);
   }
 });
+await step('lasso: a loop round nothing asks nothing; the keyboard picks a line and asks; the ask box passes axe; Esc and focus', async () => {
+  const size = p.viewportSize();
+  await p.setViewportSize({ width: 1280, height: 800 });
+  try {
+    await go('/notes/r-daa-greedy?page=4');
+    await p.locator('[data-page-slot="4"] canvas[role=img]').first().waitFor({ timeout: 20000 });
+    await p.getByRole('button', { name: 'Ask about part of the page' }).click();
+    const surface = p.getByRole('application', { name: 'Loop part of the page to ask about it' });
+    await surface.waitFor({ timeout: 5000 });
+    // A loop round the empty paper beside the second graph: a gentle note, no tutor.
+    await p.locator('[data-reader-viewport]').evaluate((vp) => vp.scrollBy({ top: 300 }));
+    const s2 = await p.locator('[data-page-slot="4"]').boundingBox();
+    const cx = s2.x + s2.width * 0.78;
+    const cy = s2.y + s2.height * 0.72;
+    await p.mouse.move(cx + 60, cy);
+    await p.mouse.down();
+    for (let i = 1; i <= 40; i++) await p.mouse.move(cx + 60 * Math.cos(i / 6), cy + 50 * Math.sin(i / 6));
+    await p.mouse.up();
+    await p.locator('[data-lasso-note]').waitFor({ timeout: 3000 });
+    expect(!(await p.locator('[data-lasso-ask]').count()), 'an empty loop opened the ask box');
+    expect(!(await p.locator('[data-explain-panel]').count()), 'an empty loop started the tutor');
+    // The keyboard: walk to the relaxation line, Enter asks about it.
+    await surface.focus();
+    let found = false;
+    for (let i = 0; i < 25 && !found; i++) {
+      await p.keyboard.press('ArrowDown');
+      found = /if dist\[u\]/.test(await p.locator('[data-lasso-say]').innerText().catch(() => ''));
+    }
+    expect(found, 'the arrow keys never reached the relaxation line');
+    await p.keyboard.press('Enter');
+    const dialog = p.getByRole('dialog', { name: 'Ask about this part' });
+    await dialog.waitFor({ timeout: 3000 });
+    expect(/if dist\[u\] \+ w\(u, v\)/.test(await dialog.innerText()), 'the ask box does not quote the line');
+    // The ask box moves focus to its first suggestion on the next frame: wait for it, do not race it.
+    const focused = await p.waitForFunction(() => document.activeElement?.textContent === 'Explain this', null, { timeout: 2000 }).then(() => true, () => false);
+    expect(focused, 'focus did not move into the ask box');
+    // axe on the ask box (skipped where axe-core is not installed).
+    const axePath = new URL('../node_modules/axe-core/axe.min.js', import.meta.url);
+    let axeNote = 'axe skipped';
+    try {
+      // Evaluated, not a script tag: the built site's CSP (rightly) blocks inline scripts.
+      await p.evaluate(readFileSync(axePath, 'utf8'));
+      const v = await p.evaluate(async () => {
+        const r = await window.axe.run(document.querySelector('[data-lasso-ask]'), { preload: false, runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
+        return r.violations.map((x) => `${x.id}: ${x.nodes.length}`);
+      });
+      expect(!v.length, `axe: ${v.join(', ')}`);
+      axeNote = 'axe clean';
+    } catch (e) {
+      if (String(e.message).startsWith('axe:')) throw e;
+    }
+    // Esc closes the ask box and gives the keyboard back to the lasso; a second Esc ends the lasso.
+    await p.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached', timeout: 2000 });
+    await p.waitForFunction(() => document.activeElement?.getAttribute('role') === 'application', null, { timeout: 2000 });
+    await p.keyboard.press('Enter');
+    await dialog.waitFor({ timeout: 3000 });
+    await dialog.getByRole('button', { name: 'Why?' }).click();
+    const panel = p.getByRole('region', { name: 'Explain this page' });
+    await panel.locator('[data-explain-step="1"]').waitFor({ timeout: 8000 });
+    expect(/You asked Why\?/.test(await panel.locator('[data-explain-answer]').innerText()), 'the answer does not say what was asked');
+    expect(await p.locator('[data-lasso-ink] path[d^="M"]').count(), 'the loop did not stay drawn');
+    await p.keyboard.press('Escape');
+    await panel.waitFor({ state: 'detached', timeout: 3000 });
+    await p.waitForFunction(() => document.activeElement?.getAttribute('data-reader') === 'lasso', null, { timeout: 3000 });
+    return axeNote;
+  } finally {
+    if (size) await p.setViewportSize(size);
+  }
+});
 await step('Me: My reports, a correction and the grievance officer; the footer has no takedown log', async () => {
   await go('/me');
   const rights = p.getByTestId('data-rights');
