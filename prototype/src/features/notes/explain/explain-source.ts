@@ -1,5 +1,6 @@
 /**
- * Where an explanation comes from. Demo build (no backend): the hand-written script for the bundled sample page, so
+ * Where an explanation comes from. Demo build (no backend): the hand-written script for the bundled sample page, ten
+ * AI-made plans for other sample pages (fixtures/examples.json), or, with the dev proxy, a live answer on any page, so
  * the feature can be seen and tested offline. Real build: the explain-page Edge Function, which only answers the
  * team (it runs on a free-tier key that must never see a student's notes). Either way the page's own text items are
  * read here first, and every answer goes through the same cleaner, so nothing is drawn on words the page lacks.
@@ -18,7 +19,9 @@ export const PHASE_TEXT: Record<Phase, string> = {
 };
 
 export type OffState = 'ai_off' | 'not_team' | 'over_cap' | 'error' | 'demo_page' | 'no_text' | 'local_file';
-export type Outcome = { state: 'ok'; ex: Explanation; items: PageItem[]; cached: boolean } | { state: OffState };
+/** redo: the dev proxy's stream failed after some steps were drawn and its second answer starts differently, so the
+ * reader goes back to step 1 (the first step says "let me redo that"). */
+export type Outcome = { state: 'ok'; ex: Explanation; items: PageItem[]; cached: boolean; redo?: boolean } | { state: OffState };
 
 /** The part of a pdf.js document this needs. */
 export interface DocLike {
@@ -81,6 +84,70 @@ export interface RunArgs {
   invoke?: Invoke;
   /** Demo only: how long "Planning the drawing" stays up (the script is instant). */
   demoPauseMs?: number;
+  /** Dev proxy only: the steps that have arrived so far, while the rest of the answer is still being written. */
+  onPartial?: (o: Outcome) => void;
+}
+
+/** Dev demo only: the local explain proxy (scratchpad proxy.mjs), same request and reply as the explain-page function.
+ * Unset in every real and public build. */
+const DEV_PROXY: string | undefined = (() => {
+  const v = REAL ? undefined : (import.meta.env?.VITE_EXPLAIN_PROXY as string | undefined);
+  return v && /^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}$/.test(v) ? v : undefined;
+})();
+
+/** Asks the dev proxy. It streams NDJSON: `{"step": {...}}` lines as each step is complete (so the pen can start on
+ * step 1 while the rest is written), then one line shaped like the function's reply. Proxy down: null (the caller
+ * falls back to the saved plans). Proxy up but the answer failed: an honest error, even after steps were shown. */
+async function askProxy(base: string, a: RunArgs, items: PageItem[], ids: ReadonlySet<string>): Promise<Outcome | null> {
+  let res: Response;
+  try {
+    res = await fetch(`${base.replace(/\/$/, '')}/explain-page`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/x-ndjson' },
+      body: JSON.stringify({ fileId: a.fileId, page: a.page, items, ...(a.topic ? { topic: a.topic.slice(0, 120) } : {}) }),
+    });
+  } catch {
+    return null;
+  }
+  if (!res.ok || !res.body) return { state: 'error' };
+  const steps: unknown[] = [];
+  let final: Record<string, unknown> | null = null;
+  const take = (line: string) => {
+    if (!line.trim()) return;
+    let o: Record<string, unknown>;
+    try {
+      o = JSON.parse(line) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+    if (o.step && typeof o.step === 'object') {
+      steps.push(o.step);
+      const ex = cleanExplanation({ explanation: '', steps }, ids, items);
+      if (ex.steps.length) a.onPartial?.({ state: 'ok', ex, items, cached: false });
+    } else if (typeof o.state === 'string') final = o;
+  };
+  try {
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl: number;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        take(buf.slice(0, nl));
+        buf = buf.slice(nl + 1);
+      }
+    }
+    take(buf);
+  } catch {
+    return { state: 'error' };
+  }
+  const d = final as Record<string, unknown> | null;
+  if (!d || d.state !== 'ok') return { state: d && OFF.has(d.state as string) ? (d.state as OffState) : 'error' };
+  const ex = cleanExplanation(d, ids, items);
+  return ex.explanation || ex.steps.length ? { state: 'ok', ex, items, cached: d.cached === true, ...(d.redo === true ? { redo: true } : {}) } : { state: 'error' };
 }
 
 export async function runExplain(a: RunArgs): Promise<Outcome> {
@@ -94,10 +161,29 @@ export async function runExplain(a: RunArgs): Promise<Outcome> {
   const ids = new Set(items.map((i) => i.id));
 
   if (!REAL || !a.invoke) {
-    if (a.fileId !== DEMO_FILE || a.page !== DEMO_PAGE) return { state: 'demo_page' };
-    a.onPhase('planning');
-    await new Promise((r) => setTimeout(r, a.demoPauseMs ?? 450));
-    return { state: 'ok', ex: cleanExplanation(DEMO_EXPLANATION, ids), items, cached: true };
+    // Dev demo with the local proxy (VITE_EXPLAIN_PROXY): the AI is asked live, on any demo page.
+    if (!REAL && DEV_PROXY) {
+      a.onPhase('planning');
+      const live = await askProxy(DEV_PROXY, a, items, ids);
+      if (live) return live;
+    }
+    if (a.fileId === DEMO_FILE && a.page === DEMO_PAGE) {
+      a.onPhase('planning');
+      await new Promise((r) => setTimeout(r, a.demoPauseMs ?? 450));
+      return { state: 'ok', ex: cleanExplanation(DEMO_EXPLANATION, ids), items, cached: true };
+    }
+    // Ten more pages with a plan the AI made earlier, loaded only when asked (kept out of the first-load bundle).
+    if (!REAL) {
+      const plan = await import('./fixtures/examples.json')
+        .then((m) => (m.default.plans as Record<string, unknown>)[`${a.fileId}#${a.page}`])
+        .catch(() => undefined);
+      if (plan) {
+        a.onPhase('planning');
+        const ex = cleanExplanation(plan, ids);
+        if (ex.explanation || ex.steps.length) return { state: 'ok', ex, items, cached: true };
+      }
+    }
+    return { state: 'demo_page' };
   }
 
   if (!UUID.test(a.fileId)) return { state: 'local_file' };
@@ -120,7 +206,7 @@ export async function runExplain(a: RunArgs): Promise<Outcome> {
   const d = (data ?? {}) as Record<string, unknown>;
   if (error || typeof d.state !== 'string') return { state: 'error' };
   if (d.state !== 'ok') return { state: OFF.has(d.state) ? (d.state as OffState) : 'error' };
-  const ex = cleanExplanation(d, ids);
+  const ex = cleanExplanation(d, ids, items);
   if (!ex.explanation && !ex.steps.length) return { state: 'error' };
   return { state: 'ok', ex, items, cached: d.cached === true };
 }
@@ -130,7 +216,7 @@ export const OFF_TEXT: Record<OffState, string> = {
   not_team: 'Explain this page is for the Peerhall team while it is being tested.',
   over_cap: "Today's explanations are used up. Try again tomorrow.",
   error: "Couldn't explain this page just now.",
-  demo_page: 'In the demo the tutor has one page ready: Greedy method notes, page 4 (Dijkstra).',
+  demo_page: 'In the demo the tutor has a few pages ready, such as Greedy method notes, page 4 (Dijkstra).',
   no_text: 'This page has no text the tutor can read yet.',
   local_file: 'Only files shared with your class can be explained.',
 };

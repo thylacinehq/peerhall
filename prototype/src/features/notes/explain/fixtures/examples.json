@@ -1,0 +1,503 @@
+{
+ "meta": {
+  "note": "Demo only. Plans generated 2026-12-15 by the explain_page prompt (version 2) on gemini-3.5-flash-lite, from the bundled Peerhall demo sample PDFs (generated text, not course material). Fallback when the live dev proxy is not running.",
+  "model": "gemini-3.5-flash-lite",
+  "promptVersion": 2
+ },
+ "plans": {
+  "r-daa-greedy#1": {
+   "explanation": "These notes introduce the fractional knapsack problem and the greedy method to solve it. We are given items with values and weights, and a knapsack capacity. We can take fractions of items. The greedy rule is to sort items by their value-to-weight ratio in descending order, take whole items while they fit, and take a fraction of the final item. The time complexity is O(n log n) due to sorting.",
+   "steps": [
+    {
+     "say": "Let's look at the problem definition for the fractional knapsack.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t7",
+        "t8",
+        "t9"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Here is the greedy rule: we sort by value-to-weight ratio and take items greedily.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t11",
+        "t12",
+        "t13"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Let's trace the worked example where the knapsack capacity W is 50.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t31",
+        "t32",
+        "t33",
+        "t34"
+       ],
+       "style": "marker"
+      }
+     ]
+    }
+   ]
+  },
+  "r-daa-greedy#13": {
+   "explanation": "Kruskal's algorithm finds a minimum spanning tree by considering edges in order of increasing weight. We start by sorting all edges, then add the cheapest edge that does not form a cycle, repeating until we have V minus one edges. It uses disjoint sets with path compression and union by rank to efficiently check for cycles, taking O(E log E) time overall.",
+   "steps": [
+    {
+     "say": "Let's look at how Kruskal's algorithm builds a minimum spanning tree edge by edge.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t3",
+        "t4"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "First, we sort all edges by weight, and then we add the cheapest edge that doesn't create a cycle.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t5",
+        "t6"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "We use disjoint sets to quickly check if adding an edge forms a cycle using find and union.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t9",
+        "t10",
+        "t11",
+        "t12",
+        "t13"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Notice that Kruskal's algorithm runs in O(E log E) time due to sorting, making it great for sparse graphs.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t14",
+        "t15"
+       ],
+       "style": "marker"
+      }
+     ]
+    }
+   ]
+  },
+  "r-daa-qp24#3": {
+   "explanation": "These notes cover the 0/1 knapsack problem, where items cannot be broken into fractions. The page explains the dynamic programming recurrence relation, shows how the table is built in O(nW) time, and describes how to trace back through the table to find which items were selected.",
+   "steps": [
+    {
+     "say": "Let's look at the basic setup for the 0/1 knapsack problem. Each item is either fully taken or left behind, and a greedy approach doesn't always work here.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t3",
+        "t5",
+        "t6"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Here is the recurrence relation. We define K[i][w] as the best value using the first i items with capacity w, choosing whether to include item i or not.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t7",
+        "t9",
+        "t10"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "The table takes (n + 1) times (W + 1) space and runs in O(nW) time. Here is the worked table sample from the notes.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t11"
+       ],
+       "style": "marker"
+      },
+      {
+       "kind": "circle",
+       "items": [
+        "t39"
+       ],
+       "style": "ring"
+      }
+     ]
+    },
+    {
+     "say": "Finally, we can read the answer back by starting at the bottom-right corner and checking if the value came from the row above.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t47",
+        "t48",
+        "t49",
+        "t50"
+       ],
+       "style": "marker"
+      }
+     ]
+    }
+   ]
+  },
+  "r-daa-qp24#5": {
+   "explanation": "These notes introduce three core complexity classes: P, NP, and NP-complete. P problems are solvable in polynomial time, NP problems have certificates that can be verified in polynomial time, and NP-complete problems are the hardest problems in NP to which all other NP problems can be reduced.",
+   "steps": [
+    {
+     "say": "Let's look at class P first, which covers problems that are solvable quickly in polynomial time.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t5"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Next, we have NP, where a proposed solution or certificate can be checked efficiently.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t6"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Finally, NP-complete problems are in NP and are the hardest, as every other NP problem reduces to them.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t7"
+       ],
+       "style": "marker"
+      }
+     ]
+    }
+   ]
+  },
+  "r-daa-m1-ppt#17": {
+   "explanation": "The Master theorem gives a quick way to solve recurrences like T(n) = a T(n/b) + f(n). You compare our function f(n) with n to the power of log base b of a, and check which one is larger to find the runtime order.",
+   "steps": [
+    {
+     "say": "Let's look at the general form of the recurrence relation at the top.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t6"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Next, we compare our f(n) with n to the power of log_b of a.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t7"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Depending on the comparison, we use Case 1, 2, or 3 to find the final Theta bound.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t8",
+        "t9",
+        "t10"
+       ],
+       "style": "bracket"
+      }
+     ]
+    }
+   ]
+  },
+  "r-ai-m3#2": {
+   "explanation": "These notes introduce the classic AI example called the Wumpus world. We look at what an agent infers from its environment, such as detecting breezes and stenches to locate pits and the wumpus, and see a layout of the 4 by 4 grid containing the agent, pits, wumpus, and gold.",
+   "steps": [
+    {
+     "say": "Let's start by looking at what the agent can infer from what it senses.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t3",
+        "t4",
+        "t5"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Next, the notes describe the setup of the cave as a 4 by 4 grid with various elements like a wumpus, pits, and gold.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t6",
+        "t7",
+        "t8"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Finally, we can see the grid layout itself, showing where items like the agent A and wumpus W are located.",
+     "draw": [
+      {
+       "kind": "circle",
+       "items": [
+        "t21",
+        "t16"
+       ],
+       "style": "ring"
+      }
+     ]
+    }
+   ]
+  },
+  "r-ai-m3#13": {
+   "explanation": "First-order logic lets us talk about properties of objects using quantifiers like 'for all' and 'there exists'. It also uses unification, which is a way to find a substitution that makes two terms equal.",
+   "steps": [
+    {
+     "say": "Let's look at quantifiers first, which help us make statements about objects.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t2",
+        "t3"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Here are examples of statements using 'for all' and 'there exists'.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t4",
+        "t5"
+       ],
+       "style": "underline"
+      }
+     ]
+    },
+    {
+     "say": "Next, unification is the process of finding substitutions to make two terms match.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t6",
+        "t7"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Here is an example showing how substituting variables makes the two expressions equal.",
+     "draw": [
+      {
+       "kind": "circle",
+       "items": [
+        "t8"
+       ],
+       "style": "box"
+      }
+     ]
+    }
+   ]
+  },
+  "r-cn-m2-notes#2": {
+   "explanation": "These notes cover error detection techniques like checksums and CRC. A checksum adds 16-bit words together and sends the complement of the sum. For a CRC, we append zero bits, divide using modulo-2 arithmetic, and send the remainder. The receiver then checks if the division results in a remainder of zero.",
+   "steps": [
+    {
+     "say": "Let's look at how checksums work first, by adding words and sending the complement.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t3",
+        "t4",
+        "t5"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Next, for the CRC example, we append zeros and divide by the generator polynomial.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t6",
+        "t7"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Finally, the remainder is sent as the CRC, and a remainder of zero at the receiver means no error was found.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t8",
+        "t9"
+       ],
+       "style": "marker"
+      }
+     ]
+    }
+   ]
+  },
+  "r-ml-svm#2": {
+   "explanation": "These notes cover key concepts in Support Vector Machines, including support vectors where only margin points matter, the kernel trick for non-linearly separable data, and maximizing the margin with a separating hyperplane.",
+   "steps": [
+    {
+     "say": "Let's look at support vectors first. Notice how only the points right on the margin matter.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t3",
+        "t4"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Next is the kernel trick, which lets us map data into a higher dimension so a line can separate it.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t6",
+        "t8"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Finally, we set up the optimization problem by minimizing the norm of w to maximize our margin.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t10",
+        "t13"
+       ],
+       "style": "marker"
+      }
+     ]
+    }
+   ]
+  },
+  "r-mc-m3#21": {
+   "explanation": "These notes cover the basics of the CAN bus system. It uses a two-wire differential setup with CAN_H and CAN_L, where a dominant zero beats a recessive one. Because of this, a lower identifier wins arbitration and no frame is lost. The notes also show the structure of a CAN frame, starting with the Start of Frame (SOF), Identifier, Data Length Code (DLC), Data, CRC, and acknowledgment.",
+   "steps": [
+    {
+     "say": "Let's look at how the physical layer is set up using two differential wires.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t7"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Notice how dominant zeros take precedence over recessive ones, letting lower identifiers win arbitration.",
+     "draw": [
+      {
+       "kind": "highlight",
+       "items": [
+        "t8",
+        "t9"
+       ],
+       "style": "marker"
+      }
+     ]
+    },
+    {
+     "say": "Finally, down here we can see the different parts of the message frame laid out in order.",
+     "draw": [
+      {
+       "kind": "circle",
+       "items": [
+        "t10",
+        "t11",
+        "t14"
+       ],
+       "style": "ring"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -3,7 +3,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pageItems, textLength } from '../page-items';
 import { arrowPath, edgePoint, itemRect, placePt, ringPath, tagSpot, turnPt, union, type Rect } from '../geometry';
 import { blockText, marginPrims, markedLine, paceSteps, pageMarks, stackLane, stepRects } from '../player';
-import { cleanExplanation } from '../explain-core';
+import { cleanExplanation, planProblems } from '../explain-core';
 import { plan } from '../ink/plan';
 import type { Font } from '../ink/hand';
 import fontJson from '../ink/hershey-simplex.json';
@@ -132,10 +132,33 @@ describe('demo playback (no backend)', () => {
     expect(out.ex.steps.length).toBe(5);
     expect(out.ex.explanation.split(' ').length).toBeLessThanOrEqual(120);
   });
+  it('the hand-written Dijkstra plan (the quality bar) passes the geometry guards of a live answer unchanged', async () => {
+    const items = await readItems(await sample(), DEMO_PAGE);
+    expect(cleanExplanation(DEMO_EXPLANATION, new Set(items.map((i) => i.id)), items)).toEqual(DEMO_EXPLANATION);
+    expect(planProblems(DEMO_EXPLANATION)).toEqual([]);
+  });
   it('any other page in the demo says which page is ready, and draws nothing', async () => {
     const doc = await sample();
     expect(await runExplain({ doc, fileId: DEMO_FILE, page: 5, onPhase: () => {}, demoPauseMs: 0 })).toEqual({ state: 'demo_page' });
     expect(await runExplain({ doc, fileId: 'r-cn-m3', page: DEMO_PAGE, onPhase: () => {}, demoPauseMs: 0 })).toEqual({ state: 'demo_page' });
+  });
+  it('the ten saved AI plans point only at ids their real sample page has, and one plays in the demo', async () => {
+    const fs = (await import(/* @vite-ignore */ fsName)) as { readFileSync: (u: URL) => Uint8Array };
+    const { default: fx } = await import('../fixtures/examples.json');
+    const plans = fx.plans as Record<string, unknown>;
+    expect(Object.keys(plans)).toHaveLength(10);
+    for (const [key, plan] of Object.entries(plans)) {
+      const [file, page] = key.split('#');
+      const data = new Uint8Array(fs.readFileSync(new URL(`../../../../../public/samples/${file}.pdf`, import.meta.url)));
+      const doc = (await getDocument({ data, verbosity: 0 }).promise) as unknown as DocLike;
+      const items = await readItems(doc, Number(page));
+      expect(items.some((i) => i.str.startsWith('Peerhall demo sample.')), `${key} is not a demo sample page`).toBe(true);
+      // Nothing is lost to the cleaner: every id is on that page.
+      expect(cleanExplanation(plan, new Set(items.map((i) => i.id))), key).toEqual(plan);
+    }
+    const out = await runExplain({ doc: await sample(), fileId: DEMO_FILE, page: 1, onPhase: () => {}, demoPauseMs: 0 });
+    expect(out.state).toBe('ok');
+    if (out.state === 'ok') expect(out.ex).toEqual(plans['r-daa-greedy#1']);
   });
 });
 
