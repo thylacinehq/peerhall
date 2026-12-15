@@ -1,7 +1,9 @@
 // explain-page: what a request does, free of Deno and the network so vitest drives it with fakes. index.ts supplies
 // the file lookup (under the caller's own JWT, so row-level security decides what they may read) and callAI (the
 // gateway, service role). The gateway, not this file, enforces that the job is team only.
-import { EXPLAIN_SCHEMA, cleanExplanation, itemLines, type Explanation } from '../_shared/ai/explain-core.ts';
+// The function does not stream (the gemini adapter calls generateContent), so a reply cut off mid-JSON is an invalid
+// reply to the gateway, not a half-drawn plan. Only the dev proxy streams; its truncation retry is resumePlan().
+import { EXPLAIN_SCHEMA, NO_SHEET_RETRY, cleanExplanation, itemLines, planProblems, type Explanation } from '../_shared/ai/explain-core.ts';
 import type { AIResult, JsonSchema } from '../_shared/ai/types.ts';
 import type { CallArgs } from '../_shared/ai/gateway.ts';
 
@@ -86,21 +88,38 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
   // The cache is per class; a file whose class is gone has nowhere to keep an answer.
   if (!file.class_id) return { status: 200, body: { state: 'error' } };
 
-  const r = await deps.callAI<unknown>({
+  const trusted = `Page ${b.page} of the file.`;
+  const ask = (extra?: string) => deps.callAI<unknown>({
     job: 'explain_page',
     input: {
-      trusted: `Page ${b.page} of the file.`,
+      trusted: extra ? `${trusted}\n\n${extra}` : trusted,
       untrusted: { page_items: itemLines(list), ...(topic ? { topic } : {}), ...(question ? { question } : {}) },
       ...(image ? { images: [image] } : {}),
     },
-    cacheKey: `${file.id.toLowerCase()}#${b.page}`,
+    // The retry's input differs (the correction is in it), so it is cached apart from the first answer.
+    cacheKey: `${file.id.toLowerCase()}#${b.page}${extra ? '#sheet' : ''}`,
     sourceFileIds: [file.id],
     classId: file.class_id,
     userId,
     schema: EXPLAIN_SCHEMA as JsonSchema,
   });
+  const ids = new Set(list.map((i) => i.id));
+  const r = await ask();
   if (r.outcome !== 'ok') return { status: 200, body: { state: r.outcome } };
-  const clean = cleanExplanation(r.data, new Set(list.map((i) => i.id)));
+  let clean = cleanExplanation(r.data, ids, list);
+  let cached = r.cached;
   if (!clean.explanation && !clean.steps.length) return { status: 200, body: { state: 'error' } };
-  return { status: 200, body: { state: 'ok', cached: r.cached, ...clean } };
+  // A plan that wrote nothing on the sheet only marked the page: asked once more with a short correction. The retry
+  // is a second callAI call, so it counts against the caps like any call; if it fails or is no better, the first stays.
+  if (planProblems(clean).includes('no_sheet')) {
+    const r2 = await ask(NO_SHEET_RETRY);
+    if (r2.outcome === 'ok') {
+      const c2 = cleanExplanation(r2.data, ids, list);
+      if (c2.steps.length && !planProblems(c2).includes('no_sheet')) {
+        clean = c2;
+        cached = r2.cached;
+      }
+    }
+  }
+  return { status: 200, body: { state: 'ok', cached, ...clean } };
 }

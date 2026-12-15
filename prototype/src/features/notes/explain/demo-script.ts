@@ -16,7 +16,7 @@ export const DEMO_EXPLANATION: Explanation = {
   // marks a step.
   steps: [
     {
-      say: "Let's start with what Dijkstra is for. You give it one start vertex, and it finds the shortest way to every other one.",
+      say: 'Dijkstra answers one question. You give it one start vertex, and it finds the shortest way to every other one.',
       draw: [
         { kind: 'circle', items: ['t3'] },
         { kind: 'highlight', items: ['t4'], style: 'underline' },
@@ -24,7 +24,7 @@ export const DEMO_EXPLANATION: Explanation = {
       ],
     },
     {
-      say: 'Here is the setup. The start gets zero, everyone else gets infinity, and I always pick the closest vertex next.',
+      say: 'Watch the setup. The start gets zero, everyone else gets infinity, and I always pick the closest vertex next.',
       draw: [
         { kind: 'highlight', items: ['t6', 't7'], style: 'bracket' },
         { kind: 'table', at: { x: 1.1, y: 0.16 }, rows: [['vertex', 'dist'], ['s', '0'], ['a, b, c, t', 'inf']] },

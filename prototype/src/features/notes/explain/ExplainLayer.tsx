@@ -155,7 +155,15 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
       invoke,
       onPhase: (p) => live && setView((v) => (v.kind === 'loading' ? { kind: 'loading', phases: [...v.phases.filter((x) => x !== p), p] } : v)),
       onPartial: (out) => live && setView({ kind: 'done', out, partial: true }),
-    }).then((out) => live && setView({ kind: 'done', out }));
+    }).then((out) => {
+      if (!live) return;
+      setView({ kind: 'done', out });
+      // The dev proxy started its answer over after a failed stream: play it from the top.
+      if (out.state === 'ok' && out.redo) {
+        setStep(0);
+        setReplay((r) => r + 1);
+      }
+    });
     return () => {
       live = false;
     };

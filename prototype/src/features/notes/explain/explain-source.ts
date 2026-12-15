@@ -19,7 +19,9 @@ export const PHASE_TEXT: Record<Phase, string> = {
 };
 
 export type OffState = 'ai_off' | 'not_team' | 'over_cap' | 'error' | 'demo_page' | 'no_text' | 'local_file';
-export type Outcome = { state: 'ok'; ex: Explanation; items: PageItem[]; cached: boolean } | { state: OffState };
+/** redo: the dev proxy's stream failed after some steps were drawn and its second answer starts differently, so the
+ * reader goes back to step 1 (the first step says "let me redo that"). */
+export type Outcome = { state: 'ok'; ex: Explanation; items: PageItem[]; cached: boolean; redo?: boolean } | { state: OffState };
 
 /** The part of a pdf.js document this needs. */
 export interface DocLike {
@@ -120,7 +122,7 @@ async function askProxy(base: string, a: RunArgs, items: PageItem[], ids: Readon
     }
     if (o.step && typeof o.step === 'object') {
       steps.push(o.step);
-      const ex = cleanExplanation({ explanation: '', steps }, ids);
+      const ex = cleanExplanation({ explanation: '', steps }, ids, items);
       if (ex.steps.length) a.onPartial?.({ state: 'ok', ex, items, cached: false });
     } else if (typeof o.state === 'string') final = o;
   };
@@ -144,8 +146,8 @@ async function askProxy(base: string, a: RunArgs, items: PageItem[], ids: Readon
   }
   const d = final as Record<string, unknown> | null;
   if (!d || d.state !== 'ok') return { state: d && OFF.has(d.state as string) ? (d.state as OffState) : 'error' };
-  const ex = cleanExplanation(d, ids);
-  return ex.explanation || ex.steps.length ? { state: 'ok', ex, items, cached: d.cached === true } : { state: 'error' };
+  const ex = cleanExplanation(d, ids, items);
+  return ex.explanation || ex.steps.length ? { state: 'ok', ex, items, cached: d.cached === true, ...(d.redo === true ? { redo: true } : {}) } : { state: 'error' };
 }
 
 export async function runExplain(a: RunArgs): Promise<Outcome> {
@@ -204,7 +206,7 @@ export async function runExplain(a: RunArgs): Promise<Outcome> {
   const d = (data ?? {}) as Record<string, unknown>;
   if (error || typeof d.state !== 'string') return { state: 'error' };
   if (d.state !== 'ok') return { state: OFF.has(d.state) ? (d.state as OffState) : 'error' };
-  const ex = cleanExplanation(d, ids);
+  const ex = cleanExplanation(d, ids, items);
   if (!ex.explanation && !ex.steps.length) return { state: 'error' };
   return { state: 'ok', ex, items, cached: d.cached === true };
 }

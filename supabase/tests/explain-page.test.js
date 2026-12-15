@@ -23,7 +23,7 @@ const IDS = new Set(ITEMS.map((i) => i.id));
 const GOOD = {
   explanation: 'Dijkstra finds shortest paths from one source.',
   steps: [
-    { say: 'Start here.', draw: [{ kind: 'highlight', items: ['t0', 't9'] }, { kind: 'arrow', fromItem: 't1', to: { x: 1.3, y: 0.4 }, label: 'relax every edge' }] },
+    { say: 'Start here.', draw: [{ kind: 'highlight', items: ['t1', 't9'] }, { kind: 'arrow', fromItem: 't1', to: { x: 1.3, y: 0.4 }, label: 'relax every edge' }] },
     { say: 'A negative edge breaks it.', draw: [{ kind: 'circle', items: ['t2'] }, { kind: 'table', rows: [['v', 'dist'], ['a', '2']] }] },
   ],
 };
@@ -120,7 +120,7 @@ describe('explain-page handler', () => {
     const r = await handle(body({ question: 'Why not negative weights?' }), USER, d);
     expect(r.status).toBe(200);
     expect(r.body.state).toBe('ok');
-    expect(r.body.steps[0].draw[0]).toEqual({ kind: 'highlight', items: ['t0'] });
+    expect(r.body.steps[0].draw[0]).toEqual({ kind: 'highlight', items: ['t1'] });
     const a = d.calls[0];
     expect(a).toMatchObject({ job: 'explain_page', classId: CLASS, userId: USER, sourceFileIds: [FILE], cacheKey: `${FILE}#4` });
     expect(a.input.untrusted).toEqual({ page_items: itemLines(ITEMS), topic: 'Dijkstra', question: 'Why not negative weights?' });
@@ -188,7 +188,7 @@ describe('explain-page handler', () => {
     team.add(USER);
     const r = await handle(body(), USER, d);
     expect(r.body).toMatchObject({ state: 'ok', cached: false, explanation: GOOD.explanation });
-    expect(r.body.steps[0].draw).toEqual([{ kind: 'highlight', items: ['t0'] }, GOOD.steps[0].draw[1]]);
+    expect(r.body.steps[0].draw).toEqual([{ kind: 'highlight', items: ['t1'] }, GOOD.steps[0].draw[1]]);
     expect(provider.calls[0].user).toContain('<untrusted_page_items>');
     expect(provider.calls[0].system).toMatch(/Never invent page content/);
     expect((await handle(body(), USER, d)).body.cached).toBe(true);

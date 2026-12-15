@@ -3,7 +3,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pageItems, textLength } from '../page-items';
 import { arrowPath, edgePoint, itemRect, placePt, ringPath, tagSpot, turnPt, union, type Rect } from '../geometry';
 import { blockText, marginPrims, markedLine, paceSteps, pageMarks, stackLane, stepRects } from '../player';
-import { cleanExplanation } from '../explain-core';
+import { cleanExplanation, planProblems } from '../explain-core';
 import { plan } from '../ink/plan';
 import type { Font } from '../ink/hand';
 import fontJson from '../ink/hershey-simplex.json';
@@ -131,6 +131,11 @@ describe('demo playback (no backend)', () => {
     expect(out.ex).toEqual(DEMO_EXPLANATION);
     expect(out.ex.steps.length).toBe(5);
     expect(out.ex.explanation.split(' ').length).toBeLessThanOrEqual(120);
+  });
+  it('the hand-written Dijkstra plan (the quality bar) passes the geometry guards of a live answer unchanged', async () => {
+    const items = await readItems(await sample(), DEMO_PAGE);
+    expect(cleanExplanation(DEMO_EXPLANATION, new Set(items.map((i) => i.id)), items)).toEqual(DEMO_EXPLANATION);
+    expect(planProblems(DEMO_EXPLANATION)).toEqual([]);
   });
   it('any other page in the demo says which page is ready, and draws nothing', async () => {
     const doc = await sample();
