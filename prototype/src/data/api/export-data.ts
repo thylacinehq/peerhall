@@ -17,6 +17,8 @@ export const EXPORT_TABLES: [table: string, column: string][] = [
   ['study_sessions', 'user_id'],
   ['study_blocks', 'user_id'],
   ['module_progress', 'user_id'],
+  // TODO(after 20261215000100/000200 are applied): add ['college_emails', 'user_id'] and ['staff_roles', 'user_id'].
+  // Not before: a table the server does not have yet would mark every export as incomplete.
 ];
 
 export interface DataExport {

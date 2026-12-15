@@ -5,6 +5,7 @@ import { ErrorLine } from '../../ui/Feedback';
 import { Skel } from '../../ui/Skeleton';
 import { field } from './Centered';
 import { moveActive } from './classStart';
+import { collegeEmailInfo, mayBeCollege } from './collegeEmail';
 
 const DEBOUNCE_MS = 200;
 const optionRow = 'press press-wide flex w-full min-h-[56px] items-center gap-3 rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 text-left text-[14px] transition-colors hoverable:bg-sunk';
@@ -35,7 +36,8 @@ export function CollegeStep({ api, email, onPick, onNotListed }: { api: ClassesA
 
   useEffect(() => {
     let live = true;
-    api.collegeForMyEmail().then((g) => live && setGuess(g), () => undefined);
+    // A personal address (gmail.com ...) says nothing about a college: no round trip for it.
+    if (!email || mayBeCollege(collegeEmailInfo(email))) api.collegeForMyEmail().then((g) => live && setGuess(g), () => undefined);
     // A fine pointer gets the field. Touch and switch users get the heading, so focus never sits on <body>.
     if (canAutofocus()) input.current?.focus();
     else if (!heading.current?.closest('[inert]')) {

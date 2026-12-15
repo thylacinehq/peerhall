@@ -101,6 +101,8 @@ export function createDemoClasses(st: StorageLike | null, onJoined: () => void, 
       const { universityId: _u, ...rest } = c;
       return { ...rest, university: { id: u.id, name: u.name, short: u.short } };
     },
+    /** The demo has no server to learn domains on. */
+    async confirmCollegeEmail(_collegeId: string) {},
     async programmes(universityId) {
       return (programmes[universityId] ?? []).map(({ universityId: _u, ...p }) => p);
     },

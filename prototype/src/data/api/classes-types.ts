@@ -76,6 +76,12 @@ export interface ClassesApi {
   searchColleges(query: string): Promise<CollegeHit[]>;
   /** The college the signed-in person's own email domain points at, or null. Never throws: a missing server function means no guess. */
   collegeForMyEmail(): Promise<CollegeHit | null>;
+  /**
+   * "This is my college": counts the person's own sign-in domain for it (so custom college domains become known) and
+   * records whether their address is a verified college email. The server reads the address itself. Never throws.
+   * TODO(linked-email): a second, college address added by email code is not built yet (see the migration).
+   */
+  confirmCollegeEmail(collegeId: string): Promise<void>;
   programmes(universityId: string): Promise<Programme[]>;
   stageInfo(programId: string): Promise<StageInfo>;
   /** "Not listed" for a university or a programme: a proposal for staff; nothing becomes usable yet. */
