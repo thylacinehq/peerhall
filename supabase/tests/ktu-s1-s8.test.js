@@ -1,4 +1,4 @@
-// Migration 20261215000100: KTU B.Tech 2024 CSE, semesters 1 to 8, generated from supabase/reference/ktu-cse-2024.
+// Migration 20261215000030: KTU B.Tech 2024 CSE, semesters 1 to 8, generated from supabase/reference/ktu-cse-2024.
 // Every expected number below is read from the term files, so the data and this test cannot drift apart.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -81,7 +81,7 @@ describe('KTU CSE S1 to S8 (production migration, no seed)', () => {
   });
 
   it('is idempotent: running it again changes nothing', async () => {
-    const sql = readFileSync(join(here, '..', 'migrations', '20261215000100_ktu_cse_2024_s1_to_s8.sql'), 'utf8');
+    const sql = readFileSync(join(here, '..', 'migrations', '20261215000030_ktu_cse_2024_s1_to_s8.sql'), 'utf8');
     const count = async () => [await n(db, 'public.subjects'), await n(db, 'public.topics'), await n(db, 'public.syllabus_nodes'), await n(db, 'public.requirement_groups'), await n(db, 'public.curriculum_courses where not required')];
     const before = await count();
     await db.exec(sql);

@@ -1,5 +1,5 @@
 // The KTU B.Tech 2024 CSE syllabus, S1 to S8, as production gets it: supabase/reference/ktu-cse-2024/s<n>.json, turned
-// into migration 20261215000100 by build-migration.mjs beside them. The app never bundles these files; a class reads its
+// into migration 20261215000030 by build-migration.mjs beside them. The app never bundles these files; a class reads its
 // own stage from the server. These tests keep the data honest before it gets there.
 import { describe, expect, it } from 'vitest';
 import { nodes } from '../seed';

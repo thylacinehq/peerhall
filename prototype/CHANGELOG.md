@@ -8,7 +8,7 @@ Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq
 ## Unreleased
 Every semester of KTU B.Tech CSE, not just the fifth.
 
-- **Semesters 1 to 8.** A class in any semester of the KTU 2024 CSE scheme gets its subjects, modules and topics, taken from the KTU scheme and college-hosted copies of the KTU syllabus. Courses the sources could not confirm are marked as unconfirmed. Goes live when migration `20261215000100` is applied.
+- **Semesters 1 to 8.** A class in any semester of the KTU 2024 CSE scheme gets its subjects, modules and topics, taken from the KTU scheme and college-hosted copies of the KTU syllabus. Courses the sources could not confirm are marked as unconfirmed. Goes live when migration `20261215000030` is applied.
 - **Pick your elective.** Classroom asks once for each choice the semester has (PE-3, or Physics or Chemistry) and shows that course in your subjects. You can change it later. Nobody gets the whole basket.
 - **Labs and projects listed.** A signed-in class sees its labs, project and MOOC under Other courses.
 

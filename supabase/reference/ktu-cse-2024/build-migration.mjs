@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const OUT = join(here, '..', '..', 'migrations', '20261215000100_ktu_cse_2024_s1_to_s8.sql');
+const OUT = join(here, '..', '..', 'migrations', '20261215000030_ktu_cse_2024_s1_to_s8.sql');
 const terms = Array.from({ length: 8 }, (_, i) => JSON.parse(readFileSync(join(here, `s${i + 1}.json`), 'utf8')));
 
 const q = (s) => (s == null ? 'null' : `'${String(s).replace(/'/g, "''")}'`);

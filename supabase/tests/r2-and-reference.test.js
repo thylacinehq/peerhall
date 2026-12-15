@@ -12,7 +12,7 @@ describe('KTU reference data (production migration, no seed)', () => {
   let db;
   beforeAll(async () => { db = await makeDb({ seed: false }); });
 
-  // 20261215000100 (S1 to S8, ktu-s1-s8.test.js) adds to it; these counts are the S5 rows 20261214000610 loaded.
+  // 20261215000030 (S1 to S8, ktu-s1-s8.test.js) adds to it; these counts are the S5 rows 20261214000610 loaded.
   const S5 = `('AI', 'CN', 'DAA', 'ML', 'MC')`;
   const s5 = `public.subjects where code in ${S5}`;
   it('loads the S5 CSE scheme the app ships', async () => {
