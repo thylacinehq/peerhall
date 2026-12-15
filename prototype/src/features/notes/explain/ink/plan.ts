@@ -19,7 +19,7 @@ import { inMargin, onSheet } from '../player';
 import { streams, type Rng } from './rand';
 import { arrow, box, bracket, check, circle, cross, highlight, length, line, underline, resample, type Gesture, type P, type Tool } from './strokes';
 import { gestureMs, handPace, penStroke, pressures, sampleTimes, writeMs, type Shape } from './timing';
-import { handEm, measure, write, type Font } from './hand';
+import { handEm, measure, write, writeWidth, type Font } from './hand';
 
 export type Layer = 'page' | 'cross' | 'sheet';
 export type MarkKind = Prim['kind'] | 'tag';
@@ -160,8 +160,7 @@ function gestures(c: Ctx, key: string, layer: Layer, gs: Gesture[], t: Rng, o: {
   });
 }
 
-/** Writing pen width for cap height `size`, px: a little heavier than a plotter line, so it reads as ink. */
-export const writeWidth = (size: number) => Math.max(1.4, size * 0.147);
+export { writeWidth };
 
 /**
  * Writes text as timed strokes, in the founder's own rhythm: each recorded letter keeps its recorded timing point by

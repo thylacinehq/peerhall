@@ -125,13 +125,25 @@ export interface WriteOpts {
   maxLines?: number;
 }
 
-const lineGap = (size: number) => size * 1.9;
+/** Writing pen width for cap height `size`, px: a little heavier than a plotter line, so it reads as ink. */
+export const writeWidth = (size: number) => Math.max(1.4, size * 0.147);
+/** Line pitch, px. His ascenders and descenders reach further than Hershey's (1.17 + 0.67 sizes, before jitter): 13% more room, so
+ * one line's descenders never meet the next line's ascenders. */
+const lineGap = (size: number, hand = false) => size * (hand ? 2.15 : 1.9);
+/** How far a letter may reach above and below its line's baseline, em of his hand, whatever its jitter and the
+ * line's drift: with the pen's width these fill the line pitch exactly, so lines never touch. */
+const BAND_UP = 1.95;
+const BAND_DOWN = 1.05;
+/** Least white between two letters, em of his hand: a jittered letter is pushed along rather than touch its neighbour. */
+const MIN_WHITE = 0.06;
+/** Seeded spread of the white between letters, em SD. */
+const GAP_SD = 0.025;
 
 /**
  * Px per em of his hand when writing at `size`: his x-height is set to the plotter font's (2/3 of `size`), so notes
  * read at the same size as before and a borrowed Hershey letter matches his. His capitals stand taller than
- * Hershey's (1.86 x-heights against 1.5); `size` stays the layout's cap height. The line gap of 1.9 sizes holds his
- * ascenders (1.17 sizes) over his descenders (0.71); only a capital right under a descender can come near touching.
+ * Hershey's (1.86 x-heights against 1.5); `size` stays the layout's cap height. His lines are pitched 2.15 sizes
+ * apart and every letter is kept inside its line's band (BAND_UP, BAND_DOWN), so lines never touch.
  */
 export const handEm = (size: number) => (size * HERSHEY_XH) / CAP;
 
@@ -141,14 +153,16 @@ function scales(font: Font, size: number) {
   const em = hand ? handEm(size) : 0;
   const hershey = size / CAP;
   const space = hand ? hand.space * em : font.space * hershey * 0.75;
-  return { hand, em, hershey, space };
+  // With his hand, the glyphs' bearings are white space: each letter also makes room for the pen's own width.
+  const pen = hand ? writeWidth(size) : 0;
+  return { hand, em, hershey, space, pen };
 }
 
 /** A character's advance, px, before jitter. */
 function adv(c: string, font: Font, s: ReturnType<typeof scales>): number {
   const h = s.hand?.glyphs[c];
-  if (h) return (h[0] as number) * s.em;
-  return ((font.glyphs[c]?.[0] as number | undefined) ?? font.space) * s.hershey * TRACK;
+  if (h) return (h[0] as number) * s.em + s.pen;
+  return ((font.glyphs[c]?.[0] as number | undefined) ?? font.space) * s.hershey * TRACK + s.pen;
 }
 
 /** Width of a word, px, before jitter. */
@@ -224,9 +238,9 @@ export function write(text: string, font: Font | null, o: WriteOpts): Written | 
     const lines = cut(wrapWords(clean.split(' '), (w) => [...w].length * cw, cw * 0.5, o.maxW), max);
     const ls = lines.map((ws, i) => {
       const t = ws.join(' ');
-      return { text: t, x: o.x, y: o.y + i * lineGap(o.size), w: Math.min(o.maxW, [...t].length * cw) };
+      return { text: t, x: o.x, y: o.y + i * lineGap(o.size, !!font?.hand), w: Math.min(o.maxW, [...t].length * cw) };
     });
-    return { kind: 'wipe', lines: ls, size: o.size, w: Math.max(0, ...ls.map((l) => l.w)), h: lines.length * lineGap(o.size) };
+    return { kind: 'wipe', lines: ls, size: o.size, w: Math.max(0, ...ls.map((l) => l.w)), h: lines.length * lineGap(o.size, !!font?.hand) };
   }
   const sc = scales(font, o.size);
   const hand = sc.hand;
@@ -239,14 +253,17 @@ export function write(text: string, font: Font | null, o: WriteOpts): Written | 
   const lines = cut(wrapWords(clean.split(' '), (w) => wordW(w, font, sc), sc.space, o.maxW), max);
   const words: WrittenWord[] = [];
   let maxX = 0;
+  const unit = hand ? sc.em : HERSHEY_XH * sc.hershey;
   lines.forEach((ws, li) => {
     let x = o.x;
-    const base = o.y + li * lineGap(o.size);
+    const base = o.y + li * lineGap(o.size, !!hand);
     // A line drifts a little, as handwriting on blank paper does.
     const drift = o.g.range(-0.012, 0.012);
     for (const word of ws) {
       const strokes: P[][] = [];
       const rec: WrittenWord['rec'] = [];
+      // Right edge of the last letter's ink (its centre line), to keep white between letters.
+      let prevRight = -Infinity;
       for (const c of word) {
         const hg = hand?.glyphs[c];
         const gl = hg ? null : font.glyphs[c];
@@ -257,14 +274,22 @@ export function write(text: string, font: Font | null, o: WriteOpts): Written | 
         const k = 1 + gauss(o.g) * sizeSD;
         const dy = base + (x - o.x) * drift + gauss(o.g) * baseSD;
         const sl = gauss(o.g) * slantSD;
+        // A little seeded give in the white before this letter (none in measure()).
+        const nudge = hand ? gauss(o.g) * GAP_SD * sc.em : 0;
+        const ls: P[][] = [];
+        const lr: WrittenWord['rec'] = [];
+        let adv0: number;
         if (hg) {
+          const a = hg[0] as number;
+          // Size jitter about the letter's middle, so a bigger letter spreads both ways into its bearings.
           const s = (sc.em * k) / 100;
+          const mid = (a * 100) / 2;
           for (let si = 1; si < hg.length; si++) {
             const flat = hg[si] as number[];
             const pts: P[] = [];
             const ts: number[] = [];
             for (let i = 0; i + 2 < flat.length; i += 3) {
-              const gx = flat[i] * s;
+              const gx = (flat[i] - mid) * s + mid * (sc.em / 100) + sc.pen / 2 + nudge;
               const gy = flat[i + 1] * s;
               pts.push([x + gx - gy * sl, dy + gy]);
               ts.push(flat[i + 2]);
@@ -272,37 +297,65 @@ export function write(text: string, font: Font | null, o: WriteOpts): Written | 
             const r = resampleTimed(pts, ts, 1.6);
             const t0 = r.ts[0];
             const prev = si > 1 ? (hg[si - 1] as number[]) : null;
-            strokes.push(r.pts);
-            rec.push({ ts: r.ts.map((t) => t - t0), gap: prev ? Math.max(0, t0 - prev[prev.length - 1]) : null });
+            ls.push(r.pts);
+            lr.push({ ts: r.ts.map((t) => t - t0), gap: prev ? Math.max(0, t0 - prev[prev.length - 1]) : null });
           }
-          // The advance stays nominal: a bigger letter leans into its side bearing, and a line is never wider than measure() says.
-          x += (hg[0] as number) * sc.em;
-          continue;
-        }
-        const kh = sc.hershey * k;
-        const tilt = lean + sl;
-        for (let s = 1; s < gl!.length; s++) {
-          const flat = gl![s] as number[];
-          const pts: P[] = [];
-          for (let i = 0; i + 1 < flat.length; i += 2) {
-            const gx = flat[i] * kh;
-            const gy = flat[i + 1] * kh;
-            pts.push([x + gx - gy * tilt, dy + gy]);
+          adv0 = a * sc.em + sc.pen;
+        } else {
+          const kh = sc.hershey * k;
+          const tilt = lean + sl;
+          for (let s = 1; s < gl!.length; s++) {
+            const flat = gl![s] as number[];
+            const pts: P[] = [];
+            for (let i = 0; i + 1 < flat.length; i += 2) {
+              const gx = flat[i] * kh + sc.pen / 2;
+              const gy = flat[i + 1] * kh;
+              pts.push([x + gx - gy * tilt, dy + gy]);
+            }
+            // A dot is a single point in the font: give the pen something to touch.
+            if (pts.length === 1 || (pts.length === 2 && Math.abs(pts[0][0] - pts[1][0]) + Math.abs(pts[0][1] - pts[1][1]) < 0.5))
+              pts.push([pts[0][0] + 0.6, pts[0][1] + 0.4]);
+            ls.push(resample(pts, 1.6));
+            lr.push(null);
           }
-          // A dot is a single point in the font: give the pen something to touch.
-          if (pts.length === 1 || (pts.length === 2 && Math.abs(pts[0][0] - pts[1][0]) + Math.abs(pts[0][1] - pts[1][1]) < 0.5))
-            pts.push([pts[0][0] + 0.6, pts[0][1] + 0.4]);
-          strokes.push(resample(pts, 1.6));
-          rec.push(null);
+          adv0 = (gl![0] as number) * sc.hershey * TRACK + sc.pen;
         }
-        x += (gl![0] as number) * sc.hershey * TRACK;
+        // Inside its line's band: a letter whose jitter and drift took it past is pulled in toward the baseline.
+        if (hand) {
+          const up = BAND_UP * sc.em;
+          const down = BAND_DOWN * sc.em;
+          let top = Infinity;
+          let bot = -Infinity;
+          for (const st of ls) for (const [, py] of st) {
+            top = Math.min(top, py);
+            bot = Math.max(bot, py);
+          }
+          const fu = base - top > up ? up / (base - top) : 1;
+          const fd = bot - base > down ? down / (bot - base) : 1;
+          if (fu < 1 || fd < 1)
+            for (const st of ls) for (const q of st) q[1] = q[1] < base ? base - (base - q[1]) * fu : base + (q[1] - base) * fd;
+        }
+        // Never touching: if jitter brought this letter's ink within MIN_WHITE of the last one's, it moves along.
+        let left = Infinity;
+        let right = -Infinity;
+        for (const st of ls) for (const [px] of st) {
+          left = Math.min(left, px);
+          right = Math.max(right, px);
+        }
+        const want = prevRight + sc.pen + MIN_WHITE * unit;
+        const push = hand && left < want ? want - left : 0;
+        for (const st of ls) strokes.push(push ? st.map(([px, py]) => [px + push, py] as P) : st);
+        rec.push(...lr);
+        prevRight = right + push;
+        // The advance stays nominal (plus any push): a line is never wider than measure() says unless ink would touch.
+        x += adv0 + push;
       }
       words.push({ strokes, rec, stop: /[.!?:]$/.test(word) });
       maxX = Math.max(maxX, x);
       x += sc.space * o.g.range(0.9, 1.15);
     }
   });
-  return { kind: 'ink', words, w: maxX - o.x, h: lines.length * lineGap(o.size) };
+  return { kind: 'ink', words, w: maxX - o.x, h: lines.length * lineGap(o.size, !!hand) };
 }
 
 /** How wide and tall `text` will be, without the jitter that changes only the ink. */

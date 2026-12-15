@@ -230,7 +230,26 @@ for (const it of wordItems) {
   }
 }
 const NARROW = ratios.length >= 3 ? Math.min(1, med(ratios)) : 1;
-const BEARING = gaps.length >= 3 ? Math.max(0.08, med(gaps)) : 0.2;
+/** The gap he left between letters in his words, em (measured, for the report). */
+const WORD_LETTER_GAP = gaps.length >= 3 ? med(gaps) : null;
+/**
+ * The gap the pen leaves between letters, em. His finger left 0.35 x-heights (a fingertip cannot place ink closer),
+ * and at pen size that falls apart into pieces ("re bui lds"); 0.12 is what a pen keeps between print letters.
+ */
+const BEARING = 0.12;
+/** The gap between words, em of white: one x-height. 0.6 ran words together at pen size ("rebuildsthe"); one
+ * x-height is still tighter than the plotter font's, and about eight times the gap between his letters. */
+const WORD_GAP = 1.0;
+/** His s and e stand small beside his other lowercase letters (0.37 and 0.40 em, against 0.46): grown by this. */
+const GROW = { s: 1.12, e: 1.12 };
+/**
+ * How deep a descender may hang, em. His lone g, j, y hang 1.35..1.46 x-heights; with ascenders of 1.76 that is more
+ * than a line's pitch can hold, so a lone descender below this is brought up to it, only the part below the line
+ * squeezed (the same way his ascenders are brought down).
+ */
+const DESC_MAX = 1.0;
+/** Brackets and parentheses: no taller than from his descender depth to his cap height. */
+const BRACKETS = '()[]';
 /** How tall his ascenders stand inside words, em. Written alone they reach far higher (2.1..2.7 em); a lone ascender
  * above this is brought down to it, only the part above the x-height squeezed. */
 const ASC = ascs.length >= 2 ? med(ascs) : null;
@@ -242,6 +261,8 @@ const rel = (c) => {
 };
 const capsOnLine = 'ABCDEFGHIKLMNOPRSTUVWXZ'.split('').filter((c) => cleaned.has(c));
 const CAP = med(capsOnLine.map((c) => rel(c).top));
+/** His descender depth, em below the line: the median bottom of g, p, y. */
+const DESC = -med('gpy'.split('').filter((c) => cleaned.has(c)).map((c) => rel(c).bot));
 const xHeights = XL.map((c) => rel(c).top - rel(c).bot);
 const capHeights = capsOnLine.map((c) => rel(c).top - rel(c).bot);
 const sizeCV = mean([sd(xHeights) / mean(xHeights), sd(capHeights) / mean(capHeights)]);
@@ -298,12 +319,22 @@ for (const it of glyphItems) {
   const b = box(g.strokes);
   const x0 = b.x0;
   const top = em(LINE - b.y0);
+  const bot = em(LINE - b.y1);
   const squeeze = ASC && 'bdfhkl'.includes(c) && top > ASC ? (ASC - 1) / (top - 1) : 1;
   if (squeeze < 1) squeezed.push(`${c} ${top.toFixed(2)}->${ASC.toFixed(2)}`);
+  const grow = GROW[c] ?? 1;
+  // A bracket taller than cap height over descender depth is mapped into that band.
+  const fit = BRACKETS.includes(c) && (top > CAP || bot < -DESC_MAX) ? { lo: Math.max(bot, -DESC_MAX), hi: Math.min(top, CAP) } : null;
+  const dsq = !fit && /[a-z]/.test(c) && bot < -DESC_MAX ? DESC_MAX / -bot : 1;
+  if (dsq < 1) squeezed.push(`${c} ${bot.toFixed(2)}->${(-DESC_MAX).toFixed(2)}`);
+  if (fit) squeezed.push(`${c} ${bot.toFixed(2)}..${top.toFixed(2)}->${fit.lo.toFixed(2)}..${fit.hi.toFixed(2)}`);
   const strokes = g.strokes.map((p) => {
     const q = p.map(([x, y, t]) => {
-      const h = em(LINE - y);
-      return [em(x - x0) * NARROW + BEARING / 2, -(h > 1 ? 1 + (h - 1) * squeeze : h), t];
+      let h = em(LINE - y);
+      if (fit) h = fit.lo + ((h - bot) / (top - bot)) * (fit.hi - fit.lo);
+      if (h < 0) h *= dsq;
+      // Grown from where it sits on the line, left edge fixed.
+      return [em(x - x0) * NARROW * grow + BEARING / 2, -(h > 1 ? 1 + (h - 1) * squeeze : h) * grow, t];
     });
     let s = rdp(q, EPS);
     if (s.length === 1) s = [s[0], [s[0][0] + 0.02, s[0][1] + 0.01, s[0][2] + DWELL_MS]];
@@ -311,7 +342,7 @@ for (const it of glyphItems) {
     for (const [x, y, t] of s) flat.push(r2(x), r2(y), Math.round(t));
     return flat;
   });
-  const adv = em(b.x1 - b.x0) * NARROW + BEARING;
+  const adv = em(b.x1 - b.x0) * NARROW * grow + BEARING;
   glyphs[c] = [Math.round(adv * 100) / 100, ...strokes];
 }
 // The playback clock needs the speed of the ink as stored (narrowed and simplified: less ink than the finger's
@@ -333,7 +364,8 @@ const json = {
     "Handwriting: the Peerhall founder's own, recorded with a finger on a phone (stroke-recorder/1, 2026-12-15) and simplified by scripts/build-hand-glyphs.mjs. Not licensed for reuse; publication not yet decided. Coordinates in 1/100 em (1 em = his x-height), baseline y = 0, y down; t in ms from the glyph's first pen-down at his recorded pace.",
   em: 'x-height',
   cap: Math.round(CAP * 100) / 100,
-  space: Math.round((BEARING + 0.7) * 100) / 100,
+  // A space's advance plus the two half bearings either side of it is the word gap.
+  space: Math.round((WORD_GAP - BEARING) * 100) / 100,
   /** His pen-down speed over the stored ink, em per recorded second. */
   speed: Math.round(speedEm * 100) / 100,
   stats: {
@@ -375,6 +407,7 @@ if (report) {
         narrow: NARROW,
         narrowSamples: ratios.length,
         bearingEm: BEARING,
+        wordLetterGapEm: WORD_LETTER_GAP,
         ascenderInWordsEm: ascs,
         ascenderEm: ASC,
         squeezed,

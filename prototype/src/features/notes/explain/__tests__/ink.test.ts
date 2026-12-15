@@ -540,6 +540,68 @@ describe("the founder's handwriting", () => {
     }
   });
 
+  it('letters sit close (about 0.12 x-heights of white), never touch, and words stand about one x-height apart', () => {
+    const em = (12 * 14) / 21;
+    const pen = writeWidth(12);
+    const whites: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      // One stroke each, so stroke k is letter k.
+      const r = write('acemno acemno', handFont, { x: 0, y: 40, size: 12, maxW: 900, g: streams(`gap${i}`).geo });
+      if (r.kind !== 'ink') throw new Error('ink');
+      for (const w of r.words) {
+        expect(w.strokes.length).toBe(6);
+        for (let k = 1; k < 6; k++) {
+          const white = Math.min(...w.strokes[k].map((p) => p[0])) - Math.max(...w.strokes[k - 1].map((p) => p[0])) - pen;
+          expect(white).toBeGreaterThanOrEqual(0.06 * em - 1e-6);
+          whites.push(white / em);
+        }
+      }
+      const a = r.words[0].strokes[5];
+      const b = r.words[1].strokes[0];
+      const wordWhite = (Math.min(...b.map((p) => p[0])) - Math.max(...a.map((p) => p[0])) - pen) / em;
+      expect(wordWhite).toBeGreaterThan(0.75);
+      expect(wordWhite).toBeLessThan(1.3);
+    }
+    const sorted = [...whites].sort((x, y) => x - y);
+    const med = sorted[sorted.length >> 1];
+    expect(med).toBeGreaterThan(0.06);
+    expect(med).toBeLessThan(0.2);
+  });
+
+  it('brackets stay between his cap height and descender depth; s and e stand near his other lowercase', () => {
+    const ext = (c: string) => {
+      const ys = (hand.glyphs[c].slice(1) as number[][]).flatMap((f) => f.filter((_, i) => i % 3 === 1).map((v) => -v / 100));
+      return { top: Math.max(...ys), bot: Math.min(...ys) };
+    };
+    for (const c of ['(', ')', '[', ']', 'g', 'j', 'p', 'y']) {
+      expect(ext(c).top, c).toBeLessThanOrEqual(hand.cap + 0.02);
+      // His descender depth, 1 x-height, at most.
+      expect(ext(c).bot, c).toBeGreaterThanOrEqual(-1.02);
+    }
+    for (const c of ['s', 'e']) expect(ext(c).top - ext(c).bot, c).toBeGreaterThan(0.41);
+  });
+
+  it('one line\'s descenders never meet the next line\'s ascenders', () => {
+    const pen = writeWidth(12);
+    for (let i = 0; i < 30; i++) {
+      const r = write('gypsy jog quietly by gravel; hold the black kite, bold lad', handFont, { x: 0, y: 20, size: 12, maxW: 120, g: streams(`lg${i}`).geo, maxLines: 6 });
+      if (r.kind !== 'ink') throw new Error('ink');
+      // Points by line: a word's line from the middle of its ink (its x-height band).
+      const rows = new Map<number, P[]>();
+      for (const w of r.words) {
+        const ys = w.strokes.flat().map((p) => p[1]).sort((x, y) => x - y);
+        const li = Math.round((ys[ys.length >> 1] + 3 - 20) / (12 * 2.15));
+        rows.set(li, [...(rows.get(li) ?? []), ...w.strokes.flat()]);
+      }
+      expect(rows.size).toBeGreaterThan(2);
+      for (const [li, up] of rows) {
+        const down = rows.get(li + 1);
+        if (!down) continue;
+        for (const a of up) for (const b of down) if (Math.abs(a[0] - b[0]) < pen) expect(b[1] - a[1]).toBeGreaterThan(pen);
+      }
+    }
+  });
+
   it('budgets: the glyph file is small and loaded only when the tutor opens', () => {
     expect(JSON.stringify(handJson).length).toBeLessThan(25 * 1024);
     // Only a dynamic import, as for the Hershey font: never in the first-load bundle.
