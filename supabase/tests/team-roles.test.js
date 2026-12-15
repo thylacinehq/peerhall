@@ -1,4 +1,4 @@
-// Team roles (20261215000100): admin > developer, read your own row only, developer granted by an admin only,
+// Team roles (20261215000010): admin > developer, read your own row only, developer granted by an admin only,
 // admin never from the app, and the old JWT moderator claim folded into private.is_admin().
 import { describe, it, expect, beforeAll } from 'vitest';
 import { makeDb, as } from './setup.js';

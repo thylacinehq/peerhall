@@ -1,4 +1,4 @@
-// confirm_college_email() and college_domains (20261215000200): custom domains become known as people confirm them.
+// confirm_college_email() and college_domains (20261215000020): custom domains become known as people confirm them.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { makeDb, as } from './setup.js';
 

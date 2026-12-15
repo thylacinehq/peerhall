@@ -1,5 +1,5 @@
 -- NOT a migration. Run by hand in the Supabase SQL editor (it runs as postgres, which bypasses RLS), after
--- migrations/20261215000100_team_roles.sql is applied. Replace the placeholders in your copy before running;
+-- migrations/20261215000010_team_roles.sql is applied. Replace the placeholders in your copy before running;
 -- never commit real addresses or names to this repository.
 --
 -- `admin` can only be set here: the app has no function that writes it. `developer` can also be granted later from

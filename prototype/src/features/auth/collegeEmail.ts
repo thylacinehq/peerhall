@@ -2,7 +2,7 @@
  * What a sign-in address says about where someone studies. Any account can sign in; a college address is only a
  * hint that pre-fills the college (one tap to confirm, never set silently).
  *
- * The same lists live on the server (supabase/migrations/20261215000200_college_domains.sql:
+ * The same lists live on the server (supabase/migrations/20261215000020_college_domains.sql:
  * private.is_personal_mail_domain and private.is_academic_domain). Change both together.
  */
 export interface CollegeEmailInfo {

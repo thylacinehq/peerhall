@@ -57,7 +57,7 @@ export function createAuthApi(client: SupabaseClient) {
       return userGone(error) ? 'gone' : sessionDead(error) ? 'revoked' : 'unknown';
     },
     /**
-     * The signed-in person's team role (migration 20261215000100): 'admin', 'developer' or null for everyone else.
+     * The signed-in person's team role (migration 20261215000010): 'admin', 'developer' or null for everyone else.
      * Throws when the server cannot answer, so a caller that gates on it can fail closed.
      */
     async staffRole(): Promise<StaffRole | null> {

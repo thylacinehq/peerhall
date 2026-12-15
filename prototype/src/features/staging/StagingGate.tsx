@@ -8,7 +8,7 @@ import { Centered, Wordmark } from '../auth/Centered';
  * folder out of production CSS, so every class here is one the app already uses).
  *
  * The staging site is for the team: after sign-in it asks the server for the person's role (my_staff_role, migration
- * 20261215000100). admin and developer go through; anyone else gets a calm notice pointing at the real Peerhall and a
+ * 20261215000010). admin and developer go through; anyone else gets a calm notice pointing at the real Peerhall and a
  * way to sign out. If the role cannot be read it fails closed, with a retry. The legal pages never reach this gate
  * (AuthGate opens them first), so they stay readable here too.
  */
