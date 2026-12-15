@@ -4,6 +4,8 @@
  */
 
 /** Bump this string whenever the terms or the privacy notice change in a way users must re-accept. */
+import { reachTheTeam } from './grievance';
+
 export const CONSENT_VERSION = '2026-12-draft-1';
 
 export const HOUR_MS = 60 * 60 * 1000;
@@ -220,7 +222,7 @@ export const copyrightStrikes = (removals: Pick<Removal, 'lane' | 'restoredAt'>[
 export const canUpload = (strikes: number) => strikes < REPEAT_INFRINGER_LIMIT;
 
 export const BLOCKED_TEXT = 'This file was removed after a complaint, so it cannot be shared again.';
-export const UPLOAD_OFF_TEXT = `Uploads are off for this account because ${REPEAT_INFRINGER_LIMIT} of your files were removed after copyright complaints. If you think this is wrong, write to the grievance officer.`;
+export const UPLOAD_OFF_TEXT = `Uploads are off for this account because ${REPEAT_INFRINGER_LIMIT} of your files were removed after copyright complaints. If you think this is wrong, ${reachTheTeam()}.`;
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const validIso = (x: unknown): x is string => typeof x === 'string' && Number.isFinite(new Date(x).getTime());

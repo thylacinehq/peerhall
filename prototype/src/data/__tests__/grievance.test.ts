@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GRIEVANCE, REPLY_PROMISE, grievanceRef, reachTheTeam } from '../grievance';
 import { joinMessage } from '../api/auth';
+import { UPLOAD_OFF_TEXT } from '../legal-rules';
 
 describe('grievance officer and references', () => {
   it('a reference is PH- and eight readable characters from the row id', () => {
@@ -24,5 +25,7 @@ describe('grievance officer and references', () => {
     expect(reachTheTeam()).not.toMatch(/grievance officer|address|@/);
     expect(joinMessage({ code: 'PH002' })).not.toMatch(/grievance officer|address/);
     expect(joinMessage({ code: 'PH002' })).toMatch(/Report a problem/);
+    expect(UPLOAD_OFF_TEXT).not.toMatch(/grievance officer/);
+    expect(UPLOAD_OFF_TEXT).toMatch(/Report a problem/);
   });
 });

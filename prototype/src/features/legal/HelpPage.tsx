@@ -115,7 +115,11 @@ export function HelpPage() {
             <ul className="mt-3 list-disc space-y-2 pl-5 text-[14px] leading-snug text-ink-2">
               <li>A file or page that should not be here: <Link to="/takedown" className="underline">report content</Link>.</li>
               <li>
-                Cannot sign in at all: write to the grievance officer named in the <Link to="/privacy#grievance" className="underline">Privacy notice</Link>.
+                {GRIEVANCE.email ? (
+                  <>Cannot sign in at all: write to the grievance officer named in the <Link to="/privacy#grievance" className="underline">Privacy notice</Link>.</>
+                ) : (
+                  <>Cannot sign in at all: the grievance officer is still being appointed, so there is no address to write to yet. It will be in the <Link to="/privacy#grievance" className="underline">Privacy notice</Link>.</>
+                )}
               </li>
             </ul>
             {/* The officer comes from GRIEVANCE (data/grievance.ts) through GrievanceContact: never a placeholder here. */}
