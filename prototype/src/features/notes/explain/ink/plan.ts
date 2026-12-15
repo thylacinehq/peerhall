@@ -18,7 +18,7 @@ import { itemRect, overlaps, placePt, tagSpot, union, type Rect } from '../geome
 import { inMargin, onSheet } from '../player';
 import { streams, type Rng } from './rand';
 import { arrow, box, bracket, check, circle, cross, highlight, length, line, underline, resample, type Gesture, type P, type Tool } from './strokes';
-import { gestureMs, pressures, sampleTimes, writeMs } from './timing';
+import { gestureMs, penStroke, sampleTimes, writeMs, type Shape } from './timing';
 import { measure, write, type Font } from './hand';
 
 export type Layer = 'page' | 'cross' | 'sheet';
@@ -39,6 +39,8 @@ export interface InkStroke {
   dur: number;
   /** Least pen-up time before it, ms. */
   lift: number;
+  /** Drawn with the red pen (a warning, a mistake, a counter-example). */
+  warn?: boolean;
   /** A line of text revealed left to right instead of written (scripts the pen font lacks). */
   wipe?: { text: string; x: number; y: number; size: number; w: number };
 }
@@ -126,32 +128,43 @@ interface Ctx {
   font: Font | null;
 }
 
-/** Turns gestures into timed strokes: a mark's gestures share 250..900 ms by length, +-10% each. */
-function gestures(c: Ctx, key: string, layer: Layer, gs: Gesture[], t: Rng, markerW?: number): InkStroke[] {
+/**
+ * Turns gestures into timed strokes. A mark's time comes from its whole ink length by its shape's power law (a ring
+ * twice as long takes only 1.33x as long), shared out by length^0.5 so a short arrowhead still gets a real flick, +-10%
+ * each. Every stroke starts with the pen resting a moment.
+ */
+function gestures(c: Ctx, key: string, layer: Layer, gs: Gesture[], t: Rng, o: { shape?: Shape; markerW?: number; warn?: boolean } = {}): InkStroke[] {
   const lens = gs.map((g) => length(g.pts));
   const total = lens.reduce((a, b) => a + b, 0) || 1;
-  const budget = gestureMs(total);
+  const budget = gestureMs(total, o.shape ?? 'line');
+  const roots = lens.map((l) => Math.sqrt(Math.max(1, l)));
+  const rs = roots.reduce((a, b) => a + b, 0) || 1;
   return gs.map((g, i) => {
     const k = `${key}.${i}`;
-    const dur = c.durs.get(k) ?? Math.max(60, budget * (lens[i] / total) * t.range(0.9, 1.1));
+    const dur = c.durs.get(k) ?? Math.max(80, budget * (roots[i] / rs) * t.range(0.9, 1.1));
     c.durs.set(k, dur);
-    const ts = sampleTimes(g.pts, dur);
+    const marker = g.tool === 'marker';
+    const ps = penStroke(g.pts, dur, { kind: 'mark', rnd: t });
     return {
       key: `${key}.${g.tool}`,
       layer,
       tool: g.tool,
-      w: g.tool === 'marker' ? (markerW ?? 10) : c.pen,
-      pts: g.pts,
-      ts,
-      pr: g.tool === 'marker' ? g.pts.map(() => 0.5) : pressures(ts, g.pts),
+      w: marker ? (o.markerW ?? 10) : c.pen,
+      pts: ps.pts,
+      ts: ps.ts,
+      pr: marker ? ps.pts.map(() => 0.5) : ps.pr,
       dur,
       lift: g.lift ?? 0,
+      ...(o.warn && !marker ? { warn: true } : {}),
     };
   });
 }
 
-/** Writes text as timed strokes: about 200 ms per cm of ink, a short lift between letters, 120..200 ms between
- * words, 400 ms after a full stop. One path per word. */
+/** Writing pen width for cap height `size`, px: a little heavier than a plotter line, so it reads as ink. */
+export const writeWidth = (size: number) => Math.max(1.4, size * 0.147);
+
+/** Writes text as timed strokes: about WRITE_MS_CM per cm of ink (bigger writing is not slower in proportion), a
+ * short lift between letters, 120..200 ms between words, 400 ms after a full stop. One path per word. */
 function writing(c: Ctx, key: string, layer: Layer, text: string, x: number, y: number, size: number, maxW: number, g: Rng, t: Rng, maxLines = 4): { strokes: InkStroke[]; w: number; h: number } {
   const r = write(text, c.font, { x, y, size, maxW, g, maxLines });
   const out: InkStroke[] = [];
@@ -159,22 +172,22 @@ function writing(c: Ctx, key: string, layer: Layer, text: string, x: number, y: 
     r.lines.forEach((l, i) => {
       const k = `${key}.wipe${i}`;
       const pts = resample([[l.x, l.y], [l.x + l.w, l.y]], 3);
-      const dur = c.durs.get(k) ?? Math.max(250, writeMs(l.w * 2.4) * t.range(0.9, 1.1));
+      const dur = c.durs.get(k) ?? Math.max(250, writeMs(l.w * 2.4, size) * t.range(0.9, 1.1));
       c.durs.set(k, dur);
       out.push({ key: k, layer, tool: 'pen', w: c.pen, pts, ts: sampleTimes(pts, dur), pr: pts.map(() => 0.5), dur, lift: i ? 260 : 0, wipe: { text: l.text, x: l.x, y: l.y, size: r.size, w: l.w } });
     });
     return { strokes: out, w: r.w, h: r.h };
   }
-  const w = Math.max(1.2, size * 0.125);
+  const w = writeWidth(size);
   r.words.forEach((word, wi) => {
     word.strokes.forEach((pts, si) => {
       const k = `${key}.w${wi}.${si}`;
-      const dur = c.durs.get(k) ?? Math.max(40, writeMs(length(pts)) * t.range(0.9, 1.1));
+      const dur = c.durs.get(k) ?? Math.max(40, writeMs(length(pts), size) * t.range(0.9, 1.1));
       c.durs.set(k, dur);
       const prev = r.words[wi - 1];
       const lift = si ? t.range(40, 70) : wi ? (prev?.stop ? 400 : t.range(120, 200)) : 0;
-      const ts = sampleTimes(pts, dur);
-      out.push({ key: `${key}.w${wi}`, layer, tool: 'pen', w, pts, ts, pr: pressures(ts, pts), dur, lift });
+      const ps = penStroke(pts, dur, { kind: 'write', rnd: t });
+      out.push({ key: `${key}.w${wi}`, layer, tool: 'pen', w, pts: ps.pts, ts: ps.ts, pr: ps.pr, dur, lift });
     });
   });
   return { strokes: out, w: r.w, h: r.h };
@@ -269,7 +282,7 @@ function cardBody(p: Prim, w: number, font: Font | null): CardBody | null {
           );
           p.nodes.forEach((nd, i) => {
             const [x, y] = pos.get(nd.id)!;
-            out.push(...gestures(c, `${key}.n${i}`, layer, circle({ x: x - rr + 5, y: y - rr + 5, w: rr * 2 - 10, h: rr * 2 - 10 }, g, 4), t));
+            out.push(...gestures(c, `${key}.n${i}`, layer, circle({ x: x - rr + 5, y: y - rr + 5, w: rr * 2 - 10, h: rr * 2 - 10 }, g, 4), t, { shape: 'ring' }));
             const lw = measure(nd.label.slice(0, 3), c.font, CARD_WRITING, 60, 1).w;
             out.push(...writing(c, `${key}.l${i}`, layer, nd.label.slice(0, 3), x - lw / 2, y + CARD_WRITING / 2, CARD_WRITING, 60, g, t, 1).strokes);
           });
@@ -317,16 +330,19 @@ function pageInk(c: Ctx, id: string, p: Prim, rect: (ids: string[]) => Boxed[], 
       if (!bs.length) return [];
       const rs = bs.map((b) => b.r);
       if (p.style === 'underline') return gestures(c, id, 'page', bs.flatMap((b) => underline(b.r, g, b.str)), t);
-      if (p.style === 'bracket') return gestures(c, id, 'page', bracket(union(rs)!, g), t);
+      if (p.style === 'bracket') return gestures(c, id, 'page', bracket(union(rs)!, g), t, { shape: 'box' });
       // Marker: one pass per line of text; the passes of a mark share one budget.
       const hs = rs.map((r) => highlight(r, g));
-      return gestures(c, id, 'page', hs.flatMap((h) => h.strokes.map((s, i) => ({ ...s, lift: i ? 0 : 90 }))), t, Math.max(...hs.map((h) => h.width)));
+      return gestures(c, id, 'page', hs.flatMap((h) => h.strokes.map((s, i) => ({ ...s, lift: i ? 0 : 90 }))), t, { markerW: Math.max(...hs.map((h) => h.width)) });
     }
     case 'circle': {
       const u = union(rect(p.items).map((b) => b.r));
       if (!u) return [];
+      // The red pen: a ring marked 'warn' (a mistake, a counter-example) and every cross.
+      const warn = p.style === 'warn' || p.style === 'cross';
+      const shape: Shape = p.style === 'box' || p.style === 'check' ? 'box' : p.style === 'cross' ? 'line' : 'ring';
       const gs = p.style === 'box' ? box(u, g) : p.style === 'check' ? check(u, g) : p.style === 'cross' ? cross(u, g) : circle(u, g);
-      return gestures(c, id, 'page', gs, t);
+      return gestures(c, id, 'page', gs, t, { shape, warn });
     }
     case 'arrow': {
       // An arrow from words to another spot on the page.
@@ -489,7 +505,7 @@ export function plan(a: PlanIn): Plan {
         const cy = spot.y + spot.h / 2;
         const bw = Math.max(tagS, m.w + 2);
         const num = writing(c, id, 'page', text, cx - m.w / 2, cy + tagS / 2, tagS, 40, geo, time, 1).strokes;
-        const ring = gestures(c, `${id}.ring`, 'page', circle({ x: cx - bw / 2, y: cy - tagS / 2, w: bw, h: tagS }, geo, 2.5), time);
+        const ring = gestures(c, `${id}.ring`, 'page', circle({ x: cx - bw / 2, y: cy - tagS / 2, w: bw, h: tagS }, geo, 2.5), time, { shape: 'ring' });
         marks.push({ id, step: s, kind: 'tag', quiet, dim, strokes: [...num, ...ring], dwell: time.range(120, 200) });
       }
     }

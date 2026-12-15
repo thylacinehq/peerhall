@@ -13,18 +13,20 @@ import { length } from './strokes';
 const NS = 'http://www.w3.org/2000/svg';
 
 /** The pen: a blue that keeps 3:1 on the white page and on the notebook sheet. Writing is a deeper blue, for text
- * contrast. The marker is a warm yellow, multiplied, so black text under it stays black. Earlier steps go quiet: page
- * ink to 30%, the sheet's notes to 40%. */
+ * contrast. A teacher switches pens: the red one (warnings, mistakes, crosses) also keeps 3:1 and sits well away from
+ * the app's copper, which means "not sure". The marker is a warm yellow, multiplied, so black text under it stays
+ * black. Earlier steps go quiet: page ink to 30%, the sheet's notes to 40%. */
 export const INK = {
   pen: 'oklch(0.56 0.19 256)',
   write: 'oklch(0.45 0.17 258)',
+  warn: 'oklch(0.54 0.2 25)',
   marker: 'oklch(0.9 0.15 95 / 0.62)',
   paper: 'oklch(0.975 0.012 92)',
   quiet: 0.3,
   sheetQuiet: 0.4,
 };
 /** prefers-contrast: more. Darker ink; earlier steps stay much stronger. */
-export const INK_MORE = { ...INK, pen: 'oklch(0.42 0.2 258)', write: 'oklch(0.32 0.16 260)', quiet: 0.6, sheetQuiet: 0.72 };
+export const INK_MORE = { ...INK, pen: 'oklch(0.42 0.2 258)', write: 'oklch(0.32 0.16 260)', warn: 'oklch(0.44 0.19 25)', quiet: 0.6, sheetQuiet: 0.72 };
 
 export interface Roots {
   page: SVGGElement;
@@ -82,6 +84,9 @@ export function outlineD(pts: number[][]): string {
   return `${d}Z`;
 }
 
+/** A written word's path key. */
+const WRITTEN = /\.w\d+$/;
+
 /** The outline of a stroke drawn up to time e (ms into it); `done` tapers its end. */
 export function inkD(s: InkStroke, e: number): string {
   const done = e >= s.dur;
@@ -98,9 +103,11 @@ export function inkD(s: InkStroke, e: number): string {
   // to a hairline.
   const L = length(s.pts);
   const taper = L > s.w * 10;
+  // Handwriting swells and thins more than a mark: it should read as ink from a nib, not a plotter's even line.
+  const thin = WRITTEN.test(s.key) ? 0.6 : 0.45;
   const out = getStroke(pts, marker
     ? { size: s.w, thinning: 0, smoothing: 0.5, streamline: 0.2, simulatePressure: false, start: { cap: true, taper: 0 }, end: { cap: true, taper: 0 }, last: done }
-    : { size: s.w * 1.2, thinning: 0.45, smoothing: 0.6, streamline: 0.2, simulatePressure: false, start: { cap: true, taper: taper ? Math.min(s.w * 2.5, L * 0.2) : 0 }, end: { cap: true, taper: taper && done ? Math.min(s.w * 2, L * 0.2) : 0 }, last: done });
+    : { size: s.w * 1.2, thinning: thin, smoothing: 0.6, streamline: 0.2, simulatePressure: false, start: { cap: true, taper: taper ? Math.min(s.w * 2.5, L * 0.2) : 0 }, end: { cap: true, taper: taper && done ? Math.min(s.w * 2, L * 0.2) : 0 }, last: done });
   return outlineD(out);
 }
 
@@ -216,7 +223,7 @@ export class InkRenderer {
         }
         let rec = this.paths.get(s.key);
         if (!rec) {
-          const p = el('path', { fill: s.tool === 'marker' ? this.ink.marker : /\.w\d+$/.test(s.key) ? this.ink.write : this.ink.pen }, group(root));
+          const p = el('path', { fill: s.tool === 'marker' ? this.ink.marker : s.warn ? this.ink.warn : WRITTEN.test(s.key) ? this.ink.write : this.ink.pen }, group(root));
           rec = { el: p, strokes: [], sig: '' };
           this.paths.set(s.key, rec);
         }

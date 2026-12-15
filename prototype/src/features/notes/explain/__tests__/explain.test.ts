@@ -207,8 +207,10 @@ describe('step tags and short arrows keep off the text', () => {
             expect(sheet!.x - shaft[0][0]).toBeLessThanOrEqual(120);
             expect(longestAxisRun(shaft)).toBeLessThan(30);
             // One smooth bend, not a corner: the heading turns less than 60 degrees from end to end.
+            // (Its first point is repeated: the pen rests there before it moves.)
             const head = (i: number) => Math.atan2(shaft[i + 1][1] - shaft[i][1], shaft[i + 1][0] - shaft[i][0]);
-            expect(Math.abs(head(shaft.length - 2) - head(0))).toBeLessThan(Math.PI / 3);
+            expect(shaft[1]).toEqual(shaft[0]);
+            expect(Math.abs(head(shaft.length - 2) - head(1))).toBeLessThan(Math.PI / 3);
           }
         }
       }

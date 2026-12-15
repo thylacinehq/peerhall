@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import fontJson from '../ink/hershey-simplex.json';
 import { streams } from '../ink/rand';
-import { arrow, circle, highlight, length, underline, type P } from '../ink/strokes';
-import { gestureMs, sampleTimes, speeds, travelMs, CM, GESTURE_MAX, GESTURE_MIN } from '../ink/timing';
+import { arrow, box, check, circle, cross, highlight, length, line, resample, underline, type P } from '../ink/strokes';
+import { corners, gestureMs, penStroke, pressures, sampleTimes, speeds, travelMs, writeMs, CM, GESTURE_MAX, GESTURE_MIN, WRITE_MS_CM } from '../ink/timing';
+import { rng } from '../ink/rand';
 import { write, writable, type Font } from '../ink/hand';
-import { plan, pathCount, type PlanIn } from '../ink/plan';
+import { plan, pathCount, writeWidth, type PlanIn } from '../ink/plan';
 import { buildTimeline, penAt, PEN_FADE, PEN_HOLD, type Offsets } from '../ink/timeline';
 import { Clock, readPrefs, writePrefs } from '../ink/clock';
 import { langOf, webVoice } from '../ink/voice';
-import { INK } from '../ink/render';
+import { INK, INK_MORE } from '../ink/render';
 import { paceSteps, sayFor, MARKS_PER_STEP } from '../player';
 import { cleanExplanation, type Explanation } from '../explain-core';
 import { DEMO_EXPLANATION } from '../demo-script';
@@ -28,11 +29,13 @@ describe('pen gestures', () => {
     expect(arrow([0, 0], [300, 40], streams('a').geo)).toEqual(arrow([0, 0], [300, 40], streams('a').geo));
   });
 
-  it('a ring goes round a little more than once, growing, and stays open', () => {
-    for (let i = 0; i < 40; i++) {
+  it('a ring starts near one o\'clock, goes round 1.00..1.08 times (85% anticlockwise), drifts out, never in', () => {
+    let cw = 0;
+    const N = 400;
+    const cx = word.x + word.w / 2;
+    const cy = word.y + word.h / 2;
+    for (let i = 0; i < N; i++) {
       const pts = circle(word, streams(`ring${i}`).geo)[0].pts;
-      const cx = word.x + word.w / 2;
-      const cy = word.y + word.h / 2;
       let swept = 0;
       for (let k = 1; k < pts.length; k++) {
         let d = Math.atan2(pts[k][1] - cy, pts[k][0] - cx) - Math.atan2(pts[k - 1][1] - cy, pts[k - 1][0] - cx);
@@ -40,34 +43,109 @@ describe('pen gestures', () => {
         if (d < -Math.PI) d += Math.PI * 2;
         swept += d;
       }
-      // Anticlockwise on screen and past the start: 1.08 to 1.15 turns of the ellipse's own angle, which seen from
-      // the centre of a long word's ellipse is a little more than one turn.
-      expect(-swept / (Math.PI * 2)).toBeGreaterThan(1.01);
-      expect(-swept / (Math.PI * 2)).toBeLessThan(1.2);
+      if (swept > 0) cw++;
+      // 1.00 to 1.08 turns of the ellipse's own angle; seen from the centre of a long flat ellipse the extra part
+      // looks larger (up to about 120 degrees: 0.08 of a turn is a long run along its flat top), never a second lap.
+      // The square below checks the turns themselves.
+      expect(Math.abs(swept) / (Math.PI * 2)).toBeGreaterThan(0.99);
+      expect(Math.abs(swept) / (Math.PI * 2)).toBeLessThan(1.34);
       const s = pts[0];
       const e = pts[pts.length - 1];
-      expect(Math.hypot(e[0] - s[0], e[1] - s[1])).toBeGreaterThan(3);
-      // The end runs past the start on the outside: the radius grew.
-      expect(Math.hypot(e[0] - cx, e[1] - cy)).toBeGreaterThan(Math.hypot(s[0] - cx, s[1] - cy));
-      // It starts at the upper left.
-      expect(s[0]).toBeLessThan(cx);
-      expect(s[1]).toBeLessThan(cy);
-      // It holds the whole word.
+      // About one o'clock: above the centre, from just left of the top to well short of the right end.
+      expect(s[1]).toBeLessThan(cy - word.h / 2);
+      expect(s[0]).toBeGreaterThan(cx - word.w * 0.08);
+      expect(s[0]).toBeLessThan(cx + word.w * 0.45);
+      expect(Math.hypot(e[0] - s[0], e[1] - s[1])).toBeLessThan(word.w * 0.5);
+      // It holds the whole word and never crosses it: no point inside the word's box.
       expect(Math.min(...pts.map((p) => p[0]))).toBeLessThan(word.x);
       expect(Math.max(...pts.map((p) => p[0]))).toBeGreaterThan(word.x + word.w);
+      for (const p of pts) expect(p[0] > word.x && p[0] < word.x + word.w && p[1] > word.y && p[1] < word.y + word.h).toBe(false);
+    }
+    // About 15% go round clockwise, like the people who drew the Quick, Draw! circles.
+    expect(cw / N).toBeGreaterThan(0.09);
+    expect(cw / N).toBeLessThan(0.21);
+  });
+
+  it('a ring drifts outward (0..5%) and wobbles a little: more than a plotter, less than a drunk', () => {
+    // On a square the ring is near round, so radius from the centre is a fair measure.
+    const sq = { x: 100, y: 100, w: 60, h: 60 };
+    for (let i = 0; i < 40; i++) {
+      const pts = circle(sq, streams(`wob${i}`).geo)[0].pts;
+      const c: P = [130, 130];
+      // Fit an axis-aligned ellipse x^2/a^2 + y^2/b^2 = 1 by least squares, then look at how far each point is off it.
+      let sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0;
+      for (const p of pts) {
+        const X = (p[0] - c[0]) ** 2;
+        const Y = (p[1] - c[1]) ** 2;
+        sxx += X * X; sxy += X * Y; syy += Y * Y; sx += X; sy += Y;
+      }
+      const det = sxx * syy - sxy * sxy;
+      const A = (sx * syy - sy * sxy) / det;
+      const B = (sy * sxx - sx * sxy) / det;
+      const rho = pts.map((p) => Math.sqrt(A * (p[0] - c[0]) ** 2 + B * (p[1] - c[1]) ** 2));
+      const mean = rho.reduce((a, b) => a + b, 0) / rho.length;
+      const sd = Math.sqrt(rho.reduce((a, b) => a + (b - mean) ** 2, 0) / rho.length);
+      expect(sd / mean).toBeGreaterThan(0.005);
+      expect(sd / mean).toBeLessThan(0.04);
+      expect((Math.max(...rho) - Math.min(...rho)) / mean).toBeLessThan(0.16);
+      // Outward: where the ring passes its start again, it is no nearer the centre.
+      expect(rho[rho.length - 1]).toBeGreaterThan(rho[0] * 0.97);
+      // On a near-round ring the sweep is the turns: 1.00..1.08, give or take the wobble.
+      let swept = 0;
+      for (let k = 1; k < pts.length; k++) {
+        let d = Math.atan2(pts[k][1] - c[1], pts[k][0] - c[0]) - Math.atan2(pts[k - 1][1] - c[1], pts[k - 1][0] - c[0]);
+        if (d > Math.PI) d -= Math.PI * 2;
+        if (d < -Math.PI) d += Math.PI * 2;
+        swept += d;
+      }
+      expect(Math.abs(swept) / (Math.PI * 2)).toBeGreaterThan(0.985);
+      expect(Math.abs(swept) / (Math.PI * 2)).toBeLessThan(1.1);
+      // Starts between 12 and about half past one: screen angle -90..-50 degrees, give or take the tilt.
+      const a0 = (Math.atan2(pts[0][1] - c[1], pts[0][0] - c[0]) * 180) / Math.PI;
+      expect(a0).toBeGreaterThan(-97);
+      expect(a0).toBeLessThan(-43);
     }
   });
 
-  it('an underline runs a little past the word, close to level, under it', () => {
-    for (let i = 0; i < 30; i++) {
+  it('an underline runs a little past the word, within 0.6 degrees of level; a second pass is rare (about 12%)', () => {
+    let two = 0;
+    let flicks = 0;
+    const N = 600;
+    for (let i = 0; i < N; i++) {
       const g = underline(word, streams(`u${i}`).geo);
       const pts = g[0].pts;
-      const end = pts[pts.length - 1][0];
+      const xs = pts.map((p) => p[0]);
+      const end = Math.max(...xs);
       expect(end).toBeGreaterThan(word.x + word.w * 1.025);
-      expect(end).toBeLessThan(word.x + word.w * 1.07);
-      const slope = Math.abs(pts[pts.length - 1][1] - pts[0][1]) / (end - pts[0][0]);
-      expect(slope).toBeLessThan(Math.tan((1 * Math.PI) / 180) + 0.025);
+      expect(end).toBeLessThan(word.x + word.w * 1.07 + 6);
+      // Slope over the main run (a flick, when there is one, is the last few px).
+      const run = pts.filter((p) => p[0] <= word.x + word.w);
+      const slope = Math.abs(run[run.length - 1][1] - run[0][1]) / (run[run.length - 1][0] - run[0][0]);
+      expect(slope).toBeLessThan(Math.tan((0.6 * Math.PI) / 180) + 0.025);
       expect(g.length).toBeLessThanOrEqual(2);
+      if (g.length === 2) {
+        two++;
+        expect(g[1].lift).toBeGreaterThanOrEqual(150);
+        expect(g[1].lift).toBeLessThanOrEqual(300);
+      }
+      const last = pts[pts.length - 1];
+      const before = pts[Math.max(0, pts.length - 4)];
+      if (Math.atan2(last[1] - before[1], last[0] - before[0]) > (12 * Math.PI) / 180) flicks++;
+    }
+    expect(two / N).toBeGreaterThan(0.08);
+    expect(two / N).toBeLessThan(0.16);
+    // One in ten ends in a small flick (down, away from the words).
+    expect(flicks / N).toBeGreaterThan(0.06);
+    expect(flicks / N).toBeLessThan(0.15);
+  });
+
+  it('a table rule bows 1..3% of its length (at most 4 px) and stays within 0.6 degrees', () => {
+    for (let i = 0; i < 60; i++) {
+      const pts = line([0, 0], [150, 0], streams(`l${i}`).geo, 0)[0].pts;
+      const run = pts.filter((p) => p[0] <= 150);
+      const dev = Math.max(...run.map((p) => Math.abs(p[1])));
+      expect(dev).toBeGreaterThan(150 * 0.009);
+      expect(dev).toBeLessThan(4 + 150 * Math.tan((0.6 * Math.PI) / 180) + 0.1);
     }
   });
 
@@ -75,20 +153,28 @@ describe('pen gestures', () => {
     const base = word.y + word.h * 0.78;
     for (let i = 0; i < 40; i++) {
       for (const g of [underline(word, streams(`ub${i}`).geo, 'Relaxation'), underline({ ...word, w: 420 }, streams(`ul${i}`).geo, 'one vertex at the start')]) {
-        expect(g[0].pts[0][1] - base).toBeGreaterThanOrEqual(2);
-        expect(g[0].pts[0][1] - base).toBeLessThanOrEqual(3);
+        // Its highest point is 2 to 3 px under the baseline; a rising line starts lower by its rise (2 px at most).
+        const top = Math.min(...g[0].pts.map((p) => p[1]));
+        expect(top - base).toBeGreaterThanOrEqual(2);
+        expect(top - base).toBeLessThanOrEqual(3.05);
+        expect(g[0].pts[0][1] - base).toBeLessThanOrEqual(5.1);
         for (const s of g) for (const p of s.pts) expect(p[1]).toBeGreaterThanOrEqual(base + 1.5);
-        // A long line does not sag down onto the next line either.
-        expect(Math.max(...g[0].pts.map((p) => p[1])) - base).toBeLessThan(6);
+        // A long line does not sag down onto the next line either: slope (2 px at most) plus sag (2 px) plus a flick.
+        expect(Math.max(...g[0].pts.map((p) => p[1])) - base).toBeLessThan(11);
       }
       // "Graph" and "(u, v)" hang below the baseline: the line goes under them.
       for (const s of underline(word, streams(`ud${i}`).geo, 'Graph G(V, E)')) for (const p of s.pts) expect(p[1]).toBeGreaterThan(word.y + word.h);
     }
   });
 
-  it('an arrow is a bowed shaft, then two head strokes after a 60 ms lift, about 30 degrees off', () => {
+  it('an arrow is a bowed shaft, then two head strokes after a 150..300 ms lift, about 30 degrees off', () => {
     const g = arrow([0, 0], [300, 0], streams('arrow').geo);
-    expect(g.map((s) => s.lift ?? 0)).toEqual([0, 60, 60]);
+    expect(g[0].lift ?? 0).toBe(0);
+    for (const h of g.slice(1)) {
+      expect(h.lift).toBeGreaterThanOrEqual(150);
+      expect(h.lift).toBeLessThanOrEqual(300);
+    }
+    for (let i = 0; i < 20; i++) for (const c of cross(word, streams(`x${i}`).geo).slice(1)) expect(c.lift).toBeGreaterThanOrEqual(150);
     const shaft = g[0].pts;
     // Bows upward, over the page.
     expect(Math.min(...shaft.map((p) => p[1]))).toBeLessThan(-4);
@@ -112,31 +198,123 @@ describe('pen gestures', () => {
 });
 
 describe('pen timing', () => {
-  it('travel is 25 cm/s and never under 180 ms; a gesture is 75 ms per cm within 250..900 ms', () => {
+  /** Speed at each sample, px/ms, from the times. */
+  const vel = (pts: readonly P[], ts: readonly number[]) =>
+    pts.map((_, i) => {
+      const a = Math.max(0, i - 1);
+      const b = Math.min(pts.length - 1, i + 1);
+      return Math.hypot(pts[b][0] - pts[a][0], pts[b][1] - pts[a][1]) / (ts[b] - ts[a] || 1);
+    });
+  const straight = (len: number): P[] => resample([[0, 0], [len, 0]]);
+
+  it('travel is 25 cm/s and never under 180 ms', () => {
     expect(travelMs(10)).toBe(180);
     expect(travelMs(25 * CM)).toBeCloseTo(1000, 6);
-    expect(gestureMs(1)).toBe(GESTURE_MIN);
-    expect(gestureMs(10_000)).toBe(GESTURE_MAX);
-    expect(gestureMs(4 * CM)).toBeCloseTo(300, 6);
   });
 
-  it('per sample: slower in curves, within 0.4..1.6 of the usual speed, ends at exactly the duration', () => {
-    const pts = circle(word, streams('t').geo)[0].pts;
-    const v = speeds(pts);
-    expect(Math.min(...v)).toBeGreaterThanOrEqual(0.4);
-    expect(Math.max(...v)).toBeLessThanOrEqual(1.6);
+  it('isochrony: a mark 4x as long takes far less than 4x as long (power laws from Quick, Draw!, x1.2)', () => {
+    expect(gestureMs(4 * CM, 'line') / gestureMs(CM, 'line')).toBeLessThan(1.5);
+    expect(gestureMs(16 * CM, 'line') / gestureMs(4 * CM, 'line')).toBeLessThan(1.5);
+    expect(gestureMs(10 * CM, 'line')).toBeCloseTo(1.2 * 367 * 10 ** 0.11, 6);
+    expect(gestureMs(10 * CM, 'ring')).toBeCloseTo(1.2 * 331 * 10 ** 0.41, 6);
+    expect(gestureMs(5 * CM, 'box')).toBeCloseTo(1.2 * 159 * 5 ** 0.74, 6);
+    // Rings scale more with size than lines, boxes most.
+    expect(gestureMs(16 * CM, 'ring') / gestureMs(4 * CM, 'ring')).toBeGreaterThan(gestureMs(16 * CM, 'line') / gestureMs(4 * CM, 'line'));
+    expect(gestureMs(16 * CM, 'box') / gestureMs(4 * CM, 'box')).toBeGreaterThan(gestureMs(16 * CM, 'ring') / gestureMs(4 * CM, 'ring'));
+    expect(gestureMs(0.1, 'ring')).toBe(GESTURE_MIN);
+    expect(gestureMs(10_000, 'box')).toBe(GESTURE_MAX);
+  });
+
+  it('a straight stroke is one minimum-jerk bell: slow at both ends, peak near the middle, ends at exactly dur', () => {
+    const pts = straight(300);
     const ts = sampleTimes(pts, 600);
     expect(ts[0]).toBe(0);
     expect(ts[ts.length - 1]).toBe(600);
     for (let i = 1; i < ts.length; i++) expect(ts[i]).toBeGreaterThan(ts[i - 1]);
-    // Eased: the first and last tenth of the ink take longer than a tenth of the time.
-    const line: P[] = Array.from({ length: 101 }, (_, i) => [i * 3, 0]);
-    const lt = sampleTimes(line, 1000);
-    expect(lt[10]).toBeGreaterThan(110);
-    expect(1000 - lt[90]).toBeGreaterThan(110);
+    const v = vel(pts, ts);
+    const peak = Math.max(...v);
+    const at = ts[v.indexOf(peak)] / 600;
+    expect(at).toBeGreaterThan(0.4);
+    expect(at).toBeLessThan(0.56);
+    // Starts at about 5% of the peak and lands at about 2%: not a plateau that lands at speed.
+    expect(v[1] / peak).toBeLessThan(0.15);
+    expect(v[v.length - 2] / peak).toBeLessThan(0.12);
+    // The first and last tenth of the ink take far longer than a tenth of the time.
+    const ti = (u: number) => ts[Math.round(u * (pts.length - 1))];
+    expect(ti(0.1)).toBeGreaterThan(110);
+    expect(600 - ti(0.9)).toBeGreaterThan(110);
   });
 
-  it('a planned mark takes 250..900 ms of ink (+-10%), writing about 200 ms per cm', () => {
+  it('a ring rises quickly and falls slowly (peak about a third of the way in), slower where it curves', () => {
+    const pts = circle({ x: 0, y: 0, w: 80, h: 80 }, streams('rr').geo)[0].pts;
+    const ts = sampleTimes(pts, 900);
+    const v = vel(pts, ts);
+    // Smooth the per-sample speeds over 5 samples, then find the peak.
+    const sm = v.map((_, i) => v.slice(Math.max(0, i - 2), i + 3).reduce((a, b) => a + b, 0) / Math.min(5, v.length));
+    const at = ts[sm.indexOf(Math.max(...sm))] / 900;
+    expect(at).toBeGreaterThan(0.22);
+    expect(at).toBeLessThan(0.5);
+    const sp = speeds(pts);
+    expect(Math.min(...sp)).toBeGreaterThanOrEqual(0.4);
+    expect(Math.max(...sp)).toBeLessThanOrEqual(1.6);
+  });
+
+  it('corners over 60 degrees are near-stops: about 12% of peak speed, 160..280 ms below half speed', () => {
+    for (let i = 0; i < 20; i++) {
+      const pts = box({ x: 0, y: 0, w: 100, h: 60 }, streams(`box${i}`).geo)[0].pts;
+      const cs = corners(pts);
+      expect(cs.length).toBe(4);
+      const dur = 1400;
+      const ts = sampleTimes(pts, dur, { cornerSlow: [160, 280], rnd: rng(i) });
+      const v = vel(pts, ts);
+      const peak = Math.max(...v);
+      for (const c of cs) {
+        const lo = Math.min(...v.slice(c - 2, c + 3));
+        // (Relative to the whole stroke's peak; the join is 12% of its own two sub-movements' peaks.)
+        expect(lo / peak).toBeGreaterThan(0.01);
+        expect(lo / peak).toBeLessThan(0.2);
+        // The slow window round the corner: contiguous samples below half speed.
+        let a = c;
+        let b = c;
+        while (a > 0 && v[a - 1] < peak / 2) a--;
+        while (b < v.length - 1 && v[b + 1] < peak / 2) b++;
+        expect(ts[b] - ts[a]).toBeGreaterThan(130);
+        expect(ts[b] - ts[a]).toBeLessThan(340);
+      }
+    }
+    // A tick has one corner, a straight line none.
+    expect(corners(check(word, streams('ck').geo)[0].pts).length).toBe(1);
+    expect(corners(straight(200)).length).toBe(0);
+  });
+
+  it('every stroke starts with the pen resting 40..60 ms; pressure follows speed, wanders, ramps in, never repeats', () => {
+    const pts = straight(200);
+    const a = penStroke(pts, 500, { kind: 'mark', rnd: rng(1) });
+    const b = penStroke(pts, 500, { kind: 'mark', rnd: rng(2) });
+    expect(a.pts[0]).toEqual(a.pts[1]);
+    expect(a.pts.slice(1)).toEqual(pts);
+    expect(a.ts[1]).toBeGreaterThanOrEqual(40);
+    expect(a.ts[1]).toBeLessThanOrEqual(60);
+    expect(a.ts[a.ts.length - 1]).toBe(500);
+    // Same seed, same stroke; another seed, other pressure.
+    expect(penStroke(pts, 500, { kind: 'mark', rnd: rng(1) })).toEqual(a);
+    expect(a.pr).not.toEqual(b.pr);
+    // Ramps in over about 30 ms as the nib settles.
+    expect(a.pr[0]).toBeLessThan(a.pr[1]);
+    // Heavier where slow (the ends) than at full speed (the middle).
+    const mid = Math.floor(a.pr.length / 2);
+    expect(a.pr[2]).toBeGreaterThan(a.pr[mid]);
+    // A slow wander even at a steady pace: a constant-speed stroke's pressure is not flat.
+    const even = pts.map((_, i) => i * 10);
+    const pr = pressures(even, pts, rng(5));
+    expect(Math.max(...pr.slice(5)) - Math.min(...pr.slice(5))).toBeGreaterThan(0.03);
+    for (const p of pr) {
+      expect(p).toBeGreaterThanOrEqual(0.15);
+      expect(p).toBeLessThanOrEqual(0.85);
+    }
+  });
+
+  it('a planned mark keeps its power-law time (+-10%); writing about WRITE_MS_CM per cm', () => {
     const p = demoPlan(0);
     for (const m of p.marks.filter((x) => x.kind === 'circle' || x.kind === 'highlight')) {
       const total = m.strokes.reduce((a, s) => a + s.dur, 0);
@@ -147,8 +325,14 @@ describe('pen timing', () => {
     expect(words.length).toBeGreaterThan(5);
     const ms = words.reduce((a, s) => a + s.dur, 0);
     const cm = words.reduce((a, s) => a + length(s.pts), 0) / CM;
-    expect(ms / cm).toBeGreaterThan(170);
-    expect(ms / cm).toBeLessThan(260);
+    expect(ms / cm).toBeGreaterThan(WRITE_MS_CM * 0.85);
+    expect(ms / cm).toBeLessThan(WRITE_MS_CM * 1.3);
+  });
+
+  it('bigger writing is not slower in proportion (isochrony)', () => {
+    // The same word at twice the size has twice the ink but takes only 2^0.3 = 1.23x as long.
+    expect(writeMs(200, 24) / writeMs(100, 12)).toBeCloseTo(2 ** 0.3, 6);
+    expect(writeMs(CM, 12)).toBeCloseTo(WRITE_MS_CM, 6);
   });
 });
 
@@ -162,6 +346,16 @@ describe('handwriting', () => {
     // The t has its bar: two strokes.
     expect(r.words[0].strokes.length).toBeGreaterThanOrEqual(5);
     expect(writable('dist[s] = 0, inf', font)).toBe(true);
+  });
+
+  it('no two instances of a letter are the same ink, and the pen is a little heavier than a plotter line', () => {
+    const r = write('eee eee', font, { x: 0, y: 40, size: 12, maxW: 400, g: streams('jit').geo });
+    if (r.kind !== 'ink') throw new Error('ink');
+    // Each e, moved to its own first point, still differs from every other e.
+    const es = [...r.words[0].strokes, ...r.words[1].strokes].map((st) => st.map(([x, y]) => [x - st[0][0], y - st[0][1]]));
+    for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) expect(es[i]).not.toEqual(es[j]);
+    expect(writeWidth(12)).toBeGreaterThanOrEqual(12 * 0.125 * 1.15);
+    expect(writeWidth(12)).toBeLessThanOrEqual(12 * 0.125 * 1.2);
   });
 
   it('wraps to the width and cuts at the line limit', () => {
@@ -298,7 +492,7 @@ describe('the plan', () => {
     const lineEnd = 20 + (ITEMS[14].box[0] + ITEMS[14].box[2]) * 540;
     const a = near(lineEnd + 90).marks.find((m) => m.kind === 'arrow')!;
     expect(a.strokes.map((s) => s.layer)).toEqual(['cross', 'cross', 'cross']);
-    expect(a.strokes.map((s) => s.lift)).toEqual([0, 60, 60]);
+    expect(a.strokes.map((s) => s.lift >= 150 && s.lift <= 300)).toEqual([false, true, true]);
     const shaft = a.strokes[0].pts;
     const tag = near(lineEnd + 90).marks.find((m) => m.kind === 'tag')!;
     const tagRight = 20 + Math.max(...tag.strokes.flatMap((s) => s.pts.map((q) => q[0])));
@@ -497,5 +691,28 @@ describe('marker keeps the text readable', () => {
     expect(ratio(lum(paper), lum(text))).toBeGreaterThanOrEqual(4.5);
     // And the mark is visible: the marked paper is darker than the page.
     expect(lum(paper)).toBeLessThan(0.92);
+  });
+
+  const parse = (s: string) => /oklch\(([\d.]+) ([\d.]+) ([\d.]+)/.exec(s)!.slice(1).map(Number) as [number, number, number];
+  it('the red pen keeps 3:1 on the paper (and under more contrast), and is not the app\'s copper', () => {
+    for (const ink of [INK, INK_MORE]) {
+      for (const c of [ink.warn, ink.pen]) expect(ratio(lum(lin(...parse(INK.paper))), lum(lin(...parse(c))))).toBeGreaterThanOrEqual(3);
+      expect(ratio(lum([1, 1, 1]), lum(lin(...parse(ink.warn))))).toBeGreaterThanOrEqual(3);
+    }
+    // Copper (--copper, oklch(0.6 0.13 52)) means "not sure" in the app: the red pen sits well away from it in hue and
+    // in OKLab distance, and away from the blue pen.
+    const ok = ([l, c, h]: number[]) => [l, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)];
+    const dE = (a: number[], b: number[]) => Math.hypot(...ok(a).map((v, i) => v - ok(b)[i]));
+    const red = parse(INK.warn);
+    expect(Math.abs(red[2] - 52)).toBeGreaterThanOrEqual(20);
+    expect(dE(red, [0.6, 0.13, 52])).toBeGreaterThan(0.1);
+    expect(dE(red, parse(INK.pen))).toBeGreaterThan(0.3);
+  });
+
+  it('a warning ring and a cross are drawn in red; the demo\'s negative edge is a warning', () => {
+    const ex: Explanation = { explanation: '', steps: [{ say: 'x', draw: [{ kind: 'circle', items: ['t3'], style: 'warn' }, { kind: 'circle', items: ['t5'], style: 'cross' }, { kind: 'circle', items: ['t7'] }] }] };
+    const p = plan({ ...base(), ex, step: 0 });
+    expect(p.marks.map((m) => m.strokes.every((s) => s.warn === true))).toEqual([true, true, false]);
+    expect(DEMO_EXPLANATION.steps[3].draw.find((d) => d.kind === 'circle')).toMatchObject({ style: 'warn' });
   });
 });

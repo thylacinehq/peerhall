@@ -9,8 +9,9 @@ export type Pt = { x: number; y: number };
 /** How a highlight is drawn: marker over the words (the default), a pen underline, or a bracket down the left of a
  * block. Optional and added later: a reader that does not know it draws the default. */
 export const HIGHLIGHT_STYLES = ['marker', 'underline', 'bracket'] as const;
-/** How a circle is drawn: a ring (the default), a box, a tick or a cross just after the words. */
-export const CIRCLE_STYLES = ['ring', 'box', 'check', 'cross'] as const;
+/** How a circle is drawn: a ring (the default), a box, a tick or a cross just after the words, or 'warn': a ring in
+ * the red pen, for a mistake or a counter-example. Added later: a reader that does not know it draws a plain ring. */
+export const CIRCLE_STYLES = ['ring', 'box', 'check', 'cross', 'warn'] as const;
 export type HighlightStyle = (typeof HIGHLIGHT_STYLES)[number];
 export type CircleStyle = (typeof CIRCLE_STYLES)[number];
 export type Prim =

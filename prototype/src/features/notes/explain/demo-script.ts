@@ -41,7 +41,8 @@ export const DEMO_EXPLANATION: Explanation = {
       say: "Now the catch. Once a vertex is settled, it's final, so a negative edge can only show up too late.",
       draw: [
         { kind: 'highlight', items: ['t24'] },
-        { kind: 'circle', items: ['t30'] },
+        // The negative edge is the counter-example: the red pen.
+        { kind: 'circle', items: ['t30'], style: 'warn' },
         { kind: 'graph', at: { x: 1.1, y: 0.7 }, nodes: [{ id: 's', label: 's' }, { id: 'a', label: 'a' }, { id: 'b', label: 'b' }], edges: [['s', 'a', '2'], ['s', 'b', '3'], ['b', 'a', '-2']] },
       ],
     },

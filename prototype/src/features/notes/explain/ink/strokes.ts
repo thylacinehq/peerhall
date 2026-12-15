@@ -1,7 +1,8 @@
 /**
  * The pen's gestures, as point lists in pixels. Each generator takes the box it marks and the mark's geometry stream,
  * so the same mark on the same page is always the same ink. The randomness is small on purpose: a steady teacher's
- * hand, not a wobbly one. Pure, for tests.
+ * hand, not a wobbly one. Ring, line and lift numbers are measured from 18,000 human drawings: Google Quick, Draw!
+ * (CC BY 4.0, https://github.com/googlecreativelab/quickdraw-dataset). Pure, for tests.
  *
  * Coordinates: x right, y down. Angles in radians, 0 = right, positive = clockwise on screen.
  */
@@ -25,6 +26,12 @@ export interface Gesture {
 }
 
 const DEG = Math.PI / 180;
+/** Pen-up before a second stroke (an arrowhead, a cross's other bar), ms: Quick, Draw! p10..p25. */
+export const LIFT: readonly [number, number] = [150, 300];
+/** Share of underlines that get a second pass (Quick, Draw! lines: 89% one stroke). */
+export const SECOND_PASS = 0.12;
+/** Share of lines that end in a small flick (11% hook past 20 degrees). */
+export const FLICK = 0.1;
 /** Spacing of the samples along a stroke, px. Timing works per sample, so it wants them about even. */
 export const STEP = 2.5;
 
@@ -86,6 +93,23 @@ export function quad(a: P, c: P, b: P, n = 24): P[] {
   return pts;
 }
 
+/**
+ * A small flick at a stroke's end: 3..6 px turned 20..40 degrees off the way it was going, to side `side` (+1: to the
+ * right of travel, which is down for a line drawn left to right).
+ */
+export function flick(pts: readonly P[], g: Rng, side: number): P[] {
+  const n = pts.length;
+  if (n < 2) return [...pts];
+  const a = pts[Math.max(0, n - 4)];
+  const b = pts[n - 1];
+  const dir = Math.atan2(b[1] - a[1], b[0] - a[0]) + side * g.range(20, 40) * DEG;
+  const len = g.range(3, 6);
+  const end: P = [b[0] + Math.cos(dir) * len, b[1] + Math.sin(dir) * len];
+  const fwd = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const c: P = [b[0] + Math.cos(fwd) * len * 0.45, b[1] + Math.sin(fwd) * len * 0.45];
+  return [...pts, ...quad(b, c, end, 4).slice(1)];
+}
+
 /** Letters that hang below the baseline. */
 export const DESCENDS = /[gjpqyQ,;()[\]{}|_]/;
 
@@ -94,46 +118,61 @@ export const baselineOf = (r: Box) => r.y + r.h * 0.78;
 
 /**
  * An underline: 2 to 3 px under the baseline, or just under the descenders when the words have any, so it never
- * runs through letters and never reads as a strikethrough. A hair of slope (under half a pixel over the whole line) and a
- * bow that only ever sags down, running a little past the word. Sometimes a second, shorter pass below.
+ * runs through letters and never reads as a strikethrough. Up to 0.6 degrees of slope, mostly rising, capped at 2 px
+ * over the whole line; a rising line starts lower, so its right end still clears the words. A bow of 1..3% that only
+ * ever sags down (2 px at most), running a little past the word. One in ten ends in a small downward flick; about
+ * one in eight gets a second, shorter pass below.
  */
 export function underline(r: Box, g: Rng, text = ''): Gesture[] {
   const over = r.w * g.range(0.03, 0.06);
   const x0 = r.x - r.w * g.range(0, 0.015) - 1;
   const x1 = r.x + r.w + over;
   const len = Math.max(1, x1 - x0);
-  const slope = Math.max(-0.4 / len, Math.min(0.4 / len, Math.tan(g.range(-0.7, 0.7) * DEG)));
+  // Quick, Draw! horizontal lines: median -0.6 degrees (rising to the right).
+  const rise = Math.max(-2, Math.min(2, len * Math.tan(g.range(-0.6, 0.45) * DEG)));
   const base = baselineOf(r);
-  const y = DESCENDS.test(text) ? r.y + r.h + 1.5 : base + g.range(2.4, 3);
+  const top = DESCENDS.test(text) ? r.y + r.h + 1.5 : base + g.range(2.4, 3);
+  // A rising line (rise < 0) starts lower by its rise, so no point is above `top`.
+  const y = top - Math.min(0, rise);
   // Sags at most 2 px: an upward bow on a long line would cut through the words above it.
-  const bow = Math.min(g.range(0.01, 0.02), 2 / len);
-  const first = bowed([x0, y], [x1, y + slope * (x1 - x0)], bow);
+  const bow = Math.min(g.range(0.01, 0.03), 2 / len);
+  let first = bowed([x0, y], [x1, y + rise], bow);
+  if (g.chance(FLICK)) first = flick(first, g, 1);
   const out: Gesture[] = [{ pts: resample(first), tool: 'pen' }];
-  if (g.chance(0.4)) {
-    const y2 = y + g.range(2.5, 3.5);
+  if (g.chance(SECOND_PASS)) {
+    const y2 = Math.max(y, y + rise) + g.range(2.5, 3.5);
     const a: P = [x0 + r.w * g.range(0.04, 0.12), y2 + g.range(-0.5, 0.5)];
-    const b: P = [x1 - r.w * g.range(0.02, 0.1), y2 + slope * (x1 - x0) + g.range(-0.6, 0.6)];
-    out.push({ pts: resample(bowed(a, b, Math.min(g.range(0.006, 0.014), 1.5 / len))), tool: 'pen', lift: 70 });
+    const b: P = [x1 - r.w * g.range(0.02, 0.1), y2 + g.range(-0.6, 0.6)];
+    out.push({ pts: resample(bowed(a, b, Math.min(g.range(0.006, 0.014), 1.5 / len))), tool: 'pen', lift: g.range(LIFT[0], LIFT[1]) });
   }
   return out;
 }
 
 /**
- * A ring around a word. Starts at the upper left and goes round anticlockwise (as most right hands do), a little more
- * than once (1.08 to 1.15 turns) while the radius grows to 1.06, so the end runs past the start on the outside and
- * the ring stays open. Tilted up to 5 degrees.
+ * A ring around a word, as people draw circles: it starts near one o'clock (screen angle -90..-50 degrees), goes
+ * round anticlockwise (85%; clockwise otherwise) 1.00 to 1.08 turns, and drifts outward by 0..5% as it goes, so the end
+ * sits just outside the start and the ring stays open. A wobble of 2.5..5% (a two-lobe term and a one- or three-lobe
+ * term) that only ever pushes out, so the ring never cuts into the words it holds.
  */
 export function circle(r: Box, g: Rng, pad = g.range(4, 6)): Gesture[] {
   const cx = r.x + r.w / 2;
   const cy = r.y + r.h / 2;
   // An ellipse that holds the box: a rectangle's corners sit on an ellipse sqrt(2) times its half sides.
+  // Tilted up to 5 degrees, less on a long word: tilting a long flat ring swings its ends into the letters. What tilt
+  // there is, the ring makes up for by standing a little taller.
+  const tilt = g.range(-1, 1) * Math.min(5 * DEG, Math.atan2(pad * 0.5, r.w / 2 + 1));
   const rx = Math.max(r.w / 2 + pad, (r.w / 2) * 1.12 + pad * 0.6);
-  const ry = Math.max(r.h / 2 + pad, (r.h / 2) * 1.32 + pad * 0.5);
-  const tilt = g.range(-5, 5) * DEG;
-  const turns = g.range(1.08, 1.15);
-  const start = g.range(-2.55, -2.15);
-  const phase = g.range(0, Math.PI * 2);
-  const wob = g.range(0.01, 0.022);
+  // Tall enough that the box's corners (plus a pixel) sit inside the ellipse, even on a long flat word.
+  const corner = (r.h / 2 + 1) / Math.sqrt(Math.max(0.05, 1 - (r.w / 2 / rx) ** 2));
+  const ry = Math.max(r.h / 2 + pad, (r.h / 2) * 1.32 + pad * 0.5, corner) + Math.abs(Math.sin(tilt)) * r.w * 0.5;
+  const dir = g.chance(0.15) ? 1 : -1;
+  const turns = g.range(1, 1.08);
+  const start = g.range(-90, -50) * DEG;
+  const drift = g.range(0, 0.05);
+  const wob = g.range(0.025, 0.05);
+  const lobes = g.chance(0.5) ? 1 : 3;
+  const ph2 = g.range(0, Math.PI * 2);
+  const phL = g.range(0, Math.PI * 2);
   const per = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
   const n = Math.max(24, Math.ceil((per * turns) / 3));
   const cos = Math.cos(tilt);
@@ -141,8 +180,10 @@ export function circle(r: Box, g: Rng, pad = g.range(4, 6)): Gesture[] {
   const pts: P[] = [];
   for (let i = 0; i <= n; i++) {
     const u = i / n;
-    const a = start - u * turns * Math.PI * 2;
-    const k = (1 + 0.06 * u) * (1 + wob * Math.sin(2 * a + phase));
+    const a = start + dir * u * turns * Math.PI * 2;
+    // -1..1, then lifted to 0..1: outward only.
+    const m = 0.6 * Math.sin(2 * a + ph2) + 0.4 * Math.sin(lobes * a + phL);
+    const k = 1 + drift * u + wob * (1 + m) * 0.5;
     const ex = Math.cos(a) * rx * k;
     const ey = Math.sin(a) * ry * k;
     pts.push([cx + ex * cos - ey * sin, cy + ex * sin + ey * cos]);
@@ -168,7 +209,7 @@ export function bracket(r: Box, g: Rng): Gesture[] {
   return [{ pts: resample(pts), tool: 'pen' }];
 }
 
-/** An arrow: a bowed shaft, then two head strokes after a short lift, each about 30 degrees off the shaft. */
+/** An arrow: a bowed shaft, then two head strokes after a 150..300 ms lift, each about 30 degrees off the shaft. */
 export function arrow(from: P, to: P, g: Rng, bow = 1): Gesture[] {
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
@@ -190,8 +231,8 @@ export function arrow(from: P, to: P, g: Rng, bow = 1): Gesture[] {
   const b2 = barb(-1);
   return [
     { pts: resample(shaft), tool: 'pen' },
-    { pts: resample(bowed(b1, to, g.range(-0.04, 0.04), 6)), tool: 'pen', lift: 60 },
-    { pts: resample(bowed(to, b2, g.range(-0.04, 0.04), 6)), tool: 'pen', lift: 60 },
+    { pts: resample(bowed(b1, to, g.range(-0.04, 0.04), 6)), tool: 'pen', lift: g.range(LIFT[0], LIFT[1]) },
+    { pts: resample(bowed(to, b2, g.range(-0.04, 0.04), 6)), tool: 'pen', lift: g.range(LIFT[0], LIFT[1]) },
   ];
 }
 
@@ -212,7 +253,7 @@ export function cross(r: Box, g: Rng): Gesture[] {
   const y = r.y + (r.h - h) / 2;
   return [
     { pts: resample(bowed([x, y], [x + h, y + h], g.range(-0.05, 0.05), 8)), tool: 'pen' },
-    { pts: resample(bowed([x + h * g.range(0.95, 1.05), y + g.range(-1, 1)], [x, y + h], g.range(-0.05, 0.05), 8)), tool: 'pen', lift: 60 },
+    { pts: resample(bowed([x + h * g.range(0.95, 1.05), y + g.range(-1, 1)], [x, y + h], g.range(-0.05, 0.05), 8)), tool: 'pen', lift: g.range(LIFT[0], LIFT[1]) },
   ];
 }
 
@@ -262,8 +303,18 @@ export function box(r: Box, g: Rng, pad = g.range(3, 5)): Gesture[] {
   return [{ pts: resample(pts), tool: 'pen' }];
 }
 
-/** A plain pen line (table rules, graph edges): a slight bow, sometimes a hair past its end. */
+/**
+ * A plain pen line (table rules): a bow of 1..3% of its length (never more than 4 px, so it stays between rows of
+ * writing), up to 0.6 degrees off the given direction, sometimes a hair past its end, and one in ten ends in a small
+ * flick.
+ */
 export function line(a: P, b: P, g: Rng, over = g.range(0, 0.03)): Gesture[] {
-  const end: P = [b[0] + (b[0] - a[0]) * over, b[1] + (b[1] - a[1]) * over];
-  return [{ pts: resample(bowed(a, end, g.range(0.006, 0.016) * g.sign())), tool: 'pen' }];
+  const len = dist(a, b) || 1;
+  const rot = g.range(-0.6, 0.6) * DEG;
+  const dx = (b[0] - a[0]) * (1 + over);
+  const dy = (b[1] - a[1]) * (1 + over);
+  const end: P = [a[0] + dx * Math.cos(rot) - dy * Math.sin(rot), a[1] + dx * Math.sin(rot) + dy * Math.cos(rot)];
+  let pts = bowed(a, end, Math.min(g.range(0.01, 0.03), 4 / len) * g.sign());
+  if (g.chance(FLICK)) pts = flick(pts, g, g.sign());
+  return [{ pts: resample(pts), tool: 'pen' }];
 }

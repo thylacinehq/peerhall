@@ -52,7 +52,7 @@ Reply with:
 - explanation: the whole idea in plain words, at most 120 words. If the student asked a question, answer it here.
 - steps: 2 to 5 steps that walk through the page in order, one idea per step. Each step has say (one or two short, warm sentences, said aloud like a teacher sitting beside the student: first person, plain words, written for the ear) and draw (the marks for that step, at most 3):
   highlight {items: [ids], style} marks words, style "marker" (default), "underline", or "bracket" down the left of a few lines;
-  circle {items: [ids], style} rings a symbol or a small group, style "ring" (default), "box", "check" or "cross" (a tick or cross after the words);
+  circle {items: [ids], style} rings a symbol or a small group, style "ring" (default), "box", "check", "cross" (a tick or cross after the words) or "warn" (a red ring: a mistake, a trap, a counter-example);
   arrow {fromItem: id, to: {x, y}, label} points from an item to a spot: x from 0 to 1 is on the page, x from 1.05 to 2 is the margin to the right of the page, so a label there does not cover the page;
   note {at: {x, y}, text} is a short handwritten note (at most 8 words) in an empty part of the page or the margin;
   table {rows: [[cells]]} draws a small table in the margin (at most 6 rows, 4 columns), for a worked trace;
