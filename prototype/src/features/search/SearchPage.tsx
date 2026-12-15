@@ -398,6 +398,9 @@ function Widen({ circle, counts, onPick }: { circle: Circle; counts: Record<Circ
 
 // ---------- A pasted question ----------
 
+/** A real class with no past paper on the server: "not in any paper we hold" would imply papers were checked. */
+const noPapers = () => REAL && pastQuestions.length === 0;
+
 function TopicCard({ nodeId, topic, query }: { nodeId: ID; topic: string; query: string }) {
   const openSheet = useApp((s) => s.openSheet);
   const state = useApp((s) => s.progress[nodeId]?.state);
@@ -418,7 +421,7 @@ function TopicCard({ nodeId, topic, query }: { nodeId: ID; topic: string; query:
         {topic}
       </h2>
       <p className="mt-1.5 text-[13.5px] text-ink-2">
-        {n > 0 ? `Came ${n} time${n === 1 ? '' : 's'} in past papers.` : 'Not in any past paper we hold.'}
+        {n > 0 ? `Came ${n} time${n === 1 ? '' : 's'} in past papers.` : noPapers() ? '' : 'Not in any past paper we hold.'}
         {shaky && <> You are <b className="font-semibold text-copper-ink">shaky</b> on this module.</>}
       </p>
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -430,18 +433,22 @@ function TopicCard({ nodeId, topic, query }: { nodeId: ID; topic: string; query:
             <Link to={pages} className="btn btn-secondary">
               Open the pages on it
             </Link>
-            <button type="button" onClick={ask} className="btn btn-tertiary">
-              Ask your class
-            </button>
+            {!REAL && (
+              <button type="button" onClick={ask} className="btn btn-tertiary">
+                Ask your class
+              </button>
+            )}
           </>
         ) : (
           <>
             <Link to={pages} className="btn btn-primary">
               Open the pages on it
             </Link>
-            <button type="button" onClick={ask} className="btn btn-secondary">
-              Ask your class
-            </button>
+            {!REAL && (
+              <button type="button" onClick={ask} className="btn btn-secondary">
+                Ask your class
+              </button>
+            )}
             {cards > 0 && (
               <Link to={practise} state={from} className="btn btn-tertiary">
                 Practise
@@ -657,7 +664,12 @@ function Nothing({
   if (total > 0 && circle !== 'ktu') return null;
   // The topic the query matched, else the class itself; never a made-up node.
   const askNode = nodeId ?? classNode();
-  const ask = askNode ? { label: 'Ask your class instead', onClick: () => openSheet({ kind: 'ask', nodeId: askNode, draft: query }) } : undefined;
+  // A real class cannot ask yet (that sheet only says "not open yet"), so the way forward is to add the file.
+  const ask = REAL
+    ? { label: 'Add a PDF', onClick: () => openSheet({ kind: 'share' }) }
+    : askNode
+      ? { label: 'Ask your class instead', onClick: () => openSheet({ kind: 'ask', nodeId: askNode, draft: query }) }
+      : undefined;
   return (
     <section className="anim-appear mt-4 rounded-tile border border-rule bg-sheet">
       <StateView
@@ -721,6 +733,7 @@ function Start({ onPick }: { onPick: (q: string) => void }) {
         {tries.length > 0 && <Tries tries={tries} onPick={onPick} />}
       </section>
 
+      {!(REAL && top.length === 0) && (
       <section className="rounded-tile border border-rule bg-sheet p-5">
         <h2 className="text-[15px] font-semibold">Asked most in past papers</h2>
         <p className="mt-0.5 text-[12.5px] text-ink-2">Across the papers your college and others have shared</p>
@@ -742,6 +755,7 @@ function Start({ onPick }: { onPick: (q: string) => void }) {
           </div>
         )}
       </section>
+      )}
     </div>
   );
 }

@@ -28,6 +28,8 @@ import { ExitBox, FileMenu, useEmptyAfterExit, usePendingIds } from './FileActio
 import { plural } from '../../ui/plural';
 import { LibraryViews, type LibraryView } from './LibraryViews';
 import { useLibrary } from '../../data/library-store';
+import { REAL } from '../../data/mode';
+import { pastQuestions } from '../../data/seed-pyq';
 import { inMyView } from '../../data/library';
 import { byStage, matching, pagesText, useNotesBundle, whereTag, type Circle, type NotesBundle, type PageTag } from './data';
 import { OtherTerms } from './OtherTerms';
@@ -266,7 +268,7 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
         <>
           <SubjectStrip b={b} node={node} topic={topic} onPick={(n) => set(n)} />
           <div className="mt-4 grid gap-4">
-            {topic && node && <PastQuestionsTile colleges={notes.colleges} nodeId={node} topic={topic} board={board} />}
+            {topic && node && !(REAL && pastQuestions.length === 0) && <PastQuestionsTile colleges={notes.colleges} nodeId={node} topic={topic} board={board} />}
             <Tile
               title={
                 <>
@@ -463,9 +465,11 @@ function ExamGap({ b, circle, board }: { b: NotesBundle; circle: Circle; board: 
             Look wider
           </button>
         )}
-        <button onClick={() => openSheet({ kind: 'ask', nodeId: thin[0], draft: 'Does anyone have notes for this module?' })} className="btn btn-tertiary h-9 text-[12.5px]">
-          Ask the class
-        </button>
+        {!REAL && (
+          <button onClick={() => openSheet({ kind: 'ask', nodeId: thin[0], draft: 'Does anyone have notes for this module?' })} className="btn btn-tertiary h-9 text-[12.5px]">
+            Ask the class
+          </button>
+        )}
       </span>
     </div>
   );
@@ -482,6 +486,8 @@ function PastQuestionsTile({ colleges, nodeId, topic, board }: { colleges: Recor
 }
 
 function PastQuestionsList({ list, colleges, topic, board }: { list: import('../../data/api/types').PastQuestion[]; colleges: Record<string, string>; topic: string; board: string | null }) {
+  // A real class: an empty tile would read as "we checked the papers and found nothing". Show only what is there.
+  if (REAL && list.length === 0) return null;
   return (
     <Tile
       className="anim-appear"
@@ -1032,7 +1038,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
                 </div>
               )}
               <div className="mt-4 flex flex-wrap gap-2">
-                {!explain.open && (
+                {!explain.open && !REAL && (
                   <button onClick={() => openSheet({ kind: 'ask', nodeId: here.nodeId, draft: `On page ${page} of "${f.title}": ` })} className="btn btn-primary">
                     Ask about this page
                   </button>

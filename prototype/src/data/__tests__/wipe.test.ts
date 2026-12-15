@@ -49,8 +49,10 @@ describe('auth.deleteAccount', () => {
     await expect(api.deleteAccount()).rejects.toThrow();
     expect(signOut).not.toHaveBeenCalled();
   });
-  it('shows the own reason of the function when it gives one', async () => {
-    const { api } = make({ message: 'non-2xx', context: { json: async () => ({ error: 'some stored files could not be removed yet' }) } });
-    await expect(api.deleteAccount()).rejects.toThrow(/stored files/);
+  it('a failure after the data step says it may be part-way, never "nothing was deleted"', async () => {
+    const { api } = make({ message: 'non-2xx', context: { status: 502, json: async () => ({ error: 'some stored files could not be removed yet', step: 'storage' }) } });
+    await expect(api.deleteAccount()).rejects.toThrow(/part-way/);
+    const again = make({ message: 'non-2xx', context: { status: 502, json: async () => ({ step: 'storage' }) } });
+    await expect(again.api.deleteAccount()).rejects.not.toThrow(/Nothing was deleted/);
   });
 });

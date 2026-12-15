@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 import { Sheet } from '../../ui/Sheet';
 import { ErrorLine } from '../../ui/Feedback';
 
-/** Confirm step for deleting the account. On a real account it asks the server first and, only if that works, clears this device too. If the server cannot do it, nothing is deleted and the message says so. */
+/** Confirm step for deleting the account. On a real account it asks the server first and, only if that works, clears this device too. If the server fails, the message says whether anything may already be gone, and trying again finishes the job. */
 export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
   const [deleteShared, setDeleteShared] = useState(false);
   const [busy, setBusy] = useState(false);

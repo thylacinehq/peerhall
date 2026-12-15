@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { explain } from './errors';
 import { exportMyData } from './export-data';
+import { reachTheTeam } from '../grievance';
 import { createSupabaseClasses } from './supabase-classes';
 import { accountWasDeleted, markAccountGone, markSignedIn, markSignedOutByUser, normalizeCode, sessionDead, userGone, wasDropped } from '../../features/auth/onboarding';
 
@@ -84,7 +85,10 @@ export function createAuthApi(client: SupabaseClient) {
      * Deletes the account through the delete-account Edge Function (it erases the data, empties Storage, then removes
      * the sign-in; a SQL-only delete cannot while the person owns stored files), then drops this browser's session.
      * `deleteShared` is the deletion screen's choice: false (default) keeps files shared with a class, detached.
-     * Throws before touching the session if the server refused, so nothing is half-deleted.
+     * Throws before touching the session if the server refused. The server erases in steps and each one can be run
+     * again, so the way out of a part-way delete is to try again. A retry after a delete that did finish
+     * (the app gave up waiting, the server did not) is refused as "not signed in": if the account is really gone,
+     * that counts as done, not as an error.
      */
     async deleteAccount(opts: { deleteShared?: boolean } = {}) {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -93,7 +97,7 @@ export function createAuthApi(client: SupabaseClient) {
       });
       try {
         const { error } = await Promise.race([client.functions.invoke('delete-account', { body: { deleteShared: opts.deleteShared === true } }), slow]);
-        if (error) throw new Error(await deleteFailure(error));
+        if (error && !(await alreadyGone(client, error))) throw new Error(await deleteFailure(error));
       } finally {
         clearTimeout(timer);
       }
@@ -159,20 +163,53 @@ export function createAuthApi(client: SupabaseClient) {
   };
 }
 export const DELETE_WAIT_MS = 25_000;
-export const DELETE_SLOW = 'Deleting is taking too long, so it was stopped. Nothing was deleted and you are still signed in. Check your connection and try again.';
+/**
+ * The app stopped waiting; the server may still be working, or may have stopped after some steps. So never "nothing
+ * was deleted": the honest line is that it may be part-way, and trying again finishes it.
+ */
+export const DELETE_SLOW = 'Deleting is taking too long, so the app stopped waiting. It may have stopped part-way. Check your connection and try again to finish.';
+/** Some steps may have run (the server got the request, then failed or went quiet). Trying again finishes it. */
+export const DELETE_PART_WAY = 'Your account may be part-way deleted. Some of your data may already be gone. Try again to finish. If it keeps failing, wait a few minutes and try once more.';
+/** The connection failed: the request may never have arrived, or it arrived and the answer was lost. */
+export const DELETE_DROPPED = 'The connection dropped. If the request got through, your account may be part-way deleted. Check your connection and try again to finish.';
 export const DELETE_UNAVAILABLE =
-  'Deleting an account from the app is not switched on yet. Nothing was deleted and you are still signed in. To have it deleted now, write to the grievance officer (the address is on the privacy page).';
-/** The function answers { error } in its body; the client library only says "non-2xx". A function that is not deployed answers 404. */
-export async function deleteFailure(e: { name?: string; message: string; context?: unknown }): Promise<string> {
-  const res = e.context as { status?: number; json?: () => Promise<{ error?: string }> } | undefined;
-  if (e.name === 'FunctionsFetchError' || /failed to fetch|networkerror|load failed/i.test(e.message)) return 'Could not reach the server. Nothing was deleted and you are still signed in. Check your connection and try again.';
+  `Deleting an account from the app is not switched on yet. Nothing was deleted and you are still signed in. To have it deleted now, ${reachTheTeam()}.`;
+type FnError = { name?: string; message: string; context?: unknown };
+type FnResponse = { status?: number; json?: () => Promise<{ error?: string; step?: string }> };
+/**
+ * The function answers { error, step } in its body; the client library only says "non-2xx". A function that is not
+ * deployed answers 404. Only two cases can promise that nothing was deleted: the function is not there (404), and
+ * the very first step (step "data", one SQL call that either runs whole or not at all) failed. Anything else may
+ * have stopped after some steps.
+ */
+export async function deleteFailure(e: FnError): Promise<string> {
+  const res = e.context as FnResponse | undefined;
+  if (e.name === 'FunctionsFetchError' || /failed to fetch|networkerror|load failed/i.test(e.message)) return DELETE_DROPPED;
   if (res?.status === 404) return DELETE_UNAVAILABLE;
+  // The function checks the sign-in before it touches anything.
+  if (res?.status === 401) return 'Your sign-in has expired, so nothing was deleted. Sign in again, then delete from your notebook.';
+  let step: string | undefined;
   try {
-    const body = await res?.json?.();
-    if (body?.error) return body.error;
-  } catch { /* fall through */ }
-  if (res?.status && res.status >= 500) return 'The server could not finish deleting your account. Nothing was deleted and you are still signed in. Try again in a few minutes.';
-  return e.message === 'Edge Function returned a non-2xx status code' ? 'The account could not be deleted. Nothing was deleted and you are still signed in. Try again later.' : explain(new Error(e.message));
+    step = (await res?.json?.())?.step;
+  } catch { /* no body: treat as part-way */ }
+  if (step === 'data') return 'The server could not delete your account. Nothing was deleted and you are still signed in. Try again in a few minutes.';
+  return DELETE_PART_WAY;
+}
+
+/**
+ * True when a failed delete call failed because the account no longer exists: the function answers 401 for a sign-in
+ * whose user is gone, which happens when an earlier try finished after the app stopped waiting. Asks the auth
+ * server directly, so a 401 for any other reason (an expired session) is still an error.
+ */
+async function alreadyGone(client: SupabaseClient, e: FnError): Promise<boolean> {
+  const res = e.context as FnResponse | undefined;
+  if (res?.status !== 401) return false;
+  try {
+    const { error } = await client.auth.getUser();
+    return userGone(error);
+  } catch {
+    return false;
+  }
 }
 interface PeekRow { institution: string; programme: string; term_label: string; group_name: string; member_count: number | string }
 export interface ClassPreview { institution: string; programme: string; termLabel: string; group: string; members: number }
@@ -186,7 +223,7 @@ export function joinMessage(e: { code?: string; message?: string }): string {
   if (e.code === '42501') return 'That class is at a different college from the one on your account.';
   if (e.code === '28000') return 'Your sign-in has expired. Sign in again.';
   if (e.code === 'PH001') return 'Confirm you are 18 or older and accept the terms first.';
-  if (e.code === 'PH002') return 'This account is suspended. To ask about it, write to the grievance officer (the address is on the privacy page).';
+  if (e.code === 'PH002') return `This account is suspended. To ask about it, ${reachTheTeam()}.`;
   if (e.code === '54000') return 'Too many tries. Wait a little and try again.';
   if (e.code === '23505') return 'This class already exists. Ask a classmate for the link.';
   return explain(e.message ? new Error(e.message) : undefined);

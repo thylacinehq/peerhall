@@ -25,6 +25,7 @@ import { WhatPeerhallUses } from './WhatPeerhallUses';
 import { DeleteAccountSheet } from '../legal/DeleteAccount';
 import { GrievanceContact, LegalLinks, NOT_AFFILIATED } from '../legal/LegalDoc';
 import { ACK_HOURS, RESOLVE_DAYS } from '../../data/legal-rules';
+import { GRIEVANCE, REPLY_PROMISE } from '../../data/grievance';
 import { REAL } from '../../data/mode';
 import { realClass } from '../../data/real-boot';
 import { useMyName } from '../auth/useMyName';
@@ -248,12 +249,13 @@ export function MePage() {
 
       <JumpRow />
 
-      {/* 1. Notebook: what the guide holds about you, most used first. */}
+      {/* 1. Notebook: what the guide holds about you, most used first. A real class has nothing behind any of it yet
+          (no guide notes, no marks, no study sessions recorded), so the whole region stays out rather than show an
+          empty grid that promises minutes will appear. */}
+      {!REAL && (
       <section id="notebook" aria-labelledby="r-notebook" className="mt-5 scroll-mt-16">
         <h2 id="r-notebook" className="sr-only">Notebook</h2>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5 lg:grid-cols-3 lg:items-start">
-          {!REAL && (
-            <>
               <Tile
                 id="noted"
                 className="lg:col-span-2"
@@ -352,11 +354,9 @@ export function MePage() {
                   </button>
                 )}
               </Tile>
-            </>
-          )}
 
-          <Tile id="week" title="This week" className={REAL ? 'lg:col-span-3' : undefined}>
-            {!REAL && <p className="mt-2 text-[16px] font-medium leading-snug text-ink">{weekSentence(progress)}</p>}
+          <Tile id="week" title="This week">
+            <p className="mt-2 text-[16px] font-medium leading-snug text-ink">{weekSentence(progress)}</p>
             <div className="mt-4 rounded-[16px] border border-rule bg-paper p-3.5">
               <p className="text-[13px] font-semibold">Explained by you</p>
               <p className="mt-1 text-[12.5px] leading-snug text-ink-2">
@@ -368,9 +368,10 @@ export function MePage() {
           <ActivityHeat className="lg:col-span-3" />
         </div>
       </section>
+      )}
 
       {/* 2. People */}
-      <section id="people" aria-labelledby="r-people" className="mt-8 scroll-mt-16">
+      <section id="people" aria-labelledby="r-people" className={clsx(REAL ? 'mt-5' : 'mt-8', 'scroll-mt-16')}>
         <h2 id="r-people" className="label-caps mb-2.5 text-ink-3">People</h2>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
           {REAL && <InviteClassmates />}
@@ -404,7 +405,7 @@ export function MePage() {
               </li>
             )}
             <StorageRow />
-            <AccountRow title="Get help or report a problem" body="A person reads it, and replies within 24 hours.">
+            <AccountRow title="Get help or report a problem" body={REPLY_PROMISE}>
               <Link to="/help?about=account" className="btn btn-secondary">Get help</Link>
             </AccountRow>
             <AccountRow title="My reports" body="Files and pages you reported, and where each one stands.">
@@ -414,7 +415,8 @@ export function MePage() {
             <AccountRow title="Correct what we hold" body={'If something about you is wrong, such as your name or your class, tell us and we fix it or tell you why not.'}>
               <Link to="/help?about=privacy" className="btn btn-secondary">Ask for a correction</Link>
             </AccountRow>
-            <AccountRow title="Grievance officer" body={`We acknowledge within ${ACK_HOURS} hours and resolve within ${RESOLVE_DAYS} days.`}>
+            {/* No officer yet: no hours are promised, and the contact line already says Report a problem reaches the team. */}
+            <AccountRow title="Grievance officer" body={GRIEVANCE.email ? `We acknowledge within ${ACK_HOURS} hours and resolve within ${RESOLVE_DAYS} days.` : 'Requests go to the Peerhall team and are answered as soon as we can.'}>
               <GrievanceContact bare className="max-w-[20rem] text-[13px] leading-snug text-ink-2" />
             </AccountRow>
             {auth && (
@@ -548,9 +550,12 @@ function SignOutEverywhereSheet({ onClose, go }: { onClose: () => void; go: () =
   );
 }
 
-/** Phone only: a sticky row of the four regions. The one in view is filled. */
+/** The regions this build shows: a real class has no Notebook region yet (see the page). */
+const REGIONS = REAL ? ME_REGIONS.filter((r) => r.id !== 'notebook') : ME_REGIONS;
+
+/** Phone only: a sticky row of the regions. The one in view is filled. */
 function JumpRow() {
-  const [active, setActive] = useState<MeRegion>('notebook');
+  const [active, setActive] = useState<MeRegion>(REGIONS[0].id);
   useEffect(() => {
     const main = document.getElementById('main');
     if (!main) return;
@@ -558,7 +563,7 @@ function JumpRow() {
     const measure = () => {
       raf = 0;
       const top = main.getBoundingClientRect().top;
-      const tops = ME_REGIONS.map((r) => ({ id: r.id, top: (document.getElementById(r.id)?.getBoundingClientRect().top ?? Infinity) - top }));
+      const tops = REGIONS.map((r) => ({ id: r.id, top: (document.getElementById(r.id)?.getBoundingClientRect().top ?? Infinity) - top }));
       // At the very bottom the last region wins even when its top never reaches the line.
       const atEnd = main.scrollTop + main.clientHeight >= main.scrollHeight - 4;
       setActive(atEnd ? 'account' : activeRegion(tops, 72));
@@ -580,7 +585,7 @@ function JumpRow() {
   return (
     <nav aria-label="Notebook sections" className="sticky top-0 z-10 -mx-4 mt-3 bg-paper/90 px-4 py-1.5 backdrop-blur-[6px] lg:hidden">
       <div className="flex gap-1.5 overflow-x-auto">
-        {ME_REGIONS.map((r) => (
+        {REGIONS.map((r) => (
           <button
             key={r.id}
             type="button"

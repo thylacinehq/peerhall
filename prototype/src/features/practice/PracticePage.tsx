@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { REAL } from '../../data/mode';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import clsx from 'clsx';
 import { practiceCards } from '../../data/seed-student';
@@ -136,9 +137,11 @@ export function PracticePage() {
             <Link to={`/notes?node=${nodeId}`} className="btn btn-primary">
               Open the pages on it
             </Link>
-            <button type="button" onClick={() => openSheet({ kind: 'ask', nodeId })} className="btn btn-secondary">
-              Ask your class for questions
-            </button>
+            {!REAL && (
+              <button type="button" onClick={() => openSheet({ kind: 'ask', nodeId })} className="btn btn-secondary">
+                Ask your class for questions
+              </button>
+            )}
             <button type="button" onClick={() => navigate(back)} className="btn btn-tertiary">
               Back
             </button>
@@ -344,9 +347,11 @@ export function PracticePage() {
                         Nothing in your class's notes or kept answers covers this yet, so the tutor will not guess.
                       </p>
                       {/* Opens over practice, so the session is still here after asking. */}
-                      <button type="button" onClick={() => openSheet({ kind: 'ask', nodeId, draft: card.prompt })} className="btn btn-secondary mt-3">
-                        Ask a human
-                      </button>
+                      {!REAL && (
+                        <button type="button" onClick={() => openSheet({ kind: 'ask', nodeId, draft: card.prompt })} className="btn btn-secondary mt-3">
+                          Ask a human
+                        </button>
+                      )}
                     </div>
                   )}
 
