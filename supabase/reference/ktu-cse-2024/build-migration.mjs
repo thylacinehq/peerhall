@@ -113,7 +113,8 @@ if (process.argv.includes('--check')) {
   } catch {
     /* missing counts as stale */
   }
-  if (disk !== sql) {
+  // A Windows checkout may turn LF into CRLF (core.autocrlf); that is not a change to the data.
+  if (disk.replace(/\r\n/g, '\n') !== sql) {
     console.error(`${OUT} is stale: run node supabase/reference/ktu-cse-2024/build-migration.mjs`);
     process.exit(1);
   }
