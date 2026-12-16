@@ -39,7 +39,32 @@ export interface FileRow {
   id: string; uploader_id: string | null; class_id: string | null; college_id: string; subject_id: string | null;
   title: string; kind: string; share_level: string; page_count: number | null; created_at: string;
 }
-export interface PlacementRow { file_id: string; page_no: number; topic_id: string; confidence: number }
+export interface PlacementRow {
+  file_id: string; page_no: number; topic_id: string; confidence: number;
+  /** 'human' when a person placed the page (the uploader's review, or a reader's "Wrong topic?"). */
+  source?: string; created_at?: string;
+}
+
+/**
+ * Where people put a page beats where the reader guessed: a page with any 'human' row keeps only those. When people
+ * disagree, the topic most of them chose wins, and a tie goes to the newest choice.
+ */
+export function preferHuman(rows: PlacementRow[]): PlacementRow[] {
+  const humans = new Map<number, PlacementRow[]>();
+  for (const r of rows) if (r.source === 'human') humans.set(r.page_no, [...(humans.get(r.page_no) ?? []), r]);
+  if (!humans.size) return rows;
+  const winner = new Map<number, string>();
+  for (const [page, hs] of humans) {
+    const tally = new Map<string, { n: number; at: string }>();
+    for (const h of hs) {
+      const t = tally.get(h.topic_id) ?? { n: 0, at: '' };
+      tally.set(h.topic_id, { n: t.n + 1, at: (h.created_at ?? '') > t.at ? (h.created_at ?? '') : t.at });
+    }
+    const best = [...tally].sort((a, b) => b[1].n - a[1].n || b[1].at.localeCompare(a[1].at))[0];
+    winner.set(page, best[0]);
+  }
+  return rows.filter((r) => !winner.has(r.page_no) || (r.source === 'human' && r.topic_id === winner.get(r.page_no)));
+}
 export interface PastQuestionRow {
   id: string; subject_id: string; module_id: string | null; topic_id: string | null; year: number; exam: string;
   marks: number | null; body: string; source_college_id: string | null; file_id: string | null; page_no: number | null;
@@ -47,6 +72,7 @@ export interface PastQuestionRow {
 export interface KeptAnswerRow {
   id: string; author_id: string | null; college_id: string; subject_id: string | null; topic_id: string | null;
   title: string; body: string; share_level: string; licence: string | null; created_at: string;
+  class_id?: string | null;
 }
 export interface ClassMessageRow { id: string; class_id: string; author_id: string | null; body: string; created_at: string }
 export interface TimetableRow {
@@ -190,6 +216,7 @@ export function toResource(r: FileRow): Resource {
     scope: SCOPE_OF[r.share_level] ?? 'private',
     pages: r.page_count ?? undefined,
     excerpt: '',
+    ...(r.class_id ? { classId: r.class_id } : {}),
   };
 }
 
@@ -198,7 +225,7 @@ export function toResource(r: FileRow): Resource {
  * its least confident page, because one doubtful page is reason enough to ask a person to check.
  */
 export function placementsToTags(rows: PlacementRow[], topics: Map<string, { name: string; moduleId: ID }>): PageTag[] {
-  const sorted = rows
+  const sorted = preferHuman(rows)
     .filter((r) => topics.has(r.topic_id))
     .sort((a, b) => a.page_no - b.page_no || b.confidence - a.confidence);
   const tags: PageTag[] = [];
@@ -246,6 +273,7 @@ export function toKnowledge(r: KeptAnswerRow): KnowledgeEntry {
     at: r.created_at,
     usedBy: 0,
     licence: r.licence === 'cc-by-sa-4.0' ? 'CC BY-SA 4.0' : 'CC BY 4.0',
+    ...(r.class_id ? { classId: r.class_id } : {}),
   };
 }
 

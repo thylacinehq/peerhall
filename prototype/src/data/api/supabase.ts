@@ -12,6 +12,7 @@ import {
   type PlacementRow, type StudyBlockRow, type StudySessionRow, type TakedownRow, type TimetableRow,
 } from './mappers';
 import { normalizeCode } from '../../features/auth/onboarding';
+import { stageName, stageWord } from '../../features/auth/classStart';
 import { emptyWeek } from '../../features/classroom/week-setup';
 import { peekMissing, toClassPreview } from './peek';
 import { lazyChat } from './lazy-chat';
@@ -57,12 +58,17 @@ const FILES = 'files_shown';
 const FILE_COLS = 'id,uploader_id,class_id,college_id,subject_id,title,kind,share_level,page_count,created_at';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PQ_COLS = 'id,subject_id,module_id,topic_id,year,exam,marks,body,source_college_id,file_id,page_no';
-const KEPT_COLS = 'id,author_id,college_id,subject_id,topic_id,title,body,share_level,licence,created_at';
+const KEPT_COLS = 'id,author_id,class_id,college_id,subject_id,topic_id,title,body,share_level,licence,created_at';
 const TT_COLS = 'id,weekday,starts_at,ends_at,subject_id,room,set_by,created_at';
 const ITEM_COLS = 'id,class_id,kind,title,subject_id,due,all_day,date_state,seen_via,flag_count,created_at,created_by';
 const IN_CHUNK = 100;
 /** Sessions older than this are not fetched; the heatmap shows four weeks. */
 const SESSION_DAYS = 35;
+/** How often a watched timetable is checked for a classmate's edit while the tab is visible. */
+export const TIMETABLE_POLL_MS = 60_000;
+const ORDERS = ['dmy', 'mdy', 'ymd'] as const;
+const asOrder = (x: unknown) => ORDERS.find((o) => o === x);
+const one = <T,>(x: T | T[] | null | undefined): T | undefined => (Array.isArray(x) ? x[0] : (x ?? undefined));
 
 /** Throws the database's error with its message, so a screen can show it and offer a retry. */
 function must<T = unknown>(res: { data: unknown; error: { message: string; code?: string } | null }): T {
@@ -78,6 +84,38 @@ const chunks = <T>(xs: T[], n = IN_CHUNK) => Array.from({ length: Math.ceil(xs.l
 export function createSupabaseApi(client: SupabaseClient): Api {
   const listeners = new Map<Topic, Set<() => void>>();
   const notify = (t: Topic) => listeners.get(t)?.forEach((cb) => cb());
+
+  // Classmates edit the timetable too, and nothing pushes their edits here. While anything watches the timetable, its
+  // row ids are read once a minute while the tab is visible, and again when it becomes visible. A write replaces the
+  // rows it changes (new ids), so a different list means someone changed the week: every watcher is told once.
+  let ttPrint: string | undefined;
+  let ttStop: (() => void) | undefined;
+  async function checkTimetable() {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    try {
+      const c = await ctx();
+      const rows = must<{ id: string }[]>(await client.from('timetable_entries').select('id').eq('class_id', c.classId));
+      const print = rows.map((r) => r.id).sort().join();
+      const was = ttPrint;
+      ttPrint = print;
+      if (was !== undefined && was !== print) notify('timetable');
+    } catch {
+      // Offline or signed out: try again at the next tick.
+    }
+  }
+  function watchTimetable(): () => void {
+    // Only a page watches: no document (a server render, a test) means nothing to keep fresh.
+    if (typeof document === 'undefined') return () => {};
+    const tick = setInterval(() => void checkTimetable(), TIMETABLE_POLL_MS);
+    const onVisible = () => !document.hidden && void checkTimetable();
+    document.addEventListener('visibilitychange', onVisible);
+    void checkTimetable();
+    return () => {
+      clearInterval(tick);
+      document.removeEventListener('visibilitychange', onVisible);
+      ttPrint = undefined;
+    };
+  }
 
   let ctxCache: { userId: string; value: Promise<Ctx> } | undefined;
   let loadedCache: { classId: string; value: Promise<Loaded> } | undefined;
@@ -199,7 +237,7 @@ export function createSupabaseApi(client: SupabaseClient): Api {
   async function placements(l: Loaded, fileIds: string[]): Promise<Map<string, PlacementRow[]>> {
     const byFile = new Map<string, PlacementRow[]>();
     for (const part of chunks(fileIds)) {
-      const rows = must<PlacementRow[]>(await client.from('page_placements').select('file_id,page_no,topic_id,confidence').in('file_id', part).limit(5000));
+      const rows = must<PlacementRow[]>(await client.from('page_placements').select('file_id,page_no,topic_id,confidence,source,created_at').in('file_id', part).limit(5000));
       await ensureTopics(l, rows.map((r) => r.topic_id));
       for (const r of rows) byFile.set(r.file_id, [...(byFile.get(r.file_id) ?? []), r]);
     }
@@ -236,6 +274,8 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       if (own.length) must(await client.from('timetable_entries').insert(own));
       if (oldIds.length) must(await client.from('timetable_entries').delete().in('id', oldIds));
     }
+    // Our own write already tells the watchers; the next check takes the new rows as its starting point.
+    ttPrint = undefined;
     notify('timetable');
   }
 
@@ -247,9 +287,14 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       listeners.set(topic, set);
       // Chat has no push yet: while a screen is watching it, ask again every 8 seconds.
       const poll = topic === 'chat' ? window.setInterval(() => !document.hidden && cb(), 8000) : undefined;
+      if (topic === 'timetable') ttStop ??= watchTimetable();
       return () => {
         set.delete(cb);
         if (poll) window.clearInterval(poll);
+        if (topic === 'timetable' && set.size === 0) {
+          ttStop?.();
+          ttStop = undefined;
+        }
       };
     },
     mod: lazyMod(() => import('./supabase-mod').then((m) => m.createSupabaseMod(client))),
@@ -274,6 +319,32 @@ export function createSupabaseApi(client: SupabaseClient): Api {
 
     async syllabus(report) {
       return (await loaded(report)).syllabus;
+    },
+
+    async classInfo() {
+      const c = await ctx().catch((e: Error) => {
+        if (e.name === 'NoClass') return undefined;
+        throw e;
+      });
+      if (!c) return null;
+      // The college's zone and date order (its university's when it has none), and the curriculum's word for a stage.
+      // Either read may fail on its own; the class name and college from membership still come back.
+      type Region = { timezone: string | null; date_order: string | null };
+      const [col, cur] = await Promise.all([
+        client.from('colleges').select('timezone,date_order,universities(timezone,date_order)').eq('id', c.collegeId).limit(1),
+        client.from('curricula').select('label_pack').eq('program_id', c.programId).eq('status', 'published')
+          .order('effective_from', { ascending: false, nullsFirst: false }).limit(1),
+      ]);
+      const r = col.error ? undefined : (col.data?.[0] as (Region & { universities?: Region | Region[] | null }) | undefined);
+      const u = one(r?.universities);
+      const pack = cur.error ? undefined : (cur.data?.[0] as { label_pack?: unknown } | undefined)?.label_pack;
+      const timezone = r?.timezone || u?.timezone || undefined;
+      const dateOrder = asOrder(r?.date_order) ?? asOrder(u?.date_order);
+      return {
+        classId: c.classId, label: c.classLabel, collegeShort: c.collegeShort,
+        termLabel: c.semester ? stageName(stageWord(pack), c.semester) : '',
+        ...(timezone ? { timezone } : {}), ...(dateOrder ? { dateOrder } : {}),
+      };
     },
 
     async chooseElectives(groupId, optionIds) {
@@ -425,7 +496,31 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       retract: (itemId) => noticeRpc.retract(itemId),
     },
 
-    files: createFilesApi({ client, ctx, syllabus: async () => (await loaded()).syllabus }),
+    files: {
+      ...createFilesApi({ client, ctx, syllabus: async () => (await loaded()).syllabus }),
+      async placePages(fileId, pages, place) {
+        const c = await ctx();
+        const l = await loaded();
+        let topicId: string | undefined;
+        if (place) {
+          topicId = [...l.topics].find(([, t]) => t.moduleId === place.moduleId && t.name === place.topic)?.[0];
+          if (!topicId) {
+            // A module from another stage: its topics were never read. Ask for this one by name.
+            const rows = must<NodeRow[]>(await client.from('syllabus_nodes').select('id,course_id,parent_id,ordinal,title').eq('parent_id', place.moduleId).eq('title', place.topic).limit(1));
+            topicId = rows[0]?.id;
+          }
+          if (!topicId) throw new Error('That topic is not in the syllabus on the server.');
+        }
+        const nums = Array.from({ length: Math.max(0, pages.to - pages.from + 1) }, (_, i) => pages.from + i);
+        // RLS lets a person add and remove only their own 'human' rows, with confidence 1, on a file they can see.
+        must(await client.from('page_placements').delete().eq('file_id', fileId).eq('source', 'human').eq('placed_by', c.userId).in('page_no', nums));
+        if (topicId) {
+          const rows = nums.map((page_no) => ({ file_id: fileId, page_no, topic_id: topicId, confidence: 1, source: 'human', placed_by: c.userId }));
+          // Moving a page back to where the reader first put it is a row that already exists: nothing to add.
+          must(await client.from('page_placements').upsert(rows, { onConflict: 'file_id,page_no,topic_id', ignoreDuplicates: true }));
+        }
+      },
+    },
 
     search: {
       async pages(query, limit = 30, opts = {}) {

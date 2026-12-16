@@ -126,8 +126,29 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
       });
       dated++;
     }
-    const items = chosen
-      .filter((f) => !ready(cardFor(f.index)))
+    const rest = chosen.filter((f) => !ready(cardFor(f.index)));
+    // With a server, a notice without a settled date is posted as an undated notice, so the class sees it and it
+    // survives a reload. An unchecked date is left off rather than shared as if someone had looked at it.
+    if (api.backend === 'supabase') {
+      for (const f of rest) {
+        const c = cardFor(f.index);
+        if (!c) continue;
+        addCard({
+          ...c,
+          title: clean(c.title),
+          sourceText: clean(c.sourceText),
+          due: undefined,
+          dateCandidates: [],
+          manyDates: false,
+          dueConfirmed: undefined,
+          doubts: [],
+          from: { kind: 'whatsapp', author: authorLabel(f.message.author, members), group: loaded.group, sentAt: f.message.at },
+        });
+      }
+      setDone({ stream: rest.length, dated });
+      return;
+    }
+    const items = rest
       .map((f) => ({
         at: f.message.at,
         author: authorLabel(f.message.author, members),

@@ -143,6 +143,8 @@ export interface Resource {
   pages?: number;
   /** A short excerpt, used by search and by the AI as its retrievable text. */
   excerpt: string;
+  /** The class it was shared in, from the server. Absent in the demo. Says whether it is "your class" in search. */
+  classId?: ID;
 }
 
 export type QuestionStatus = 'open' | 'answered' | 'resolved';
@@ -180,6 +182,8 @@ export interface KnowledgeEntry {
   checkedBy?: ID;
   /** Open licence the author chose. */
   licence: 'CC BY 4.0' | 'CC BY-SA 4.0';
+  /** The class it was kept in, from the server. Absent in the demo. */
+  classId?: ID;
 }
 
 export interface Deadline {

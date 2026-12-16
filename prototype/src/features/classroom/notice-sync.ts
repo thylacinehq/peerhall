@@ -13,6 +13,7 @@ import { nodes } from '../../data/seed';
 import { useApp } from '../../data/store';
 import type { ServerNotice } from '../../data/api/types';
 import type { NoticeCard } from '../../ingest/notice';
+import { UNSENT_NOTICES_KEY } from '../../data/signout-clear';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isServerId = (id: string) => UUID.test(id);
@@ -128,17 +129,84 @@ export async function removeCard(card: NoticeCard): Promise<void> {
   }
 }
 
+// ---------- Cards not on the server yet survive a reload ----------
+// A card added here (pasted, or imported from a chat, dated or not) lives in memory until the server takes it. If the
+// tab closes first, it would be lost; so the unsent ones are kept on this device, tagged with the class, and posted
+// again at the next sign-in. Sign-out clears them (signout-clear.ts), so they are never posted as the next person.
+const UNSENT_MAX = 50;
+let unsentClass = '';
+// Nothing is written until the kept cards were read back: a pull before that would otherwise wipe them.
+let restored = false;
+
+function saveUnsent(cards: NoticeCard[]) {
+  if (!restored) return;
+  try {
+    const unsent = cards.filter((c) => !isServerId(c.id)).slice(0, UNSENT_MAX);
+    if (unsent.length) localStorage.setItem(UNSENT_NOTICES_KEY, JSON.stringify({ classId: unsentClass, cards: unsent }));
+    else localStorage.removeItem(UNSENT_NOTICES_KEY);
+  } catch {
+    /* full or blocked: the card still shows this visit */
+  }
+}
+
+/** Puts back the cards this device had not sent yet, if they belong to the class this person is in now. */
+export async function restoreUnsent(): Promise<void> {
+  if (api.backend !== 'supabase') return;
+  try {
+    await readBack();
+  } finally {
+    // Offline or no class yet: the class is unknown, so the kept cards are left alone until the next catch-up.
+    restored = !!unsentClass;
+    saveUnsent(useApp.getState().noticeCards);
+  }
+}
+
+async function readBack() {
+  unsentClass = (await api.classInfo?.().catch(() => null))?.classId ?? '';
+  let kept: { classId?: string; cards?: NoticeCard[] } | null = null;
+  try {
+    kept = JSON.parse(localStorage.getItem(UNSENT_NOTICES_KEY) ?? 'null');
+  } catch {
+    kept = null;
+  }
+  if (!kept || !unsentClass || kept.classId !== unsentClass || !Array.isArray(kept.cards)) return;
+  const back = kept.cards.filter((c) => c && typeof c.id === 'string' && typeof c.title === 'string' && !isServerId(c.id));
+  if (!back.length) return;
+  useApp.setState((s) => {
+    const have = new Set(s.noticeCards.map((c) => c.id));
+    return { noticeCards: [...s.noticeCards, ...back.filter((c) => !have.has(c.id))] };
+  });
+}
+
 let started = false;
 /** Watches the store: new device cards are posted, removed server cards are taken back. Safe to call again. */
 export function startNoticeSync(): void {
   if (started || api.backend !== 'supabase') return;
   started = true;
   useApp.subscribe((s, prev) => {
+    if (s.noticeCards !== prev.noticeCards) saveUnsent(s.noticeCards);
     if (applying || s.noticeCards === prev.noticeCards) return;
     const have = new Set(s.noticeCards.map((c) => c.id));
     for (const c of s.noticeCards) if (!isServerId(c.id) && !failed.has(c.id)) void pushCard(c);
     for (const c of prev.noticeCards) if (isServerId(c.id) && !have.has(c.id)) void api.notices.retract(c.id).catch(() => {});
   });
+}
+
+/** How often the class's notices are read again while the tab is visible. Nothing is read while it is hidden. */
+export const NOTICE_POLL_MS = 60_000;
+let polling = false;
+/**
+ * Keeps notices fresh without a reload: read again when the tab becomes visible, and once a minute while it stays
+ * visible. Started once per page load with a server behind it; safe to call again.
+ */
+export function startNoticePolling(): void {
+  if (polling || api.backend !== 'supabase' || typeof document === 'undefined') return;
+  polling = true;
+  const pull = () => {
+    if (!document.hidden) void pullNotices().catch(() => {});
+  };
+  setInterval(pull, NOTICE_POLL_MS);
+  document.addEventListener('visibilitychange', pull);
 }
 
 /** Posts every device card again, for after the phone has been offline. */

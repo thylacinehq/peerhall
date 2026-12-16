@@ -107,6 +107,8 @@ export const demoApi: Api = {
   subscribe: (topic, cb) => topic === 'chat' ? onChatChange(cb) : useApp.subscribe((s, prev) => changed[topic](s, prev) && cb()),
 
   syllabus: () => settled(syllabus),
+  // The demo class names itself in its own screens.
+  classInfo: () => settled(null),
   // The demo class's PE-2 pick (Artificial Intelligence) is part of its seed; it has no basket left open.
   chooseElectives: async () => {},
 

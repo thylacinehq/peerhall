@@ -12,6 +12,8 @@ export const ANSWER_DRAFTS_KEY = 'peerhall-answer-drafts';
 export const LAST_SIGNIN_KEY = 'peerhall-last-signin';
 /** localStorage: unsent chat text, one key per chat (`peerhall-chat-draft:<chatId>`). */
 export const CHAT_DRAFT_PREFIX = 'peerhall-chat-draft:';
+/** localStorage: class notices added here that have not reached the server yet. Never posted as the next person. */
+export const UNSENT_NOTICES_KEY = 'peerhall-unsent-notices';
 
 type Listable = Pick<Storage, 'length' | 'key'>;
 
@@ -46,6 +48,7 @@ export function clearOnSignOut(local: Store | null = get('localStorage'), sessio
       }
       drafts.forEach((k) => l.removeItem(k));
     }
+    local?.removeItem(UNSENT_NOTICES_KEY);
   } catch {
     /* blocked storage: nothing was kept */
   }

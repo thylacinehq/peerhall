@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
 import { explain } from '../../data/api/errors';
-import { realClass, refreshRealSyllabus } from '../../data/real-boot';
+import { realClass, refreshRealClass, refreshRealSyllabus } from '../../data/real-boot';
 import { showToast } from '../../ui/Toast';
 import { nextStage, showStagePrompt, snooze } from './stage-prompt';
 
@@ -29,7 +29,8 @@ export function StageCard({ onMoved }: { onMoved: () => void }) {
       await api.stage!.advance(next.n);
       await refreshRealSyllabus();
       try {
-        realClass.label = (await api.timetable.get()).tt.classLabel || realClass.label;
+        if (api.classInfo) await refreshRealClass();
+        else realClass.label = (await api.timetable.get()).tt.classLabel || realClass.label;
       } catch {
         /* the heading catches up on the next load */
       }
