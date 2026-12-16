@@ -89,8 +89,9 @@ export default function App() {
       {/* Welcome and invite pages are full screen, no chrome. Signed in, there is nothing for them to do. */}
       <Route path="/welcome" element={<Navigate to="/today" replace />} />
       <Route path="/j/:code" element={<Navigate to="/today" replace />} />
-      {/* Practice is full screen, no chrome. */}
-      <Route path="/practice/:nodeId" element={<RealDataGate><PracticePage /></RealDataGate>} />
+      {/* Practice is full screen, no chrome. A real class has no practice cards yet, so the route is not there: a stray
+          link lands on Not found instead of an empty deck. */}
+      {!REAL && <Route path="/practice/:nodeId" element={<RealDataGate><PracticePage /></RealDataGate>} />}
       {/* Review page for every state; not in any menu. */}
       {/* Developer pages exist on staging only. */}
       {!REAL && <Route path="/dev/states" element={<div className="h-full overflow-y-auto"><StatesGallery /></div>} />}

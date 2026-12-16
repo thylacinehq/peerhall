@@ -279,7 +279,8 @@ export function SubjectPage() {
               </ul>
             </div>
           ) : (
-            exam && (
+            // No portion source in a real class yet (audit #39): an exam with no portion names no modules.
+            exam && portionMods.length > 0 && (
               <p className="mt-2.5 text-[12.5px] text-ink-2">Modules {portionMods.join(', ')} are in the {exam.name} portion.</p>
             )
           )}

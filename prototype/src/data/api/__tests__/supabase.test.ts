@@ -284,10 +284,19 @@ describe('past questions, kept answers, messages, legal', () => {
     expect(await createSupabaseApi(client).pastQuestions.list({ nodeId: 'm-3', topic: 'Nope' })).toEqual([]);
     expect(callsTo(calls, 'past_questions')).toHaveLength(0);
   });
-  it('filters kept answers by the node subject', async () => {
-    const { client, calls } = fakeClient({ ...base, kept_answers: [] });
-    await createSupabaseApi(client).keptAnswers.list({ nodeId: 'm-3' });
-    expect(ops(callsTo(calls, 'kept_answers')[0])).toContain('eq("subject_id","s-daa")');
+  it('keeps kept answers out of a real class: nothing is read, nothing is listed (audit #42)', async () => {
+    const { client, calls } = fakeClient({ ...base, kept_answers: [{ id: 'k1', author_id: 'u2', title: 'x', body: 'y' }] });
+    expect(await createSupabaseApi(client).keptAnswers.list({ nodeId: 'm-3' })).toEqual([]);
+    expect(callsTo(calls, 'kept_answers')).toHaveLength(0);
+  });
+  it('drops kept-answer hits from server search, so no card opens an empty kept sheet', async () => {
+    const hits = [
+      { kind: 'kept', ref_id: 'k1', page_no: null, ring: 0, rank: 1, snippet: 'a' },
+      { kind: 'pyq', ref_id: 'q1', page_no: null, ring: 0, rank: 0.5, snippet: 'b' },
+    ];
+    const { client } = fakeClient({ ...base }, { rpc: (fn) => (fn === 'search_all' ? { data: hits, error: null } : { data: null, error: null }) });
+    const out = await createSupabaseApi(client).search.pages('graph');
+    expect(out?.map((h) => h.kind)).toEqual(['pyq']);
   });
   it('lists class messages oldest first and posts as the signed-in author', async () => {
     const rows = [
