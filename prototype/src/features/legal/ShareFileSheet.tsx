@@ -10,6 +10,7 @@ import type { LocalFile } from '../../data/local-db';
 import { subjects } from '../../data/store';
 import { counts } from '../../placement/review';
 import { MAX_BYTES, UploadError, addPdf, checkFile, duplicateNotice, moveSubject, shareLocal, subjectCheck, type Progress, type SubjectGuess } from '../notes/upload';
+import { ElectiveRow } from '../classroom/ElectivePicks';
 import { stageLine } from './share-copy';
 import { cleanTitle, savedName } from '../notes/library-text';
 import { BusyLabel } from '../../ui/Feedback';
@@ -506,6 +507,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
                 </button>
               ))}
             </div>
+            <ElectiveRow onPicked={(ids) => ids[0] && setSubjectId(ids[0])} />
           </fieldset>
           {!off && <UploadWarning />}
           {progress}
