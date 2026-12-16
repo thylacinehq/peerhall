@@ -1,7 +1,7 @@
 import { REAL } from '../../data/mode';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { CIRCLES, CIRCLE_LABEL, publishCounts, radioKey, useSearchState } from './state';
+import { CIRCLES, CIRCLE_LABEL, kindChips, publishCounts, radioKey, useSearchState } from './state';
 import { inCurrentStage, useServerSearch, type ServerSearch } from './server';
 import clsx from 'clsx';
 import { files, type Circle } from '../../data/seed-notes';
@@ -24,13 +24,7 @@ import { SourceTag } from '../../ui/SourceTag';
  * on it, the next tap practises it (search finds the gap, practice closes it).
  */
 
-const KINDS: { id: Kind | 'all'; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'page', label: 'Notes pages' },
-  { id: 'pyq', label: 'Past questions' },
-  { id: 'kept', label: 'Kept answers' },
-  { id: 'message', label: 'Messages' },
-];
+const KINDS = kindChips(REAL);
 
 const code = (nodeId?: ID) => {
   if (!nodeId) return '';

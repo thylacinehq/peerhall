@@ -8,6 +8,17 @@ import type { Kind } from '../../data/search';
 export const CIRCLE_LABEL: Record<Circle, string> = { class: 'Your class', college: 'Your college', ktu: 'All KTU' };
 export const CIRCLES: Circle[] = ['class', 'college', 'ktu'];
 
+export const KINDS: { id: Kind | 'all'; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'page', label: 'Notes pages' },
+  { id: 'pyq', label: 'Past questions' },
+  { id: 'kept', label: 'Kept answers' },
+  { id: 'message', label: 'Messages' },
+];
+
+/** The filter chips a mode may offer. A signed-in class hides kept answers (#42), so it gets no chip for them. */
+export const kindChips = (real: boolean) => KINDS.filter((k) => !(real && k.id === 'kept'));
+
 export function useSearchState() {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
