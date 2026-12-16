@@ -9,7 +9,7 @@ import { ME } from '../data/seed';
 import type { SourceKind } from '../data/types';
 import { Avatar } from '../ui/Avatar';
 import { Icon, type IconName } from '../ui/Icon';
-import { Tick } from '../ui/ModuleTicks';
+import { PracticeTick } from '../ui/ModuleTicks';
 import { SOURCE, SourceTag } from '../ui/SourceTag';
 import { SheetHost } from '../features/sheets/SheetHost';
 import { SearchSidebar } from '../features/search/SearchSidebar';
@@ -201,8 +201,9 @@ function Sidebar() {
   const notices = classNotices();
   const counts = SOURCE_ORDER.map((k) => ({ k, n: notices.filter((m) => m.source.kind === k).length })).filter((x) => x.n);
 
+  // Fixed width with a floor: the code, tick and name columns are sized for 272 px and never get squeezed (issue #9).
   return (
-    <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
+    <aside className="flex h-full w-[272px] min-w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
         <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">{REAL ? realClass.label || 'Your class' : 'S5 CSE B'}</h2>
         <p className="mt-0.5 text-[12px] text-ink-3">{REAL ? realClass.college : 'Periyar College · Semester 5'}</p>
@@ -227,8 +228,9 @@ function Sidebar() {
               <div key={s.id}>
                 <div className="group/subj relative">
                   <Row to={`/classroom/${s.id}`} active={current === s.id && !hash}>
-                    <span className="w-9 shrink-0 font-mono text-[12px] font-medium">{s.code}</span>
-                    <span className="mr-6 truncate">{s.name}</span>
+                    {/* min-w, not w: a code longer than the column pushes the name over instead of running into it (issue #9). */}
+                    <span className="min-w-9 shrink-0 font-mono text-[12px] font-medium">{s.code}</span>
+                    <span className="mr-6 min-w-0 truncate">{s.name}</span>
                   </Row>
                   <button
                     onClick={() => setOpen({ ...open, [s.id]: !expanded })}
@@ -244,9 +246,9 @@ function Sidebar() {
                     <span aria-hidden="true" className="absolute bottom-2 left-[22px] top-0 w-px bg-rule" />
                     {mods.map((m) => (
                       <Row key={m.id} depth={1} to={`/classroom/${s.id}#${m.id}`} active={current === s.id && hash === `#${m.id}`}>
-                        <Tick state={progress[m.id]?.state ?? 'untouched'} size="sm" />
-                        <span className="w-6 shrink-0 font-mono text-[11px]">{m.code}</span>
-                        <span className="truncate">{m.name}</span>
+                        <PracticeTick state={progress[m.id]?.state ?? 'untouched'} size="sm" />
+                        <span className="min-w-6 shrink-0 font-mono text-[11px]">{m.code}</span>
+                        <span className="min-w-0 truncate">{m.name}</span>
                       </Row>
                     ))}
                   </div>

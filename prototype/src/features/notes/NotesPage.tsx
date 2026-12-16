@@ -38,6 +38,7 @@ import { useMyId } from './my-id';
 import { arrivalsSince, boardShort, circleLabel, circleWhere, isNewSince, moduleChip, namedList, shownName, unplacedLine, uploaderName } from './library-text';
 import { showToast } from '../../ui/Toast';
 import { fixToast, shareFix } from './wrong-topic';
+import { pageRuns, runAt, runPagesText } from './page-runs';
 
 /**
  * Notes: one place for every file the class gets. Each file is read on arrival and its pages are
@@ -868,6 +869,27 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
     // `tags` and `syl` change identity only when the data does.
   }, [f, fileId, page, markRead, tags, syl]);
 
+  // "Where these pages go": neighbouring ranges on the same topic are one row (issues #4, #5), and the row for the
+  // page on screen stays in view inside the list as the page changes. Only the list scrolls, never the window.
+  const runs = useMemo(() => pageRuns(tags, (t) => fixed[t.from] ?? t.topic), [tags, fixed]);
+  const hereRun = runAt(runs, page);
+  const runList = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const ol = runList.current;
+    const li = hereRun >= 0 ? (ol?.children[hereRun] as HTMLElement | undefined) : undefined;
+    if (!ol || !li) return;
+    const o = ol.getBoundingClientRect();
+    const r = li.getBoundingClientRect();
+    // Moves only when the row is not fully in view, and then centres it, so the rows either side show too.
+    const outY = r.top < o.top || r.bottom > o.bottom;
+    const outX = r.left < o.left || r.right > o.right;
+    if (!outY && !outX) return;
+    const top = outY ? ol.scrollTop + (r.top - o.top) - (o.height - r.height) / 2 : ol.scrollTop;
+    const left = outX ? ol.scrollLeft + (r.left - o.left) - (o.width - r.width) / 2 : ol.scrollLeft;
+    const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (typeof ol.scrollTo === 'function') ol.scrollTo({ top, left, behavior: still ? 'auto' : 'smooth' });
+  }, [hereRun]);
+
   if (!f) return <Missing fileId={fileId} />;
 
   const here = tags.find((t) => page >= t.from && page <= t.to);
@@ -1091,13 +1113,21 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
             </section>
           )}
 
-          <section className="min-w-0 overflow-hidden rounded-tile border border-rule bg-sheet p-5">
+          {/* Never shrinks inside the rail: a shrunk card with overflow-hidden is what cut the list off (issues #4, #5). */}
+          <section className="min-w-0 shrink-0 overflow-hidden rounded-tile border border-rule bg-sheet p-5">
             <p className="label-caps text-ink-3">Where these pages go</p>
-            {/* Narrow screens: a strip you swipe sideways under the slide. Wide screens: the list beside it. */}
-            <ol className="-mx-5 mt-3 flex snap-x gap-2 overflow-x-auto px-5 pb-1 xl:mx-0 xl:block xl:space-y-1.5 xl:overflow-visible xl:px-0 xl:pb-0">
-              {tags.map((t) => {
-                const on = here === t;
-                const st = progress[t.nodeId]?.state ?? 'untouched';
+            {/* Narrow screens: a strip you swipe sideways under the slide. Wide screens: the list beside it, with its own
+                scroll once it is taller than the screen leaves room for under "This page". */}
+            <ol
+              ref={runList}
+              data-page-runs=""
+              className="-mx-5 mt-3 flex snap-x gap-2 overflow-x-auto px-5 pb-1 xl:mx-0 xl:-mr-3 xl:block xl:max-h-[max(14rem,calc(100dvh/var(--zoom)-24rem))] xl:space-y-1.5 xl:overflow-y-auto xl:overflow-x-hidden xl:overscroll-contain xl:px-0 xl:pb-0 xl:pr-3"
+            >
+              {runs.map((run, i) => {
+                const t = run.tags[0];
+                const on = i === hereRun;
+                const st = progress[run.nodeId]?.state ?? 'untouched';
+                const unsure = run.tags.some((x) => x.conf < 0.7 && !fixed[x.from]);
                 return (
                   <li key={t.from} className="w-[15rem] shrink-0 snap-start xl:w-auto">
                     <button
@@ -1107,14 +1137,14 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
                     >
                       <Tick state={st} size="sm" />
                       <span className="min-w-0 flex-1">
-                        <span key={topicOf(t)} className="anim-fade block truncate text-[13px] font-medium">
-                          {topicOf(t)}
+                        <span key={run.topic} className="anim-fade block truncate text-[13px] font-medium">
+                          {run.topic}
                         </span>
-                        <span className="block font-mono text-[12px] text-ink-2">
-                          {pagesText(t)} · {where(t)}
+                        <span className="block truncate font-mono text-[12px] text-ink-2">
+                          {runPagesText(run)} · {where(t)}
                         </span>
                       </span>
-                      {t.conf < 0.7 && !fixed[t.from] && (
+                      {unsure && (
                         <span title="The reader is not sure about these pages" className="rounded-full border border-dashed border-copper px-2 py-0.5 text-[12px] text-copper-ink">
                           check
                         </span>
