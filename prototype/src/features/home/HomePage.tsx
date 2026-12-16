@@ -148,7 +148,7 @@ export function HomePage() {
       {empty && !newClass ? (
         <FirstRunToday quiet={requests > 0} />
       ) : (
-        !empty && <NextStep v={v} examDays={examDays} quiet={quiet} files={files.status === 'ready' ? files.data.files.map((f) => f.file) : []} />
+        !empty && <NextStep v={v} examDays={examDays} quiet={quiet} filesReady={files.status === 'ready'} files={files.status === 'ready' ? files.data.files.map((f) => f.file) : []} />
       )}
 
       {(plan.length > 0 || t.asked) && (
@@ -265,7 +265,7 @@ function homeFallback(userId: string, files: { id: string; title: string; at: st
   });
 }
 
-function NextStep({ v, examDays, quiet, files }: { v: ReturnType<typeof useVisible>; examDays: number | undefined; quiet: boolean; files: { id: string; title: string; pages?: number; at: string; uploaderId?: string }[] }) {
+function NextStep({ v, examDays, quiet, files, filesReady }: { v: ReturnType<typeof useVisible>; examDays: number | undefined; quiet: boolean; filesReady: boolean; files: { id: string; title: string; pages?: number; at: string; uploaderId?: string }[] }) {
   const navigate = useNavigate();
   const t = v.tiles;
   const progress = useApp((s) => s.progress);
@@ -294,7 +294,8 @@ function NextStep({ v, examDays, quiet, files }: { v: ReturnType<typeof useVisib
     : resume ? 'resume'
     : undefined;
   // Signed in, past the first week (or with nothing to suggest): one true line instead of a blank Home.
-  const fallback = !mode && REAL && userId ? homeFallback(userId, files, noticeCards, tt) : undefined;
+  // Waits for the class files, so "All caught up" never flashes before the newest upload arrives.
+  const fallback = !mode && REAL && userId && filesReady ? homeFallback(userId, files, noticeCards, tt) : undefined;
   if (!mode && !fallback) return null;
 
   const goalMin = 15;
