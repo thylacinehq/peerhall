@@ -216,6 +216,17 @@ describe('errors', () => {
   });
 });
 
+describe('class label', () => {
+  it('names the stage with the curriculum term word', async () => {
+    const { client } = fakeClient({ ...base, curricula: [{ id: 'cur-1', label_pack: { stage: 'Semester' } }] });
+    expect((await createSupabaseApi(client).classInfo!())?.label).toBe('Semester 5 CSE B');
+  });
+  it('keeps the class name when the curriculum read fails', async () => {
+    const { client } = fakeClient(base, { respond: (c) => (c.table === 'curricula' ? { data: null, error: { message: 'nope' } } : undefined) });
+    expect((await createSupabaseApi(client).classInfo!())?.label).toBe('CSE B');
+  });
+});
+
 describe('timetable', () => {
   const entries = [
     { id: 'e1', weekday: 1, starts_at: '09:00:00', ends_at: '10:00:00', subject_id: 's-daa', room: null, set_by: 'u2', created_at: '2026-12-01T00:00:00Z' },
@@ -225,7 +236,8 @@ describe('timetable', () => {
     const { client, calls } = fakeClient({ ...base, timetable_entries: entries });
     const td = await createSupabaseApi(client).timetable.get();
     expect(ops(callsTo(calls, 'timetable_entries')[0])).toContain('eq("class_id","class-1")');
-    expect(td.tt.classLabel).toBe('S5 CSE B');
+    // No term word in the curriculum: programme and division only, never a made-up stage code.
+    expect(td.tt.classLabel).toBe('CSE B');
     expect(td.slots['s-daa']).toMatchObject({ code: 'DAA', subjectId: 's-daa' });
     expect(td.slots['room:Networks lab'].lab).toBe(true);
     expect(td.setByName).toBe('Arjun');

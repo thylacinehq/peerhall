@@ -23,10 +23,22 @@ export function normalizeDivision(raw: string): string {
 
 /** A label pack is { stage: 'Semester', ... }. Anything missing falls back to a neutral word, never a guess. */
 export function stageWord(pack: unknown): string {
-  const w = pack && typeof pack === 'object' ? (pack as { stage?: unknown }).stage : undefined;
-  return typeof w === 'string' && w.trim() ? w.trim().slice(0, 24) : 'Stage';
+  return termWordOf(pack) ?? 'Stage';
 }
 export const stageName = (word: string, n: number) => `${word} ${n}`;
+/** The pack's own word for a stage, or nothing when the curriculum does not name one. */
+export function termWordOf(pack: unknown): string | undefined {
+  const w = pack && typeof pack === 'object' ? (pack as { stage?: unknown }).stage : undefined;
+  return typeof w === 'string' && w.trim() ? w.trim().slice(0, 24) : undefined;
+}
+/**
+ * A class's short name from data: "<term word> <n> <programme> <division>". With no term word from the curriculum,
+ * just the programme and division: the stage is never written as a code the data did not give.
+ */
+export function classLabelOf(c: { word?: string; stage?: number; programme: string; division?: string | null }): string {
+  const head = c.word && c.stage ? `${stageName(c.word, c.stage)} ` : '';
+  return `${head}${c.programme}${c.division ? ' ' + c.division : ''}`.trim();
+}
 export const stageOptions = (info: StageInfo) => Array.from({ length: info.count }, (_, i) => ({ n: i + 1, label: stageName(info.label, i + 1) }));
 
 /** Case-blind, accent-blind, any-order word match for the search boxes. */

@@ -12,7 +12,7 @@ import {
   type PlacementRow, type StudyBlockRow, type StudySessionRow, type TakedownRow, type TimetableRow,
 } from './mappers';
 import { normalizeCode } from '../../features/auth/onboarding';
-import { stageName, stageWord } from '../../features/auth/classStart';
+import { classLabelOf, stageName, stageWord, termWordOf } from '../../features/auth/classStart';
 import { emptyWeek } from '../../features/classroom/week-setup';
 import { peekMissing, toClassPreview } from './peek';
 import { lazyChat } from './lazy-chat';
@@ -140,9 +140,14 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         const m = rows[0];
         if (!m) throw Object.assign(new Error('Join your class to see this.'), { name: 'NoClass' });
         const c = m.class;
+        // The curriculum's own word for a stage names it ("Semester 5", "Year 2"). Unread or unnamed: programme and
+        // division only, never a guessed stage code.
+        const cur = await client.from('curricula').select('label_pack').eq('program_id', c.program_id).eq('status', 'published')
+          .order('effective_from', { ascending: false, nullsFirst: false }).limit(1);
+        const word = cur.error ? undefined : termWordOf((cur.data?.[0] as { label_pack?: unknown } | undefined)?.label_pack);
         return {
           userId, role: m.role, classId: c.id, collegeId: c.college_id, collegeShort: c.college.short, programId: c.program_id,
-          semester: c.semester, classLabel: `S${c.semester} ${c.program.code}${c.division ? ' ' + c.division : ''}`,
+          semester: c.semester, classLabel: classLabelOf({ word, stage: c.semester, programme: c.program.code, division: c.division }),
         };
       })();
       value.catch(() => {

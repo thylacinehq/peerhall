@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  inviteLink, inviteText, loadNewClass, matches, normalizeDivision, rolloutFirst, saveNewClass, stageName, stageOptions, stageWord, whatsappShare,
+  classLabelOf, inviteLink, inviteText, loadNewClass, matches, normalizeDivision, rolloutFirst, saveNewClass, stageName, stageOptions, stageWord, termWordOf, whatsappShare,
 } from '../classStart';
 import { dateSample, regionLine, zoneName } from '../joinSteps';
 import type { StorageLike } from '../onboarding';
@@ -108,5 +108,17 @@ describe('moveActive', () => {
     expect(moveActive('ArrowUp', 0, 3)).toBe(2);
     expect(moveActive('ArrowUp', 2, 3)).toBe(1);
     expect(moveActive('ArrowDown', 0, 0)).toBe(-1);
+  });
+});
+
+describe('class label from data', () => {
+  it('names the stage with the curriculum word', () => {
+    expect(classLabelOf({ word: termWordOf({ stage: 'Semester' }), stage: 5, programme: 'CSE', division: 'B' })).toBe('Semester 5 CSE B');
+    expect(classLabelOf({ word: 'Year', stage: 2, programme: 'BSc', division: '' })).toBe('Year 2 BSc');
+  });
+  it('drops the stage when no word is known, never a code', () => {
+    expect(termWordOf({})).toBeUndefined();
+    expect(classLabelOf({ word: termWordOf(null), stage: 5, programme: 'CSE', division: 'B' })).toBe('CSE B');
+    expect(classLabelOf({ word: undefined, stage: 5, programme: 'CSE' })).not.toMatch(/S5/);
   });
 });

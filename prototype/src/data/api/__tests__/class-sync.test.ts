@@ -17,7 +17,7 @@ describe('classInfo: the class header comes from membership, not the timetable',
       // A timetable read that would fail is never asked.
     });
     const info = await createSupabaseApi(client).classInfo!();
-    expect(info).toEqual({ classId: 'class-1', label: 'S6 CSE B', collegeShort: 'PCE', termLabel: 'Term 6', timezone: 'Europe/Berlin', dateOrder: 'mdy' });
+    expect(info).toEqual({ classId: 'class-1', label: 'Term 6 CSE B', collegeShort: 'PCE', termLabel: 'Term 6', timezone: 'Europe/Berlin', dateOrder: 'mdy' });
   });
 
   it("falls back to the university's region, and a neutral stage word when the curriculum has none", async () => {
@@ -36,7 +36,7 @@ describe('classInfo: the class header comes from membership, not the timetable',
       { respond: (c) => (c.table === 'colleges' || c.table === 'curricula' ? { data: null, error: { message: 'boom' } } : undefined) },
     );
     const info = await createSupabaseApi(client).classInfo!();
-    expect(info).toEqual({ classId: 'class-1', label: 'S6 CSE B', collegeShort: 'PCE', termLabel: 'Stage 6' });
+    expect(info).toEqual({ classId: 'class-1', label: 'CSE B', collegeShort: 'PCE', termLabel: 'Stage 6' });
   });
 
   it('is null for a person with no class yet', async () => {
