@@ -103,6 +103,33 @@ export function createFilesApi({ client, ctx, syllabus, fetch: doFetch = (...a) 
     if (error) throw new FileError(error.message);
   }
 
+  /**
+   * A shared past paper becomes past questions: split on this device by fixed rules, placed by BM25, written through
+   * publish_past_questions (migration 20261217000600). Returns how many were written. A paper with no year or no
+   * numbered questions writes nothing; a server without the function (PGRST202) writes nothing and says nothing.
+   */
+  async function writeQuestions(fileId: string, pages: PlacedPage[], subjectId: string, topics: Map<string, string>): Promise<number> {
+    // Loaded on use: only a past paper needs the splitter and the keyword list.
+    const [{ parsePaper }, { placeQuestions }, { syllabusFromNodes }] = await Promise.all([
+      import('../../ingest/past-paper'),
+      import('../../ingest/past-paper-place'),
+      import('../../placement/syllabus'),
+    ]);
+    const paper = parsePaper(pages.filter((p) => !p.needsVision).map((p) => ({ page: p.page, text: p.text })));
+    if (paper.year === null || paper.questions.length === 0) return 0;
+    const placed = placeQuestions(paper.questions, syllabusFromNodes((await syllabus()).nodes), subjectId);
+    const rows = paper.questions.map((q, i) => {
+      const { module, topic } = placed[i];
+      return { number: q.number, body: q.body, marks: q.marks, page: q.page, module, topic: module !== null && topic ? topics.get(`${module}/${topic}`) ?? null : null };
+    });
+    const { data, error } = await client.rpc('publish_past_questions', { p_file: fileId, p_year: paper.year, p_exam: paper.exam, p_questions: rows });
+    if (error) {
+      if ((error as { code?: string }).code === 'PGRST202') return 0;
+      throw new FileError(error.message);
+    }
+    return typeof data === 'number' ? data : rows.length;
+  }
+
   const urls = new Map<string, { url: string; until: number }>();
 
   return {
@@ -141,6 +168,8 @@ export function createFilesApi({ client, ctx, syllabus, fetch: doFetch = (...a) 
       }
       onStep?.('pages');
       await writePages(fileId, local.pages, topics);
+      // The file is shared either way; its questions are a bonus that a failure here must not take back.
+      if (local.origin === 'past_paper') await writeQuestions(fileId, local.pages, subjectId, topics).catch(() => 0);
       return { fileId };
     },
 
