@@ -152,7 +152,9 @@ begin
     select * into q from public.moderation_queue where id = p_ref and status = 'open' for update;
     if not found then raise exception 'no open case' using errcode = 'P0002'; end if;
     v_target := q.author_id; v_msg := q.message_id;
-    if v_msg is null and p_action in ('allow', 'remove', 'remove_strike') then
+    -- A held message request (migration 20261217000400 adds request_id) is about a message too: closing the case
+    -- delivers or blocks the request through that migration's trigger. Read as jsonb so this runs without it.
+    if v_msg is null and (to_jsonb(q) ->> 'request_id') is null and p_action in ('allow', 'remove', 'remove_strike') then
       raise exception 'this case is about an account, not a message' using errcode = '22023';
     end if;
     if v_msg is not null then

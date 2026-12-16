@@ -119,6 +119,14 @@ describe('held DMs and requests reach the moderator queue', () => {
     await t.db.query(`select public.resolve_pending_request($1, 'allow')`, [r.id]);
     expect((await queued('request_id', r.id)).map((x) => x.status)).toEqual(['restored']);
   });
+  it('a moderator allowing a held request delivers it (mod_act from migration 500)', async () => {
+    await t.db.query(`delete from public.message_requests where sender_id = $1`, [U.dev]);
+    const r = await request('can we meet up to go over it');
+    const c = (await t.one(`select id from public.moderation_queue where request_id = $1 and status = 'open'`, [r.id]))[0].id;
+    await t.adm(`select public.mod_act('chat', $1, 'allow')`, [c]);
+    expect((await t.one('select first_state from public.message_requests where id = $1', [r.id]))[0].first_state).toBe('delivered');
+    expect((await queued('request_id', r.id)).map((x) => x.status)).toEqual(['restored']);
+  });
   it('a clean request is not queued', async () => {
     await t.db.query(`delete from public.message_requests where sender_id = $1`, [U.dev]);
     const r = await request('Is this the latest version of the notes?');
