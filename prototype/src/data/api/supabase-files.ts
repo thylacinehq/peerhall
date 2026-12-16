@@ -179,6 +179,14 @@ export function createFilesApi({ client, ctx, syllabus, fetch: doFetch = (...a) 
       return { classMembers: d.class_members ?? null, syllabusStudents: d.syllabus_students ?? null, label: d.label ?? '' };
     },
 
+    async countable() {
+      const { classId } = await ctx();
+      if (!classId) return null;
+      // Before migration 20261217000400 the function is missing: no number, so no class count is shown.
+      const { data, error } = await client.rpc('class_stats_members', { p_class: classId });
+      return error || typeof data !== 'number' ? null : data;
+    },
+
     async removals() {
       const { data, error } = await client
         .from('file_removals')

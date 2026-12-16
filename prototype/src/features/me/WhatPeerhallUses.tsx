@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../data/api';
 import { useLegal } from '../../data/legal';
-import type { OptionalConsent } from '../../data/legal-rules';
+import { COUNT_MIN, K_CLASS, type OptionalConsent } from '../../data/legal-rules';
 import { Switch } from '../../ui/Switch';
 import { ErrorLine } from '../../ui/Feedback';
 import { fromAccount } from './me-logic';
@@ -18,7 +18,7 @@ const ROWS: { kind: OptionalConsent; title: string; body: string }[] = [
   {
     kind: 'class_stats',
     title: 'Let counts from my class include me',
-    body: 'Class counts such as "kept by 9" appear only at 5 or more, in a class of 8 or more, and never with names. Off: you are left out of the counts.',
+    body: `A count such as "Kept by 9 in your class" shows only when ${COUNT_MIN} or more people are in it and ${K_CLASS} or more in your class have said yes. It never shows names. Off: you are not counted.`,
   },
 ];
 

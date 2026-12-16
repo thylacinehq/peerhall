@@ -71,6 +71,9 @@ describe('optional consents', () => {
     expect(aggregateShown(6, 7)).toBe(false);
     expect([COUNT_MIN, K_CLASS]).toEqual([5, 8]);
   });
+  it('a class of 6 never shows a count, even when all 6 are in it (the group is who said yes, not who joined)', () => {
+    expect(aggregateShown(6, 6)).toBe(false);
+  });
 });
 
 describe('sanitizeLegal (what comes back from localStorage)', () => {

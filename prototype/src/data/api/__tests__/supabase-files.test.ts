@@ -162,6 +162,13 @@ describe('upload standing, reach, removals', () => {
     expect(await api.reach()).toEqual({ classMembers: 61, syllabusStudents: 312, label: 'KTU' });
     expect(rpcCalls[0]).toEqual({ fn: 'share_reach', args: { p_class: 'class-1' } });
   });
+  it('reads how many in the class may be counted, and gives no number when the function is missing', async () => {
+    const { api, rpcCalls } = withRpc(() => ({ data: 6, error: null }));
+    expect(await api.countable()).toBe(6);
+    expect(rpcCalls[0]).toEqual({ fn: 'class_stats_members', args: { p_class: 'class-1' } });
+    const missing = withRpc(() => ({ data: null, error: { message: 'function public.class_stats_members does not exist' } } as never));
+    expect(await missing.api.countable()).toBeNull();
+  });
   it('objects through the one function', async () => {
     const { api, rpcCalls } = withRpc(() => ({ data: null, error: null }));
     await api.object('rm-1', 'I wrote these myself');
