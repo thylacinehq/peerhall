@@ -89,7 +89,7 @@ describe('production build shows no sample data', () => {
     for (const list of [seed.nodes, seed.people, seed.institutions, seed.channels, seed.messages, seed.resources, seed.questions, seed.knowledge, seed.deadlines, seed.otherCourses, student.exams, student.progress, student.marks, student.guideNotes, student.practiceCards, student.circle, student.SUBJECTS, week.studyBlocks, notes.files, notes.arrivals, pyq.pastQuestions]) {
       expect(list).toHaveLength(0);
     }
-    expect(Object.keys(student.presence).length + student.examPortion.series2.length + Object.keys(week.otherSlots).length + Object.keys(notes.pageTags).length).toBe(0);
+    expect(Object.keys(student.presence).length + student.examPortion.syllabus.length + Object.keys(week.otherSlots).length + Object.keys(notes.pageTags).length).toBe(0);
     expect(week.timetable.periods).toHaveLength(0);
     expect(week.makeSessions()).toHaveLength(0);
     const s = store.useApp.getState();
@@ -125,6 +125,40 @@ describe('production build shows no sample data', () => {
       const html = render(Page, path);
       for (const s of SEED) expect(html.includes(s), `${path} shows "${s}"`).toBe(false);
       if (path !== '/me') expect(html, path).toContain('Zebra Studies');
+    }
+  });
+
+  it('an exam notice is shown by its own name, never a board-specific one, and Home can link to its card', async () => {
+    const member = { role: 'student', class: { id: 'class-1', college_id: 'col-1', program_id: 'prog-1', semester: 5, division: 'Q', program: { code: 'CSE' }, college: { short: 'TESTC' } } };
+    await load(true, {
+      class_members: [member],
+      curricula: [{ id: 'cur-1' }],
+      curriculum_courses: [{ stage: 5, course: { id: 's-1', code: 'XYZ501', short_code: 'ZED', title: 'Zebra Studies', credits: 4 } }],
+      syllabus_nodes: [{ id: 'm-1', course_id: 's-1', parent_id: null, ordinal: 1, title: 'Stripes' }],
+      colleges: [{ id: 'col-1', short: 'TESTC' }],
+    });
+    const { loadRealData } = await import('../data/real-boot');
+    await loadRealData();
+    const store = await import('../data/store');
+    const day = new Date();
+    day.setDate(day.getDate() + 3);
+    day.setHours(9, 30, 0, 0);
+    const text = 'Internal 1 for ZED starts on Monday. Module 1.';
+    store.useApp.setState({
+      noticeCards: [
+        { id: 'n1', kind: 'exam', title: text, subjectIds: ['s-1'], dateCandidates: [], confidence: 'sure', reasons: [], doubts: [], sourceText: text, receivedAt: new Date().toISOString(), seenVia: 1, manyDates: false, due: { start: day.toISOString(), allDay: false, phrase: 'Monday', ambiguous: null, basis: 'explicit' } as never },
+      ],
+    });
+    expect(store.nextExam()?.name).toBe('ZED Internal 1');
+    const Classroom = ((await import('../features/classroom/ClassroomPage')) as unknown as Record<string, React.ComponentType>).ClassroomPage;
+    const cls = render(Classroom, '/classroom');
+    expect(cls).toContain('id="exam"');
+    expect(cls).toContain('ZED Internal 1');
+    const Subject = ((await import('../features/classroom/SubjectPage')) as unknown as Record<string, React.ComponentType>).SubjectPage;
+    const subj = render(Subject, '/classroom/s-1');
+    expect(subj).toContain('ZED Internal 1 in 3 days');
+    for (const html of [cls, subj]) {
+      expect(/.{0,60}Series [12].{0,60}/.exec(html)?.[0]).toBeUndefined();
     }
   });
 

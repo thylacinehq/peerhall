@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { plural } from '../../ui/plural';
 import { Link, useLocation, useParams } from 'react-router';
 import clsx from 'clsx';
-import { examPortion, practiceCards } from '../../data/seed-student';
-import { daysUntil, marginOf, markFor, modulesOf, nextExam, nodesById, peopleById, subjectOf, useApp, type Layer } from '../../data/store';
+import { practiceCards } from '../../data/seed-student';
+import { examCountdown, examPhrase, marginOf, markFor, modulesOf, nextExam, nextPortion, nodesById, peopleById, subjectOf, useApp, type Layer } from '../../data/store';
 import { notesOf } from '../../data/notes-of';
 import type { ID } from '../../data/types';
 import { HatchBars, PageHeader, Pill } from '../../ui/Bento';
@@ -50,7 +50,7 @@ export function SubjectPage() {
   const [layer, setLayer] = useState<Layer>('kept');
   const mods = subj ? modulesOf(subj.id) : [];
   // With no module in the link, the margin opens on the module that needs work, not on Module 1.
-  const needsWork = mods.find((m) => progress[m.id]?.state === 'shaky' && examPortion.series2.includes(m.id))?.id;
+  const needsWork = mods.find((m) => progress[m.id]?.state === 'shaky' && nextPortion().includes(m.id))?.id;
   const [active, setActive] = useState<ID | undefined>(hash ? hash.slice(1) : needsWork ?? mods[0]?.id);
   const refs = useRef<Record<string, HTMLElement | null>>({});
   // Held until the student scrolls, so the first scroll-spy pass does not snap it back to Module 1.
@@ -116,9 +116,11 @@ export function SubjectPage() {
   const mark = markFor(subj.id);
   const notes = notesOf(subj.id);
   const exam = nextExam();
-  const weakest = mods.find((m) => progress[m.id]?.state === 'shaky' && examPortion.series2.includes(m.id));
+  // The next exam's own portion, the list Home and the shelf read too.
+  const portion = nextPortion();
+  const weakest = mods.find((m) => progress[m.id]?.state === 'shaky' && portion.includes(m.id));
   const weakCards = weakest ? practiceCards.filter((c) => c.nodeId === weakest.id).length : 0;
-  const portionMods = mods.filter((m) => examPortion.series2.includes(m.id)).map((m) => m.code?.replace('M', ''));
+  const portionMods = mods.filter((m) => portion.includes(m.id)).map((m) => m.code?.replace('M', ''));
   const activeNode = active ? nodesById.get(active) : undefined;
   const am = active ? marginOf(active) : undefined;
   const activeLocal = localDoubts.filter((d) => d.nodeId === active).length;
@@ -171,7 +173,7 @@ export function SubjectPage() {
         pill={
           exam || !REAL ? (
             <Pill tone={exam ? 'copper' : 'none'}>
-              {exam ? `Series 2 in ${daysUntil(exam.starts)} days` : 'No exam scheduled'}
+              {exam ? examCountdown(exam) : 'No exam scheduled'}
             </Pill>
           ) : undefined
         }
@@ -185,7 +187,7 @@ export function SubjectPage() {
         <div className="flex flex-wrap items-center gap-3 rounded-tile border border-rule bg-sheet py-4 pl-4 pr-5 [box-shadow:inset_3px_0_0_var(--copper)]">
           <span className="min-w-0 flex-1 basis-[14rem] text-[14px]">
             <b className="font-semibold">{weakest.code} {weakest.name}</b> is shaky
-            <span className="text-ink-2"> · in the Series 2 portion</span>
+            <span className="text-ink-2"> · in the {examPhrase(exam)} portion</span>
           </span>
           {weakCards > 0 ? (
             <Link to={`/practice/${weakest.id}`} className="btn btn-primary">
@@ -242,7 +244,7 @@ export function SubjectPage() {
             />
           </div>
         </Tile>
-        <Tile title={mark || !REAL ? 'Series 1' : 'Notes'}>
+        <Tile title={mark ? mark.examName : REAL ? 'Notes' : 'Last mark'}>
           {(mark || !REAL) && (
           <div className="mt-2 flex items-end gap-3">
             <span className="text-[44px] font-semibold leading-none tracking-[-0.03em]">{mark ? mark.got : '-'}</span>
@@ -281,7 +283,7 @@ export function SubjectPage() {
           ) : (
             // No portion source in a real class yet (audit #39): an exam with no portion names no modules.
             exam && portionMods.length > 0 && (
-              <p className="mt-2.5 text-[12.5px] text-ink-2">Modules {portionMods.join(', ')} are in the {exam.name} portion.</p>
+              <p className="mt-2.5 text-[12.5px] text-ink-2">Modules {portionMods.join(', ')} are in the {examPhrase(exam)} portion.</p>
             )
           )}
         </Tile>
@@ -295,7 +297,7 @@ export function SubjectPage() {
               const p = progress[mod.id];
               const st = p?.state ?? 'untouched';
               const c = marginCounts(mod.id, scope, localDoubts.filter((d) => d.nodeId === mod.id).length);
-              const inExam = examPortion.series2.includes(mod.id);
+              const inExam = portion.includes(mod.id);
               const cards = practiceCards.filter((x) => x.nodeId === mod.id).length;
               const isActive = wide && active === mod.id;
               const empty = !c.due && !c.kept && !c.doubts;
@@ -316,7 +318,7 @@ export function SubjectPage() {
                       <Tick state={st} size="sm" />
                       {STATE_LABEL[st]}
                     </span>
-                    {inExam && <span className="text-[12px] text-ink-2">in Series 2</span>}
+                    {inExam && <span className="text-[12px] text-ink-2">in {examPhrase(exam)}</span>}
                   </div>
                   <h2 className="mt-1.5 text-[clamp(1.15rem,1.05rem+0.5vw,1.35rem)] font-semibold leading-tight tracking-[-0.01em]">
                     {mod.name}

@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { useEffect, useMemo } from 'react';
 import { deadlines } from '../../data/seed';
-import { askedYou, circle, examPortion, presence } from '../../data/seed-student';
-import { daysUntil, nextExam, nodesById, portionOf, subjectOf, useApp } from '../../data/store';
+import { askedYou, circle, presence } from '../../data/seed-student';
+import { daysUntil, nextExam, nextPortion, nodesById, subjectOf, useApp } from '../../data/store';
 import { useLegal } from '../../data/legal';
 import { api, auth } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
@@ -102,8 +102,8 @@ export function useRevealContent(): Content {
   const picks = useShelfStore((s) => s.picks);
   const age = rec ? ageDays(rec, new Date()) : 0;
   return useMemo(() => {
-    // Signed in, the portion is the next exam from the class notices; the demo keeps its seeded portion.
-    const portion = REAL ? portionOf(nextExam()).filter((m) => nodesById.has(m)) : examPortion.series2;
+    // The next exam's own portion, the same list Home and the shelf read.
+    const portion = nextPortion();
     const due = deadlines.filter((d) => d.id !== 'd4' && daysUntil(d.due) >= -1).length + cards.filter((c) => c.due && daysUntil(c.due.start) >= -1).length;
     return {
       files: fileCount,
@@ -124,14 +124,15 @@ export function useRevealContent(): Content {
 }
 
 /**
- * Production: only the Home tiles that read the student's own class (subjects, coming up, today, the shelf, and the
- * exam countdown once the class posts an exam notice with a date). The rest (readiness, the guide, the focus module,
+ * Production: only the Home tiles that read the student's own class (subjects, coming up, today, the shelf, the
+ * exam countdown once the class posts an exam notice with a date, and "Due this week", which counts the same dated
+ * rows as Coming up). The rest (readiness, the guide, the focus module,
  * the circle, the goal, the other figures above) have no real source yet and stay out, whatever the account's
  * history, so nothing on Home is a stand-in.
  */
-function realTiles(v: Visible): Visible {
+export function realTiles(v: Visible): Visible {
   const t = v.tiles;
-  return { ...v, tiles: { subjects: true, comingUp: t.comingUp, today: t.today, shelf: t.shelf, statExam: t.statExam, statDue: false, statReady: false, statStudied: false, ready: false, guide: false, focus: false, goal: false, circle: false, asked: false } };
+  return { ...v, tiles: { subjects: true, comingUp: t.comingUp, today: t.today, shelf: t.shelf, statExam: t.statExam, statDue: t.statDue, statReady: false, statStudied: false, ready: false, guide: false, focus: false, goal: false, circle: false, asked: false } };
 }
 
 /** Which tabs and tiles show now. Until the record loads, everything calm-safe (Home only) shows. */

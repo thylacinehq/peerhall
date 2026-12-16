@@ -6,7 +6,7 @@ import { api } from '../../data/api';
 import { useAction, useQuery } from '../../data/api/hooks';
 import { useSyllabus, type SyllabusIndex } from '../../data/api/syllabus';
 import type { SlotInfo, TimetableData } from '../../data/api/types';
-import { useApp } from '../../data/store';
+import { examPhrase, nextExam, nextPortion, useApp } from '../../data/store';
 import type { ID, Weekday } from '../../data/types';
 import { DAY_NAMES, DAY_SHORT, blocksOn, endOf, fmtTime, timetableStamp, toMin } from '../../data/week';
 import { Crumbs } from '../../ui/Crumbs';
@@ -303,8 +303,10 @@ function PeriodDetail({ td, syl, day, period, slot, onClose, bare = false }: { t
   const [added, setAdded] = useState(false);
   const info = slot ? td.slots[slot] : undefined;
   const p = td.tt.periods[period];
-  // A free period suggests the weakest module in the exam portion, when there is one.
-  const weakest: ID | undefined = syl.examPortion.find((m) => progress[m]?.state === 'shaky') ?? syl.examPortion[0];
+  // A free period suggests the weakest module in the next exam's portion, when there is one.
+  const exam = nextExam();
+  const portion = nextPortion();
+  const weakest: ID | undefined = portion.find((m) => progress[m]?.state === 'shaky') ?? portion[0];
   const wCode = weakest ? syl.where(weakest) : '';
 
   return (
@@ -339,7 +341,7 @@ function PeriodDetail({ td, syl, day, period, slot, onClose, bare = false }: { t
         ) : (
           <div className="mt-2">
             <p className="text-[13px] text-ink-2">
-              {weakest ? `${wCode} is your shakiest module in the Series 2 portion. 15 minutes here would help.` : '15 minutes of study here would help.'}
+              {weakest ? `${wCode} is your shakiest module in the ${examPhrase(exam)} portion. 15 minutes here would help.` : '15 minutes of study here would help.'}
             </p>
             <button
               onClick={() =>

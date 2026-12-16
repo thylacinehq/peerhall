@@ -5,6 +5,7 @@ import {
   countAt,
   COUNT_KEY,
   daysRing,
+  dueThisWeek,
   examStat,
   firstVisitToday,
   gridPlan,
@@ -226,5 +227,21 @@ describe('intl', () => {
   });
   it('local day key is the device date, not UTC', () => {
     expect(localDay(new Date(2026, 0, 3, 23, 59))).toBe('2026-01-03');
+  });
+});
+
+describe('"Due this week" counts the Coming up rows', () => {
+  const now = new Date(2026, 11, 16, 10, 0);
+  const at = (days: number) => new Date(2026, 11, 16 + days, 9, 0).toISOString();
+  it('counts rows due from today through the next 7 days that are not done', () => {
+    const rows = [
+      { id: 'late', due: at(-1) },
+      { id: 'today', due: at(0) },
+      { id: 'week', due: at(7) },
+      { id: 'later', due: at(8) },
+      { id: 'done', due: at(2) },
+    ];
+    expect(dueThisWeek(rows, { done: true }, now)).toBe(2);
+    expect(dueThisWeek([], {}, now)).toBe(0);
   });
 });

@@ -26,7 +26,7 @@ export const AGE_REFUSALS_KEY = 'peerhall-age-refusals';
 const syllabus: Syllabus = {
   nodes: seed.nodes,
   subjectIds: [...student.SUBJECTS],
-  examPortion: student.examPortion.series2 ?? [],
+  examPortion: student.examPortion.syllabus,
 };
 
 /**

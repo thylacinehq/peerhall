@@ -164,6 +164,8 @@ export function scoreOf(c: Candidate, input: ShelfInput): { score: number; need:
 
 /** "today", "tomorrow", "in 6 days". */
 export const daysPhrase = (d: number) => (d <= 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`);
+/** The exam name opens some reasons; "your next exam" (an unnamed exam) needs its capital there. */
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** ISO week key, so the exploration pick holds still for a week. */
 export function weekKey(d: Date): string {
@@ -194,7 +196,7 @@ function reasons(c: Candidate, n: Need, input: ShelfInput, explore: boolean, aga
     const top = parts[0].k;
     const pct = n.accuracy !== null ? Math.round(n.accuracy * 100) : null;
     if (top === 'urgency' && exam) {
-      out.push(`${exam.name} covers ${c.moduleLabel} ${daysPhrase(exam.daysLeft)}.`);
+      out.push(`${cap(exam.name)} covers ${c.moduleLabel} ${daysPhrase(exam.daysLeft)}.`);
       if (pct !== null) out.push(`Your last practice there was ${pct}%.`);
     } else if (top === 'weak' && pct !== null) {
       out.push(`Your practice on ${c.moduleLabel} is at ${pct}%.`);
@@ -202,7 +204,7 @@ function reasons(c: Candidate, n: Need, input: ShelfInput, explore: boolean, aga
     } else if (top === 'unopened' && exam) {
       out.push(`${c.moduleLabel} is in ${exam.name} and you have not opened it this fortnight.`);
     } else if (exam && n.inPortion) {
-      out.push(`${exam.name} covers ${c.moduleLabel} ${daysPhrase(exam.daysLeft)}.`);
+      out.push(`${cap(exam.name)} covers ${c.moduleLabel} ${daysPhrase(exam.daysLeft)}.`);
     }
   }
   const more: string[] = [];

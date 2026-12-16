@@ -65,7 +65,7 @@ export async function loadRealData(): Promise<void> {
   fillLookups({ nodes, people, institutions, resources, knowledge: kept.status === 'fulfilled' ? kept.value : [] });
 
   applyCourses(syl);
-  examPortion.series2 = syl.examPortion;
+  examPortion.syllabus = syl.examPortion;
   if (n) setHomeCollege(n.homeCollege);
   seedFiles.splice(0, seedFiles.length, ...resources);
   pastQuestions.splice(0, pastQuestions.length, ...(pq.status === 'fulfilled' ? pq.value : []));
