@@ -1,25 +1,58 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-/** Every table that holds something about one person, and the column that says whose it is. RLS lets a person read only their own. */
-export const EXPORT_TABLES: [table: string, column: string][] = [
+/**
+ * Every table that holds something about one person, the column that says whose it is, and (when one table is read by
+ * two columns) the name its rows go under. RLS lets a person read only their own rows, or rows they can already see.
+ * Found from the migrations: every table with a user column the person may read. Left out, because RLS gives the
+ * person no read at all: chat_strikes, moderation_queue, ai_usage, client_errors (each is only ever read by the server).
+ */
+export const EXPORT_TABLES: [table: string, column: string, key?: string][] = [
   ['profiles', 'id'],
   ['class_members', 'user_id'],
+  ['enrolments', 'user_id'],
+  ['college_emails', 'user_id'],
+  ['staff_roles', 'user_id'],
   ['consents', 'user_id'],
   // files.uploader_id is not readable by clients; the view answers it to the uploader (migration 20261214001320).
   ['files_shown', 'uploader_id'],
+  ['file_removals', 'uploader_id'],
+  ['file_flags', 'user_id'],
+  ['tag_events', 'user_id'],
+  ['page_placements', 'placed_by'],
   ['kept_answers', 'author_id'],
+  ['class_items', 'created_by'],
+  ['item_sightings', 'user_id'],
+  ['item_flags', 'user_id'],
+  ['class_reports', 'reporter_id'],
+  ['timetable_entries', 'set_by'],
+  ['timetable_history', 'changed_by'],
+  ['join_requests', 'requester_id'],
+  ['syllabus_requests', 'user_id'],
+  ['proposals', 'proposer_id'],
   ['class_messages', 'author_id'],
+  ['conversations', 'created_by'],
+  ['conversation_members', 'user_id'],
   ['conversation_messages', 'author_id'],
-  ['message_requests', 'sender_id'],
+  ['conversation_invites', 'invitee_id', 'conversation_invites_received'],
+  ['conversation_invites', 'invited_by', 'conversation_invites_sent'],
+  // Only the recipient may read the table; requests this person sent come from my_sent_requests() below.
+  ['message_requests', 'recipient_id', 'message_requests_received'],
   ['chat_blocks', 'blocker_id'],
+  ['chat_mutes', 'user_id'],
+  ['chat_reports', 'reporter_id'],
   ['takedown_requests', 'requester_id'],
   ['grievances', 'user_id'],
   ['study_sessions', 'user_id'],
   ['study_blocks', 'user_id'],
   ['module_progress', 'user_id'],
-  // TODO(after 20261215000010/000020 are applied): add ['college_emails', 'user_id'] and ['staff_roles', 'user_id'].
-  // Not before: a table the server does not have yet would mark every export as incomplete.
 ];
+
+/** Read through a function because RLS hides the table from this person, and the name the rows go under. */
+export const EXPORT_RPCS: [fn: string, key: string][] = [['my_sent_requests', 'message_requests_sent']];
+
+/** PostgREST's answer for a table or function this server does not have yet: nothing of theirs is in it. */
+const notOnServer = (e: { code?: string; message?: string }) =>
+  e.code === 'PGRST205' || e.code === 'PGRST202' || e.code === '42P01' || e.code === '42883';
 
 export interface DataExport {
   exportedAt: string;
@@ -38,17 +71,30 @@ export interface DataExport {
 export async function exportMyData(client: SupabaseClient, user: { id: string; email?: string }, now = new Date()): Promise<DataExport> {
   const data: Record<string, unknown[]> = {};
   const missing: string[] = [];
-  await Promise.all(
-    EXPORT_TABLES.map(async ([table, column]) => {
+  let tablesFailed = 0;
+  await Promise.all([
+    ...EXPORT_TABLES.map(async ([table, column, key = table]) => {
       try {
         const { data: rows, error } = await client.from(table).select('*').eq(column, user.id);
-        if (error) missing.push(table);
-        else data[table] = rows ?? [];
+        if (!error) data[key] = rows ?? [];
+        else if (notOnServer(error)) data[key] = [];
+        else (missing.push(key), tablesFailed++);
       } catch {
-        missing.push(table);
+        missing.push(key);
+        tablesFailed++;
       }
     }),
-  );
-  if (missing.length === EXPORT_TABLES.length) throw new Error('Could not reach the server. Check your connection and try again.');
+    ...EXPORT_RPCS.map(async ([fn, key]) => {
+      try {
+        const { data: rows, error } = await client.rpc(fn);
+        if (!error) data[key] = Array.isArray(rows) ? rows : [];
+        else if (notOnServer(error)) data[key] = [];
+        else missing.push(key);
+      } catch {
+        missing.push(key);
+      }
+    }),
+  ]);
+  if (tablesFailed === EXPORT_TABLES.length) throw new Error('Could not reach the server. Check your connection and try again.');
   return { exportedAt: now.toISOString(), account: { id: user.id, email: user.email }, data, missing: missing.sort() };
 }

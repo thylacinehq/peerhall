@@ -33,3 +33,27 @@ export function activeRegion(tops: { id: MeRegion; top: number }[], line: number
   for (const t of tops) if (t.top <= line) best = t.id;
   return best;
 }
+
+/**
+ * The switches to change so this device matches what the account recorded. The account wins both ways, so turning a
+ * switch off on one device turns it off on the others. Nothing changes when the account could not be read (null), or
+ * for a switch the student flipped here since the read started: that newer choice is already on its way up.
+ */
+export function fromAccount<K extends string>(
+  local: Record<K, boolean>,
+  account: Record<K, boolean> | null,
+  touched: ReadonlySet<K> = new Set(),
+): [K, boolean][] {
+  if (!account) return [];
+  return (Object.keys(local) as K[]).filter((k) => !touched.has(k) && typeof account[k] === 'boolean' && account[k] !== local[k]).map((k) => [k, account[k]]);
+}
+
+/** The longest name the class sees. The join screen uses the same limit; the database allows a little more. */
+export const NAME_MAX = 60;
+/** Why a typed name cannot be saved, or null when it can. */
+export function nameProblem(raw: string): string | null {
+  const n = raw.trim();
+  if (n.length < 2) return 'Use at least 2 letters.';
+  if (n.length > NAME_MAX) return `Use ${NAME_MAX} letters or fewer.`;
+  return null;
+}

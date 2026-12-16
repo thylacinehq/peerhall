@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../data/api';
 import { useLegal } from '../../data/legal';
-import type { OptionalConsent } from '../../data/legal-rules';
+import { COUNT_MIN, K_CLASS, type OptionalConsent } from '../../data/legal-rules';
 import { Switch } from '../../ui/Switch';
 import { ErrorLine } from '../../ui/Feedback';
+import { fromAccount } from './me-logic';
 
 /** How long "Not saved. Try again." stays under a switch the server refused. */
 export const NOT_SAVED_MS = 4000;
@@ -17,7 +18,7 @@ const ROWS: { kind: OptionalConsent; title: string; body: string }[] = [
   {
     kind: 'class_stats',
     title: 'Let counts from my class include me',
-    body: 'Class counts such as "kept by 9" appear only at 5 or more, in a class of 8 or more, and never with names. Off: you are left out of the counts.',
+    body: `A count such as "Kept by 9 in your class" shows only when ${COUNT_MIN} or more people are in it and ${K_CLASS} or more in your class have said yes. It never shows names. Off: you are not counted.`,
   },
 ];
 
@@ -29,13 +30,15 @@ export function WhatPeerhallUses() {
   const optional = useLegal((s) => s.optional);
   const set = useLegal((s) => s.setOptional);
 
-  // A signed-in account may have chosen on another device: take the server's answer when it has one.
+  // A signed-in account may have chosen on another device: the account's answer wins, on or off. A switch turned
+  // off on the phone turns off here too. No row on the account means off, the default every consent starts at.
+  const touched = useRef(new Set<OptionalConsent>());
   useEffect(() => {
     let live = true;
     void api.consent.optional().then(
       (o) => {
-        if (!live || !o) return;
-        for (const r of ROWS) if (useLegal.getState().optional[r.kind] !== o[r.kind] && o[r.kind]) set(r.kind, true);
+        if (!live) return;
+        for (const [kind, on] of fromAccount(useLegal.getState().optional, o, touched.current)) set(kind, on);
       },
       () => {},
     );
@@ -49,6 +52,7 @@ export function WhatPeerhallUses() {
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const flip = (kind: OptionalConsent, next: boolean) => {
+    touched.current.add(kind);
     set(kind, next);
     setFailed(null);
     void api.consent.setOptional(kind, next).catch(() => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeRegion, formatBytes, identityLine, ME_REGIONS } from '../me-logic';
+import { activeRegion, formatBytes, fromAccount, identityLine, ME_REGIONS, NAME_MAX, nameProblem } from '../me-logic';
 
 describe('formatBytes', () => {
   it('names the size in the locale, one decimal under ten', () => {
@@ -29,5 +29,36 @@ describe('activeRegion', () => {
   });
   it('the regions are the four the spec names, in page order', () => {
     expect(ME_REGIONS.map((r) => r.id)).toEqual(['notebook', 'people', 'settings', 'account']);
+  });
+});
+
+describe('fromAccount (optional consents follow the account both ways)', () => {
+  const off = { personalise: false, class_stats: false };
+  it('turns a switch on and off to match the account', () => {
+    expect(fromAccount(off, { personalise: true, class_stats: false })).toEqual([['personalise', true]]);
+    expect(fromAccount({ personalise: true, class_stats: true }, off)).toEqual([
+      ['personalise', false],
+      ['class_stats', false],
+    ]);
+  });
+  it('changes nothing when the account could not be read or already agrees', () => {
+    expect(fromAccount(off, null)).toEqual([]);
+    expect(fromAccount(off, off)).toEqual([]);
+  });
+  it('leaves a switch the student flipped here since the read began', () => {
+    expect(fromAccount({ personalise: true, class_stats: false }, off, new Set<'personalise' | 'class_stats'>(['personalise']))).toEqual([]);
+  });
+});
+
+describe('nameProblem (the inline name edit on the Notebook page)', () => {
+  it('takes 2 to 60 letters, after trimming', () => {
+    expect(nameProblem('  Asha ')).toBeNull();
+    expect(nameProblem('Al')).toBeNull();
+    expect(nameProblem('x'.repeat(NAME_MAX))).toBeNull();
+  });
+  it('says why a name cannot be saved', () => {
+    expect(nameProblem(' A ')).toBe('Use at least 2 letters.');
+    expect(nameProblem('   ')).toBe('Use at least 2 letters.');
+    expect(nameProblem('x'.repeat(NAME_MAX + 1))).toBe('Use 60 letters or fewer.');
   });
 });

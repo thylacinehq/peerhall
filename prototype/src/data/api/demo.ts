@@ -175,6 +175,7 @@ export const demoApi: Api = {
       return settled({ canUpload: canUpload(strikes), strikes, limit: REPEAT_INFRINGER_LIMIT, blocked: isBlockedHash(sha, removals) });
     },
     reach: () => settled({ classMembers: classmates.length + 1, syllabusStudents: null, label: seed.nodes.find((n) => n.kind === 'board')?.code ?? '' }),
+    countable: () => settled(classmates.length + 1),
     removals: () => settled(useLegal.getState().removals),
     object: (id, text) => settled(useLegal.getState().object(id, text)),
   },

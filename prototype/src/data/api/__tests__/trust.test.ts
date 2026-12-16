@@ -105,7 +105,26 @@ describe('data export', () => {
     expect(out.missing).toEqual([]);
     expect(out.data.consents).toEqual([{ id: 'c1' }]);
     expect(out.data.study_sessions).toEqual([]);
-    for (const [table, col] of EXPORT_TABLES) expect(ops(callsTo(calls, table)[0])).toContain(`eq("${col}","u1")`);
+    for (const [table, col] of EXPORT_TABLES) expect(callsTo(calls, table).some((c) => ops(c).includes(`eq("${col}","u1")`))).toBe(true);
+  });
+  it('covers the user tables the audit found missing, and requests sent through their function', async () => {
+    const tables = new Set(EXPORT_TABLES.map(([t]) => t));
+    for (const t of ['enrolments', 'college_emails', 'staff_roles', 'file_removals', 'file_flags', 'tag_events', 'class_items', 'item_sightings', 'item_flags', 'class_reports', 'join_requests', 'syllabus_requests', 'proposals', 'conversation_members', 'conversation_invites', 'chat_mutes', 'chat_reports']) {
+      expect(tables.has(t), t).toBe(true);
+    }
+    const sent = [{ id: 'r1', recipient_name: 'Asha', topic_label: 'DAA', status: 'pending' }];
+    const { client, rpcCalls } = fakeClient({}, { rpc: (fn) => ({ data: fn === 'my_sent_requests' ? sent : null, error: null }) });
+    const out = await exportMyData(client, user);
+    expect(rpcCalls.map((c) => c.fn)).toContain('my_sent_requests');
+    expect(out.data.message_requests_sent).toEqual(sent);
+    expect(out.data.conversation_invites_received).toEqual([]);
+    expect(out.data.conversation_invites_sent).toEqual([]);
+  });
+  it('a table this server does not have yet is empty, not missing', async () => {
+    const { client } = fakeClient({}, { respond: (c) => (c.table === 'staff_roles' ? { data: null, error: { message: 'Could not find the table', code: 'PGRST205' } } : undefined) });
+    const out = await exportMyData(client, user);
+    expect(out.missing).toEqual([]);
+    expect(out.data.staff_roles).toEqual([]);
   });
   it('lists a table the server would not read instead of pretending the export is whole', async () => {
     const { client } = fakeClient({}, { respond: (c) => (c.table === 'files_shown' ? { data: null, error: { message: 'x' } } : undefined) });

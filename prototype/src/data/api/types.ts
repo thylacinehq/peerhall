@@ -413,6 +413,11 @@ export interface Api {
     check(sha256?: string): Promise<UploadStanding>;
     /** How many people a file could reach, and the syllabus name from the data. Counts are null when unknown. */
     reach(): Promise<ShareReach>;
+    /**
+     * How many people in the student's class may be counted: those who said yes to class counts. A count from the
+     * class is shown only when this is K_CLASS or more. Null when unknown, which shows no count.
+     */
+    countable(): Promise<number | null>;
     /** This person's files that were removed after a complaint: their notice, and where they object. */
     removals(): Promise<Removal[]>;
     /** Object to a removal, once. */

@@ -39,7 +39,7 @@ export function AccountDeleted() {
         <h2 className="text-[13px] font-semibold">Deleted</h2>
         <ul className="mt-1.5 list-disc space-y-1 pl-5 text-ink-2">
           <li>Your name, sign-in and notebook.</li>
-          <li>Your marks and practice history.</li>
+          <li>Your practice history.</li>
           <li>Files you uploaded that you did not share.</li>
           {sharedGone && <li>Files you shared with your class.</li>}
         </ul>

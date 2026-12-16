@@ -64,7 +64,7 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
           <h3 className="text-[13px] font-semibold">Deleted</h3>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-ink-2">
             <li>Your name, sign-in and notebook.</li>
-            <li>Your marks and practice history.</li>
+            <li>Your practice history.</li>
             <li>Files you uploaded that you did not share.</li>
             {deleteShared && <li>Files you shared with your class.</li>}
             <li>Everything Peerhall saved on this device.</li>
