@@ -5,7 +5,7 @@ import type { Resource } from '../../data/types';
 import { ErrorState, LOADING, LoadProgress, guessAspect, usePdfDoc, type Doc, type Phase, type PdfCause } from './PdfPage';
 import { PageViewport, type ViewportApi } from './PageViewport';
 import { ReaderToolbar } from './ReaderToolbar';
-import { FindBar } from './FindBar';
+import { FindBar, usePageBlank } from './FindBar';
 import { ThumbRail } from './ThumbRail';
 import { RIcon } from './reader-icons';
 import { clamp, clampZoom, frameHeight, type FitMode, type View, type ZoomPref } from './reader-math';
@@ -44,6 +44,7 @@ export function PdfReader({
   onPage,
   strip,
   note,
+  noText,
   overlay,
   topic,
   onExplain,
@@ -61,11 +62,14 @@ export function PdfReader({
   strip?: ReactNode;
   /** A one-line note under the page. */
   note?: ReactNode;
+  /** Shown under the page, when there is no `note`, if the document has no text on this page (a scan). */
+  noText?: ReactNode;
   /** The syllabus topic of this page, for "Explain this page". */
   topic?: string;
 }) {
   const [attempt, setAttempt] = useState(0);
   const { doc, phase, setPhase } = usePdfDoc(f, attempt);
+  const blankPage = usePageBlank(noText ? doc : null, page);
   const [prefs, setPrefs] = useState<ReaderPrefs>(() => loadPrefs());
   const [zoom, setZoom] = useState<ZoomPref>(prefs.zoom);
   const [quarter, setQuarter] = useState(0);
@@ -408,7 +412,7 @@ export function PdfReader({
           />
         </Suspense>
       )}
-      {note}
+      {note || (blankPage && noText)}
       {present &&
         createPortal(
           <Present f={f} doc={doc} page={page} total={total} onPage={go} quarter={quarter} aspect={aspect} onClose={() => setPresent(false)} onError={onError} />,

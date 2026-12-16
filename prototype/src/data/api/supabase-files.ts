@@ -210,5 +210,9 @@ export function createFilesApi({ client, ctx, syllabus, fetch: doFetch = (...a) 
       const { error } = await client.rpc('object_to_removal', { p_removal: removalId, p_text: text });
       if (error) throw new FileError(error.message);
     },
+    async flag(fileId, reason) {
+      const { error } = await client.rpc('flag_file', { p_file: fileId, p_reason: reason?.trim() || null });
+      if (error) throw new FileError(error.message);
+    },
   };
 }

@@ -6,16 +6,19 @@ import type { CaseDetail, CaseKind, CaseSummary, ModAction } from '../../data/ap
 import { StateView } from '../../ui/StateView';
 import { Icon } from '../../ui/Icon';
 import { ago } from '../../ui/time';
-import { actionLabel, KIND_LABEL, KIND_PLURAL, NEEDS_CONFIRM, SHORTCUT, actionsFor, countsByKind, dueState, sortCases } from './queue-order';
+import { actionLabel, aiUnsure, KIND_LABEL, KIND_PLURAL, LANE_LABEL, NEEDS_CONFIRM, SHORTCUT, actionsFor, countsByKind, dueState, laneOf, laneRule, reasonLabel, sortCases } from './queue-order';
+import { RESTORE_WAIT_DAYS } from '../../data/legal-rules';
+import { formatDate } from '../../ui/intl';
 
 /**
  * The moderator console: one queue, one case open at a time, keyboard first.
  *   j / k  move      a  allow      r  remove      s  remove and strike
- *   m  mute 24 h     x  suspend    d  dismiss     f  next queue      Enter / Esc  confirm / cancel
+ *   m  mute 24 h     x  suspend    d  dismiss     h  hide while checking (takedown)   b  restore (objection)
+ *   f  next queue    Enter / Esc  confirm / cancel
  * Opening a case is logged (who, what, when). The list itself carries no message text.
  */
 type Filter = 'all' | CaseKind;
-const FILTERS: Filter[] = ['all', 'takedown', 'chat', 'item', 'file'];
+const FILTERS: Filter[] = ['all', 'takedown', 'objection', 'chat', 'item', 'file'];
 const keyOf = (c: Pick<CaseSummary, 'kind' | 'ref'>) => `${c.kind}:${c.ref}`;
 /** A case is logged only if it stays selected this long, so skimming past with j/k opens nothing. */
 const OPEN_DELAY_MS = 350;
@@ -27,6 +30,8 @@ const DONE: Record<ModAction, string> = {
   mute_24h: 'Removed. Chat is paused for 24 hours.',
   suspend: 'Removed and the account is suspended.',
   dismiss: 'Dismissed.',
+  hide: 'Hidden while it is checked.',
+  restore: 'Restored. The file is back.',
 };
 
 const CONFIRM: Record<ModAction, (k: CaseKind) => string> = {
@@ -36,6 +41,8 @@ const CONFIRM: Record<ModAction, (k: CaseKind) => string> = {
   remove_strike: () => 'Remove it and give the author a strike?',
   mute_24h: () => 'Remove it and pause the author\'s chat for 24 hours?',
   suspend: () => 'Remove it and suspend the account? Add a note first.',
+  hide: () => '',
+  restore: () => `Put the file back? No court order came in ${RESTORE_WAIT_DAYS} days.`,
 };
 
 function useCases() {
@@ -95,7 +102,9 @@ function Console() {
     setBusy(true);
     try {
       await api.mod.act(current.kind, current.ref, action, note);
-      setCases((cs) => (cs ?? []).filter((c) => keyOf(c) !== keyOf(current)));
+      // Hiding keeps the case open (it still needs a decision): fetch it again for its new deadline.
+      if (action === 'hide') reload();
+      else setCases((cs) => (cs ?? []).filter((c) => keyOf(c) !== keyOf(current)));
       setMsg({ text: DONE[action] });
       setPending(null);
       setNote('');
@@ -131,7 +140,7 @@ function Console() {
       else if (k === 'f') setFilter((f) => FILTERS[(FILTERS.indexOf(f) + 1) % FILTERS.length]);
       else {
         const action = (Object.keys(SHORTCUT) as ModAction[]).find((a) => SHORTCUT[a] === k);
-        if (action && current && actionsFor(current.kind, current.source !== 'strikes').includes(action)) { e.preventDefault(); choose(action); }
+        if (action && current && actionsFor(current.kind, current.source !== 'strikes', current).includes(action)) { e.preventDefault(); choose(action); }
       }
     };
     window.addEventListener('keydown', onKey);
@@ -150,6 +159,7 @@ function Console() {
         </Link>
         <h1 className="text-[17px] font-semibold tracking-[-0.01em]">Moderation</h1>
         <p className="font-mono text-[12px] text-ink-2" aria-live="polite">{cases.length === 0 ? 'Nothing waiting' : `${cases.length} waiting`}</p>
+        <button type="button" onClick={reload} className="btn btn-tertiary">Refresh</button>
         <nav aria-label="Queues" className="-mb-px flex w-full gap-1 overflow-x-auto lg:ml-auto lg:w-auto">
           {FILTERS.map((f) => {
             const n = f === 'all' ? cases.length : counts[f];
@@ -187,7 +197,7 @@ function Console() {
                 <Row c={c} on={keyOf(c) === currentKey} onPick={() => { setSelected(keyOf(c)); setMobileOpen(true); }} />
               </li>
             ))}
-            <li className="hidden px-4 py-3 font-mono text-[11.5px] text-ink-3 lg:block">j/k move · a allow · r remove · s strike · m mute · x suspend · d dismiss · f queue</li>
+            <li className="hidden px-4 py-3 font-mono text-[11.5px] text-ink-3 lg:block">j/k move · a allow · r remove · s strike · m mute · x suspend · d dismiss · h hide · b restore · f queue</li>
           </ul>
           <section aria-label="Case" className={clsx('min-h-0 overflow-y-auto', !mobileOpen && 'hidden lg:block')}>
             {current && (
@@ -255,7 +265,7 @@ function Row({ c, on, onPick }: { c: CaseSummary; on: boolean; onPick: () => voi
       <span aria-hidden="true" className={clsx('absolute inset-y-0 left-0 w-[3px]', on ? 'bg-verdigris' : sev(c.severity))} />
       <span className="flex items-center gap-2 text-[12px]">
         <span className="rounded-full bg-sheet px-2 py-0.5 font-semibold text-ink-2 ring-1 ring-rule">{KIND_LABEL[c.kind]}</span>
-        {c.category && <span className="rounded-full bg-copper-soft px-2 py-0.5 font-semibold text-copper-ink">AI unsure</span>}
+        {aiUnsure(c) && <span className="rounded-full bg-copper-soft px-2 py-0.5 font-semibold text-copper-ink">AI unsure</span>}
         {due && (
           <span className={clsx('font-mono font-semibold', due.state === 'overdue' ? 'text-bad-ink' : due.state === 'soon' ? 'text-copper-ink' : 'text-ink-2')}>
             {dueText(due)}
@@ -265,7 +275,7 @@ function Row({ c, on, onPick }: { c: CaseSummary; on: boolean; onPick: () => voi
       </span>
       <span className="line-clamp-2 text-[14px] font-medium leading-snug text-ink">{c.label ?? (c.source === 'strikes' ? 'Three strikes in 30 days' : titleOf(c))}</span>
       <span className="text-[12.5px] text-ink-2">
-        {c.reasons.join(', ')}
+        {c.kind === 'takedown' ? `${LANE_LABEL[laneOf(c)]} · ${reasonLabel(c.reasons[0]) ?? ''}${c.hiddenAt ? ' · hidden' : ''}` : c.reasons.join(', ')}
         {c.reportCount > 0 ? `${c.reasons.length ? ' · ' : ''}${c.reportCount} ${c.reportCount === 1 ? 'report' : 'reports'}` : ''}
       </span>
     </button>
@@ -287,7 +297,12 @@ interface CaseViewProps {
 function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, onConfirm, onCancel, onBack }: CaseViewProps) {
   const d = detail?.detail;
   const due = c.dueAt ? dueState(c.dueAt) : null;
-  const acts = actionsFor(c.kind, c.source !== 'strikes');
+  const hiddenAt = d?.hiddenAt ?? c.hiddenAt;
+  const acts = actionsFor(c.kind, c.source !== 'strikes', { hiddenAt, hasFile: d?.hasFile });
+  const lane = c.kind === 'takedown' ? (d?.lane ?? laneOf(c)) : undefined;
+  const restoreFrom = d?.restoreFrom ?? c.restoreFrom;
+  const canRestore = !restoreFrom || Date.parse(restoreFrom) <= Date.now();
+  const day = (iso: string) => formatDate(new Date(iso), { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <article className="mx-auto flex max-w-[720px] flex-col gap-5 px-4 py-5 lg:px-8 lg:py-7">
       <button type="button" onClick={onBack} className="btn btn-tertiary -ml-2 self-start lg:hidden">
@@ -297,13 +312,22 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
       <header className="flex flex-col gap-2">
         <p className="flex flex-wrap items-center gap-2 text-[12px]">
           <span className="rounded-full bg-sunk px-2.5 py-0.5 font-semibold text-ink-2">{KIND_LABEL[c.kind]}</span>
-          {c.category && <span className="rounded-full bg-copper-soft px-2.5 py-0.5 font-semibold text-copper-ink">AI category: {c.category}</span>}
+          {lane && <span className="rounded-full bg-sunk px-2.5 py-0.5 font-semibold text-ink-2">{LANE_LABEL[lane]}</span>}
+          {aiUnsure(c) && <span className="rounded-full bg-copper-soft px-2.5 py-0.5 font-semibold text-copper-ink">AI unsure{c.category ? `: ${c.category}` : ''}</span>}
           {c.reportCount > 0 && <span className="font-mono text-ink-2">{c.reportCount} {c.reportCount === 1 ? 'report' : 'reports'}</span>}
         </p>
         {due && (
           <p className={clsx('flex items-center gap-2 rounded-card px-3 py-2 text-[14px] font-semibold', due.state === 'overdue' ? 'bg-bad-soft text-bad-ink' : 'bg-sunk text-ink')}>
             <Icon name="alert" size={16} />
-            {dueText(due)} to decide. The law gives 7 days.
+            {dueText(due)}. {lane ? laneRule(lane, !!hiddenAt) : ''}
+          </p>
+        )}
+        {c.kind === 'objection' && restoreFrom && (
+          <p className="flex items-center gap-2 rounded-card bg-sunk px-3 py-2 text-[14px] font-semibold text-ink">
+            <Icon name="alert" size={16} />
+            {canRestore
+              ? `The ${RESTORE_WAIT_DAYS} days are over and no court order came. The file can come back.`
+              : `The complainant has until ${day(restoreFrom)} to bring a court order. Restore after that.`}
           </p>
         )}
       </header>
@@ -315,6 +339,7 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
         <>
           {d.title && <h2 className="text-[19px] font-semibold leading-snug tracking-[-0.01em]">{d.title}</h2>}
           {d.requester && <p className="text-[13px] text-ink-2">Requested by {d.requester}</p>}
+          <CaseFacts d={d} day={day} />
 
           {d.context.length > 0 && (
             <ol aria-label="Messages before it" className="flex flex-col gap-1.5 border-l-2 border-rule pl-3">
@@ -402,7 +427,7 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
             <button
               key={a}
               type="button"
-              disabled={busy}
+              disabled={busy || (a === 'restore' && !canRestore)}
               aria-keyshortcuts={SHORTCUT[a]}
               onClick={() => onChoose(a)}
               className={clsx('btn', a === 'allow' ? 'btn-primary' : NEEDS_CONFIRM.has(a) ? 'bg-bad-soft text-bad-ink hoverable:bg-bad/30' : 'btn-secondary', pending === a && 'ring-2 ring-bad')}
@@ -413,6 +438,38 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
         </div>
       </section>
     </article>
+  );
+}
+
+const SOURCE_LABEL: Record<string, string> = { report: 'Reported by someone in the chat', hold: 'Held by the AI check', strikes: 'Three strikes in 30 days' };
+
+/** The case's own facts in one quiet list: how it came in, where it stands. Only what the case carries. */
+function CaseFacts({ d, day }: { d: CaseDetail; day: (iso: string) => string }) {
+  const facts: [string, string][] = [];
+  if (d.kind === 'takedown') {
+    if (d.channel) facts.push(['Came in', d.channel === 'public' ? 'The public form, signed out' : 'From a signed-in account']);
+    if (d.target) facts.push(['Names', d.target]);
+    if (d.hasFile === false) facts.push(['File', 'No file named. Nothing to hide.']);
+    if (d.status) facts.push(['Status', d.status.replace('_', ' ')]);
+    if (d.hiddenAt) facts.push(['Hidden', day(d.hiddenAt)]);
+  }
+  if (d.kind === 'chat' && d.source) facts.push(['Why it is here', SOURCE_LABEL[d.source] ?? d.source]);
+  if (d.kind === 'item') {
+    if (d.itemKind) facts.push(['Notice type', d.itemKind]);
+    if (d.hidden !== undefined) facts.push(['In the class', d.hidden ? 'Hidden by flags' : 'Still shown']);
+  }
+  if (d.kind === 'file' && d.fileKind) facts.push(['File type', d.fileKind]);
+  if (d.kind === 'objection' && d.removedAt) facts.push(['Removed', day(d.removedAt)]);
+  if (!facts.length) return null;
+  return (
+    <dl className="grid grid-cols-[7.5rem_1fr] gap-x-3 gap-y-1.5 text-[13.5px]">
+      {facts.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="text-ink-3">{k}</dt>
+          <dd className="text-ink">{v}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

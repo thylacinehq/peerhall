@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CaseSummary } from '../../../data/api/mod-types';
-import { actionsFor, countsByKind, dueState, sortCases } from '../queue-order';
+import { actionsFor, aiUnsure, countsByKind, dueState, laneOf, laneRule, reasonLabel, sortCases } from '../queue-order';
+import { ACT_HOURS, RESOLVE_DAYS } from '../../../data/legal-rules';
 
 const NOW = new Date('2026-12-14T12:00:00Z');
 const h = (n: number) => new Date(NOW.getTime() + n * 3_600_000).toISOString();
@@ -35,10 +36,51 @@ describe('due state', () => {
 
 describe('counts and actions', () => {
   it('counts per queue', () => {
-    expect(countsByKind([c('1'), c('2'), c('3', { kind: 'file' })])).toEqual({ chat: 2, takedown: 0, item: 0, file: 1 });
+    expect(countsByKind([c('1'), c('2'), c('3', { kind: 'file' })])).toEqual({ chat: 2, takedown: 0, item: 0, file: 1, objection: 0 });
   });
   it('an account-only case cannot be allowed or removed', () => {
     expect(actionsFor('chat', false)).toEqual(['mute_24h', 'suspend', 'dismiss']);
     expect(actionsFor('chat')).toContain('allow');
+  });
+});
+
+describe('takedown lanes (audit #31)', () => {
+  it('uses the server lane when there is one, else reads the reason the way the server does', () => {
+    expect(laneOf(c('a', { kind: 'takedown', lane: 'government', reasons: ['copyright\nx'] }))).toBe('government');
+    expect(laneOf(c('b', { kind: 'takedown', reasons: ['personal\nmy phone number'] }))).toBe('urgent');
+    expect(laneOf(c('c', { kind: 'takedown', reasons: ['intimate'] }))).toBe('urgent');
+    expect(laneOf(c('d', { kind: 'takedown', reasons: ['government\norder 12'] }))).toBe('government');
+    expect(laneOf(c('e', { kind: 'takedown', reasons: ['copyright\nmy book'] }))).toBe('copyright');
+    expect(laneOf(c('f', { kind: 'takedown', reasons: ['offensive'] }))).toBe('general');
+    expect(laneOf(c('g', { kind: 'takedown', reasons: ['My slides were uploaded without asking'] }))).toBe('general');
+  });
+  it('says the real deadline, never one fixed 7 days for every lane', () => {
+    expect(laneRule('urgent', false)).toContain(`${ACT_HOURS.urgent} hours`);
+    expect(laneRule('government', false)).toContain(`${ACT_HOURS.government} hours`);
+    expect(laneRule('copyright', false)).toContain(`${ACT_HOURS.copyright} hours`);
+    expect(laneRule('general', false)).toContain(`${RESOLVE_DAYS} days`);
+    expect(laneRule('copyright', true)).toMatch(/hidden/);
+    for (const l of ['urgent', 'government'] as const) expect(laneRule(l, false)).not.toMatch(/days/);
+  });
+  it('labels a reason id in words', () => {
+    expect(reasonLabel('copyright\nthese are my slides')).toBe('Copyright');
+    expect(reasonLabel('Free text from a demo')).toBe('Free text from a demo');
+  });
+});
+
+describe('what each case allows (audit #44)', () => {
+  it('a takedown never offers a chat strike or mute; Hide while checking until hidden', () => {
+    expect(actionsFor('takedown', true, { hiddenAt: undefined })).toEqual(['hide', 'allow', 'remove', 'suspend']);
+    expect(actionsFor('takedown', true, { hiddenAt: '2026-12-14T00:00:00Z' })).toEqual(['allow', 'remove', 'suspend']);
+    expect(actionsFor('takedown', true, { hasFile: false })).not.toContain('hide');
+    for (const a of ['remove_strike', 'mute_24h'] as const) expect(actionsFor('takedown', true, {})).not.toContain(a);
+  });
+  it('an objection only restores', () => {
+    expect(actionsFor('objection')).toEqual(['restore']);
+  });
+  it('the AI unsure badge is for a case the AI check held, not any case with a category', () => {
+    expect(aiUnsure({ source: 'hold' })).toBe(true);
+    expect(aiUnsure({ source: 'report' })).toBe(false);
+    expect(aiUnsure({ source: undefined })).toBe(false);
   });
 });

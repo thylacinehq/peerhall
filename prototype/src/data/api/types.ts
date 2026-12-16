@@ -385,6 +385,8 @@ export interface Api {
     confirm(itemId: ID): Promise<ServerNotice | null>;
     /** Takes back one's own post. */
     retract(itemId: ID): Promise<void>;
+    /** Asks a moderator to look at someone else's notice. Not a legal complaint. */
+    flag(itemId: ID, reason?: string): Promise<void>;
   };
 
   files: {
@@ -422,6 +424,8 @@ export interface Api {
     removals(): Promise<Removal[]>;
     /** Object to a removal, once. */
     object(removalId: ID, text: string): Promise<void>;
+    /** Asks a moderator to look at someone else's file (wrong subject, spam). Not the legal takedown form. */
+    flag(fileId: ID, reason?: string): Promise<void>;
   };
 
   /** Page-text search on the server (search_all). Null where the screen's own index does it. */

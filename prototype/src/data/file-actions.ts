@@ -1,6 +1,6 @@
 /** Which actions a file's "..." menu offers. Pure, so the rule is testable: you delete only what you added. */
 
-export type FileActionId = 'rename' | 'hide' | 'delete' | 'report';
+export type FileActionId = 'rename' | 'hide' | 'delete' | 'flag' | 'report';
 
 export interface FileFacts {
   /** I added it: a device file, or the server says I uploaded it. */
@@ -12,7 +12,8 @@ export interface FileFacts {
 }
 
 export function fileActions(f: FileFacts): FileActionId[] {
-  if (!f.mine) return f.shared ? ['hide', 'report'] : ['hide'];
+  // Flag asks a moderator to look (wrong subject, spam); Report is the legal complaint form. Two different things.
+  if (!f.mine) return f.shared ? ['hide', 'flag', 'report'] : ['hide'];
   // Renaming changes the device copy's name. A shared file's title lives on the server, with no way to change it yet.
   return [...(!f.shared && f.onDevice ? (['rename'] as const) : []), 'hide', 'delete'];
 }

@@ -9,6 +9,8 @@ import { pendingDeletes } from '../../data/pending-delete-run';
 import { deleteCopy, fileActions, type FileActionId } from '../../data/file-actions';
 import type { Resource } from '../../data/types';
 import { useMyId } from './my-id';
+import { api } from '../../data/api';
+import { FlagSheet } from '../../ui/FlagSheet';
 
 /**
  * The "..." menu on a file: on every card and in the reader's header. What it offers depends on whose file it is
@@ -67,7 +69,7 @@ export function ExitBox({ gone, as: Tag = 'div', className = '', children }: { g
 
 // ---------- the menu ----------
 
-const LABEL: Record<FileActionId, string> = { rename: 'Rename', hide: 'Hide from my Notes', delete: 'Delete', report: 'Report' };
+const LABEL: Record<FileActionId, string> = { rename: 'Rename', hide: 'Hide from my Notes', delete: 'Delete', flag: 'Flag for review', report: 'Report' };
 
 export function FileMenu({ f, reading = false }: { f: Resource; reading?: boolean }) {
   const me = useMyId();
@@ -80,7 +82,7 @@ export function FileMenu({ f, reading = false }: { f: Resource; reading?: boolea
   const actions = fileActions({ mine, shared, onDevice: !!copy });
   const [open, setOpen] = useState(false);
   const coarse = open && !!window.matchMedia?.('(pointer: coarse)').matches;
-  const [sheet, setSheet] = useState<'delete' | 'rename' | null>(null);
+  const [sheet, setSheet] = useState<'delete' | 'rename' | 'flag' | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   const title = f.title;
@@ -113,7 +115,7 @@ export function FileMenu({ f, reading = false }: { f: Resource; reading?: boolea
       hide(f.id);
       showToast({ text: 'Hidden', detail: title, undo: () => unhide(f.id) });
       if (reading) navigate('/notes', { replace: true });
-    } else if (id === 'delete' || id === 'rename') setSheet(id);
+    } else if (id === 'delete' || id === 'rename' || id === 'flag') setSheet(id);
   };
 
   return (
@@ -149,6 +151,9 @@ export function FileMenu({ f, reading = false }: { f: Resource; reading?: boolea
         <Menu id={menuId} anchor={btn} onClose={() => { setOpen(false); btn.current?.focus(); }} label={`Actions for ${title}`}>
           {items('menu')}
         </Menu>
+      )}
+      {sheet === 'flag' && (
+        <FlagSheet what="file" reportTo={`/takedown?file=${encodeURIComponent(f.id)}&title=${encodeURIComponent(title)}`} onSend={(r) => api.files.flag(f.id, r)} onClose={() => setSheet(null)} />
       )}
       {sheet === 'delete' && <DeleteSheet title={title} shared={shared} onCancel={() => setSheet(null)} onConfirm={confirmDelete} />}
       {sheet === 'rename' && copy && <RenameSheet current={copy.name.replace(/\.pdf$/i, '')} onClose={() => setSheet(null)} onSave={(n) => { void useLocalFiles.getState().update({ ...copy, name: `${n}.pdf` }); setSheet(null); }} />}

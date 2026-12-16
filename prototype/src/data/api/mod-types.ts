@@ -1,3 +1,4 @@
+import type { Lane } from '../legal-rules';
 /**
  * The moderator console's slice of the data seam. Kept in its own file (and its own lazy chunk) so the first
  * load does not pay for it. Two adapters: demo-mod.ts (seed cases, in memory) and supabase-mod.ts.
@@ -5,8 +6,12 @@
  * Privacy: `queue()` returns no message text. A case's text arrives only from `open()`, and every `open()` is
  * written to the audit log, so a moderator sees what they open and nothing else.
  */
-export type CaseKind = 'chat' | 'takedown' | 'item' | 'file';
-export type ModAction = 'allow' | 'remove' | 'remove_strike' | 'mute_24h' | 'suspend' | 'dismiss';
+/** 'objection': an uploader objected to a removal; after 21 days without a court order the file may come back. */
+export type CaseKind = 'chat' | 'takedown' | 'item' | 'file' | 'objection';
+/** 'hide' (a takedown: hide the file while it is checked) and 'restore' (an objection) are their own steps. */
+export type ModAction = 'allow' | 'remove' | 'remove_strike' | 'mute_24h' | 'suspend' | 'dismiss' | 'hide' | 'restore';
+/** A takedown's lane: how long the law gives to act (migrations 20261214001200, 20261214001310). */
+export type { Lane };
 
 export interface CaseSummary {
   kind: CaseKind;
@@ -23,6 +28,12 @@ export interface CaseSummary {
   /** The AI check's category, when it held the message. */
   category?: string;
   source?: string;
+  /** A takedown's lane. */
+  lane?: Lane;
+  /** When the file under a takedown was hidden (by the urgent lane, or a moderator). */
+  hiddenAt?: string;
+  /** An objection: the first day the file may be restored. */
+  restoreFrom?: string;
 }
 
 export interface AccountHistory {
@@ -49,6 +60,24 @@ export interface CaseDetail {
   dueAt?: string;
   requester?: string;
   account?: AccountHistory;
+  /** Takedown: its lane, act-by time, hidden time, status, how it came in and what it names. */
+  lane?: Lane;
+  hideDueAt?: string;
+  hiddenAt?: string;
+  status?: string;
+  channel?: 'account' | 'public';
+  target?: string;
+  hasFile?: boolean;
+  /** Chat: why it is in the queue ('report', 'hold' = the AI check was unsure, 'strikes') and the message state. */
+  source?: string;
+  state?: string;
+  /** Notice: whether flags hid it; and its kind (exam, assignment...). File: its kind. */
+  hidden?: boolean;
+  itemKind?: string;
+  fileKind?: string;
+  /** Objection: when the file was removed and the first day it may come back. */
+  removedAt?: string;
+  restoreFrom?: string;
 }
 
 export interface ModApi {

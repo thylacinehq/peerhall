@@ -9,19 +9,19 @@ const D = 24 * H;
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const ahead = (ms: number) => new Date(Date.now() + ms).toISOString();
 
-interface Seed { summary: CaseSummary; detail: Omit<CaseDetail, 'kind' | 'ref' | 'reportCount' | 'category' | 'dueAt'> }
+interface Seed { summary: CaseSummary; detail: Omit<CaseDetail, 'kind' | 'ref' | 'reportCount' | 'category' | 'dueAt' | 'lane' | 'hiddenAt' | 'source' | 'restoreFrom'> }
 
 const quiet: AccountHistory = { name: 'A student', suspended: false, strikes30d: 0, strikes: [], actions: [] };
 
 function seed(): Seed[] {
   return [
     {
-      summary: { kind: 'takedown', ref: 'td-1', severity: 3, dueAt: ago(1 * D + 3 * H), createdAt: ago(8 * D + 3 * H), label: 'Signals and Systems, full textbook scan', reasons: ['Copyright: a published textbook'], reportCount: 0, source: 'in_review' },
-      detail: { title: 'Signals and Systems, full textbook scan', body: 'The file is a scan of the whole published textbook (412 pages). I am the publisher\'s rights officer.', context: [], reports: [], requester: 'Meera Publishing (rights desk)', account: { ...quiet, name: 'Uploader, class B', strikes30d: 1, strikes: [{ reason: 'removed', at: ago(12 * D) }] } },
+      summary: { kind: 'takedown', ref: 'td-1', severity: 3, dueAt: ago(1 * D + 3 * H), createdAt: ago(8 * D + 3 * H), label: 'Signals and Systems, full textbook scan', reasons: ['Copyright: a published textbook'], reportCount: 0, source: 'in_review', lane: 'copyright', hiddenAt: ago(7 * D) },
+      detail: { status: 'in_review', channel: 'account', hasFile: true, title: 'Signals and Systems, full textbook scan', body: 'The file is a scan of the whole published textbook (412 pages). I am the publisher\'s rights officer.', context: [], reports: [], requester: 'Meera Publishing (rights desk)', account: { ...quiet, name: 'Uploader, class B', strikes30d: 1, strikes: [{ reason: 'removed', at: ago(12 * D) }] } },
     },
     {
-      summary: { kind: 'takedown', ref: 'td-2', severity: 3, dueAt: ahead(3 * D + 5 * H), createdAt: ago(4 * D), label: 'DAA lecture slides, unit 2', reasons: ['My slides were uploaded without asking'], reportCount: 0, source: 'received' },
-      detail: { title: 'DAA lecture slides, unit 2', body: 'These are my own slides from the 2025 course. I did not agree to them being shared outside my class.', context: [], reports: [], requester: 'Dr. R. Nair', account: { ...quiet, name: 'Uploader, class A' } },
+      summary: { kind: 'takedown', ref: 'td-2', severity: 3, dueAt: ahead(3 * D + 5 * H), createdAt: ago(4 * D), label: 'DAA lecture slides, unit 2', reasons: ['My slides were uploaded without asking'], reportCount: 0, source: 'received', lane: 'general' },
+      detail: { status: 'received', channel: 'public', hasFile: true, title: 'DAA lecture slides, unit 2', body: 'These are my own slides from the 2025 course. I did not agree to them being shared outside my class.', context: [], reports: [], requester: 'Dr. R. Nair', account: { ...quiet, name: 'Uploader, class A' } },
     },
     {
       summary: { kind: 'chat', ref: 'ch-1', severity: 3, createdAt: ago(5 * H), reasons: ['harassment', 'hate'], reportCount: 3, source: 'report' },
@@ -57,6 +57,11 @@ function seed(): Seed[] {
       summary: { kind: 'file', ref: 'fl-1', severity: 1, createdAt: ago(2 * D), label: 'Compiler Design previous papers', reasons: ['wrong subject'], reportCount: 1, source: 'flagged' },
       detail: { title: 'Compiler Design previous papers', body: undefined, context: [], reports: [{ reason: 'flagged', details: 'wrong subject' }], account: { ...quiet, name: 'Student, class B' } },
     },
+    {
+      // The uploader objected 22 days ago and no court order came: the file may come back.
+      summary: { kind: 'objection', ref: 'ob-1', severity: 2, createdAt: ago(22 * D), label: 'Unit 4 handwritten notes', reasons: ['The uploader objected'], reportCount: 0, lane: 'copyright', restoreFrom: ago(1 * D) },
+      detail: { title: 'Unit 4 handwritten notes', body: 'I wrote these notes by hand in class. They are not from the book.', context: [], reports: [], removedAt: ago(30 * D) },
+    },
   ];
 }
 
@@ -82,13 +87,23 @@ export const demoMod: ModApi = {
     const c = find(kind, ref);
     audit.push({ at: new Date().toISOString(), action: 'view', kind, ref });
     const s = c.summary;
-    return { kind, ref, ...c.detail, reportCount: s.reportCount, category: s.category, dueAt: s.dueAt };
+    return { kind, ref, ...c.detail, reportCount: s.reportCount, category: s.category, dueAt: s.dueAt, lane: s.lane, hiddenAt: s.hiddenAt, source: s.source, restoreFrom: s.restoreFrom };
   },
   async act(kind, ref, action, note) {
     const c = find(kind, ref);
     const n = note?.trim() || undefined;
     if (action === 'suspend' && !n) throw new Error('A note is required to suspend.');
     if (c.summary.source === 'strikes' && (action === 'allow' || action === 'remove' || action === 'remove_strike')) throw new Error('This case is about an account, not a message.');
+    if (kind === 'takedown' && (action === 'remove_strike' || action === 'mute_24h')) throw new Error('A takedown does not give chat strikes or mutes.');
+    if ((action === 'hide' && kind !== 'takedown') || (action === 'restore' && kind !== 'objection')) throw new Error('That step is not for this case.');
+    if (action === 'restore' && c.summary.restoreFrom && Date.parse(c.summary.restoreFrom) > Date.now()) throw new Error('Wait until the 21 days are over.');
+    if (action === 'hide') {
+      // Hidden while checked: the case stays open, now due at the 7-day decision.
+      const at = new Date().toISOString();
+      c.summary = { ...c.summary, hiddenAt: at, source: 'in_review', dueAt: new Date(Date.parse(c.summary.createdAt) + 7 * D).toISOString() };
+      audit.push({ at, action, kind, ref, note: n });
+      return;
+    }
     cases = cases.filter((x) => x !== c);
     audit.push({ at: new Date().toISOString(), action, kind, ref, note: n });
   },

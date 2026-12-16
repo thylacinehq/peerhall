@@ -7,8 +7,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ID, Progress, StudyBlock } from '../types';
 import {
   consentInserts, placementsToTags, toOptionalConsents, toUsage, studyBlockInsert, studySessionInsert, takedownInsert, timetableToRows, toConsent,
-  studyable, toKnowledge, toMessage, toModuleRows, toNodes, toSubjectRows, toTerm, toTopicRows, toPastQuestion, toResource, toStudyBlock, toStudySession, toTakedown, toTimetable,
-  type ClassMessageRow, type ConsentRow, type CurriculumCourseRow, type GroupRow, type NodeRow, type FileRow, type KeptAnswerRow, type PastQuestionRow,
+  studyable, toMessage, toModuleRows, toNodes, toSubjectRows, toTerm, toTopicRows, toPastQuestion, toResource, toStudyBlock, toStudySession, toTakedown, toTimetable,
+  type ClassMessageRow, type ConsentRow, type CurriculumCourseRow, type GroupRow, type NodeRow, type FileRow, type PastQuestionRow,
   type PlacementRow, type StudyBlockRow, type StudySessionRow, type TakedownRow, type TimetableRow,
 } from './mappers';
 import { normalizeCode } from '../../features/auth/onboarding';
@@ -58,7 +58,6 @@ const FILES = 'files_shown';
 const FILE_COLS = 'id,uploader_id,class_id,college_id,subject_id,title,kind,share_level,page_count,created_at';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PQ_COLS = 'id,subject_id,module_id,topic_id,year,exam,marks,body,source_college_id,file_id,page_no';
-const KEPT_COLS = 'id,author_id,class_id,college_id,subject_id,topic_id,title,body,share_level,licence,created_at';
 const TT_COLS = 'id,weekday,starts_at,ends_at,subject_id,room,set_by,created_at';
 const ITEM_COLS = 'id,class_id,kind,title,subject_id,due,all_day,date_state,seen_via,flag_count,created_at,created_by';
 const IN_CHUNK = 100;
@@ -460,13 +459,12 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       },
     },
 
+    // Kept answers stay out of a real class until there is a way to write one (audit #42). The table has no write
+    // path, so any row in it would show "used by 0", a blank author and a /k link that goes nowhere. Every entry
+    // point (margin, Ask, search, the kept sheet) reads from here or from search below, so both answer nothing.
     keptAnswers: {
-      async list(q) {
-        const l = await loaded();
-        let query = client.from('kept_answers').select(KEPT_COLS);
-        const subject = q?.nodeId ? l.subjectOfNode.get(q.nodeId) : undefined;
-        if (subject) query = query.eq('subject_id', subject);
-        return must<KeptAnswerRow[]>(await query.order('created_at', { ascending: false })).map(toKnowledge);
+      async list() {
+        return [];
       },
     },
 
@@ -499,6 +497,7 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       },
       confirm: async (itemId) => ({ ...(await noticeRpc.confirm(itemId)), seenByMe: true }),
       retract: (itemId) => noticeRpc.retract(itemId),
+      flag: (itemId, reason) => noticeRpc.flag(itemId, reason?.trim() || undefined),
     },
 
     files: {
@@ -539,7 +538,8 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         let res = await client.rpc('search_all', { ...base, ...extra });
         // A server without migration 20261216000200 has only (p_query, p_limit): ask again the old way, filter here.
         if (res.error?.code === 'PGRST202' && Object.keys(extra).length) res = await client.rpc('search_all', base);
-        const rows = must<HitRow[]>(res).filter((r) => !opts.kinds?.length || opts.kinds.includes(r.kind));
+        // No kept answers in a real class yet (see keptAnswers above): a hit would open a sheet with nothing behind it.
+        const rows = must<HitRow[]>(res).filter((r) => r.kind !== 'kept' && (!opts.kinds?.length || opts.kinds.includes(r.kind)));
         // A page hit names only its file id; the card needs the title, subject and college. RLS gives the same rows.
         const fileIds = [...new Set(rows.filter((r) => r.kind === 'page').map((r) => r.ref_id))];
         const byId = new Map<string, FileRow>();
