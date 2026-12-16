@@ -18,7 +18,7 @@ import { lazyChat } from './lazy-chat';
 import { createNoticesApi, toItem, type ItemRow } from './notices';
 import { createFilesApi } from './supabase-files';
 import { lazyMod } from './lazy-mod';
-import type { Api, Classmate, Confirmer, GroupInvite, NoteFile, NotesData, Report, ServerHit, SlotInfo, Syllabus, Topic } from './types';
+import type { Api, ClassStage, Classmate, Confirmer, GroupInvite, NoteFile, NotesData, Report, ServerHit, SlotInfo, Syllabus, Topic } from './types';
 
 interface ConfirmerRow { display_name: string; counts: boolean; new_member: boolean }
 interface InviteRow { conversation_id: string; group_name: string; invited_by_name: string; created_at: string }
@@ -289,6 +289,43 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         must(await client.from('enrolments').insert(pick.map((course_id) => ({ user_id: c.userId, curriculum_id: l.curriculumId, course_id, stage: c.semester }))));
       }
       loadedCache = undefined;
+      notify('syllabus');
+    },
+
+    stage: {
+      async get(): Promise<ClassStage | null> {
+        const c = await ctx();
+        const [cls, cur, moved] = await Promise.all([
+          client.from('classes').select('created_at').eq('id', c.classId).limit(1),
+          client.from('curricula').select('id,label_pack').eq('program_id', c.programId).eq('status', 'published').order('effective_from', { ascending: false, nullsFirst: false }).limit(1),
+          // The move log (migration 20261217000100). Not there yet: the class counts from the day it was made.
+          client.from('class_stage_changes').select('changed_at').eq('class_id', c.classId).order('changed_at', { ascending: false }).limit(1),
+        ]);
+        const since = (!moved.error && (moved.data as { changed_at: string }[] | null)?.[0]?.changed_at) || (cls.data as { created_at?: string }[] | null)?.[0]?.created_at;
+        if (!since) return null;
+        const row = (cur.data as { id: string; label_pack?: { stage?: unknown } | null }[] | null)?.[0];
+        const w = row?.label_pack?.stage;
+        let count: number | undefined;
+        if (row) {
+          const st = await client.from('curriculum_courses').select('stage').eq('curriculum_id', row.id).order('stage', { ascending: false, nullsFirst: false }).limit(1);
+          const n = (st.data as { stage: number | null }[] | null)?.[0]?.stage;
+          if (typeof n === 'number' && n > 0) count = n;
+        }
+        return { classId: c.classId, stage: c.semester, count, word: typeof w === 'string' && w.trim() ? w.trim().slice(0, 24) : 'Stage', since };
+      },
+      async advance(to) {
+        const c = await ctx();
+        const { error } = await client.rpc('advance_stage', { p_class: c.classId, p_to: to });
+        if (error) {
+          if (notThere(error)) throw new Error('Moving the class is not switched on yet. Try again later.');
+          throw Object.assign(new Error(error.message), { code: error.code });
+        }
+        // The class, its label and its subjects are all read again.
+        ctxCache = undefined;
+        loadedCache = undefined;
+        notify('syllabus');
+        notify('timetable');
+      },
     },
 
     notes: {

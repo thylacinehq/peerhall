@@ -109,6 +109,41 @@ describe('syllabus with elective baskets', () => {
   });
 });
 
+describe('class stage', () => {
+  const tables = {
+    ...base,
+    classes: [{ created_at: '2026-06-01T00:00:00Z' }],
+    curricula: [{ id: 'cur-1', label_pack: { stage: 'Semester' } }],
+    curriculum_courses: [{ stage: 8 }],
+    class_stage_changes: [{ changed_at: '2026-07-01T00:00:00Z' }],
+  };
+  it("reads the stage, the scheme's word and last stage, and the last move", async () => {
+    const { client } = fakeClient(tables);
+    expect(await createSupabaseApi(client).stage!.get()).toEqual({ classId: 'class-1', stage: 5, count: 8, word: 'Semester', since: '2026-07-01T00:00:00Z' });
+  });
+  it('counts from the day the class was made when the move log is not there yet', async () => {
+    const { client } = fakeClient(tables, { respond: (c) => (c.table === 'class_stage_changes' ? { data: null, error: { message: 'missing', code: '42P01' } } : undefined) });
+    const s = await createSupabaseApi(client).stage!.get();
+    expect(s?.since).toBe('2026-06-01T00:00:00Z');
+  });
+  it('moves the class, then reads the class and its subjects again and tells the screens', async () => {
+    const { client, calls, rpcCalls } = fakeClient(base);
+    const api = createSupabaseApi(client);
+    await api.syllabus();
+    const told: string[] = [];
+    api.subscribe('syllabus', () => told.push('syllabus'));
+    await api.stage!.advance(6);
+    expect(rpcCalls).toContainEqual({ fn: 'advance_stage', args: { p_class: 'class-1', p_to: 6 } });
+    expect(told).toEqual(['syllabus']);
+    await api.syllabus();
+    expect(callsTo(calls, 'class_members')).toHaveLength(2);
+  });
+  it('says so in words when the server does not have the move yet', async () => {
+    const { client } = fakeClient(tables, { rpc: () => ({ data: null, error: { message: 'no function', code: 'PGRST202' } }) });
+    await expect(createSupabaseApi(client).stage!.advance(6)).rejects.toThrow('not switched on yet');
+  });
+});
+
 describe('notes.list', () => {
   const tables = { ...base, files_shown: [file('f1'), file('f2', { college_id: 'col-2', class_id: null, share_level: 'ktu' })], page_placements: [
     { file_id: 'f1', page_no: 1, topic_id: 't-dij', confidence: 0.9 }, { file_id: 'f1', page_no: 2, topic_id: 't-dij', confidence: 0.8 },

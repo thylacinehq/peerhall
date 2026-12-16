@@ -15,6 +15,7 @@ import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';
 import { SourceTag } from '../../ui/SourceTag';
 import { SeenVia } from './SeenVia';
 import { ElectivePicks } from './ElectivePicks';
+import { StageCard } from './StageCard';
 import { confirmCard, isServerId, removeCard } from './notice-sync';
 import { explain } from '../../data/api/errors';
 import { ME } from '../../data/seed';
@@ -69,6 +70,7 @@ export function ClassroomPage() {
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start">
         <Stream onImport={() => setImporting(true)} onLive={onLive} composer={!(REAL && subs.length === 0)} />
         <aside className="grid min-w-0 gap-4 xl:sticky xl:top-6">
+          {REAL && <StageCard onMoved={onPicked} />}
           <ExamCard quiet={composerLive} />
           <ElectivePicks onChange={onPicked} />
           <Subjects />

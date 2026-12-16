@@ -90,6 +90,7 @@ const changed: Record<Topic, (a: ReturnType<typeof useApp.getState>, b: ReturnTy
   sessions: (a, b) => a.sessions !== b.sessions,
   files: () => false, // device files are announced by the local-notes wrapper
   chat: () => false, // the demo chat announces itself through chat-bus
+  syllabus: () => false, // the demo class never moves and has no basket left open
 };
 
 const classmates = seed.people.filter((p) => p.role === 'student' && p.id !== seed.ME).map((p) => ({ id: p.id, name: p.name }));

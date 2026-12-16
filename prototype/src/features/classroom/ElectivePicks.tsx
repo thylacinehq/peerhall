@@ -5,6 +5,7 @@ import { useQuery } from '../../data/api/hooks';
 import type { ElectiveGroup } from '../../data/api/types';
 import { refreshRealSyllabus } from '../../data/real-boot';
 import { showToast } from '../../ui/Toast';
+import { Icon } from '../../ui/Icon';
 
 /**
  * The pick-one baskets of the class's current stage (a programme elective, or a slot the scheme fills with one course
@@ -13,7 +14,8 @@ import { showToast } from '../../ui/Toast';
  */
 export function ElectivePicks({ onChange }: { onChange: () => void }) {
   const [rev, setRev] = useState(0);
-  const q = useQuery(() => api.syllabus(), [rev]);
+  // Read again after a pick here or elsewhere (the Notes tree, the upload picker) and after the class moves stage.
+  const q = useQuery(() => api.syllabus(), [rev], ['syllabus']);
   const groups = q.status === 'ready' ? (q.data.electives ?? []) : [];
   if (groups.length === 0) return null;
   const open = groups.filter((g) => g.chosen.length === 0).length;
@@ -40,7 +42,45 @@ export function ElectivePicks({ onChange }: { onChange: () => void }) {
   );
 }
 
-function Basket({ group, onSaved }: { group: ElectiveGroup; onSaved: () => Promise<void> }) {
+/**
+ * One row in a subject list (the Notes tree, the upload picker) for the baskets this student has not picked from yet:
+ * "PE-3 (pick yours)", or "Elective (pick yours)" when there are several. It opens the same picker in place, so the
+ * elective is never missing from where a student looks for it. Renders nothing once every basket has a pick, and in
+ * the demo, whose class has no basket left open. `onPicked` gets the chosen subject ids after the syllabus is read again.
+ */
+export function ElectiveRow({ onPicked }: { onPicked?: (ids: string[]) => void }) {
+  const q = useQuery(() => api.syllabus(), [], ['syllabus']);
+  const [open, setOpen] = useState(false);
+  const groups = q.status === 'ready' ? (q.data.electives ?? []).filter((g) => g.chosen.length === 0) : [];
+  if (groups.length === 0) return null;
+  const label = `${groups.length === 1 ? groups[0].name : 'Elective'} (pick yours)`;
+  const saved = async (ids: string[]) => {
+    await refreshRealSyllabus();
+    onPicked?.(ids);
+  };
+  return (
+    <div className="min-w-0">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="press flex min-h-11 w-full items-center gap-2 rounded-[12px] px-3 text-left text-[13.5px] text-ink-2 hoverable:bg-paper"
+      >
+        <Icon name="down" size={14} className={clsx('shrink-0 transition-transform duration-150', !open && '-rotate-90')} />
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+      </button>
+      {open && (
+        <div className="anim-appear mt-2 grid gap-3">
+          {groups.map((g) => (
+            <Basket key={g.id} group={g} onSaved={saved} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Basket({ group, onSaved }: { group: ElectiveGroup; onSaved: (ids: string[]) => Promise<void> }) {
   const [editing, setEditing] = useState(group.chosen.length === 0);
   const [sel, setSel] = useState<string[]>(group.chosen);
   const [busy, setBusy] = useState(false);
@@ -52,7 +92,7 @@ function Basket({ group, onSaved }: { group: ElectiveGroup; onSaved: () => Promi
     setErr('');
     try {
       await api.chooseElectives(group.id, sel);
-      await onSaved();
+      await onSaved(sel);
       setEditing(false);
       showToast({ text: `Saved your ${group.name} choice`, detail: group.options.filter((o) => sel.includes(o.id)).map((o) => o.name).join(', ') });
     } catch (e) {

@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { formatDistanceToNowStrict } from '../../ui/datefmt';
 import { api } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
+import { ElectiveRow } from '../classroom/ElectivePicks';
 import { useSyllabus, type SyllabusIndex } from '../../data/api/syllabus';
 import type { Arrival, NoteFile } from '../../data/api/types';
 import { useApp } from '../../data/store';
@@ -441,6 +442,9 @@ function SubjectStrip({ b, node, topic, onPick }: { b: NotesBundle; node?: strin
           </nav>
         </Sheet>
       )}
+      <div className="mt-2">
+        <ElectiveRow />
+      </div>
     </div>
   );
 }
@@ -1229,6 +1233,9 @@ function SidebarTree({ b }: { b: NotesBundle }) {
             </div>
           );
         })}
+        <div className="mx-2 mt-1">
+          <ElectiveRow />
+        </div>
       </nav>
   );
 }
