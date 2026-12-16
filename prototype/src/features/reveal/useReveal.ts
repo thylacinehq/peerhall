@@ -59,9 +59,10 @@ export const useReveal = create<RevealState>((set, get) => {
   };
 });
 
-// Practising and asking happen outside the shell; watch the app store for them.
+// Practising and asking happen outside the shell; watch the app store for them. Only an answer counts as practice:
+// progress also changes when a sign-in pulls it from the server, and that is not this student practising here.
 useApp.subscribe((s, prev) => {
-  if (s.progress !== prev.progress) useReveal.getState().did('practiced');
+  if (s.answers !== prev.answers) useReveal.getState().did('practiced');
   if (s.doubts !== prev.doubts) useReveal.getState().did('asked');
 });
 

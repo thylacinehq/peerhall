@@ -50,6 +50,8 @@ interface AppState {
 
   progress: Record<ID, Progress>;
   recordAnswer: (nodeId: ID, right: boolean) => void;
+  /** Answers given on this device since load. Only recordAnswer moves it, so a server pull never counts as practice. */
+  answers: number;
 
   notes: GuideNote[];
   /** Notes the student marked wrong: kept for one beat so the Fold can play, then removed. */
@@ -127,8 +129,9 @@ export const useApp = create<AppState>((set) => ({
         // Within one session a module can only reach "shaky": "solid" needs a right answer on a later day.
         state: p.state === 'untouched' ? 'shaky' : p.state,
       };
-      return { progress: { ...s.progress, [nodeId]: next } };
+      return { progress: { ...s.progress, [nodeId]: next }, answers: s.answers + 1 };
     }),
+  answers: 0,
 
   notes: student.guideNotes,
   forgetNote: (id) => set((s) => ({ notes: s.notes.filter((x) => x.id !== id) })),
