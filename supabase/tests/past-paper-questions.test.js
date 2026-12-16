@@ -124,6 +124,24 @@ describe('publish_past_questions', () => {
     expect((await db.query('select 1 from public.past_questions where file_id = $1', [f])).rows).toHaveLength(0);
   });
 
+  it('a taken-down paper hides its questions from readers and search until it is put back', async () => {
+    const f = await paper();
+    await publish(U.ana, f);
+    const hits = async (uid) => (await q(uid, `select count(*)::int as c from public.search_all('Dijkstra', 100, null, array['pyq']) s
+      join public.past_questions pq on pq.id = s.ref_id where pq.file_id = $1`, [f])).rows[0].c;
+    expect(await hits(U.dev)).toBe(1);
+    // A moderator's Remove or a takedown hidden while it is checked: both only set taken_down_at, no purge.
+    await db.query('update public.files set taken_down_at = now() where id = $1', [f]);
+    expect(await rowsOf(U.dev, f)).toHaveLength(0);
+    expect(await rowsOf(U.ben, f)).toHaveLength(0);
+    expect(await hits(U.dev)).toBe(0);
+    expect(await rowsOf(U.ana, f)).toHaveLength(2); // the uploader still sees their own
+    // A rejected complaint puts the file back, and the questions come back with it.
+    await db.query('update public.files set taken_down_at = null where id = $1', [f]);
+    expect(await rowsOf(U.dev, f)).toHaveLength(2);
+    expect(await hits(U.dev)).toBe(1);
+  });
+
   it('leaves the service-loaded questions alone and as visible as before', async () => {
     const seeded = await db.query('select count(*)::int as c from public.past_questions where class_id is null');
     expect(seeded.rows[0].c).toBe(2);

@@ -9,18 +9,37 @@
 --     syllabus-wide paper gives questions every reader of that syllabus sees (the existing pyq_read rule);
 --   * a second call for the same file replaces what the first wrote.
 -- Rows written this way carry class_id; rows loaded by the service role do not, and nothing about them changes.
--- They follow the file: a narrower circle narrows them, deleting the file deletes them, a takedown already purges them
--- (private.purge_file_derived, 20261214001200).
+-- They follow the file: a narrower circle narrows them, deleting the file deletes them, and while the file is taken
+-- down (a moderator's Remove, or a copyright complaint hidden while it is checked) nobody but its uploader and admins
+-- reads them. An upheld takedown then purges them (private.purge_file_derived, 20261214001200); a rejected one puts
+-- the file back and the questions with it.
 -- Idempotent. A client on a server without this function gets PGRST202 and simply writes no questions.
 
 alter table public.past_questions
   add column if not exists class_id uuid references public.classes (id) on delete cascade;
 create index if not exists past_questions_class_idx on public.past_questions (class_id);
 
+-- Is the source file readable as a source right now? False while it is taken down, except for its uploader and admins
+-- (the same exception files_read makes). Security definer because the reader's own files_read hides a taken-down file,
+-- and a hidden row must count as down, not as absent. A file that no longer exists is not down.
+create or replace function private.pyq_source_up(p_file uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select not exists (
+    select 1 from public.files f
+     where f.id = p_file and f.taken_down_at is not null
+       and f.uploader_id is distinct from (select auth.uid())
+       and not (select private.is_admin()))
+$$;
+revoke all on function private.pyq_source_up(uuid) from public;
+grant execute on function private.pyq_source_up(uuid) to anon, authenticated;
+
 -- Same circles as before; a row with a class is also seen by that class (can_see's 'class' and wider levels).
+-- A question taken from a file that is taken down is hidden with it (list reads and search_all's 'pyq' hits alike).
 drop policy if exists pyq_read on public.past_questions;
 create policy pyq_read on public.past_questions for select to anon, authenticated
-  using (private.can_see(share_level, class_id, source_college_id, university_id, null));
+  using (private.can_see(share_level, class_id, source_college_id, university_id, null)
+         and (file_id is null or private.pyq_source_up(file_id)));
 
 create or replace function public.publish_past_questions(p_file uuid, p_year integer, p_exam text, p_questions jsonb)
 returns integer
