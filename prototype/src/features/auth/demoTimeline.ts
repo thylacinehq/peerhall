@@ -1,14 +1,15 @@
 /**
  * The welcome page's self-playing example: a query types itself, results arrive one by one, then the
  * next query plays. Pure timeline: `frameAt(ms)` says what is on screen, so it can be tested without a clock.
- * Everything here is made up; no real people or colleges.
+ * Everything here is made up; no real people or colleges. Real visitors see it, so it stays scope-neutral: no
+ * university, no exam name, no fixed date (any of those would be false for most visitors). The card says "Sample".
  */
 
 export type Rung = 'class' | 'college' | 'syllabus';
 export const RUNGS: { id: Rung; label: string }[] = [
   { id: 'class', label: 'Your class' },
   { id: 'college', label: 'Your college' },
-  { id: 'syllabus', label: 'Everyone on KTU 2024 CSE' },
+  { id: 'syllabus', label: 'Same syllabus' },
 ];
 
 export interface DemoResult {
@@ -17,7 +18,7 @@ export interface DemoResult {
   path: string;
   source: string;
   rung: Rung;
-  /** A small chip beside the row, e.g. the exam countdown. */
+  /** A small chip beside the row. */
   chip?: string;
 }
 export interface DemoScene {
@@ -30,8 +31,8 @@ export const SCENES: DemoScene[] = [
     query: 'dijkstra',
     results: [
       { kind: 'Notes', title: 'Dijkstra, pages 4 to 9', path: 'Module 3 · Shortest paths', source: "from Fathima's notes", rung: 'class' },
-      { kind: 'Paper', title: 'Series 1 2025, Q7 (b)', path: 'Module 3 · Shortest paths', source: 'past paper', rung: 'class' },
-      { kind: 'Notice', title: 'DAA Series 2 on Sat 19 Dec', path: 'Seen via 6 classmates', source: '', rung: 'class', chip: 'Series 2 in 6 days' },
+      { kind: 'Paper', title: 'Past paper, Q7 (b)', path: 'Module 3 · Shortest paths', source: 'past paper', rung: 'class' },
+      { kind: 'Notice', title: 'Algorithms test covers Module 3', path: 'Posted by a classmate', source: '', rung: 'class' },
     ],
   },
   {
@@ -39,7 +40,7 @@ export const SCENES: DemoScene[] = [
     results: [
       { kind: 'Notes', title: 'Distance vector routing, pages 27 to 38', path: 'Module 2 · Routing', source: "from Meera's slides", rung: 'class' },
       { kind: 'Notes', title: 'Routing tables worked example', path: 'Module 2 · Routing', source: 'from the college group', rung: 'college' },
-      { kind: 'Paper', title: 'Dec 2024, Q4 (a)', path: 'Module 2 · Routing', source: 'past paper, another college', rung: 'syllabus' },
+      { kind: 'Paper', title: 'Past paper, Q4 (a)', path: 'Module 2 · Routing', source: 'past paper, another college', rung: 'syllabus' },
     ],
   },
 ];

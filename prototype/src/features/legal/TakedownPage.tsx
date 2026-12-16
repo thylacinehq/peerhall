@@ -26,16 +26,20 @@ const field =
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-/** What happens next, in the lane this report is in. `hid`: the named file was hidden as it was filed. */
-function nextSteps(t: Pick<Takedown, 'reason' | 'link'>, hid: boolean): string {
+/**
+ * What happens next, in the lane this report is in. `hid`: the named file was hidden as it was filed.
+ * Said as due dates, which the server really sets and My reports shows (with "Late" once one passes). Nothing alerts
+ * a moderator yet, so no sentence promises that a person acts by then (honesty pass, 2026-12-17).
+ */
+export function nextSteps(t: Pick<Takedown, 'reason' | 'link'>, hid: boolean): string {
   const lane = laneOf(t);
   if (lane === 'urgent')
     return hid
-      ? `We hid that file while we check, and we act on your report within ${URGENT_HIDE_HOURS} hours.`
-      : `We act on your report within ${URGENT_HIDE_HOURS} hours.`;
-  if (lane === 'government') return `We act on the order within ${GOVERNMENT_ACT_HOURS} hours.`;
-  if (lane === 'copyright') return `We hide the file within ${COPYRIGHT_HIDE_HOURS} hours while we check, and resolve your report within ${RESOLVE_DAYS} days.`;
-  return `We acknowledge your report within ${ACK_HOURS} hours and resolve it within ${RESOLVE_DAYS} days.`;
+      ? `We hid that file while we check. Your report is due to be acted on within ${URGENT_HIDE_HOURS} hours.`
+      : `Your report is due to be acted on within ${URGENT_HIDE_HOURS} hours.`;
+  if (lane === 'government') return `The order is due to be acted on within ${GOVERNMENT_ACT_HOURS} hours.`;
+  if (lane === 'copyright') return `The file is due to be hidden within ${COPYRIGHT_HIDE_HOURS} hours while we check, and your report due to be resolved within ${RESOLVE_DAYS} days.`;
+  return `Your report is due to be acknowledged within ${ACK_HOURS} hours and resolved within ${RESOLVE_DAYS} days.`;
 }
 
 /**
@@ -93,7 +97,7 @@ export function TakedownPage() {
         <Tile className="mt-5 max-w-read" title="What happens next">
           <p role="status" className="mt-3 text-[15px] leading-relaxed">
             {reason && nextSteps({ reason, link }, hidesAtOnce({ reason, link }, signedIn))}{' '}
-            {signedIn ? 'You can follow it in My reports, on your Me page.' : `We will write to ${contact.trim()} with what we did.`}
+            {signedIn ? 'You can follow it and its due dates in My reports, on your Me page.' : `Keep the reference. ${contact.trim()} is saved with the report.`}
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             {signedIn && (
@@ -190,17 +194,19 @@ export function TakedownPage() {
         </Tile>
 
         <Tile title="What we do">
-          <ul className="mt-3 list-disc space-y-2 pl-5 text-[14px] leading-snug text-ink-2">
-            <li>We acknowledge within {ACK_HOURS} hours.</li>
+          <p className="mt-3 text-[14px] leading-snug text-ink-2">Every report gets due dates:</p>
+          <ul className="mt-2 list-disc space-y-2 pl-5 text-[14px] leading-snug text-ink-2">
+            <li>Acknowledged within {ACK_HOURS} hours.</li>
             <li>
-              A report about you (an intimate image, someone pretending to be you, or your details): we act within {URGENT_HIDE_HOURS} hours.
+              A report about you (an intimate image, someone pretending to be you, or your details): acted on within {URGENT_HIDE_HOURS} hours.
               {signedIn ? ' If you name one file, it is hidden as soon as you send.' : ''}
             </li>
-            <li>An order from a government agency or a court: we act within {GOVERNMENT_ACT_HOURS} hours.</li>
-            <li data-tour="copyright-36h">A copyright report about a file: we hide the file within {COPYRIGHT_HIDE_HOURS} hours while we check.</li>
-            <li>We resolve within {RESOLVE_DAYS} days.</li>
-            <li>The person who shared it is told and can object. If no court order follows within {RESTORE_WAIT_DAYS} days, the file can come back.</li>
+            <li>An order from a government agency or a court: acted on within {GOVERNMENT_ACT_HOURS} hours.</li>
+            <li data-tour="copyright-36h">A copyright report about a file: the file hidden within {COPYRIGHT_HIDE_HOURS} hours while we check.</li>
+            <li>Resolved within {RESOLVE_DAYS} days.</li>
+            <li>The person who shared it sees the removal under Your removed files and can object. If no court order follows within {RESTORE_WAIT_DAYS} days, the file can come back.</li>
           </ul>
+          {signedIn && <p className="mt-3 text-[13px] text-ink-2">My reports shows each due date, and says Late if one passes.</p>}
           {!signedIn && (
             <p className="mt-4 text-[13px] text-ink-2">You are not signed in, so nothing is hidden just because you sent this: a person reads it first.</p>
           )}

@@ -1,7 +1,7 @@
 import { REAL } from '../../data/mode';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { CIRCLES, CIRCLE_LABEL, kindChips, publishCounts, radioKey, useSearchState } from './state';
+import { CIRCLES, circleName, kindChips, publishCounts, radioKey, useSearchState } from './state';
 import { inCurrentStage, useServerSearch, type ServerSearch } from './server';
 import clsx from 'clsx';
 import { files, type Circle } from '../../data/seed-notes';
@@ -344,7 +344,7 @@ function ScopeRow({ circle, counts, onPick }: { circle: Circle; counts: Record<C
                 on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hoverable:bg-[var(--fill)] hoverable:text-ink',
               )}
             >
-              {CIRCLE_LABEL[c]}
+              {circleName(c)}
               <span className="font-mono text-[12px] tabular-nums text-ink-3">{counts[c]}</span>
             </button>
           </span>
@@ -383,7 +383,7 @@ function Widen({ circle, counts, onPick }: { circle: Circle; counts: Record<Circ
     >
       <Icon name="explore" size={18} className="shrink-0 text-ink-2" />
       <span className="min-w-0 flex-1 text-[13.5px]">
-        <b className="font-semibold">Nothing in {CIRCLE_LABEL[circle].toLowerCase()} yet.</b> <span className="text-ink-2">{more} in {where}.</span>
+        <b className="font-semibold">Nothing in {circleName(circle).toLowerCase()} yet.</b> <span className="text-ink-2">{more} in {where}.</span>
       </span>
       <span className="shrink-0 text-[13px] font-semibold text-ink">Look there</span>
     </button>

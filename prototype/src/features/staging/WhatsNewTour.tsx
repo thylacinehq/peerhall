@@ -24,18 +24,18 @@ type Step = {
 
 export const STEPS: Step[] = [
   {
-    id: '2026-12-14b-search-practice',
+    id: '2026-12-17-search',
     route: '/search',
     target: 'textarea, input[type="search"]',
-    title: 'Search, then practise',
-    body: 'A topic result now leads with "Practise N cards", and finishing practice brings you back to the same search. Practice marks right and wrong with a sign and a word, not colour, and the summary says when each card comes back.',
+    title: 'Search your class',
+    body: 'Search looks through the notes and past questions your class can see. A past question opens its paper on the right page.',
   },
   {
     id: '2026-12-14b-classroom',
     route: '/classroom',
     target: 'h1',
     title: 'Classroom: notices first',
-    body: 'The class stream is on top, with the notice box above it. Each subject row carries its marks and how much of it has notes. Add, Clear and Remove can be undone.',
+    body: 'Notices are on top, with the notice box above them. Each subject row shows which of its modules have notes. Add, Clear and Remove can be undone.',
   },
   {
     id: '2026-12-14b-add-file',
@@ -63,7 +63,7 @@ export const STEPS: Step[] = [
     route: '/takedown',
     target: '[data-tour="copyright-36h"]',
     title: 'Anyone can report, even without an account',
-    body: 'Rights holders are rarely users, so the form now works signed out (those reports never hide anything by themselves). Impersonation and intimate images are handled within 2 hours, government orders within 3.',
+    body: 'Rights holders are rarely users, so the form takes reports signed out too (those never hide anything by themselves). Each report gets a due date: 2 hours for impersonation and intimate images, 3 for a government order. Nothing alerts the team yet, so check the console.',
   },
   {
     id: '2026-12-14b-help',
@@ -98,8 +98,8 @@ export const STEPS: Step[] = [
     id: '2026-12-14-copyright',
     route: '/takedown',
     target: '[data-tour="copyright-36h"]',
-    title: 'Copyright reports: hidden within 36 hours',
-    body: "A report that names a file hides it within 36 hours while we check. The person who shared it sees it under \"Your removed files\" and can object. The same file can't be uploaded again.",
+    title: 'Copyright reports: due in 36 hours',
+    body: "A copyright report that names a file is due within 36 hours: a moderator hides the file while we check. The person who shared it finds it under \"Your removed files\" and can object. The same file can't be uploaded again.",
   },
   {
     id: '2026-12-14-takedown-log',

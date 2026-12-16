@@ -31,7 +31,7 @@ describe('the transport row', () => {
     expect((html.match(/btn-primary/g) ?? []).length).toBe(1);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-explain="back"/);
     expect(row({ step: 1 })).not.toContain('disabled');
-    // The summary has no Next: Done is quiet, so the sheet's "Save to my notes" is the only teal.
+    // The summary has no Next: Done is quiet, and the panel has no other teal button.
     expect(row({ step: 5, summary: true })).not.toContain('btn-primary');
   });
 });

@@ -2,10 +2,17 @@ import { useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router';
 import type { Circle } from '../../data/seed-notes';
 import type { Kind } from '../../data/search';
+import { nodesById } from '../../data/store';
+import { boardShort, circleLabel } from '../notes/library-text';
 
 /** Search state lives in the URL (q, in, kind, exact), so back, refresh and shared links all work. */
 
-export const CIRCLE_LABEL: Record<Circle, string> = { class: 'Your class', college: 'Your college', ktu: 'All KTU' };
+/**
+ * A circle's name. The widest is named from the syllabus data ("All <board short name>", or "Everyone on your
+ * syllabus" when the data has none), never a literal university. Read at render: the real build fills the lookups
+ * after boot.
+ */
+export const circleName = (c: Circle): string => circleLabel(c, boardShort([...nodesById.values()]));
 export const CIRCLES: Circle[] = ['class', 'college', 'ktu'];
 
 export const KINDS: { id: Kind | 'all'; label: string }[] = [

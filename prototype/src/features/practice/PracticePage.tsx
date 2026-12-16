@@ -12,7 +12,7 @@ import { SuccessCheck } from '../../ui/Feedback';
 import { showToast } from '../../ui/Toast';
 import { ago } from '../../ui/time';
 import { SheetHost } from '../sheets/SheetHost';
-import { RETURN_DAYS, comesBackLine, lastTimeLine, practiceKey, returnDay, summaryLine, summaryNote, practiceReturn, type Result } from './practice-logic';
+import { lastTimeLine, practiceKey, summaryLine, summaryNote, practiceReturn, type Result } from './practice-logic';
 
 const SESSION = 3;
 const SURE = ['Guessing', 'Fairly', 'Sure'] as const;
@@ -56,7 +56,6 @@ export function PracticePage() {
   const finished = step >= sessionLen;
   const card = finished ? undefined : deck[start + step];
   const remaining = deck.length - start - sessionLen;
-  const current: Result | undefined = checked ? results[step] : undefined;
   const right = results.filter((r) => r === 'right').length;
 
   const check = useCallback(
@@ -156,7 +155,6 @@ export function PracticePage() {
   const resources = card
     ? card.citations.filter((c) => c.kind === 'resource').map((c) => resourcesById.get(c.id)).filter(Boolean)
     : [];
-  const now = new Date();
   const valueText = `${answered} of ${sessionLen} answered, ${right} right`;
 
   return (
@@ -222,12 +220,10 @@ export function PracticePage() {
                     <ResultGlyph r={r} />
                     <span className="sr-only">{RESULT_WORD[r]}:</span>
                     <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">{c.prompt.length > 60 ? `${c.prompt.slice(0, 60).trimEnd()}…` : c.prompt}</span>
-                    <span className="shrink-0 font-mono text-[12px] text-ink-2">back {returnDay(RETURN_DAYS[r], now)}</span>
                   </li>
                 );
               })}
             </ol>
-            <p className="mt-3 text-[13.5px] text-ink-2">{comesBackLine(results, now)}</p>
             <p className="mt-5 font-read text-[1.1875rem] italic leading-relaxed text-ink-2">{summaryNote(results, moduleName)}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               {remaining > 0 && (
@@ -355,16 +351,7 @@ export function PracticePage() {
                     </div>
                   )}
 
-                  <div className="mt-6 space-y-2 text-[0.9375rem]">
-                    {current === 'missed' && sure === 2 && (
-                      <p className="border-l-2 border-ink pl-3 font-medium text-ink">You were sure about this one, so it comes back first.</p>
-                    )}
-                    <p className="text-ink-2">
-                      {current === 'right'
-                        ? `Back on ${returnDay(RETURN_DAYS.right, now)} to check it stuck.`
-                        : `Back on ${returnDay(RETURN_DAYS.missed, now)} for a retry.`}
-                    </p>
-                  </div>
+                  {/* No "back on <day>" line: nothing schedules a card to come back yet (audit 10, row "Return days"). */}
 
                   <div className="sticky bottom-0 -mx-5 mt-auto flex justify-end border-t border-rule bg-sheet px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:mt-8 md:border-0 md:p-0">
                     <button type="button" autoFocus onClick={next} className="btn btn-primary px-7 text-[14px]">

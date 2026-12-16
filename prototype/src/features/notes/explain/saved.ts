@@ -1,4 +1,7 @@
 /**
+ * NOT SHOWN: the "Save to my notes" button was taken out (honesty pass, 2026-12-17) because nothing read the saved
+ * sheets back. Kept for the real study-notes store (board plan P1), which should reuse this entry shape.
+ *
  * "Save to my notes": the finished notebook sheet, kept as a note entry. One entry per page of a file (saving again
  * replaces it), newest first, at most 50.
  *
