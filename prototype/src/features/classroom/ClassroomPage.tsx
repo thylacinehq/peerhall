@@ -63,7 +63,7 @@ export function ClassroomPage() {
     <div className="mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7">
       <PageHeader
         title={REAL ? realClass.label || 'Your class' : 'S5 CSE B'}
-        sub={<span className="line-clamp-2">{REAL ? [realClass.college, realClass.termLabel].filter(Boolean).join(' · ') : 'Periyar College of Engineering · Computer Science, semester 5 · KTU 2024 scheme · 62 students'}</span>}
+        sub={<span className="line-clamp-2">{REAL ? [realClass.college, realClass.termLabel && !realClass.label?.startsWith(realClass.termLabel) ? realClass.termLabel : ''].filter(Boolean).join(' · ') : 'Periyar College of Engineering · Computer Science, semester 5 · KTU 2024 scheme · 62 students'}</span>}
         pill={
           <Link to="/classroom/timetable" className="btn btn-secondary">
             Timetable

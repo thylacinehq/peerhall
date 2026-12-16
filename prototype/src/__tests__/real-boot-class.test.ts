@@ -29,7 +29,7 @@ describe('real class header', () => {
     vi.doMock('../data/api/client', () => ({ makeClient: () => client, supabaseEnv: () => ({ url: 'u', anonKey: 'k' }) }));
     const { loadRealData, realClass } = await import('../data/real-boot');
     await loadRealData();
-    expect(realClass).toMatchObject({ label: 'S4 ECE Q', college: 'TESTC', termLabel: 'Term 4', timezone: 'Africa/Nairobi', dateOrder: 'ymd' });
+    expect(realClass).toMatchObject({ label: 'Term 4 ECE Q', college: 'TESTC', termLabel: 'Term 4', timezone: 'Africa/Nairobi', dateOrder: 'ymd' });
     const { classDateCtx } = await import('../features/classroom/noticeCtx');
     expect(classDateCtx()).toEqual({ timeZone: 'Africa/Nairobi', dayFirst: false });
   });
