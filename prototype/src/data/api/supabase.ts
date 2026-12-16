@@ -384,6 +384,7 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       },
       confirm: async (itemId) => ({ ...(await noticeRpc.confirm(itemId)), seenByMe: true }),
       retract: (itemId) => noticeRpc.retract(itemId),
+      flag: (itemId, reason) => noticeRpc.flag(itemId, reason?.trim() || undefined),
     },
 
     files: createFilesApi({ client, ctx, syllabus: async () => (await loaded()).syllabus }),

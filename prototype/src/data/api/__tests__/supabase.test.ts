@@ -289,6 +289,14 @@ describe('past questions, kept answers, messages, legal', () => {
     expect(await createSupabaseApi(client).keptAnswers.list({ nodeId: 'm-3' })).toEqual([]);
     expect(callsTo(calls, 'kept_answers')).toHaveLength(0);
   });
+  it('flags go to the moderator queue: flag_file for a file, flag_item for a notice (audit #32)', async () => {
+    const { client, rpcCalls } = fakeClient({ ...base }, { rpc: () => ({ data: null, error: null }) });
+    const api = createSupabaseApi(client);
+    await api.files.flag('f-1', '  wrong subject ');
+    await api.notices.flag('i-1', '   ');
+    expect(rpcCalls).toContainEqual({ fn: 'flag_file', args: { p_file: 'f-1', p_reason: 'wrong subject' } });
+    expect(rpcCalls).toContainEqual({ fn: 'flag_item', args: { p_item: 'i-1', p_reason: null } });
+  });
   it('drops kept-answer hits from server search, so no card opens an empty kept sheet', async () => {
     const hits = [
       { kind: 'kept', ref_id: 'k1', page_no: null, ring: 0, rank: 1, snippet: 'a' },

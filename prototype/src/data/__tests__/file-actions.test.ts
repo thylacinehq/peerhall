@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { deleteCopy, fileActions } from '../file-actions';
 
 describe('file actions: whose file it is', () => {
-  it('a classmate\'s file can be hidden or reported, never deleted', () => {
+  it('a classmate\'s file can be hidden, flagged for review or reported, never deleted', () => {
     const a = fileActions({ mine: false, shared: true, onDevice: false });
-    expect(a).toEqual(['hide', 'report']);
+    expect(a).toEqual(['hide', 'flag', 'report']);
     expect(a).not.toContain('delete');
     expect(a).not.toContain('rename');
   });

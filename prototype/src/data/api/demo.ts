@@ -159,6 +159,8 @@ export const demoApi: Api = {
     post: () => settled(null),
     confirm: () => settled(null),
     retract: () => settled(undefined),
+    // No moderators in the demo: the flag is thanked for and goes nowhere.
+    flag: () => settled(undefined),
   },
   files: {
     publish: () => settled(null),
@@ -174,6 +176,7 @@ export const demoApi: Api = {
     reach: () => settled({ classMembers: classmates.length + 1, syllabusStudents: null, label: seed.nodes.find((n) => n.kind === 'board')?.code ?? '' }),
     removals: () => settled(useLegal.getState().removals),
     object: (id, text) => settled(useLegal.getState().object(id, text)),
+    flag: () => settled(undefined),
   },
   search: { pages: () => settled(null) },
   ...demoGroups,

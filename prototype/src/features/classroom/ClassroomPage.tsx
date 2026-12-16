@@ -26,6 +26,7 @@ import { showToast } from '../../ui/Toast';
 import { ImportChatSheet } from './ImportChat';
 import { StateView } from '../../ui/StateView';
 import { PasteNotice } from './PasteNotice';
+import { FlagSheet } from '../../ui/FlagSheet';
 import { InviteClassmates } from './InviteClassmates';
 import { formatWhen } from '../../ingest/dates';
 import { KIND_LABEL } from '../../ingest/notice';
@@ -311,6 +312,8 @@ function Stream({ onImport, onLive, composer }: { onImport: () => void; onLive: 
   // Removing waits out the undo window before it is real (a server card is retracted only then).
   // A refused removal brings the card back with the reason under it, instead of failing out of sight.
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  // Someone else's notice that looks wrong goes to a moderator (flag_item), not to the legal Report form.
+  const [flagging, setFlagging] = useState<NoticeCard | null>(null);
   const [refused, setRefused] = useState<Record<string, string>>({});
   const remove = (c: NoticeCard) => {
     setHidden((h) => new Set(h).add(c.id));
@@ -380,9 +383,13 @@ function Stream({ onImport, onLive, composer }: { onImport: () => void; onLive: 
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[12.5px] text-ink-2">
               <span>{c.due ? formatWhen(c.due, new Date().getFullYear()) : 'No date'}</span>
               {c.from && <span className="text-ink-3">from chat export{c.from.group ? `, ${c.from.group}` : ''}</span>}
-              {canRemove(c) && (
+              {canRemove(c) ? (
                 <button onClick={() => remove(c)} className="hit text-[12px] text-ink-3 hoverable:text-ink">
                   Remove
+                </button>
+              ) : isServerId(c.id) && (
+                <button onClick={() => setFlagging(c)} className="hit text-[12px] text-ink-3 hoverable:text-ink">
+                  Flag for review
                 </button>
               )}
             </p>
@@ -436,6 +443,7 @@ function Stream({ onImport, onLive, composer }: { onImport: () => void; onLive: 
           {more ? 'Show fewer' : `Show all ${all.length}`}
         </button>
       )}
+      {flagging && <FlagSheet what="notice" onSend={(r) => api.notices.flag(flagging.id, r)} onClose={() => setFlagging(null)} />}
     </section>
   );
 }
