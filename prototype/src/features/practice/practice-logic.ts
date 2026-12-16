@@ -1,4 +1,4 @@
-// Practice: the small rules behind the session strip, the summary and the "comes back" line
+// Practice: the small rules behind the session strip and the summary
 // (docs/specs/apple/search-practice.md). Pure, so they are tested without a DOM.
 
 import type { Progress } from '../../data/types';
@@ -6,13 +6,11 @@ import type { Progress } from '../../data/types';
 /** How one card went. "skipped" is "I don't know": the not-sure family, so it is the only copper result. */
 export type Result = 'right' | 'missed' | 'skipped';
 
-/** Days until a card comes back: a right answer is checked later, a miss or skip is retried sooner. */
-export const RETURN_DAYS: Record<Result, number> = { right: 5, missed: 2, skipped: 2 };
-
 const DAY_MS = 86400000;
 
 /**
- * "Tuesday" when it is within six days, else "5 Jan" (or "Jan 5"): the device locale decides the words and the
+ * A due day in words, for when cards are really scheduled (nothing stores a due date yet, so no screen says when a
+ * card comes back). "Tuesday" when it is within six days, else "5 Jan" (or "Jan 5"): the device locale decides the words and the
  * order. Never a hard-coded locale.
  */
 export function returnDay(days: number, now: Date, locale?: string): string {
@@ -31,25 +29,6 @@ export function summaryLine(results: Result[]): string {
 }
 
 /**
- * When the session's cards come back, grouped by day: "Two come back Tuesday, one Friday." Ordered by how soon.
- * Empty when there were no cards.
- */
-export function comesBackLine(results: Result[], now: Date, locale?: string): string {
-  if (!results.length) return '';
-  const byDays = new Map<number, number>();
-  for (const r of results) byDays.set(RETURN_DAYS[r], (byDays.get(RETURN_DAYS[r]) ?? 0) + 1);
-  const words = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
-  const parts = [...byDays.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([days, count], i) => {
-      const w = words[count] ?? String(count);
-      const lead = i === 0 ? w : w.toLowerCase();
-      return i === 0 ? `${lead} come${count === 1 ? 's' : ''} back ${returnDay(days, now, locale)}` : `${lead} ${returnDay(days, now, locale)}`;
-    });
-  return `${parts.join(', ')}.`;
-}
-
-/**
  * "Last time: 3 of 7 right, 2 days ago" from the module's record before this session started. Undefined when the
  * module was never practised. `ago` is passed in so the words stay with the app's one relative-time helper.
  */
@@ -63,8 +42,8 @@ export function lastTimeLine(p: Progress | undefined, ago: (iso: string) => stri
 /** The summary's closing line, generated from what happened instead of one fixed sentence. */
 export function summaryNote(results: Result[], moduleName: string): string {
   if (!results.length) return '';
-  if (results.every((r) => r === 'right')) return `All right today. ${moduleName} turns solid when these come back right on a later day.`;
-  return `${moduleName} stays shaky until these come back right on a later day. Solid means right on a delayed retry, not right today.`;
+  if (results.every((r) => r === 'right')) return `All right today on ${moduleName}.`;
+  return `Go back over the ones you missed in ${moduleName} before you practise it again.`;
 }
 
 /** Keyboard: 1..n picks an option, G/F/S sets how sure. Returns what the key means, or undefined. */

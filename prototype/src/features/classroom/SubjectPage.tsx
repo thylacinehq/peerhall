@@ -261,7 +261,7 @@ export function SubjectPage() {
             <Link to={`/notes?in=ktu&node=${subj.id}`} className="mt-4 block rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 hoverable:border-ink-3">
               <span className="block text-[12.5px] text-ink">No notes from your class yet</span>
               <span className="block text-[12px] text-verdigris-ink">
-                {elsewhere > 0 ? `${plural(elsewhere, 'file')} from other KTU colleges` : 'See what other KTU colleges shared'}
+                {elsewhere > 0 ? `${plural(elsewhere, 'file')} from other colleges` : 'See what other colleges shared'}
               </span>
             </Link>
           )}

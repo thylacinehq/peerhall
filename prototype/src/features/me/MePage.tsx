@@ -23,7 +23,7 @@ import { explain } from '../../data/api/errors';
 import { ShowEverything } from './ShowEverything';
 import { WhatPeerhallUses } from './WhatPeerhallUses';
 import { DeleteAccountSheet } from '../legal/DeleteAccount';
-import { GrievanceContact, LegalLinks, NOT_AFFILIATED } from '../legal/LegalDoc';
+import { GrievanceContact, LegalLinks } from '../legal/LegalDoc';
 import { ACK_HOURS, RESOLVE_DAYS } from '../../data/legal-rules';
 import { GRIEVANCE, REPLY_PROMISE } from '../../data/grievance';
 import { REAL } from '../../data/mode';
@@ -471,7 +471,9 @@ export function MePage() {
             <p className="text-[14px] font-semibold">Delete account</p>
             <p className="text-[12.5px] leading-snug text-ink-2">
               {features.accountDelete
-                ? 'Removes your name, sign-in, notebook and practice history. Answers your class kept stay, with your name removed.'
+                ? REAL
+                  ? 'Removes your name, sign-in and notebook. You choose whether the files you shared stay for your class.'
+                  : 'Removes your name, sign-in, notebook and practice history. Answers your class kept stay, with your name removed.'
                 : 'Deleting from the app is not switched on yet. Ask us and we delete it by hand.'}
             </p>
           </div>
@@ -495,7 +497,6 @@ export function MePage() {
         />
       )}
       <footer className="mt-8 text-center">
-        <p className="text-[12.5px] text-ink-3">{NOT_AFFILIATED}</p>
         <LegalLinks className="justify-center" />
         <p className="mt-4 font-mono text-[11px] text-ink-3">{api.backend === 'demo' ? 'Peerhall demo' : 'Peerhall'} v{__APP_VERSION__}</p>
       </footer>

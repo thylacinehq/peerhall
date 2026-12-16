@@ -146,7 +146,7 @@ export function StartClass({ auth, email, onBack, onHaveCode, onDone }: Props) {
                 title="Which university or board?"
                 hint="Your college is not on the list, so we need the one your degree comes from."
                 searchLabel="Search universities"
-                placeholder="Type the university or board, e.g. KTU"
+                placeholder="Type the university or board"
                 load={(q) => api.universities(q)}
                 text={(u) => u.name}
                 sub={(u) => u.short}

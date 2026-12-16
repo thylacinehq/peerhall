@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comesBackLine, lastTimeLine, practiceKey, practiceReturn, returnDay, summaryLine, summaryNote } from '../practice-logic';
+import { lastTimeLine, practiceKey, practiceReturn, returnDay, summaryLine, summaryNote } from '../practice-logic';
 
 // Monday 14 Dec 2026, noon local.
 const NOW = new Date(2026, 11, 14, 12);
@@ -24,16 +24,6 @@ describe('summaryLine', () => {
   });
 });
 
-describe('comesBackLine', () => {
-  it('groups by return day, soonest first', () => {
-    expect(comesBackLine(['right', 'missed', 'skipped'], NOW, 'en-GB')).toBe('Two come back Wednesday, one Saturday.');
-    expect(comesBackLine(['right'], NOW, 'en-GB')).toBe('One comes back Saturday.');
-  });
-  it('is empty with no cards', () => {
-    expect(comesBackLine([], NOW)).toBe('');
-  });
-});
-
 describe('lastTimeLine', () => {
   const ago = () => '2 days ago';
   it('counts what the record held before the session', () => {
@@ -48,7 +38,10 @@ describe('lastTimeLine', () => {
 describe('summaryNote', () => {
   it('is generated from the outcome', () => {
     expect(summaryNote(['right', 'right'], 'Module 3')).toMatch(/^All right today/);
-    expect(summaryNote(['right', 'missed'], 'Module 3')).toMatch(/^Module 3 stays shaky/);
+    expect(summaryNote(['right', 'missed'], 'Module 3')).toMatch(/^Go back over the ones you missed in Module 3/);
+  });
+  it('never promises a card comes back: nothing schedules one yet', () => {
+    for (const r of [['right'], ['missed'], ['right', 'skipped']] as const) expect(summaryNote([...r], 'Module 3')).not.toMatch(/come back|solid|later day/i);
   });
 });
 

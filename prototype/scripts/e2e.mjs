@@ -98,7 +98,7 @@ await step('signed out: anyone can report content, and a signed-out report hides
   await p.getByLabel(/I am telling the truth/).check();
   expect(!(await p.getByRole('link', { name: 'My reports' }).count()), 'My reports offered to someone signed out');
   await p.getByRole('button', { name: 'Send report' }).click();
-  await p.getByText(/We will write to visitor@example\.com/).waitFor();
+  await p.getByText(/visitor@example\.com is saved with the report/).waitFor();
   const body = await p.locator('body').innerText();
   expect(/within 2 hours/.test(body), 'no 2-hour promise for an urgent report');
   expect(!/hid that file/.test(body), 'a signed-out report claims it hid the file');
@@ -686,7 +686,7 @@ await step('copyright report on an uploaded file: 36-hour hide, uphold, objectio
   await p.getByPlaceholder('Email or phone').fill('owner@example.com');
   await p.getByLabel(/I am telling the truth/).check();
   await p.getByRole('button', { name: 'Send report' }).click();
-  await p.getByText(/hide the file within 36 hours/).waitFor();
+  await p.getByText(/due to be hidden within 36 hours/).waitFor();
   await go('/takedown/log');
   const row = p.locator('li', { hasText: 'E2E copyright file' });
   await row.getByText('Hide the file by').waitFor();

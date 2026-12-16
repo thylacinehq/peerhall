@@ -48,7 +48,7 @@ export function stepRects(ex: Explanation, step: number, items: ReadonlyMap<stri
 /** An area mark's [x0, y0, x1, y1] as an item box [x, y, w, h]. */
 export const areaToBox = (b: readonly number[]): Box => [b[0], b[1], b[2] - b[0], b[3] - b[1]];
 
-/** What a sheet block says, as text: its real equivalent for screen readers and for "Save to my notes". */
+/** What a sheet block says, as text: its real equivalent for screen readers. */
 export function blockText(p: Prim): string {
   switch (p.kind) {
     case 'table': {

@@ -3,6 +3,7 @@ import type { AuthApi } from '../../data/api/auth';
 import { Centered, Wordmark } from './Centered';
 import { SignInPanel } from './SignInPanel';
 import { clearAccountGone, markSignedOutByUser, sharedFilesWereDeleted } from './onboarding';
+import { REAL } from '../../data/mode';
 
 /** L1. There was a session on this device and it is gone. Sign back in and land on the same page. */
 export function SessionExpired({ auth }: { auth: AuthApi }) {
@@ -39,13 +40,13 @@ export function AccountDeleted() {
         <h2 className="text-[13px] font-semibold">Deleted</h2>
         <ul className="mt-1.5 list-disc space-y-1 pl-5 text-ink-2">
           <li>Your name, sign-in and notebook.</li>
-          <li>Your practice history.</li>
+          {!REAL && <li>Your practice history.</li>}
           <li>Files you uploaded that you did not share.</li>
           {sharedGone && <li>Files you shared with your class.</li>}
         </ul>
         <h2 className="mt-4 text-[13px] font-semibold">Stays</h2>
         <ul className="mt-1.5 list-disc space-y-1 pl-5 text-ink-2">
-          <li>Answers your class kept, with your name removed.</li>
+          {!REAL && <li>Answers your class kept, with your name removed.</li>}
           {!sharedGone && <li>Files you shared with your class, shown as from a former member.</li>}
           <li>Takedown reports, for 3 years.</li>
           <li>Anything the law says we must keep.</li>

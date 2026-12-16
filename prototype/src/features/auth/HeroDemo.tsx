@@ -42,8 +42,12 @@ export function HeroDemo() {
   const typing = f.typed < scene.query.length;
   return (
     <div className="mt-7 max-w-[30rem]">
-      <p className="sr-only">Example: searching for dijkstra finds a page of a classmate's notes, a past paper question and the exam notice.</p>
+      <p className="sr-only">A sample search, not real results: searching for dijkstra finds a page of a classmate's notes, a past paper question and a class notice.</p>
       <div aria-hidden="true" className="select-none rounded-tile border border-rule bg-sheet p-3.5 sm:p-4" data-testid="hero-demo">
+        {/* Real visitors see this, so it says plainly that it is made up. */}
+        <p className="mb-2 font-mono text-[10.5px] uppercase tracking-wide text-ink-3" data-testid="hero-demo-sample">
+          Sample
+        </p>
         <div className="flex h-10 items-center gap-2.5 rounded-full border border-rule bg-paper px-4">
           <Icon name="search" size={15} className="shrink-0 text-ink-3" />
           <span className="font-mono text-[14px] text-ink">

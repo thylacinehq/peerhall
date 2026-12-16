@@ -107,7 +107,8 @@ export function GrievanceContact({ className = '', bare = false }: { className?:
     <div className={`rounded-card border border-rule bg-paper p-3.5 text-[13.5px] leading-snug ${className}`} data-testid="grievance-contact">
       <p className="font-semibold">Grievance officer</p>
       <p className="mt-1 text-ink-2">{who}</p>
-      <p className="mt-1 text-[12.5px] text-ink-3">We acknowledge within {ACK_HOURS} hours and resolve within {RESOLVE_DAYS} days.</p>
+      {/* An hour promise only once someone is appointed to keep it (same rule as REPLY_PROMISE in data/grievance.ts). */}
+      {GRIEVANCE.email && <p className="mt-1 text-[12.5px] text-ink-3">We acknowledge within {ACK_HOURS} hours and resolve within {RESOLVE_DAYS} days.</p>}
     </div>
   );
 }

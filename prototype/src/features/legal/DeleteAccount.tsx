@@ -5,6 +5,7 @@ import { markAccountGone } from '../auth/onboarding';
 import { Link } from 'react-router';
 import { Sheet } from '../../ui/Sheet';
 import { ErrorLine } from '../../ui/Feedback';
+import { REAL } from '../../data/mode';
 
 /** Confirm step for deleting the account. On a real account it asks the server first and, only if that works, clears this device too. If the server fails, the message says whether anything may already be gone, and trying again finishes the job. */
 export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
@@ -64,7 +65,7 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
           <h3 className="text-[13px] font-semibold">Deleted</h3>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-ink-2">
             <li>Your name, sign-in and notebook.</li>
-            <li>Your practice history.</li>
+            {!REAL && <li>Your practice history.</li>}
             <li>Files you uploaded that you did not share.</li>
             {deleteShared && <li>Files you shared with your class.</li>}
             <li>Everything Peerhall saved on this device.</li>
@@ -73,7 +74,7 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
         <div>
           <h3 className="text-[13px] font-semibold">Stays</h3>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-ink-2">
-            <li>Answers your class kept. Your name is removed from them.</li>
+            {!REAL && <li>Answers your class kept. Your name is removed from them.</li>}
             {!deleteShared && <li>Files you shared with your class, shown as from a former member.</li>}
             <li>Takedown reports, for 3 years.</li>
             <li>Anything the law says we must keep.</li>
