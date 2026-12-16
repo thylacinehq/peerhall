@@ -340,6 +340,13 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         }
         let q = client.from('past_questions').select(PQ_COLS);
         if (nodeId) q = l.syllabus.nodes.find((n) => n.id === nodeId)?.kind === 'subject' ? q.eq('subject_id', nodeId) : q.eq('module_id', nodeId);
+        else {
+          // RLS shows every paper on the syllabus, all stages. The class's lists, counts and "asked in" lines are about
+          // the subjects it studies now, so a call with no node asks only for those.
+          const mine = l.syllabus.subjectIds;
+          if (!mine.length) return [];
+          q = q.in('subject_id', mine);
+        }
         if (topicId) q = q.eq('topic_id', topicId);
         const rows = must<PastQuestionRow[]>(await q.order('year', { ascending: false }));
         await ensureTopics(l, rows.map((r) => r.topic_id ?? ''));
