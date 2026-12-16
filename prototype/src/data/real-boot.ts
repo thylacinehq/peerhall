@@ -8,10 +8,34 @@ import { pastQuestions } from './seed-pyq';
 import { otherSlots } from './seed-week';
 import { otherCourses } from './seed';
 import type { Institution, KNode, Person } from './types';
-import type { Syllabus } from './api/types';
+import type { ClassInfo, Syllabus, TimetableData } from './api/types';
 
-/** The student's class as the server names it, for headings. Empty in the demo, which has its own. */
-export const realClass = { label: '', college: '' };
+/**
+ * The student's class as the server names it, for headings, and how its college writes dates. Empty in the demo, which
+ * has its own. Filled from class membership (api.classInfo), so a failed timetable read never hides the class name.
+ */
+export const realClass: { label: string; college: string; termLabel: string; timezone?: string; dateOrder?: ClassInfo['dateOrder'] } = {
+  label: '',
+  college: '',
+  termLabel: '',
+};
+
+function applyClass(c: ClassInfo) {
+  realClass.label = c.label;
+  realClass.college = c.collegeShort;
+  realClass.termLabel = c.termLabel;
+  realClass.timezone = c.timezone;
+  realClass.dateOrder = c.dateOrder;
+}
+
+/** The class week into the shared lookups: courses with no notes (labs) and the grid itself. */
+function applyTimetable(t: TimetableData) {
+  for (const k of Object.keys(otherSlots)) delete otherSlots[k];
+  for (const [id, s] of Object.entries(t.slots)) if (!s.subjectId) otherSlots[id] = { code: s.code, name: s.name, lab: s.lab };
+  useApp.setState({ timetable: t.tt });
+  realClass.label ||= t.tt.classLabel;
+  realClass.college ||= t.collegeShort;
+}
 
 /**
  * The production build holds no sample data (see mode.ts). The lookups the screens share (subjects and modules, the
@@ -21,7 +45,9 @@ export const realClass = { label: '', college: '' };
  */
 export async function loadRealData(): Promise<void> {
   const syl = await api.syllabus();
-  const [notes, pq, kept, tt] = await Promise.allSettled([api.notes.list('class'), api.pastQuestions.list({}), api.keptAnswers.list(), api.timetable.get()]);
+  const [notes, pq, kept, tt, cls] = await Promise.allSettled([
+    api.notes.list('class'), api.pastQuestions.list({}), api.keptAnswers.list(), api.timetable.get(), api.classInfo?.() ?? Promise.resolve(null),
+  ]);
 
   const nodes: KNode[] = syl.nodes;
   const n = notes.status === 'fulfilled' ? notes.value : undefined;
@@ -36,13 +62,20 @@ export async function loadRealData(): Promise<void> {
   seedFiles.splice(0, seedFiles.length, ...resources);
   pastQuestions.splice(0, pastQuestions.length, ...(pq.status === 'fulfilled' ? pq.value : []));
 
-  if (tt.status === 'fulfilled') {
-    for (const k of Object.keys(otherSlots)) delete otherSlots[k];
-    for (const [id, s] of Object.entries(tt.value.slots)) if (!s.subjectId) otherSlots[id] = { code: s.code, name: s.name, lab: s.lab };
-    useApp.setState({ timetable: tt.value.tt });
-    realClass.label = tt.value.tt.classLabel;
-    realClass.college = tt.value.collegeShort;
-  }
+  if (cls.status === 'fulfilled' && cls.value) applyClass(cls.value);
+  if (tt.status === 'fulfilled') applyTimetable(tt.value);
+  watchTimetable();
+}
+
+let unwatch: (() => void) | undefined;
+/**
+ * A classmate's edit to the week reaches this device without a reload: the adapter checks the timetable while the tab
+ * is visible and says so when it changed, and the grid every screen reads is read again. Started once per page load.
+ */
+function watchTimetable() {
+  unwatch ??= api.subscribe('timetable', () => {
+    api.timetable.get().then(applyTimetable, () => {});
+  });
 }
 
 /** The student's own subjects and the stage's other courses (labs, projects) into the shared lists, in place. */

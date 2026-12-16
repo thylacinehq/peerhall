@@ -12,6 +12,7 @@ import {
   type PlacementRow, type StudyBlockRow, type StudySessionRow, type TakedownRow, type TimetableRow,
 } from './mappers';
 import { normalizeCode } from '../../features/auth/onboarding';
+import { stageName, stageWord } from '../../features/auth/classStart';
 import { emptyWeek } from '../../features/classroom/week-setup';
 import { peekMissing, toClassPreview } from './peek';
 import { lazyChat } from './lazy-chat';
@@ -63,6 +64,11 @@ const ITEM_COLS = 'id,class_id,kind,title,subject_id,due,all_day,date_state,seen
 const IN_CHUNK = 100;
 /** Sessions older than this are not fetched; the heatmap shows four weeks. */
 const SESSION_DAYS = 35;
+/** How often a watched timetable is checked for a classmate's edit while the tab is visible. */
+export const TIMETABLE_POLL_MS = 60_000;
+const ORDERS = ['dmy', 'mdy', 'ymd'] as const;
+const asOrder = (x: unknown) => ORDERS.find((o) => o === x);
+const one = <T,>(x: T | T[] | null | undefined): T | undefined => (Array.isArray(x) ? x[0] : (x ?? undefined));
 
 /** Throws the database's error with its message, so a screen can show it and offer a retry. */
 function must<T = unknown>(res: { data: unknown; error: { message: string; code?: string } | null }): T {
@@ -78,6 +84,38 @@ const chunks = <T>(xs: T[], n = IN_CHUNK) => Array.from({ length: Math.ceil(xs.l
 export function createSupabaseApi(client: SupabaseClient): Api {
   const listeners = new Map<Topic, Set<() => void>>();
   const notify = (t: Topic) => listeners.get(t)?.forEach((cb) => cb());
+
+  // Classmates edit the timetable too, and nothing pushes their edits here. While anything watches the timetable, its
+  // row ids are read once a minute while the tab is visible, and again when it becomes visible. A write replaces the
+  // rows it changes (new ids), so a different list means someone changed the week: every watcher is told once.
+  let ttPrint: string | undefined;
+  let ttStop: (() => void) | undefined;
+  async function checkTimetable() {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    try {
+      const c = await ctx();
+      const rows = must<{ id: string }[]>(await client.from('timetable_entries').select('id').eq('class_id', c.classId));
+      const print = rows.map((r) => r.id).sort().join();
+      const was = ttPrint;
+      ttPrint = print;
+      if (was !== undefined && was !== print) notify('timetable');
+    } catch {
+      // Offline or signed out: try again at the next tick.
+    }
+  }
+  function watchTimetable(): () => void {
+    // Only a page watches: no document (a server render, a test) means nothing to keep fresh.
+    if (typeof document === 'undefined') return () => {};
+    const tick = setInterval(() => void checkTimetable(), TIMETABLE_POLL_MS);
+    const onVisible = () => !document.hidden && void checkTimetable();
+    document.addEventListener('visibilitychange', onVisible);
+    void checkTimetable();
+    return () => {
+      clearInterval(tick);
+      document.removeEventListener('visibilitychange', onVisible);
+      ttPrint = undefined;
+    };
+  }
 
   let ctxCache: { userId: string; value: Promise<Ctx> } | undefined;
   let loadedCache: { classId: string; value: Promise<Loaded> } | undefined;
@@ -236,6 +274,8 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       if (own.length) must(await client.from('timetable_entries').insert(own));
       if (oldIds.length) must(await client.from('timetable_entries').delete().in('id', oldIds));
     }
+    // Our own write already tells the watchers; the next check takes the new rows as its starting point.
+    ttPrint = undefined;
     notify('timetable');
   }
 
@@ -247,9 +287,14 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       listeners.set(topic, set);
       // Chat has no push yet: while a screen is watching it, ask again every 8 seconds.
       const poll = topic === 'chat' ? window.setInterval(() => !document.hidden && cb(), 8000) : undefined;
+      if (topic === 'timetable') ttStop ??= watchTimetable();
       return () => {
         set.delete(cb);
         if (poll) window.clearInterval(poll);
+        if (topic === 'timetable' && set.size === 0) {
+          ttStop?.();
+          ttStop = undefined;
+        }
       };
     },
     mod: lazyMod(() => import('./supabase-mod').then((m) => m.createSupabaseMod(client))),
@@ -274,6 +319,32 @@ export function createSupabaseApi(client: SupabaseClient): Api {
 
     async syllabus(report) {
       return (await loaded(report)).syllabus;
+    },
+
+    async classInfo() {
+      const c = await ctx().catch((e: Error) => {
+        if (e.name === 'NoClass') return undefined;
+        throw e;
+      });
+      if (!c) return null;
+      // The college's zone and date order (its university's when it has none), and the curriculum's word for a stage.
+      // Either read may fail on its own; the class name and college from membership still come back.
+      type Region = { timezone: string | null; date_order: string | null };
+      const [col, cur] = await Promise.all([
+        client.from('colleges').select('timezone,date_order,universities(timezone,date_order)').eq('id', c.collegeId).limit(1),
+        client.from('curricula').select('label_pack').eq('program_id', c.programId).eq('status', 'published')
+          .order('effective_from', { ascending: false, nullsFirst: false }).limit(1),
+      ]);
+      const r = col.error ? undefined : (col.data?.[0] as (Region & { universities?: Region | Region[] | null }) | undefined);
+      const u = one(r?.universities);
+      const pack = cur.error ? undefined : (cur.data?.[0] as { label_pack?: unknown } | undefined)?.label_pack;
+      const timezone = r?.timezone || u?.timezone || undefined;
+      const dateOrder = asOrder(r?.date_order) ?? asOrder(u?.date_order);
+      return {
+        classId: c.classId, label: c.classLabel, collegeShort: c.collegeShort,
+        termLabel: c.semester ? stageName(stageWord(pack), c.semester) : '',
+        ...(timezone ? { timezone } : {}), ...(dateOrder ? { dateOrder } : {}),
+      };
     },
 
     async chooseElectives(groupId, optionIds) {

@@ -1,14 +1,38 @@
 import { modulesOf, subjects } from '../../data/store';
+import { REAL } from '../../data/mode';
+import { realClass } from '../../data/real-boot';
 import { IST_CTX, type DateCtx, type ResolvedDate } from '../../ingest/dates';
 import { readingsOf, subjectsFromNodes, type NoticeCard, type NoticeCtx } from '../../ingest/notice';
 
-/** The demo class is KTU: Asia/Kolkata, day first. A real class carries its own. */
-export const classDateCtx = (): DateCtx => IST_CTX;
+/** A zone the runtime knows. A typo in the data must not throw inside every date read. */
+function knownZone(tz: string | undefined): string | undefined {
+  if (!tz) return undefined;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz });
+    return tz;
+  } catch {
+    return undefined;
+  }
+}
 
-let ctxCache: NoticeCtx | undefined;
-/** The class's subjects and modules, from the syllabus nodes. Built once. */
+/**
+ * How the class reads dates: its college's zone and date order (or its university's). The demo class is KTU, and so is
+ * the last fallback when the college gave neither: Asia/Kolkata, day first.
+ */
+export function dateCtxFor(c: { timezone?: string; dateOrder?: 'dmy' | 'mdy' | 'ymd' }): DateCtx {
+  return { timeZone: knownZone(c.timezone) ?? IST_CTX.timeZone, dayFirst: c.dateOrder ? c.dateOrder === 'dmy' : IST_CTX.dayFirst };
+}
+
+export const classDateCtx = (): DateCtx => (REAL ? dateCtxFor(realClass) : IST_CTX);
+
+let ctxCache: { key: string; value: NoticeCtx } | undefined;
+/** The class's subjects and modules, from the syllabus nodes, and its date rules. Built again when either changes. */
 export function classCtx(): NoticeCtx {
-  return (ctxCache ??= { subjects: subjectsFromNodes(subjects(), modulesOf), dates: classDateCtx() });
+  const subs = subjects();
+  const dates = classDateCtx();
+  const key = `${subs.map((s) => s.id).join()}|${dates.timeZone}|${dates.dayFirst}`;
+  if (ctxCache?.key !== key) ctxCache = { key, value: { subjects: subjectsFromNodes(subs, modulesOf), dates } };
+  return ctxCache.value;
 }
 
 /** The doubt about the date, if any (subject doubts and a plain missing date are not date choices). */

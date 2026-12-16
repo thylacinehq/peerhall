@@ -15,7 +15,7 @@ import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';
 import { SourceTag } from '../../ui/SourceTag';
 import { SeenVia } from './SeenVia';
 import { ElectivePicks } from './ElectivePicks';
-import { confirmCard, isServerId, removeCard } from './notice-sync';
+import { confirmCard, isServerId, pullNotices, removeCard } from './notice-sync';
 import { explain } from '../../data/api/errors';
 import { ME } from '../../data/seed';
 import { MessageButton } from '../messages/MessageButton';
@@ -53,11 +53,15 @@ export function ClassroomPage() {
   // A pick from an elective basket changes the subject list below; render the page again with it.
   const [, setPicked] = useState(0);
   const onPicked = useCallback(() => setPicked((n) => n + 1), []);
+  // Opening the class reads its notices again, so a classmate's post shows without a reload. The demo has no server.
+  useEffect(() => {
+    void pullNotices().catch(() => {});
+  }, []);
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7">
       <PageHeader
         title={REAL ? realClass.label || 'Your class' : 'S5 CSE B'}
-        sub={<span className="line-clamp-2">{REAL ? realClass.college : 'Periyar College of Engineering · Computer Science, semester 5 · KTU 2024 scheme · 62 students'}</span>}
+        sub={<span className="line-clamp-2">{REAL ? [realClass.college, realClass.termLabel].filter(Boolean).join(' · ') : 'Periyar College of Engineering · Computer Science, semester 5 · KTU 2024 scheme · 62 students'}</span>}
         pill={
           <Link to="/classroom/timetable" className="btn btn-secondary">
             Timetable

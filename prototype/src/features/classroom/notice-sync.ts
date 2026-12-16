@@ -141,6 +141,23 @@ export function startNoticeSync(): void {
   });
 }
 
+/** How often the class's notices are read again while the tab is visible. Nothing is read while it is hidden. */
+export const NOTICE_POLL_MS = 60_000;
+let polling = false;
+/**
+ * Keeps notices fresh without a reload: read again when the tab becomes visible, and once a minute while it stays
+ * visible. Started once per page load with a server behind it; safe to call again.
+ */
+export function startNoticePolling(): void {
+  if (polling || api.backend !== 'supabase' || typeof document === 'undefined') return;
+  polling = true;
+  const pull = () => {
+    if (!document.hidden) void pullNotices().catch(() => {});
+  };
+  setInterval(pull, NOTICE_POLL_MS);
+  document.addEventListener('visibilitychange', pull);
+}
+
 /** Posts every device card again, for after the phone has been offline. */
 export async function retryCards(): Promise<void> {
   failed.clear();

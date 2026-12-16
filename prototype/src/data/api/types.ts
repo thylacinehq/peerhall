@@ -188,6 +188,20 @@ export interface ClassPreview {
   memberCount: number;
 }
 
+/** The class header: its short label, college, the term in the curriculum's own word, and how its college writes dates. */
+export interface ClassInfo {
+  classId: ID;
+  /** For example "S5 CSE B", as the server builds it. */
+  label: string;
+  collegeShort: string;
+  /** The stage in the curriculum's own word, for example "Semester 5". Empty when unknown. */
+  termLabel: string;
+  /** IANA zone of the college (or its university). Unset when neither gave one. */
+  timezone?: string;
+  /** How the college writes numeric dates. Unset when it gave none. */
+  dateOrder?: 'dmy' | 'mdy' | 'ymd';
+}
+
 /** One classmate who has seen a notice. The server sends names and counts, never user ids. */
 export interface Confirmer {
   name: string;
@@ -287,6 +301,11 @@ export interface Api {
   subscribe(topic: Topic, cb: () => void): () => void;
 
   syllabus(report?: Report): Promise<Syllabus>;
+  /**
+   * The signed-in person's class as the server names it, read from class membership alone (never the timetable), so
+   * a failed timetable read cannot hide it. Null in the demo, which has its own. Optional: older fakes leave it out.
+   */
+  classInfo?(): Promise<ClassInfo | null>;
   /** Records this student's choice in one pick-one basket (`Syllabus.electives`), replacing any earlier one. */
   chooseElectives(groupId: ID, optionIds: ID[]): Promise<void>;
 
