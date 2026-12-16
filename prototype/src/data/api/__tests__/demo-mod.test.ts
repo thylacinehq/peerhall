@@ -31,4 +31,17 @@ describe('demo moderator console', () => {
     await demoMod.act('chat', 'ch-1', 'suspend', 'repeat harassment');
     expect(demoAudit().at(-1)).toMatchObject({ action: 'suspend', note: 'repeat harassment' });
   });
+  it('hiding a takedown keeps it open, now hidden; a takedown refuses chat strikes', async () => {
+    await demoMod.act('takedown', 'td-2', 'hide');
+    const td = (await demoMod.queue()).find((c) => c.ref === 'td-2');
+    expect(td?.hiddenAt).toBeTruthy();
+    await expect(demoMod.act('takedown', 'td-2', 'remove_strike')).rejects.toThrow(/chat strikes/);
+    expect(demoAudit().at(-1)).toMatchObject({ action: 'hide', kind: 'takedown', ref: 'td-2' });
+  });
+  it('an objection past its wait can be restored, and then leaves the queue', async () => {
+    const ob = (await demoMod.queue()).find((c) => c.kind === 'objection');
+    expect(ob).toBeDefined();
+    await demoMod.act('objection', ob!.ref, 'restore');
+    expect((await demoMod.queue()).some((c) => c.kind === 'objection')).toBe(false);
+  });
 });
