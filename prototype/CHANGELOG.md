@@ -12,6 +12,16 @@ Every semester of KTU B.Tech CSE, not just the fifth.
 - **Pick your elective.** Classroom asks once for each choice the semester has (PE-3, or Physics or Chemistry) and shows that course in your subjects. You can change it later. Nobody gets the whole basket.
 - **Labs and projects listed.** A signed-in class sees its labs, project and MOOC under Other courses.
 - **Explain this page draws like a teacher with a pen.** A small pen nib flies to each spot, pauses, and draws: rings, underlines, marker, brackets, arrows. Notes, tables and graphs are handwritten stroke by stroke on paper slips in the margin. One idea per step, at most three marks, and earlier marks fade back. Tap the page or press Space to finish a drawing, pick a speed (0.75x to 2x), and turn on Read aloud where the browser has a voice. Reduced motion shows each step finished. The old look is still in the demo at `?explain=classic` for comparison.
+- **Move the class to the next term.** After a term, Classroom asks "New term?" and any classmate can move the class on. Every move is logged and can be undone one step. Needs migration `20261217000100`.
+- **Live class.** The timetable and notices refresh while the app is open. The class header comes from your membership, with the college's own time zone and date order.
+- **Your Home remembers.** Done ticks and the page you were reading survive a reload, per account. Home shows what arrived since your last visit, your next class, or that you are caught up.
+- **Exams from notices.** A dated exam or series test notice drives the countdown and the exam-eve card.
+- **Counts only from people who said yes.** Class counts include only classmates who turned on class counts. Needs migration `20261217000400`.
+- **Held for review.** A flagged message or request shows as held and reaches the moderators. Group chats are hidden for now.
+- **Flag for review** on a classmate's file or notice. The moderator console shows each takedown's real deadline, objections and restore. Needs migration `20261217000500`.
+- **Past papers become questions.** Sharing a past paper splits it into questions under the right module. Needs migration `20261217000600`.
+- **Fix a page's topic or a file's kind** and the class sees it too. Needs migration `20261217000300` for the kind.
+- **Edit your name** on Me. The data download now covers every table you can read.
 
 ## 0.17.1 (2026-12-15)
 The reader gets find and a visible fit switch, and shared links look right.
