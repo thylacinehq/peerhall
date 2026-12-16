@@ -33,7 +33,8 @@ import { pastQuestions } from '../../data/seed-pyq';
 import { inMyView } from '../../data/library';
 import { byStage, matching, pagesText, useNotesBundle, whereTag, type Circle, type NotesBundle, type PageTag } from './data';
 import { OtherTerms } from './OtherTerms';
-import { boardShort, circleLabel, circleWhere, isNewSince, moduleChip, namedList, shownName, unplacedLine, uploaderName } from './library-text';
+import { useMyId } from './my-id';
+import { arrivalsSince, boardShort, circleLabel, circleWhere, isNewSince, moduleChip, namedList, shownName, unplacedLine, uploaderName } from './library-text';
 import { showToast } from '../../ui/Toast';
 
 /**
@@ -199,6 +200,9 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
   const empty = useEmptyAfterExit(listCount);
   const pages = all.reduce((n, nf) => n + (nf.file.pages ?? 1), 0);
   const merged = (notes.arrivals ?? []).reduce((n, a) => n + a.copies - 1, 0);
+  // A real class has no intake log (arrivals is null): what came in is what classmates shared since the last visit.
+  const me = useMyId();
+  const arrivals = notes.arrivals ?? arrivalsSince(all.map((nf) => nf.file), seen, me);
   const label = topic ?? (node ? `${syl.subjectOf(node)?.code ?? ''} ${syl.node(node)?.code ?? syl.node(node)?.name ?? ''}`.trim() : undefined);
   const unknown = !!node && !syl.node(node);
   const add = () => openSheet({ kind: 'share' });
@@ -325,7 +329,7 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
                 />
               )}
             </Tile>
-            {notes.arrivals && notes.arrivals.length > 0 && <ArrivalsTile b={b} arrivals={notes.arrivals} />}
+            {arrivals.length > 0 && <ArrivalsTile b={b} arrivals={arrivals} />}
             <ExamGap b={b} circle={circle} board={board} />
           </div>
         </>
@@ -815,6 +819,12 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
   const page = Math.min(total, Math.max(1, Number(params.get('page')) || 1));
   const pg = localFile?.pages[page - 1];
   const scanned = !!pg && pg.needsVision && pg.text.trim().length === 0;
+  const scannedLine = (
+    <p className="mt-2.5 flex items-center gap-2 text-[12.5px] text-ink-2">
+      <RIcon name="note" size={14} className="shrink-0" />
+      Looks scanned. You can read this page, but search cannot see inside it yet.
+    </p>
+  );
   const go = (p: number) => {
     const n = new URLSearchParams(params);
     n.set('page', String(Math.min(total, Math.max(1, p))));
@@ -962,14 +972,9 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
                 })}
               </div>
             }
-            note={
-              scanned && (
-                <p className="mt-2.5 flex items-center gap-2 text-[12.5px] text-ink-2">
-                  <RIcon name="note" size={14} className="shrink-0" />
-                  Looks scanned. You can read this page, but search cannot see inside it yet.
-                </p>
-              )
-            }
+            // The uploader's device knows from the upload; everyone else learns it from the page itself (audit #45).
+            note={scanned && scannedLine}
+            noText={scannedLine}
           />
         </section>
 
@@ -1148,7 +1153,13 @@ function SidebarTree({ b }: { b: NotesBundle }) {
   const { circle, node, topic, set } = useNotesFilter();
   const navigate = useNavigate();
   const { fileId } = useParams();
-  const [open, setOpen] = useState<Record<string, boolean>>({ daa: true });
+  // Which subjects start unfolded. The demo opens its seed subject; a real class opens the subject being looked at,
+  // else its first subject, else nothing (audit #45: 'daa' is a demo id and matches nothing real).
+  const [open, setOpen] = useState<Record<string, boolean>>(() => {
+    if (!REAL) return { daa: true };
+    const first = syl.subjectOf(node) ?? syl.subjects()[0];
+    return first ? { [first.id]: true } : {};
+  });
   // How often a topic came in past papers is shown only for the opened module, so ask for that one.
   const asked = useQuery(() => (node ? api.pastQuestions.list({ nodeId: node }) : Promise.resolve([])), [node]);
   const timesAsked = (m: string, tp: string) => (asked.status === 'ready' ? asked.data.filter((p) => p.nodeId === m && p.topic === tp).length : 0);

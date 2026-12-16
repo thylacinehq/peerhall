@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { A_CLASSMATE, boardShort, circleLabel, circleWhere, cleanTitle, isNewSince, moduleChip, namedList, savedName, shownName, unplacedLine, uploaderName } from '../library-text';
+import { A_CLASSMATE, arrivalsSince, boardShort, circleLabel, circleWhere, cleanTitle, isNewSince, moduleChip, namedList, savedName, shownName, unplacedLine, uploaderName } from '../library-text';
 
 describe('uploaderName: the one way a byline names someone', () => {
   const people = { u1: 'Arjun Nair', u2: 'Prof. Meera Das', u3: 'Dr Sam K', u4: '   ' };
@@ -72,5 +72,26 @@ describe('unplacedLine: the reader on a file with no placed page', () => {
   it('names the subject it was filed under, and never says it covers the whole class', () => {
     expect(unplacedLine('CD')).toBe('No page is placed on a module yet. The file is filed under CD.');
     expect(unplacedLine(undefined)).toBe('No page is placed on the syllabus yet.');
+  });
+});
+
+describe('arrivalsSince: what came in for a real class (audit #45)', () => {
+  const files = [
+    { id: 'a', at: '2026-12-10T10:00:00Z', title: 'Old', pages: 3, uploaderId: 'u2' },
+    { id: 'b', at: '2026-12-12T10:00:00Z', title: 'Newer', pages: 5, uploaderId: 'u2' },
+    { id: 'c', at: '2026-12-13T10:00:00Z', title: 'Mine', pages: 2, uploaderId: 'me' },
+    { id: 'd', at: '2026-12-14T10:00:00Z', title: 'Newest', uploaderId: null },
+  ];
+  it('lists files after the last visit, newest first, without my own', () => {
+    expect(arrivalsSince(files, '2026-12-11T00:00:00Z', 'me').map((a) => a.fileId)).toEqual(['d', 'b']);
+  });
+  it('is already read and named by the title', () => {
+    const [d, b] = arrivalsSince(files, '2026-12-11T00:00:00Z', 'me');
+    expect(d).toMatchObject({ copies: 1, arrivedAs: 'Newest', read: 1 });
+    expect(b.read).toBe(5);
+  });
+  it('a first visit has no arrivals, and the list is capped', () => {
+    expect(arrivalsSince(files, null, 'me')).toEqual([]);
+    expect(arrivalsSince(files, '2026-01-01T00:00:00Z', undefined, 2)).toHaveLength(2);
   });
 });

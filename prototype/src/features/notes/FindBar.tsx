@@ -44,6 +44,42 @@ function usePageText(doc: Doc | null) {
   return { pages, done };
 }
 
+/** Per document, whether each page (1-based) carries no text at all. Filled one page at a time, as pages are opened. */
+const blank = new WeakMap<Doc, Map<number, boolean>>();
+
+/**
+ * True when the open page has no text the PDF itself carries (a scan or a photo), false when it has some, null while
+ * unknown. Read from the document everyone opens, so the "looks scanned" line is not only for the uploader (audit #45).
+ */
+export function usePageBlank(doc: Doc | null, page: number): boolean | null {
+  const known = () => (doc ? (read.has(doc) ? !read.get(doc)![page - 1]?.trim() : blank.get(doc)?.get(page)) : undefined) ?? null;
+  const [state, setState] = useState<{ doc: Doc | null; page: number; v: boolean | null }>(() => ({ doc, page, v: known() }));
+  useEffect(() => {
+    if (!doc) return;
+    const have = known();
+    if (have !== null) return setState({ doc, page, v: have });
+    let live = true;
+    doc
+      .getPage(page)
+      .then((pg) => pg.getTextContent())
+      .then(
+        (tc) => {
+          const v = !tc.items.some((it) => 'str' in it && it.str.trim().length > 0);
+          const m = blank.get(doc) ?? new Map<number, boolean>();
+          m.set(page, v);
+          blank.set(doc, m);
+          if (live) setState({ doc, page, v });
+        },
+        () => undefined,
+      );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc, page]);
+  return state.doc === doc && state.page === page ? state.v : null;
+}
+
 /**
  * Find in this PDF. Typing searches every page's text (case ignored), starting from the page you are on;
  * Enter and Shift+Enter step through the matches and the reader jumps to each one's page. There is no text

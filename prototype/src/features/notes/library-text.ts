@@ -88,3 +88,21 @@ export function moduleChip(code: string | undefined, name: string, max = 18): st
 export function unplacedLine(subjectCode: string | undefined): string {
   return subjectCode ? `No page is placed on a module yet. The file is filed under ${subjectCode}.` : 'No page is placed on the syllabus yet.';
 }
+
+/**
+ * "Just came in" for a real class, which has no intake log: the files that arrived since the last visit, newest
+ * first, leaving out the person's own uploads. Each is already read (`read` = its pages), so nothing pretends to be
+ * reading. Empty on a first visit, where everything would be "new".
+ */
+export function arrivalsSince(
+  files: readonly { id: string; at?: string; title: string; pages?: number; uploaderId?: string | null }[],
+  lastVisit: string | null,
+  me: string | undefined,
+  max = 6,
+): { fileId: string; at: string; copies: number; arrivedAs: string; read: number }[] {
+  return files
+    .filter((f) => isNewSince(f.at, lastVisit) && !(me && f.uploaderId === me))
+    .sort((a, b) => Date.parse(b.at!) - Date.parse(a.at!))
+    .slice(0, max)
+    .map((f) => ({ fileId: f.id, at: f.at!, copies: 1, arrivedAs: f.title, read: f.pages ?? 1 }));
+}

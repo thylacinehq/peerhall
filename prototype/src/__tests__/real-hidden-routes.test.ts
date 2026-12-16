@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -6,12 +5,13 @@ import { describe, expect, it } from 'vitest';
  * route table and the adapter are the two places a stray link could reach the feature; rendering the whole app
  * here would load every lazy screen.
  */
-const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf-8');
+const files = import.meta.glob<string>('../App.tsx', { query: '?raw', import: 'default', eager: true });
+const src = (p: string) => files[p];
 
 describe('hidden in a real class', () => {
   it('the practice route exists only in the demo', () => {
     const app = src('../App.tsx');
-    const line = app.split('\n').find((l) => l.includes('path="/practice/:nodeId"'));
+    const line = app.split('\n').find((l: string) => l.includes('path="/practice/:nodeId"'));
     expect(line).toBeDefined();
     expect(line).toMatch(/\{!REAL && <Route path="\/practice\/:nodeId"/);
   });
