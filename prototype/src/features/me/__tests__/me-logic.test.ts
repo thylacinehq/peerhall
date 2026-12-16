@@ -46,6 +46,6 @@ describe('fromAccount (optional consents follow the account both ways)', () => {
     expect(fromAccount(off, off)).toEqual([]);
   });
   it('leaves a switch the student flipped here since the read began', () => {
-    expect(fromAccount({ personalise: true, class_stats: false }, off, new Set(['personalise'] as const))).toEqual([]);
+    expect(fromAccount({ personalise: true, class_stats: false }, off, new Set<'personalise' | 'class_stats'>(['personalise']))).toEqual([]);
   });
 });
