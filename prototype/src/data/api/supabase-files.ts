@@ -159,6 +159,16 @@ export function createFilesApi({ client, ctx, syllabus, fetch: doFetch = (...a) 
       await writePages(fileId, pages, topics);
     },
 
+    async setTags(fileId, t) {
+      const { error } = await client.rpc('update_file_tags', {
+        p_file: fileId, p_form: t.form ?? null, p_role: t.role ?? null, p_language: t.language ?? null, p_scheme: t.scheme ?? null,
+      });
+      if (!error) return true;
+      // Not in the schema cache yet: its migration is not applied. The device keeps the uploader's word.
+      if (error.code === 'PGRST202' || error.code === '42883') return false;
+      throw new FileError(error.message);
+    },
+
     async remove(fileId) {
       urls.delete(fileId);
       await sign('delete', { fileId });

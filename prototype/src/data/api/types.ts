@@ -380,6 +380,11 @@ export interface Api {
      * A reader's "Wrong topic?" on a shared file: these pages belong on this topic, for the class and the person's other
      * devices too. Null takes the person's own placement back. Absent where there is no server (the demo).
      */
+    /**
+     * The uploader changes what a sent file is (update_file_tags). False when the server cannot take it yet (that
+     * migration is not applied); throws when it refuses. Absent where there is no server (the demo).
+     */
+    setTags?(fileId: ID, tags: { form?: string; role?: string; language?: string; scheme?: string }): Promise<boolean>;
     placePages?(fileId: ID, pages: { from: number; to: number }, place: { moduleId: ID; topic: string } | null): Promise<void>;
     /** Deletes a file the person uploaded, bytes included. */
     remove(fileId: ID): Promise<void>;

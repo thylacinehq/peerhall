@@ -3,6 +3,8 @@ import clsx from 'clsx';
 import { Icon } from '../../ui/Icon';
 import { dbAddTagEvent } from '../../data/local-db';
 import { useLocalFiles } from '../../data/local-files';
+import { api } from '../../data/api';
+import { shareTags } from './tag-sync';
 import { FORMS, FORM_LABEL, ROLES, ROLE_LABEL, describeTags, type FileTags, type Form, type Role } from '../../data/tags';
 
 /** The uploader's word on what a file is: saved on the file, and appended to the on-device tag log. */
@@ -60,12 +62,20 @@ function Row<T extends string>({ legend, options, label, value, ask, onPick }: {
  */
 export function TagChips({ fileId }: { fileId: string }) {
   const tags = useLocalFiles((s) => s.files.find((f) => f.id === fileId)?.tags);
+  const serverId = useLocalFiles((s) => s.files.find((f) => f.id === fileId)?.serverId);
   const [open, setOpen] = useState<boolean | null>(null);
+  // After sending: whether the class sees the change too, or it stayed on this device.
+  const [synced, setSynced] = useState<string | null>(null);
   if (!tags) return null;
   const unsure = tags.form.ask || tags.role.ask;
   const shown = open ?? unsure;
   const confirmed = tags.confirmed === true;
-  const save = (next: FileTags) => void setTags(fileId, { ...next, confirmed: true });
+  const save = (next: FileTags) => {
+    const t = { ...next, confirmed: true };
+    void setTags(fileId, t).then(async () => {
+      if (serverId) setSynced(await shareTags(api.files, serverId, t));
+    });
+  };
 
   return (
     <div key={confirmed ? 'saved' : 'asking'} className="anim-fade space-y-3 rounded-card border border-rule bg-paper px-3.5 py-3" data-testid="tag-chips">
@@ -73,6 +83,7 @@ export function TagChips({ fileId }: { fileId: string }) {
         {confirmed ? 'Saved as' : 'Looks like'}: <span className="font-semibold">{describeTags(tags)}</span>
         {confirmed ? '.' : ' – right?'}
       </p>
+      {synced && <p className="text-[12.5px] text-ink-3">{synced}</p>}
       {shown && (
         <div className="space-y-3">
           <Row<Form>
