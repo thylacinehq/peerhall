@@ -30,6 +30,8 @@ import { REAL } from '../../data/mode';
 import { realClass } from '../../data/real-boot';
 import { useMyName } from '../auth/useMyName';
 import { InviteClassmates } from '../classroom/InviteClassmates';
+import { NameRow } from './NameRow';
+import { features } from '../../data/features';
 
 const KIND_LABEL: Record<GuideNote['kind'], string> = {
   goal: 'Your goal, in your words',
@@ -172,7 +174,10 @@ export function MePage() {
   const [leaveError, setLeaveError] = useState('');
   const [everywhere, setEverywhere] = useState(false);
   const [subjectId, setSubjectId] = useState(subjects()[0]?.id ?? '');
-  const myName = useMyName();
+  const loadedName = useMyName();
+  // A name changed on this page shows at once, without reading the account again.
+  const [savedName, setSavedName] = useState<string | null>(null);
+  const myName = savedName ?? loadedName;
   const [got, setGot] = useState('');
 
   const next = pencilNote({ progress, notes, notToday, tone });
@@ -376,7 +381,8 @@ export function MePage() {
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
           {REAL && <InviteClassmates />}
           <MessagesEntry />
-          <GroupInvites />
+          {/* A real class has no way to make a group chat yet, so there is nothing to be invited to (audit #41). */}
+          {!REAL && <GroupInvites />}
         </div>
       </section>
 
@@ -394,7 +400,15 @@ export function MePage() {
         <h2 id="r-account" className="label-caps mb-2.5 text-ink-3">Account and data</h2>
         <div className="rounded-tile border border-rule bg-sheet px-5 lg:px-6">
           <ul className="divide-y divide-rule" data-testid="data-rights">
-            <AccountRow title="Download a copy of your data" body="Everything we hold about you, as one file. Nothing here is shared unless you share it.">
+            {auth && <NameRow name={myName} onSaved={setSavedName} />}
+            <AccountRow
+              title="Download a copy of your data"
+              body={
+                REAL
+                  ? 'Everything our server holds about you, as one file. Files kept only on this device are not in it.'
+                  : 'Everything we hold about you, as one file. Nothing here is shared unless you share it.'
+              }
+            >
               <button onClick={() => void download()} disabled={exporting === 'busy'} className="btn btn-secondary">
                 {exporting === 'busy' ? 'Gathering your data' : 'Download'}
               </button>
@@ -454,11 +468,21 @@ export function MePage() {
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-tile border border-rule bg-sheet px-5 py-4 lg:px-6">
           <div className="min-w-0 max-w-read">
             <p className="text-[14px] font-semibold">Delete account</p>
-            <p className="text-[12.5px] leading-snug text-ink-2">Removes your notebook, marks and practice. Answers your class kept stay, with your name removed.</p>
+            <p className="text-[12.5px] leading-snug text-ink-2">
+              {features.accountDelete
+                ? 'Removes your name, sign-in, notebook and practice history. Answers your class kept stay, with your name removed.'
+                : 'Deleting from the app is not switched on yet. Ask us and we delete it by hand.'}
+            </p>
           </div>
-          <button onClick={() => setDeleting(true)} className="btn btn-danger">
-            Delete account
-          </button>
+          {features.accountDelete ? (
+            <button onClick={() => setDeleting(true)} className="btn btn-danger">
+              Delete account
+            </button>
+          ) : (
+            <Link to="/help?about=privacy" className="btn btn-secondary">
+              Ask us to delete it
+            </Link>
+          )}
         </div>
       </section>
 

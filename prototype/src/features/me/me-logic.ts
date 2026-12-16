@@ -47,3 +47,13 @@ export function fromAccount<K extends string>(
   if (!account) return [];
   return (Object.keys(local) as K[]).filter((k) => !touched.has(k) && typeof account[k] === 'boolean' && account[k] !== local[k]).map((k) => [k, account[k]]);
 }
+
+/** The longest name the class sees. The join screen uses the same limit; the database allows a little more. */
+export const NAME_MAX = 60;
+/** Why a typed name cannot be saved, or null when it can. */
+export function nameProblem(raw: string): string | null {
+  const n = raw.trim();
+  if (n.length < 2) return 'Use at least 2 letters.';
+  if (n.length > NAME_MAX) return `Use ${NAME_MAX} letters or fewer.`;
+  return null;
+}

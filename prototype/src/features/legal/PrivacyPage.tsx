@@ -39,7 +39,7 @@ export function PrivacyPage() {
         {features.moderation ? (
           <li>Every message is checked by a program before it is delivered. Some are also checked by an AI model (Anthropic's Claude). That check sees only the message text, not your name or college, and the AI provider is not meant to keep it.</li>
         ) : (
-          <li>Every message is checked by a program before it is delivered. Messages that need a second look, and first messages to people outside your class, are meant to be checked by an AI model (Anthropic's Claude), which sees only the message text. That check is not switched on yet, so those messages wait and are not delivered until it is.</li>
+          <li>Every message is checked by a program before it is delivered. A message that needs a second look waits until a Peerhall moderator reads it. Messages in a chat with someone outside your class are meant to be checked by an AI model (Anthropic's Claude), which sees only the message text. That check is not switched on yet, so those messages wait and are not delivered until it is.</li>
         )}
         <li>A message that is reported, or that our checks hold back, can be read by a Peerhall moderator. Nobody else reads your chats.</li>
         <li>Classmates can message each other. Anyone else has to send a request first, about a topic, and you can accept, decline or block it. The sender is not told which.</li>
@@ -79,7 +79,10 @@ export function PrivacyPage() {
         <li>Ask for a summary of what we hold about you, and see it. The Notebook page has "Download everything".</li>
         <li>Correct what is wrong, and complete what is missing.</li>
         <li>
-          Ask us to erase it. {features.accountDelete ? 'The Notebook page has "Delete my account".' : 'Deleting from the app is not switched on yet. Until it is, write to the grievance officer below and we will delete it by hand.'}
+          Ask us to erase it.{' '}
+          {features.accountDelete
+            ? 'The Notebook page has "Delete account". It erases your data and your sign-in straight away and signs you out. You choose whether files you shared with your class go too. The list of what goes and what stays is below.'
+            : 'Deleting from the app is not switched on yet. Until it is, write to the grievance officer below and we will delete it by hand.'}
         </li>
         <li>Complain to our grievance officer, below. If we do not fix it, you can complain to the Data Protection Board of India.</li>
         <li>Name a nominee, a person who can use these rights for you if you die or cannot act. Until the setting exists, write to the grievance officer with the person's name and contact.</li>
@@ -101,7 +104,7 @@ export function PrivacyPage() {
 
       <h2 id="deletion" className="scroll-mt-5">When you delete your account</h2>
       <ul>
-        <li>Deleted: your name, sign-in, notebook, marks, practice history, and files you uploaded that are not shared.</li>
+        <li>Deleted: your name, sign-in, notebook, practice history, and files you uploaded that are not shared.</li>
         <li>Stays, with your name removed: answers your class kept, because others rely on them.</li>
         <li>Stays for 3 years: takedown reports you filed or that named you.</li>
         <li>Stays if the law says we must keep it.</li>
