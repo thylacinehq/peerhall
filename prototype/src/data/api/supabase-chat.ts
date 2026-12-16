@@ -1,11 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { REASON, screenMessage, mediaAllowed } from '../../chat/moderation-rules';
-import type { Api, ChatMessage, ChatSummary, MessageRequest, SentRequest } from './types';
+import { features } from '../features';
+import type { Api, ChatMessage, ChatMessageState, ChatSummary, MessageRequest, SentRequest } from './types';
 
 /**
  * Chat against the real schema (supabase/migrations/20261214000400_chat_moderation.sql). The browser screens
  * a message first for instant feedback, but the database screens it again on insert and is the one that counts.
  * A message the server holds as 'pending' is waiting for the moderate-message Edge Function (not deployed yet).
+ * Group chats are left out: there is no way to make one in the app yet, so only DMs are listed (audit #41).
  */
 interface ChatRow { conversation_id: string; kind: 'dm' | 'group'; name: string | null; peer_id: string | null; peer_name: string; peer_college: string | null; last_body: string | null; last_at: string }
 interface MsgRow { id: string; author_id: string; body: string; state: 'pending' | 'delivered' | 'held' | 'blocked'; category: string | null; hidden: boolean; created_at: string }
@@ -25,6 +27,15 @@ const friendly = (e: { message: string; code?: string }): string => {
   if (e.code === '54000') return 'You have reached today\'s limit. Try again tomorrow.';
   return e.message;
 };
+/**
+ * What the author sees for a stored state. 'pending' is "sending" while the AI check runs. Without that check, a
+ * message a soft rule flagged waits in the moderator queue (migration 20261217000400), so it reads "Held for review".
+ * A stranger-chat message waits for the AI check alone and keeps its own "not switched on yet" line.
+ */
+export function shownState(state: 'pending' | 'delivered' | 'held' | 'blocked', category: string | null, aiCheck = features.moderation): ChatMessageState {
+  if (state !== 'pending') return state;
+  return !aiCheck && category !== 'stranger' ? 'held' : 'sending';
+}
 const must = <T>(r: { data: T | null; error: { message: string; code?: string } | null }): T => (r.error ? fail(r.error) : (r.data as T));
 
 export function createSupabaseChat(client: SupabaseClient, me: () => Promise<{ userId: string; classId: string }>): Api['chat'] {
@@ -32,7 +43,7 @@ export function createSupabaseChat(client: SupabaseClient, me: () => Promise<{ u
     id: r.conversation_id, kind: r.kind, title: r.kind === 'dm' ? r.peer_name : r.name ?? 'Group', college: r.peer_college ?? undefined,
     classmate: true, last: r.last_body ?? undefined, at: r.last_at,
   });
-  const chatRows = async () => must<ChatRow[]>(await client.rpc('my_chats'));
+  const chatRows = async () => must<ChatRow[]>(await client.rpc('my_chats')).filter((r) => r.kind === 'dm');
 
   return {
     async list() {
@@ -47,7 +58,7 @@ export function createSupabaseChat(client: SupabaseClient, me: () => Promise<{ u
       );
       const messages: ChatMessage[] = rows.map((m) => ({
         id: m.id, mine: m.author_id === userId, author: m.author_id === userId ? 'You' : row.peer_name, body: m.body, at: m.created_at,
-        state: m.state === 'pending' ? 'sending' : m.state,
+        state: shownState(m.state, m.category),
         reason: m.state === 'blocked' ? REASON[(m.category ?? 'contact') as keyof typeof REASON] ?? REASON.abuse : undefined,
       }));
       const delivered = rows.filter((m) => m.state === 'delivered' && !m.hidden).map((m) => m.author_id);
@@ -64,7 +75,7 @@ export function createSupabaseChat(client: SupabaseClient, me: () => Promise<{ u
         await client.from('conversation_messages').insert({ conversation_id: id, author_id: userId, body: text }).select('id,author_id,body,state,category,hidden,created_at').single(),
       );
       return {
-        id: row.id, mine: true, author: 'You', body: row.body, at: row.created_at, state: row.state === 'pending' ? 'sending' : row.state,
+        id: row.id, mine: true, author: 'You', body: row.body, at: row.created_at, state: shownState(row.state, row.category),
         reason: row.state === 'blocked' ? REASON[(row.category ?? 'contact') as keyof typeof REASON] : undefined,
       };
     },
