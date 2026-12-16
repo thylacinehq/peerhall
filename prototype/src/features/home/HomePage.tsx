@@ -251,12 +251,12 @@ function StatStrip({ show, examDays }: { show: Record<string, boolean>; examDays
 const SERVER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The fallback hero's inputs, read from what Home already holds: class files, class notices, today's timetable. */
-function homeFallback(userId: string, files: { id: string; title: string; at: string; uploaderId?: string }[], notices: NoticeCard[], tt: ClassTimetable) {
+function homeFallback(userId: string, since: string | undefined, files: { id: string; title: string; at: string; uploaderId?: string }[], notices: NoticeCard[], tt: ClassTimetable) {
   const now = new Date();
   const row = dayPlan(tt, now.getDay() as Weekday, now, isLab).find((r) => r.slot && r.state !== 'past');
   const info = row ? slotInfo(row.slot) : undefined;
   return pickFallback({
-    since: lastVisit(userId),
+    since,
     me: userId,
     files,
     // Only notices from the server: a card pasted on this device is the student's own, never "new".
@@ -295,7 +295,9 @@ function NextStep({ v, examDays, quiet, files, filesReady }: { v: ReturnType<typ
     : undefined;
   // Signed in, past the first week (or with nothing to suggest): one true line instead of a blank Home.
   // Waits for the class files, so "All caught up" never flashes before the newest upload arrives.
-  const fallback = !mode && REAL && userId && filesReady ? homeFallback(userId, files, noticeCards, tt) : undefined;
+  // Read on every signed-in Home visit, whatever the hero shows, so "since your last visit" really means the last one.
+  const since = REAL && userId ? lastVisit(userId) : undefined;
+  const fallback = !mode && REAL && userId && filesReady ? homeFallback(userId, since, files, noticeCards, tt) : undefined;
   if (!mode && !fallback) return null;
 
   const goalMin = 15;
