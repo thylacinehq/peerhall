@@ -11,6 +11,8 @@ import type { Removal } from '../legal-rules';
 export interface RemovalRow {
   id: string; file_id: string | null; lane: string; sha256: string | null; removed_at: string;
   objected_at: string | null; objection: string | null; restored_at: string | null; files?: { title: string } | null;
+  /** Set when a moderator kept the file down after an objection (migration 20261217000500). Absent before it. */
+  kept_down_at?: string | null;
 }
 
 /** A file_removals row (with its file's title) to the app's shape. */
@@ -24,6 +26,7 @@ export function toRemoval(r: RemovalRow): Removal {
     ...(r.sha256 ? { sha256: r.sha256 } : {}),
     ...(r.objected_at ? { objectedAt: r.objected_at, objection: r.objection ?? '' } : {}),
     ...(r.restored_at ? { restoredAt: r.restored_at } : {}),
+    ...(r.kept_down_at ? { keptDownAt: r.kept_down_at } : {}),
   };
 }
 
@@ -227,10 +230,11 @@ export function createFilesApi({ client, ctx, syllabus, fetch: doFetch = (...a) 
     },
 
     async removals() {
-      const { data, error } = await client
-        .from('file_removals')
-        .select('id,file_id,lane,sha256,removed_at,objected_at,objection,restored_at,files(title)')
-        .order('removed_at', { ascending: false });
+      // Without migration 20261217000500 there is no kept_down_at column: read again without it.
+      const read = (cols: string) => client.from('file_removals').select(`${cols},files(title)`).order('removed_at', { ascending: false });
+      const base = 'id,file_id,lane,sha256,removed_at,objected_at,objection,restored_at';
+      let { data, error } = await read(`${base},kept_down_at`);
+      if (error) ({ data, error } = await read(base));
       if (error) throw new FileError(error.message);
       return ((data ?? []) as unknown as RemovalRow[]).map(toRemoval);
     },

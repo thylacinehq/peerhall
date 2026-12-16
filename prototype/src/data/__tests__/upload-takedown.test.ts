@@ -6,6 +6,7 @@ import {
   dueDates, isBlockedHash, laneOf, nextDue, removalState, restoreFrom, sanitizeLegal, shareFor, statusOf, type Removal, type Takedown,
 } from '../legal-rules';
 import { useLegal } from '../legal';
+import { removalWords } from '../../features/legal/removal-copy';
 import { originNote, reachLine, sentLine, stageLine, topicCount, wideLabel } from '../../features/legal/share-copy';
 
 const SHA = 'ab'.repeat(32);
@@ -125,6 +126,19 @@ describe('removals: hash block, strikes, objection, restore', () => {
     expect(removalState(o, new Date(2026, 11, 23, 8))).toBe('objected');
     expect(removalState(o, new Date(2026, 11, 23, 9))).toBe('restorable');
     expect(removalState({ ...o, restoredAt: at(24) })).toBe('restored');
+  });
+
+  it('a file a moderator kept down is closed: never objected or restorable, still blocked and still a strike', () => {
+    const k = r({ objectedAt: at(2), objection: 'mine', keptDownAt: at(5) });
+    expect(removalState(k, new Date(2026, 11, 3))).toBe('kept_down');
+    expect(removalState(k, new Date(2027, 1, 1))).toBe('kept_down');
+    expect(isBlockedHash(SHA, [k])).toBe(true);
+    expect(copyrightStrikes([k])).toBe(1);
+    expect(sanitizeLegal({ removals: [k] }).removals[0].keptDownAt).toBe(at(5));
+    expect(sanitizeLegal({ removals: [{ ...k, keptDownAt: 'junk' }] }).removals[0].keptDownAt).toBeUndefined();
+    const words = removalWords[removalState(k, new Date(2027, 1, 1))](k);
+    expect(words).toContain('keep the file down');
+    expect(words).not.toMatch(/comes back|put the file back|court order/);
   });
 
   it('survives a round trip through localStorage, dropping junk', () => {

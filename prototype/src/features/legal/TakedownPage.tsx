@@ -8,10 +8,11 @@ import { explain } from '../../data/api/errors';
 import { useLegal } from '../../data/legal';
 import {
   ACK_HOURS, COPYRIGHT_HIDE_HOURS, GOVERNMENT_ACT_HOURS, REASONS, RESOLVE_DAYS, RESTORE_WAIT_DAYS, URGENT_HIDE_HOURS, deadlineRule, dueDates,
-  hidesAtOnce, laneOf, nextDue, removalState, restoreFrom, statusOf,
+  hidesAtOnce, laneOf, nextDue, removalState, statusOf,
   type ReasonId, type Removal, type Takedown, type TakedownStatus,
 } from '../../data/legal-rules';
 import { SignedInContext } from '../auth/signedIn';
+import { removalWords } from './removal-copy';
 import { useLocalFiles } from '../../data/local-files';
 import { PageHeader } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
@@ -345,13 +346,6 @@ export function TakedownLogPage() {
   );
 }
 
-const REMOVAL_WORDS = {
-  removed: (r: Removal) => `Removed ${format(new Date(r.removedAt), 'd MMM yyyy')} after a ${r.lane === 'copyright' ? 'copyright ' : ''}report. Others cannot find it; it is kept for the record. If the report is wrong, tell us why.`,
-  objected: (r: Removal) => `You objected on ${format(new Date(r.objectedAt ?? r.removedAt), 'd MMM yyyy')}. If no court order arrives by ${format(new Date(restoreFrom(r) ?? r.removedAt), 'd MMM yyyy')}, the file comes back.`,
-  restorable: () => `${RESTORE_WAIT_DAYS} days have passed with no court order. We will put the file back.`,
-  restored: (r: Removal) => `Back since ${format(new Date(r.restoredAt ?? r.removedAt), 'd MMM yyyy')}.`,
-};
-
 /** The uploader's side: files of theirs that were removed after a report, and where they object. Hidden when there are none. */
 function Removals() {
   const removals = useLegal((s) => s.removals);
@@ -392,7 +386,7 @@ function RemovalRow({ r, onDemoRestore }: { r: Removal; onDemoRestore?: () => vo
   return (
     <li className="rounded-card border border-rule bg-paper p-4">
       <p className="break-all text-[14.5px] font-semibold leading-snug">{r.title}</p>
-      <p className="mt-1 text-[13px] leading-snug text-ink-2">{sent && !r.objectedAt ? 'Objection sent. We will tell you what happens.' : REMOVAL_WORDS[state](r)}</p>
+      <p className="mt-1 text-[13px] leading-snug text-ink-2">{sent && !r.objectedAt ? 'Objection sent. We will tell you what happens.' : removalWords[state](r)}</p>
       {state === 'removed' && (
         <form onSubmit={(e) => void object(e)} className="mt-3 space-y-2">
           <label className="block">

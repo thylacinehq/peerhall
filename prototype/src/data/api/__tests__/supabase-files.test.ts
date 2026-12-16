@@ -179,5 +179,22 @@ describe('upload standing, reach, removals', () => {
     expect(toRemoval({ id: 'r', file_id: 'f', lane: 'copyright', sha256: 'ab'.repeat(32), removed_at: 'x', objected_at: 'y', objection: 'mine', restored_at: null, files: { title: 'DAA' } }))
       .toEqual({ id: 'r', fileId: 'f', title: 'DAA', lane: 'copyright', sha256: 'ab'.repeat(32), removedAt: 'x', objectedAt: 'y', objection: 'mine' });
     expect(toRemoval({ id: 'r', file_id: null, lane: 'general', sha256: null, removed_at: 'x', objected_at: null, objection: null, restored_at: null }).title).toBe('A file you shared');
+    expect(toRemoval({ id: 'r', file_id: 'f', lane: 'copyright', sha256: null, removed_at: 'x', objected_at: 'y', objection: 'mine', restored_at: null, kept_down_at: 'z' }).keptDownAt).toBe('z');
+  });
+  it('reads kept_down_at with the removals, and reads again without it on a server that lacks the column', async () => {
+    const row = { id: 'r', file_id: 'f', lane: 'copyright', sha256: null, removed_at: '2026-11-01T00:00:00Z', objected_at: '2026-11-02T00:00:00Z', objection: 'mine', restored_at: null, kept_down_at: '2026-11-20T00:00:00Z', files: { title: 'DAA' } };
+    const kept = fakeClient({ syllabus_nodes: NODES, file_removals: [row] });
+    const api = createFilesApi({ client: kept.client, ctx: async () => ({ classId: 'class-1' }), syllabus: async () => syllabus });
+    expect((await api.removals())[0]).toMatchObject({ keptDownAt: '2026-11-20T00:00:00Z' });
+    expect(kept.calls.filter((c) => c.table === 'file_removals')).toHaveLength(1);
+    expect(JSON.stringify(kept.calls.find((c) => c.table === 'file_removals')!.ops)).toContain('kept_down_at');
+    const old = fakeClient({ syllabus_nodes: NODES, file_removals: [{ ...row, kept_down_at: undefined }] }, {
+      respond: (c) => (c.table === 'file_removals' && JSON.stringify(c.ops).includes('kept_down_at') ? { data: null, error: { message: 'column file_removals.kept_down_at does not exist', code: '42703' } } : undefined),
+    });
+    const oldApi = createFilesApi({ client: old.client, ctx: async () => ({ classId: 'class-1' }), syllabus: async () => syllabus });
+    const got = await oldApi.removals();
+    expect(got[0]).toMatchObject({ id: 'r', title: 'DAA' });
+    expect(got[0].keptDownAt).toBeUndefined();
+    expect(old.calls.filter((c) => c.table === 'file_removals')).toHaveLength(2);
   });
 });

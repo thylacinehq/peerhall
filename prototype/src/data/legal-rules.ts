@@ -193,8 +193,10 @@ export interface Removal {
   objectedAt?: string;
   objection?: string;
   restoredAt?: string;
+  /** A moderator kept the file down after the objection, for example on a court order. The case is closed. */
+  keptDownAt?: string;
 }
-export type RemovalState = 'removed' | 'objected' | 'restorable' | 'restored';
+export type RemovalState = 'removed' | 'objected' | 'restorable' | 'restored' | 'kept_down';
 
 /** The earliest moment a file can come back: 21 days after the uploader objected. Null before an objection. */
 export function restoreFrom(r: Pick<Removal, 'objectedAt'>): string | null {
@@ -206,6 +208,7 @@ export function restoreFrom(r: Pick<Removal, 'objectedAt'>): string | null {
 
 export function removalState(r: Removal, now: Date = new Date()): RemovalState {
   if (r.restoredAt) return 'restored';
+  if (r.keptDownAt) return 'kept_down';
   const from = restoreFrom(r);
   if (!from) return 'removed';
   return now.getTime() >= new Date(from).getTime() ? 'restorable' : 'objected';
@@ -288,6 +291,7 @@ export function sanitizeLegal(raw: unknown): { consent: Consent | null; takedown
       ...(typeof x.sha256 === 'string' && /^[0-9a-f]{64}$/.test(x.sha256) ? { sha256: x.sha256 } : {}),
       ...(validIso(x.objectedAt) && typeof x.objection === 'string' ? { objectedAt: x.objectedAt, objection: x.objection } : {}),
       ...(validIso(x.restoredAt) ? { restoredAt: x.restoredAt } : {}),
+      ...(validIso(x.keptDownAt) ? { keptDownAt: x.keptDownAt } : {}),
     }));
   return { consent, takedowns, shares, optional, removals };
 }
