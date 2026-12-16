@@ -26,7 +26,7 @@ import type {
  */
 
 export type Circle = 'class' | 'college' | 'ktu';
-export type Topic = 'timetable' | 'blocks' | 'sessions' | 'files' | 'chat';
+export type Topic = 'timetable' | 'blocks' | 'sessions' | 'files' | 'chat' | 'syllabus';
 
 /** Called by a slow read as each part lands, so the screen can show how far along it is. */
 export type Report = (done: number, total: number, label: string) => void;
@@ -45,6 +45,17 @@ export interface Syllabus {
   electives?: ElectiveGroup[];
   /** The rest of the stage: labs, projects, MOOCs. Courses with nothing to file notes under. */
   otherCourses?: OtherCourse[];
+}
+
+/** Where the class is in its scheme. `word` is the scheme's own word for a stage ("Semester", "Year"), from data. */
+export interface ClassStage {
+  classId: ID;
+  stage: number;
+  /** The last stage the scheme places courses in. Undefined when the class has no curriculum. */
+  count?: number;
+  word: string;
+  /** ISO time the class reached this stage: its last move, or when it was made. */
+  since: string;
 }
 
 export interface ElectiveGroup {
@@ -289,6 +300,14 @@ export interface Api {
   syllabus(report?: Report): Promise<Syllabus>;
   /** Records this student's choice in one pick-one basket (`Syllabus.electives`), replacing any earlier one. */
   chooseElectives(groupId: ID, optionIds: ID[]): Promise<void>;
+  /**
+   * The class's stage, and moving it to the next one (any member; public.advance_stage). Absent in the demo, whose
+   * class never moves. After a move the syllabus is read again and 'syllabus' subscribers are told.
+   */
+  stage?: {
+    get(): Promise<ClassStage | null>;
+    advance(to: number): Promise<void>;
+  };
 
   /** Looks a join code up without joining. Null when no class has that code. Works signed out. */
   peekClass(code: string): Promise<ClassPreview | null>;

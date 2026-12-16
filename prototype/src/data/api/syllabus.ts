@@ -56,8 +56,8 @@ export function buildIndex(s: Syllabus): SyllabusIndex {
 const cache = new WeakMap<Syllabus, SyllabusIndex>();
 const indexOf = (s: Syllabus) => cache.get(s) ?? (cache.set(s, buildIndex(s)), cache.get(s)!);
 
-/** The syllabus for the student's class, with lookups. Ready on the first render in demo mode. */
+/** The syllabus for the student's class, with lookups. Ready on the first render in demo mode. Read again after an elective pick or a stage move. */
 export function useSyllabus(): Query<SyllabusIndex> {
-  const q = useQuery((report) => api.syllabus(report), []);
+  const q = useQuery((report) => api.syllabus(report), [], ['syllabus']);
   return useMemo<Query<SyllabusIndex>>(() => (q.status === 'ready' ? { status: 'ready', data: indexOf(q.data) } : q), [q]);
 }
