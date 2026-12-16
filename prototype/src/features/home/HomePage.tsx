@@ -19,7 +19,7 @@ import {
   subjects,
   useApp,
 } from '../../data/store';
-import type { ID, ModuleState, Weekday } from '../../data/types';
+import type { ID, ModuleState, StudyBlock, Weekday } from '../../data/types';
 import { blocksOn, dayPlan, endOf, nextClassDay, toMin, todayMinutes, weekMinutes } from '../../data/week';
 import { useQuery, useSessions } from '../../data/api/hooks';
 import { api } from '../../data/api';
@@ -634,10 +634,14 @@ function useMinute() {
   return now;
 }
 
+const NO_BLOCKS: StudyBlock[] = [];
+
 /** Today's classes from the class timetable, the free periods, and the student's own blocks. */
 function TodayTile({ className }: { className?: string }) {
   const tt = useApp((s) => s.timetable);
-  const blocks = useApp((s) => s.studyBlocks);
+  // The same read as the Timetable page, so a block added there shows here at once (and after a reload when signed in).
+  const bq = useQuery(() => api.studyBlocks.list(), [], ['blocks']);
+  const blocks = bq.status === 'ready' ? bq.data : NO_BLOCKS;
   const progress = useApp((s) => s.progress);
   const now = useMinute();
   const day = now.getDay() as Weekday;
