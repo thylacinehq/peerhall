@@ -72,6 +72,7 @@ export interface PastQuestionRow {
 export interface KeptAnswerRow {
   id: string; author_id: string | null; college_id: string; subject_id: string | null; topic_id: string | null;
   title: string; body: string; share_level: string; licence: string | null; created_at: string;
+  class_id?: string | null;
 }
 export interface ClassMessageRow { id: string; class_id: string; author_id: string | null; body: string; created_at: string }
 export interface TimetableRow {
@@ -215,6 +216,7 @@ export function toResource(r: FileRow): Resource {
     scope: SCOPE_OF[r.share_level] ?? 'private',
     pages: r.page_count ?? undefined,
     excerpt: '',
+    ...(r.class_id ? { classId: r.class_id } : {}),
   };
 }
 
@@ -271,6 +273,7 @@ export function toKnowledge(r: KeptAnswerRow): KnowledgeEntry {
     at: r.created_at,
     usedBy: 0,
     licence: r.licence === 'cc-by-sa-4.0' ? 'CC BY-SA 4.0' : 'CC BY 4.0',
+    ...(r.class_id ? { classId: r.class_id } : {}),
   };
 }
 

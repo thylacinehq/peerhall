@@ -6,6 +6,8 @@ import { channels, knowledge, messages, nodes, people } from './seed';
 import type { ID, Resource } from './types';
 import type { LocalFile } from './local-db';
 import type { ServerHit } from './api/types';
+import { REAL } from './mode';
+import { realClass } from './real-boot';
 
 /**
  * L4 search. One record per PDF page (so a hit opens on that page), plus past exam questions,
@@ -36,14 +38,20 @@ export interface Doc {
 }
 
 export const RANK: Record<Circle, number> = { class: 0, college: 1, ktu: 2 };
-const MY_COHORT = 'S5 CSE B';
-const MY_TEACHERS = new Set(['u-meera', 'u-joseph', 'u-anjali', 'u-harish', 'u-binu']);
+// The demo knows its class by the seed's cohort and teachers. A real class knows it by the class id on each row.
+const DEMO_COHORT = 'S5 CSE B';
+const DEMO_TEACHERS = new Set(['u-meera', 'u-joseph', 'u-anjali', 'u-harish', 'u-binu']);
 const personById = new Map(people.map((p) => [p.id, p]));
-const fromMyClass = (personId: ID) => personById.get(personId)?.cohort === MY_COHORT || MY_TEACHERS.has(personId);
+const fromDemoClass = (personId: ID) => personById.get(personId)?.cohort === DEMO_COHORT || DEMO_TEACHERS.has(personId);
 
-function circleOf(institutionId: ID, scope: string, authorId: ID): Circle | null {
-  if (institutionId !== HOME_COLLEGE) return scope === 'global' ? 'ktu' : null;
-  return fromMyClass(authorId) ? 'class' : 'college';
+/**
+ * The smallest circle that can see a row. With a server the row's class_id says it: the student's own class, else
+ * their college, else the wider ring when it is shared that wide. Never a cohort name.
+ */
+export function circleOf(row: { institutionId: ID; scope: string; classId?: ID | null }, authorId: ID, myClassId = REAL ? realClass.classId : ''): Circle | null {
+  if (row.institutionId !== HOME_COLLEGE) return row.scope === 'global' ? 'ktu' : null;
+  if (REAL || row.classId !== undefined) return !!myClassId && row.classId === myClassId ? 'class' : 'college';
+  return fromDemoClass(authorId) ? 'class' : 'college';
 }
 
 // ---------- Words ----------
@@ -79,11 +87,15 @@ export const queryWords = (q: string) => tokenize(q).map(processTerm).filter((x)
 // ---------- Documents ----------
 
 const nodeName = new Map<string, { subj: string; subjCode: string; mod: string; modCode: string }>();
-for (const n of nodes) {
-  if (n.kind !== 'module') continue;
-  const s = nodes.find((x) => x.id === n.parentId)!;
-  nodeName.set(n.id, { subj: s.name, subjCode: s.code ?? '', mod: n.name, modCode: n.code ?? '' });
+function nameNodes() {
+  nodeName.clear();
+  for (const n of nodes) {
+    if (n.kind !== 'module') continue;
+    const s = nodes.find((x) => x.id === n.parentId);
+    if (s) nodeName.set(n.id, { subj: s.name, subjCode: s.code ?? '', mod: n.name, modCode: n.code ?? '' });
+  }
 }
+nameNodes();
 const whereOf = (nodeId?: ID) => {
   if (!nodeId) return '';
   const w = nodeName.get(nodeId);
@@ -99,7 +111,7 @@ const stripHeader = (t: string) => t.replace(/^[A-Z]{2,3} M\d+ \d+ \/ \d+ /, '')
 function buildDocs(): Doc[] {
   const docs: Doc[] = [];
   for (const f of files) {
-    const circle = circleOf(f.institutionId, f.scope, f.uploaderId);
+    const circle = circleOf(f, f.uploaderId);
     if (!circle) continue;
     const texts = PAGES[f.id] ?? [];
     const tags = pageTags[f.id] ?? [];
@@ -125,7 +137,7 @@ function buildDocs(): Doc[] {
     });
   }
   for (const k of knowledge) {
-    const circle = circleOf(k.institutionId, k.scope, k.authorId);
+    const circle = circleOf(k, k.authorId);
     if (!circle) continue;
     docs.push({ id: `kept:${k.id}`, kind: 'kept', ref: k.id, title: k.title, topic: '', where: whereOf(k.nodeId), text: k.body, nodeId: k.nodeId, circle });
   }
@@ -140,7 +152,8 @@ function buildDocs(): Doc[] {
   return docs;
 }
 
-export const docs = buildDocs();
+/** The shared docs (the class's files, past questions, kept answers, messages). Rebuilt when those lists change. */
+export let docs = buildDocs();
 const byId = new Map(docs.map((d) => [d.id, d]));
 
 /** Words that appear in titles, topics and subject names: the vocabulary a run-together query can be split into. */
@@ -149,6 +162,31 @@ const learn = (d: Doc) => {
   for (const f of [d.title, d.topic, d.where]) for (const w of queryWords(f)) vocab.add(w);
 };
 docs.forEach(learn);
+
+/** What the shared docs were built from. The lists are refilled in place (sign-in, an elective pick), never replaced. */
+const sourceKey = () =>
+  [files, pastQuestions, knowledge, messages, nodes].map((list) => list.map((x) => x.id).join()).join('|') + `|${HOME_COLLEGE}|${REAL ? realClass.classId : ''}`;
+let builtFrom = sourceKey();
+
+/**
+ * Brings the shared docs up to date with the lists they came from, so a kept answer or file read after the page
+ * loaded is found without a reload. Cheap when nothing changed (a string compare); called before every query.
+ */
+export function refreshShared(): boolean {
+  const key = sourceKey();
+  if (key === builtFrom) return false;
+  builtFrom = key;
+  nameNodes();
+  for (const d of docs) forget(d);
+  docs = buildDocs();
+  for (const d of docs) {
+    if (index.has(d.id)) index.replace(d);
+    else index.add(d);
+    byId.set(d.id, d);
+    learn(d);
+  }
+  return true;
+}
 
 const FUZZY = (t: string) => (t.length > 4 ? 0.2 : false);
 const index = new MiniSearch<Doc>({
@@ -221,6 +259,8 @@ export function* syncLocalFileSteps(f: LocalFile, batch = 40): Generator<void, b
     if (index.has(d.id)) index.replace(d);
     else index.add(d);
     byId.set(d.id, d);
+    // The student's own uploads teach the typo and run-together vocabulary too, not only the shared notes.
+    learn(d);
     if ((i + 1) % batch === 0 && i + 1 < next.length) yield;
   }
   syncedFrom.set(f.id, f);
@@ -336,6 +376,7 @@ const FEW = 3;
  * has misspelt something.
  */
 function find(q: string, combineWith: 'AND' | 'OR', literal = false): SearchResult[] {
+  refreshShared();
   // The cast: MiniSearch accepts nested query objects, its exported type for them is narrower.
   const query = expand(q, combineWith) as Parameters<typeof index.search>[0];
   const exact = index.search(query, { combineWith, fuzzy: false });

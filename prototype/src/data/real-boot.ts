@@ -14,13 +14,15 @@ import type { ClassInfo, Syllabus, TimetableData } from './api/types';
  * The student's class as the server names it, for headings, and how its college writes dates. Empty in the demo, which
  * has its own. Filled from class membership (api.classInfo), so a failed timetable read never hides the class name.
  */
-export const realClass: { label: string; college: string; termLabel: string; timezone?: string; dateOrder?: ClassInfo['dateOrder'] } = {
+export const realClass: { classId: string; label: string; college: string; termLabel: string; timezone?: string; dateOrder?: ClassInfo['dateOrder'] } = {
+  classId: '',
   label: '',
   college: '',
   termLabel: '',
 };
 
 function applyClass(c: ClassInfo) {
+  realClass.classId = c.classId;
   realClass.label = c.label;
   realClass.college = c.collegeShort;
   realClass.termLabel = c.termLabel;
