@@ -3,7 +3,7 @@ import { useLegal } from '../../data/legal';
 import { useLibrary } from '../../data/library-store';
 import { useLocalFiles } from '../../data/local-files';
 import { pick } from '../../data/shelf-build';
-import { daysUntil, nextExam, portionOf, useApp } from '../../data/store';
+import { daysUntil, examPhrase, nextExam, portionOf, useApp } from '../../data/store';
 import { REAL } from '../../data/mode';
 import { useShelfStore } from './useShelf';
 
@@ -24,7 +24,7 @@ export function startShelf(): () => void {
     if (!live || !cls || !all || !syl) return;
     const personalise = useLegal.getState().optional.personalise;
     const exam = nextExam();
-    // An exam from a class notice names its own modules; the seeded exam uses the syllabus portion.
+    // The next exam's own modules (store nextPortion); the syllabus portion only when it names none.
     const named = portionOf(exam);
     const progress = useApp.getState().progress;
     useShelfStore.setState({
@@ -36,7 +36,7 @@ export function startShelf(): () => void {
         prefs: useLibrary.getState().prefs,
         localTags: Object.fromEntries(useLocalFiles.getState().files.map((f) => [f.id, { tags: f.tags, sha256: f.sha256 }])),
         now: new Date(),
-        exam: exam ? { name: exam.name, daysLeft: daysUntil(exam.starts), portion: REAL && named.length ? named : syl.examPortion } : undefined,
+        exam: exam ? { name: examPhrase(exam), daysLeft: daysUntil(exam.starts), portion: named.length ? named : syl.examPortion } : undefined,
         practice: personalise ? Object.fromEntries(Object.entries(progress).map(([k, p]) => [k, { right: p.right, wrong: p.wrong }])) : {},
         personalise,
         classSize: countable ?? 0,

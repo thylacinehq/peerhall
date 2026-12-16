@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { examPortion } from '../../data/seed-student';
+import { nextPortion } from '../../data/store';
 import { Icon } from '../../ui/Icon';
 import { api } from '../../data/api';
 import { useLegal } from '../../data/legal';
@@ -15,8 +15,10 @@ import { Tile } from '../../ui/Tile';
  */
 export default function ShelfTile({ className, portionOnly }: { className?: string; portionOnly?: boolean }) {
   const all = useShelfStore((s) => s.picks);
-  // Exam eve: only pages in the exam portion. Nothing else is worth reading tonight.
-  const picks = portionOnly && all ? all.filter((p) => examPortion.series2.includes(p.candidate.moduleId)) : all;
+  // Exam eve: only pages in the next exam's portion, the same list the reveal and Home read. Nothing else is worth
+  // reading tonight. An exam whose portion is not known yet filters nothing.
+  const portion = portionOnly ? nextPortion() : [];
+  const picks = portion.length && all ? all.filter((p) => portion.includes(p.candidate.moduleId)) : all;
   const personalise = useLegal((s) => s.optional.personalise);
   if (!picks || picks.length === 0) return null;
   return (

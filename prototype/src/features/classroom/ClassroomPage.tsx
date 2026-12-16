@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import clsx from 'clsx';
 import { channels, otherCourses } from '../../data/seed';
-import { examPortion, practiceCards } from '../../data/seed-student';
-import { daysUntil, marginOf, markFor, modulesOf, nextExam, nodesById, peopleById, portionOf, subjects, useApp } from '../../data/store';
+import { practiceCards } from '../../data/seed-student';
+import { daysUntil, examPhrase, marginOf, markFor, modulesOf, nextExam, nextPortion, nodesById, peopleById, subjects, useApp } from '../../data/store';
 import { notesOf } from '../../data/notes-of';
 import { api } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
@@ -121,16 +121,25 @@ function NowLine() {
 function ExamCard({ quiet }: { quiet: boolean }) {
   const progress = useApp((s) => s.progress);
   const exam = nextExam();
+  // Home's exam countdown links to /classroom#exam: land on this card, not the top of the page.
+  const { hash } = useLocation();
+  const ref = useRef<HTMLElement>(null);
+  const shown = !!exam;
+  useEffect(() => {
+    if (hash === '#exam' && shown) {
+      ref.current?.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' });
+    }
+  }, [hash, shown]);
   if (!exam) return null;
-  // Signed in, the portion is what the exam notice names (store portionOf); the demo keeps its seeded portion.
-  const portion = REAL ? portionOf(exam).filter((m) => nodesById.has(m)) : examPortion.series2;
+  // The next exam's own portion: what its notice names (the demo seeds its exam the same way).
+  const portion = nextPortion();
   const solid = portion.filter((m) => progress[m]?.state === 'solid').length;
   const step = examStep(REAL, portion, (m) => progress[m]?.state ?? 'untouched', hasDeck);
   const target = step?.id;
   const tCode = target ? `${nodesById.get(nodesById.get(target)?.parentId ?? '')?.code ?? ''} ${nodesById.get(target)?.code ?? ''}`.trim() : '';
   return (
-    <section aria-labelledby="exam-h" className="rounded-tile border border-rule bg-sheet p-5">
-      <h2 id="exam-h" className="text-[15px] font-semibold text-ink">{exam.name}</h2>
+    <section ref={ref} id="exam" aria-labelledby="exam-h" className="scroll-mt-6 rounded-tile border border-rule bg-sheet p-5">
+      <h2 id="exam-h" className="text-[15px] font-semibold text-ink">{exam.name || 'Next exam'}</h2>
       <div className="mt-2 flex items-end gap-3">
         <span className="font-mono text-[44px] font-semibold leading-none tracking-[-0.03em] tabular-nums">{daysUntil(exam.starts)}</span>
         <span className="pb-1 text-[13px] leading-tight text-ink-2">
@@ -178,7 +187,7 @@ function ExamCard({ quiet }: { quiet: boolean }) {
 function Subjects() {
   const progress = useApp((s) => s.progress);
   const exam = nextExam();
-  const portion = examPortion.series2;
+  const portion = nextPortion();
   const hasExam = portion.length > 0;
   return (
     <section aria-labelledby="subj-h" className="rounded-tile border border-rule bg-sheet p-5">
@@ -227,7 +236,7 @@ function Subjects() {
                     <li key={mod.id}>
                       <Link
                         to={`/classroom/${subj.id}#${mod.id}`}
-                        title={`Module ${mod.code?.replace('M', '')}: ${mod.name}. ${STATE_LABEL[st]}${covered ? '' : ', no notes yet'}${hasExam && exam ? (inExam ? `, in ${exam.name}` : `, not in ${exam.name}`) : ''}`}
+                        title={`Module ${mod.code?.replace('M', '')}: ${mod.name}. ${STATE_LABEL[st]}${covered ? '' : ', no notes yet'}${hasExam && exam ? (inExam ? `, in ${examPhrase(exam)}` : `, not in ${examPhrase(exam)}`) : ''}`}
                         className={clsx(
                           'hit flex h-8 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[12px] text-ink-2 hoverable:border-ink-3',
                           covered ? 'bg-sheet' : 'hatch bg-sunk',
@@ -250,7 +259,7 @@ function Subjects() {
       )}
       {subjects().length > 0 && (
         <p className="mt-3 text-[12px] leading-snug text-ink-3">
-          Each chip is a module. Hatched means no notes yet.{hasExam && exam ? ` Dashed is outside the ${exam.name} portion.` : ''}
+          Each chip is a module. Hatched means no notes yet.{hasExam && exam ? ` Dashed is outside the ${examPhrase(exam)} portion.` : ''}
         </p>
       )}
       {/* The rest of the timetable's courses, so the list matches what the student actually attends. */}

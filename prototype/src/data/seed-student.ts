@@ -3,7 +3,7 @@
  * and practice cards. In the real product this belongs to the student alone (no parent or
  * college access). Everything here is fictional and seeded; no AI is involved yet.
  */
-import type { Exam, GuideNote, Mark, PracticeCard, Progress } from './types';
+import type { Exam, GuideNote, ID, Mark, PracticeCard, Progress } from './types';
 import { REAL } from './mode';
 
 function at(days: number, hh: number, mm = 0): string {
@@ -16,16 +16,19 @@ function at(days: number, hh: number, mm = 0): string {
 const demo_SUBJECTS = ['daa', 'cn', 'ml', 'ai', 'mc'] as const;
 export const SUBJECTS: string[] = REAL ? [] : [...demo_SUBJECTS];
 
+/** The demo's exam covers Modules 3 and 4 of each subject (from the exam cell's timetable notice). */
+const demo_portion: ID[] = ['daa-m3', 'daa-m4', 'cn-m3', 'cn-m4', 'ml-m3', 'ml-m4', 'ai-m3', 'ai-m4', 'mc-m3', 'mc-m4'];
+
 const demo_exams: Exam[] = [
-  { id: 'series2', name: 'Series 2', starts: at(6, 9, 30), subjectIds: ['daa', 'cn', 'ml', 'ai', 'mc'] },
+  { id: 'series2', name: 'Series 2', starts: at(6, 9, 30), subjectIds: ['daa', 'cn', 'ml', 'ai', 'mc'], moduleIds: demo_portion },
 ];
 export const exams = REAL ? ([] as typeof demo_exams) : demo_exams;
 
-/** Series 2 covers Modules 3 and 4 of each subject (from the exam cell's timetable notice). */
-const demo_examPortion: Record<string, string[]> = {
-  series2: ['daa-m3', 'daa-m4', 'cn-m3', 'cn-m4', 'ml-m3', 'ml-m4', 'ai-m3', 'ai-m4', 'mc-m3', 'mc-m4'],
-};
-export const examPortion = REAL ? ({ series2: [] } as typeof demo_examPortion) : demo_examPortion;
+/**
+ * The syllabus-wide exam portion: what an exam notice covers when it names no modules. Signed in, real-boot fills it
+ * from the syllabus. Screens read the next exam's own portion (store nextPortion), not this.
+ */
+export const examPortion: { syllabus: ID[] } = { syllabus: REAL ? [] : [...demo_portion] };
 
 const demo_progress: Progress[] = [
   { nodeId: 'daa-m1', state: 'solid', right: 9, wrong: 1, lastPractised: at(-30, 21) },

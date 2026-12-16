@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { Link, useLocation } from 'react-router';
-import { examPortion, marks } from '../../data/seed-student';
-import { institutionsById, markFor, nodesById, pencilNote, peopleById, subjects, useApp } from '../../data/store';
+import { marks } from '../../data/seed-student';
+import { examPhrase, institutionsById, markFor, nextExam, nextPortion, nodesById, pencilNote, peopleById, subjects, useApp } from '../../data/store';
 import { ME } from '../../data/seed';
 import { Sheet } from '../../ui/Sheet';
 import { showToast } from '../../ui/Toast';
@@ -143,7 +143,7 @@ const TONES: { id: Tone; label: string; line: string }[] = [
 ];
 
 function weekSentence(progress: ReturnType<typeof useApp.getState>['progress']) {
-  const portion = examPortion.series2;
+  const portion = nextPortion();
   const solid = portion.filter((m) => progress[m]?.state === 'solid').length;
   const top = Object.values(progress)
     .map((p) => ({ p, n: p.right + p.wrong }))
@@ -151,7 +151,7 @@ function weekSentence(progress: ReturnType<typeof useApp.getState>['progress']) 
   const node = top ? nodesById.get(top.p.nodeId) : undefined;
   const subj = node?.parentId ? nodesById.get(node.parentId) : undefined;
   const where = node && subj ? `${subj.code} Module ${node.code?.replace('M', '')}` : 'nothing yet';
-  return `${solid} of ${portion.length} modules in the Series 2 portion are solid, and you have spent the most time on ${where}.`;
+  return `${solid} of ${portion.length} modules in the ${examPhrase(nextExam())} portion are solid, and you have spent the most time on ${where}.`;
 }
 
 export function MePage() {

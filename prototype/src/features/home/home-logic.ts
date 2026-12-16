@@ -1,5 +1,6 @@
 // Home's pure rules (docs/specs/apple/home-today.md). No React here, so each rule has a test.
 import { localDay, timeOfDay } from '../../ui/intl';
+import { differenceInCalendarDays } from '../../ui/datefmt';
 
 // ---------- A1/A2: greeting ----------
 
@@ -143,6 +144,18 @@ export function daysRing(left: number, done: boolean): { pct: number; label: str
 }
 
 // ---------- D2: coming up ----------
+
+/**
+ * "Due this week": of the Coming up rows (the same list, from the class's dated notices and deadlines), the ones not
+ * done that fall today or within the next 7 calendar days. One source, so the number and the list agree.
+ */
+export function dueThisWeek(rows: { id: string; due: string }[], done: Record<string, boolean>, now: Date): number {
+  return rows.filter((r) => {
+    if (done[r.id]) return false;
+    const d = differenceInCalendarDays(new Date(r.due), now);
+    return d >= 0 && d <= 7;
+  }).length;
+}
 
 /**
  * Date order, with done rows sunk to the bottom (still in date order among themselves). Rows in `holding` stay where

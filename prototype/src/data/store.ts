@@ -7,6 +7,7 @@ import * as notes from './seed-notes';
 import { REAL } from './mode';
 import { dedupeCards } from '../ingest/notice-dedupe';
 import type { NoticeCard } from '../ingest/notice';
+import { examNameOf } from './exam-name';
 import type { ClassTimetable, Exam, GuideNote, ID, Institution, KnowledgeEntry, KNode, Person, Resource, ModuleState, Progress, StudyBlock, StudySession, Weekday } from './types';
 
 /**
@@ -309,9 +310,11 @@ const EXAM_KINDS: ReadonlySet<NoticeCard['kind']> = new Set(['exam', 'series-tes
 /**
  * Signed in, there is no exam list: the class's own notices are it. Every exam or series-test notice with a date it is
  * sure of (or that someone confirmed) becomes an exam. Its portion is the modules the notice names, else the syllabus
- * portion for the subjects it names, else the whole syllabus portion.
+ * portion for the subjects it names, else the whole syllabus portion. Its name is what the notice calls it ("Internal
+ * 1"), with the subject code in front for a one-subject notice; a whole-class notice that names no test stays unnamed
+ * and is shown as "your next exam" (examPhrase).
  */
-export function examsFromNotices(cards: NoticeCard[], portion: ID[] = student.examPortion.series2 ?? []): Exam[] {
+export function examsFromNotices(cards: NoticeCard[], portion: ID[] = student.examPortion.syllabus): Exam[] {
   return cards
     .filter((c) => EXAM_KINDS.has(c.kind) && c.due && (!c.due.ambiguous || c.dueConfirmed))
     .map((c) => {
@@ -320,8 +323,9 @@ export function examsFromNotices(cards: NoticeCard[], portion: ID[] = student.ex
       // No portion in the syllabus for these subjects: every module of the subjects the notice names.
       const named = c.moduleIds?.length ? c.moduleIds : inPortion.length ? inPortion : [...subj].flatMap((id) => modulesOf(id).map((m) => m.id));
       const code = subj.size === 1 ? nodesById.get([...subj][0])?.code : undefined;
-      const kind = c.kind === 'series-test' ? 'Series test' : 'Exam';
-      return { id: `notice-${c.id}`, name: code ? `${code} ${kind.toLowerCase()}` : kind, starts: c.due!.start, subjectIds: [...subj], moduleIds: named };
+      const own = examNameOf(c.title) ?? examNameOf(c.sourceText);
+      const name = [code, own ?? (code ? 'exam' : '')].filter(Boolean).join(' ');
+      return { id: `notice-${c.id}`, name, starts: c.due!.start, subjectIds: [...subj], moduleIds: named };
     });
 }
 
@@ -330,12 +334,31 @@ export const nextExam = (): Exam | undefined =>
     .filter((e) => daysUntil(e.starts) >= 0)
     .sort((a, b) => a.starts.localeCompare(b.starts))[0];
 
-/** The modules an exam covers: the seeded portion by id, else what the notice named. */
-export const portionOf = (exam: Exam | undefined): ID[] => (exam ? student.examPortion[exam.id] ?? exam.moduleIds ?? [] : []);
+/** The modules an exam covers: what its notice named (the demo seeds its exam the same way). */
+export const portionOf = (exam: Exam | undefined): ID[] => exam?.moduleIds ?? [];
+
+/**
+ * The portion every screen works toward: the next exam's own modules, known ones only. Home, the shelf, the subject
+ * pages and the reveal all read this, so they agree. No exam coming, no portion.
+ */
+export const nextPortion = (): ID[] => portionOf(nextExam()).filter((m) => nodesById.has(m));
+
+/** An exam as a sentence names it: its own name, else "your next exam". `start` capitalises it to open a sentence. */
+export function examPhrase(exam: Exam | undefined, start = false): string {
+  const n = exam?.name || 'your next exam';
+  return start ? n.charAt(0).toUpperCase() + n.slice(1) : n;
+}
+
+/** "Internal 1 in 3 days", "Your next exam tomorrow": the countdown in the exam's own name. */
+export function examCountdown(exam: Exam): string {
+  const d = daysUntil(exam.starts);
+  const n = examPhrase(exam, true);
+  return d <= 0 ? `${n} today` : d === 1 ? `${n} tomorrow` : `${n} in ${d} days`;
+}
 
 /** Share of a subject's exam portion that is solid, 0..1. */
-export function readiness(subjectId: ID, progress: Record<ID, Progress>, examId = 'series2') {
-  const portion = (student.examPortion[examId] ?? []).filter((m) => nodesById.get(m)?.parentId === subjectId);
+export function readiness(subjectId: ID, progress: Record<ID, Progress>, examPortion: ID[] = nextPortion()) {
+  const portion = examPortion.filter((m) => nodesById.get(m)?.parentId === subjectId);
   if (!portion.length) return { ready: 0, portion, weakest: undefined as ID | undefined };
   const solid = portion.filter((m) => progress[m]?.state === 'solid').length;
   const weakest = portion
@@ -413,7 +436,7 @@ export function pencilNote(s: Pick<AppState, 'progress' | 'notes' | 'notToday' |
   const st = s.progress[top.m]?.state;
   const now = st === 'untouched' ? " hasn't been opened yet" : st === 'due' ? ' is due for review' : ' is still shaky';
   const lost = proofs && top.subj === 'daa' ? `${now}, and DAA proofs cost you the most in Series 1` : now;
-  const name = exam?.name ?? 'The exam';
+  const name = examPhrase(exam, true);
   const daysText = days <= 0 ? `${name} starts today.` : days === 1 ? `${name} starts tomorrow.` : `${name} in ${days} days.`;
 
   return {

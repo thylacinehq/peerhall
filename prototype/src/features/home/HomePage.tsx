@@ -7,9 +7,11 @@ import { deadlines, knowledge, ME } from '../../data/seed';
 import { askedYou, circle, examPortion, presence } from '../../data/seed-student';
 import {
   daysUntil,
+  examPhrase,
   isLab,
   messagesById,
   nextExam,
+  nextPortion,
   modulesOf,
   nodesById,
   peopleById,
@@ -47,6 +49,7 @@ import {
   arc,
   countAt,
   daysRing,
+  dueThisWeek,
   examStat,
   firstVisitToday,
   gridPlan,
@@ -204,19 +207,21 @@ function CountUp({ n, children }: { n: number; children: (v: number) => ReactNod
 
 function StatStrip({ show, examDays }: { show: Record<string, boolean>; examDays: number | undefined }) {
   const done = useApp((s) => s.done);
+  const cards = useApp((s) => s.noticeCards);
   const exam = nextExam();
   const sessions = useSessions();
-  const due = deadlines.filter((d) => d.id !== 'd4' && !done[d.id] && daysUntil(d.due) >= 0 && daysUntil(d.due) <= 7).length;
+  // The same rows as Coming up, so the number and the list agree in the demo and signed in.
+  const due = dueThisWeek(comingUpRows(cards), done, new Date());
   const mins = sessions.status === 'ready' ? weekMinutes(sessions.data, new Date()).reduce((a, b) => a + b, 0) : undefined;
   const items: { label: string; stat: Stat; to: string; id: ItemId; on: boolean }[] = [
     {
-      label: exam?.name ?? 'Next exam',
-      stat: exam && examDays !== undefined ? examStat(examDays, exam.name, formatDate(new Date(exam.starts), { weekday: 'short', day: 'numeric', month: 'short' })) : { value: '-', sub: '' },
+      label: exam?.name || 'Next exam',
+      stat: exam && examDays !== undefined ? examStat(examDays, examPhrase(exam, true), formatDate(new Date(exam.starts), { weekday: 'short', day: 'numeric', month: 'short' })) : { value: '-', sub: '' },
       to: '/classroom#exam',
       id: 'tile:statExam' as ItemId,
       on: !!show.statExam,
     },
-    { label: 'Due this week', stat: { value: String(due), sub: due === 1 ? 'thing to hand in' : 'things to hand in', n: due }, to: '/classroom', id: 'tile:statDue' as ItemId, on: !!show.statDue },
+    { label: 'Due this week', stat: { value: String(due), sub: due === 1 ? 'thing due' : 'things due', n: due }, to: '/classroom', id: 'tile:statDue' as ItemId, on: !!show.statDue },
     { label: 'Studied', stat: studiedStat(mins, sessions.status, new Date()), to: '/me#activity', id: 'tile:statStudied' as ItemId, on: !!show.statStudied },
   ].filter((x) => x.on);
   if (!items.length) return null;
@@ -337,7 +342,7 @@ function NextStep({ v, examDays, quiet, files, filesReady }: { v: ReturnType<typ
           if (s.id === 'exam') did('openedClassroom');
           if (s.id === 'timetable') did('openedTimetable');
           if (s.id === 'search') did('searched');
-          if (s.action === 'ask') openSheet({ kind: 'ask', nodeId: examPortion.series2[0] ?? 'daa-m3' });
+          if (s.action === 'ask') openSheet({ kind: 'ask', nodeId: nextPortion()[0] ?? examPortion.syllabus[0] ?? '' });
           else if (s.to) navigate(s.to);
         },
       };
@@ -353,7 +358,7 @@ function NextStep({ v, examDays, quiet, files, filesReady }: { v: ReturnType<typ
   }
   const guided = mode === 'guide' || mode === 'exam-eve' || mode === 'rest';
   const line = guided ? somethingElseLine(notToday) : undefined;
-  const askNode = note.nodeId ?? examPortion.series2[0] ?? 'daa-m3';
+  const askNode = note.nodeId ?? nextPortion()[0] ?? examPortion.syllabus[0] ?? '';
 
   return (
     <section aria-labelledby="daily-h" className="anim-appear mt-6 grid gap-x-6 rounded-tile border border-rule bg-sheet p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:p-6" data-testid="next-step">
@@ -522,14 +527,15 @@ function ReadinessTile({ className }: { className?: string }) {
   const tone = useApp((s) => s.tone);
   const note = pencilNote({ progress, notes, notToday, tone });
   const exam = nextExam();
-  const portionLabel = `${exam?.name ?? 'Exam'} portion`;
+  const portionLabel = `${examPhrase(exam, true)} portion`;
   const [scope, setScope] = useState<'portion' | 'all'>('portion');
-  const ids = scope === 'portion' ? examPortion.series2 : [...nodesById.values()].filter((n) => n.kind === 'module').map((n) => n.id);
+  const portion = nextPortion();
+  const ids = scope === 'portion' ? portion : [...nodesById.values()].filter((n) => n.kind === 'module').map((n) => n.id);
   const mods = ids.map((id) => nodesById.get(id)!).filter(Boolean);
   const [picked, setPicked] = useState<ID | undefined>(note.nodeId);
   const sel = picked && ids.includes(picked) ? picked : note.nodeId;
   const shaky = mods.filter((m) => progress[m.id]?.state === 'shaky').length;
-  const ready = examPortion.series2.length ? Math.round(examPortion.series2.reduce((a, m) => a + mastery(m, progress), 0) / examPortion.series2.length) : 0;
+  const ready = portion.length ? Math.round(portion.reduce((a, m) => a + mastery(m, progress), 0) / portion.length) : 0;
 
   const groups: [string, typeof mods][] = [];
   mods.forEach((m) => {
@@ -687,7 +693,8 @@ function TodayTile({ className }: { className?: string }) {
   const rows = dayPlan(tt, day, now, isLab);
   const mine = blocksOn(blocks, day);
   // A free period suggests practice in the demo only: signed in there is no practice yet (#37), so it just says Free.
-  const weakest = REAL ? undefined : examPortion.series2.find((m) => progress[m]?.state === 'shaky') ?? examPortion.series2[0];
+  const portion = REAL ? [] : nextPortion();
+  const weakest = portion.find((m) => progress[m]?.state === 'shaky') ?? portion[0];
   const wCode = weakest ? `${subjectOf(weakest)?.code} ${nodesById.get(weakest)?.code}` : '';
   const hasWeek = Object.values(tt.grid).some((row) => row?.some(Boolean));
   const next = rows.length ? undefined : nextClassDay(tt, now);
@@ -765,6 +772,19 @@ function TodayTile({ className }: { className?: string }) {
 
 const HOLD_MS = 600;
 
+/** Coming up's rows, unsorted: the seeded deadlines (demo) and the class's dated notices. "Due this week" counts these. */
+function comingUpRows(cards: NoticeCard[]) {
+  return [
+    ...deadlines
+      .filter((d) => d.id !== 'd4' && daysUntil(d.due) >= -1)
+      .map((d) => ({ id: d.id, title: d.title, due: d.due, when: formatDate(new Date(d.due), { weekday: 'short', day: 'numeric', month: 'short' }), src: messagesById.get(d.sourceMessageId)?.source, seenVia: 0, cardId: undefined as string | undefined })),
+    // Notices the student pasted and confirmed. Shown in the class's zone, the way the card was read.
+    ...cards
+      .filter((c) => c.due && daysUntil(c.due.start) >= -1)
+      .map((c) => ({ id: `n-${c.id}`, title: c.title, due: c.due!.start, when: formatWhen(c.due!, new Date().getFullYear()), src: undefined, seenVia: c.seenVia, cardId: c.id })),
+  ];
+}
+
 function ComingUpTile({ className }: { className?: string }) {
   const done = useApp((s) => s.done);
   const toggleDone = useApp((s) => s.toggleDone);
@@ -776,16 +796,7 @@ function ComingUpTile({ className }: { className?: string }) {
   const timers = useRef(new Map<string, number>());
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
 
-  const raw = [
-    ...deadlines
-      .filter((d) => d.id !== 'd4' && daysUntil(d.due) >= -1)
-      .map((d) => ({ id: d.id, title: d.title, due: d.due, when: formatDate(new Date(d.due), { weekday: 'short', day: 'numeric', month: 'short' }), src: messagesById.get(d.sourceMessageId)?.source, seenVia: 0, cardId: undefined as string | undefined })),
-    // Notices the student pasted and confirmed. Shown in the class's zone, the way the card was read.
-    ...cards
-      .filter((c) => c.due && daysUntil(c.due.start) >= -1)
-      .map((c) => ({ id: `n-${c.id}`, title: c.title, due: c.due!.start, when: formatWhen(c.due!, new Date().getFullYear()), src: undefined, seenVia: c.seenVia, cardId: c.id })),
-  ];
-  const rows = sortComingUp(raw, done, holding);
+  const rows = sortComingUp(comingUpRows(cards), done, holding);
   const flip = useFlip(rows.map((r) => r.id).join('|'));
 
   const tick = (id: string, title: string) => {
