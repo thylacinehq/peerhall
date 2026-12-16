@@ -1,4 +1,4 @@
-import { clearOnSignOut } from '../signout-clear';
+import { claimDevice, clearUserDevice } from '../signout-clear';
 import { useEffect, useState } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { explain } from './errors';
@@ -41,13 +41,13 @@ export function createAuthApi(client: SupabaseClient) {
     /** Ends THIS device only: the other devices stay signed in. */
     async signOut() {
       markSignedOutByUser();
-      clearOnSignOut();
+      await clearUserDevice();
       await client.auth.signOut({ scope: 'local' });
     },
     /** Ends every device this person is signed in on, this one included. Falls back to this device if the server cannot be reached. */
     async signOutEverywhere() {
       markSignedOutByUser();
-      clearOnSignOut();
+      await clearUserDevice();
       const { error } = await client.auth.signOut({ scope: 'global' });
       if (error) await client.auth.signOut({ scope: 'local' });
     },
@@ -260,11 +260,13 @@ export function useAuth(auth: AuthApi | null): AuthState & { refresh: () => void
         const status = await auth.userStatus();
         if (status === 'gone') {
           markAccountGone();
+          await clearUserDevice();
           await auth.dropLocalSession();
           return live && setState({ status: 'deleted' });
         }
         if (status === 'revoked') return await endedElsewhere();
         markSignedIn();
+        await claimDevice(s.user.id);
         const has = await auth.hasClass(s.user.id);
         if (!live) return;
         if (has) return setState({ status: 'ready', userId: s.user.id, email: s.user.email });
