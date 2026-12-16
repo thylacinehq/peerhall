@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { useEffect, useMemo } from 'react';
 import { deadlines } from '../../data/seed';
 import { askedYou, circle, examPortion, presence } from '../../data/seed-student';
-import { daysUntil, nextExam, nodesById, subjectOf, useApp } from '../../data/store';
+import { daysUntil, nextExam, nodesById, portionOf, subjectOf, useApp } from '../../data/store';
 import { useLegal } from '../../data/legal';
 import { api, auth } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
@@ -11,7 +11,7 @@ import { useShelfStore } from './useShelf';
 import { REAL } from '../../data/mode';
 import { bindDeviceMemory } from '../../data/device-memory';
 import {
-  dailySuggestion, loadRecord, markDid, markSeen, reconcile, restart, saveRecord, setShowAll, unseen, visible, visibleIds, ageDays,
+  dailySuggestion, loadRecord, markDid, markSeen, reconcile, restart, saveRecord, setShowAll, suggestionModules, unseen, visible, visibleIds, ageDays,
   type Content, type Did, type ItemId, type RevealRecord, type TabId, type Visible,
 } from '../../data/reveal';
 
@@ -102,7 +102,8 @@ export function useRevealContent(): Content {
   const picks = useShelfStore((s) => s.picks);
   const age = rec ? ageDays(rec, new Date()) : 0;
   return useMemo(() => {
-    const first = examPortion.series2[0];
+    // Signed in, the portion is the next exam from the class notices; the demo keeps its seeded portion.
+    const portion = REAL ? portionOf(nextExam()).filter((m) => nodesById.has(m)) : examPortion.series2;
     const due = deadlines.filter((d) => d.id !== 'd4' && daysUntil(d.due) >= -1).length + cards.filter((c) => c.due && daysUntil(c.due.start) >= -1).length;
     return {
       files: fileCount,
@@ -114,8 +115,7 @@ export function useRevealContent(): Content {
       // The seed stands in for classmates. Nobody knows a new student on day one, so these arrive from day two.
       askedYou: age >= 1 ? askedYou.length : 0,
       circleLive: age >= 1 ? circle.filter((c) => presence[c.id]?.state === 'studying').length : 0,
-      noteModule: first ? { id: first, label: moduleLabel(first) } : undefined,
-      practiceModule: first ? { id: first, label: moduleLabel(first) } : undefined,
+      ...suggestionModules(REAL, portion, moduleLabel),
       shelf: picks?.length ?? 0,
       // The shelf's best pick names the pages and the reason for today's "open notes" suggestion.
       shelfTop: picks?.[0] ? { fileId: picks[0].candidate.fileId, label: picks[0].candidate.moduleLabel, from: picks[0].candidate.from, to: picks[0].candidate.to, reason: picks[0].reasons[0] ?? '' } : undefined,

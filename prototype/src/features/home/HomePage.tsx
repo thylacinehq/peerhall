@@ -686,7 +686,8 @@ function TodayTile({ className }: { className?: string }) {
   const day = now.getDay() as Weekday;
   const rows = dayPlan(tt, day, now, isLab);
   const mine = blocksOn(blocks, day);
-  const weakest = examPortion.series2.find((m) => progress[m]?.state === 'shaky') ?? examPortion.series2[0];
+  // A free period suggests practice in the demo only: signed in there is no practice yet (#37), so it just says Free.
+  const weakest = REAL ? undefined : examPortion.series2.find((m) => progress[m]?.state === 'shaky') ?? examPortion.series2[0];
   const wCode = weakest ? `${subjectOf(weakest)?.code} ${nodesById.get(weakest)?.code}` : '';
   const hasWeek = Object.values(tt.grid).some((row) => row?.some(Boolean));
   const next = rows.length ? undefined : nextClassDay(tt, now);

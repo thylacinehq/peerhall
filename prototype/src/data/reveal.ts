@@ -67,6 +67,18 @@ export interface Content {
   shelfTop?: { fileId: string; label: string; from: number; to: number; reason: string };
 }
 
+/**
+ * The modules the daily suggestion names. The demo has a seeded portion and practice cards. Signed in there is no
+ * practice (#37), so only the notes suggestion gets a module: the first of the next exam's portion, read from the
+ * class's notices. No portion, no module.
+ */
+export function suggestionModules(real: boolean, portion: readonly string[], label: (id: string) => string): Pick<Content, 'noteModule' | 'practiceModule'> {
+  const first = portion[0];
+  if (!first) return {};
+  const m = { id: first, label: label(first) };
+  return real ? { noteModule: m } : { noteModule: m, practiceModule: m };
+}
+
 export const DAY_MS = 24 * 60 * 60 * 1000;
 /** An account whose consent is older than this when the record is first made is not new. */
 export const NEW_ACCOUNT_WINDOW_MS = 6 * 60 * 60 * 1000;

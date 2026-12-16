@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ageDays, dailySuggestion, freshRecord, loadRecord, markDid, markSeen, parseRecord, reconcile, restart, revealKey,
-  saveRecord, setShowAll, unseen, visible, visibleIds, type Content,
+  saveRecord, setShowAll, suggestionModules, unseen, visible, visibleIds, type Content,
 } from '../reveal';
 
 const T0 = new Date('2026-12-14T09:00:00Z');
@@ -117,5 +117,22 @@ describe('storage', () => {
   });
   it('age counts whole days', () => {
     expect(ageDays(freshRecord(T0), new Date(T0.getTime() + 36 * 3600000))).toBe(1);
+  });
+});
+
+describe('suggestion modules', () => {
+  const label = (id: string) => `L ${id}`;
+  it('signed in: notes for the exam portion, never practice (#37)', () => {
+    const m = suggestionModules(true, ['m1', 'm2'], label);
+    expect(m).toEqual({ noteModule: { id: 'm1', label: 'L m1' } });
+    const day = (d: number) => dailySuggestion(freshRecord(T0, T0.toISOString()), { ...full, ...m, practiceModule: m.practiceModule }, at(d)).suggestion;
+    for (let d = 0; d < 7; d++) expect(day(d)?.to ?? '').not.toMatch(/^\/practice/);
+  });
+  it('no portion: no module at all', () => {
+    expect(suggestionModules(true, [], label)).toEqual({});
+    expect(suggestionModules(false, [], label)).toEqual({});
+  });
+  it('the demo keeps both', () => {
+    expect(suggestionModules(false, ['daa-m3'], label).practiceModule).toEqual({ id: 'daa-m3', label: 'L daa-m3' });
   });
 });
