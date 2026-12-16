@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askedIn, pastQuestions, timesAsked } from '../seed-pyq';
+import { askedIn, marksPart, pastQuestions, timesAsked } from '../seed-pyq';
 
 describe('seed-pyq counts', () => {
   it('has 33 past questions with unique ids', () => {
@@ -40,5 +40,12 @@ describe('seed-pyq counts', () => {
       const ns = askedIn(id).map((t) => t.n);
       expect(ns).toEqual([...ns].sort((a, b) => b - a));
     }
+  });
+});
+
+describe('marksPart', () => {
+  it('names the marks, or says nothing when a question read from a paper has none', () => {
+    expect(marksPart(7)).toBe(' · 7 marks');
+    expect(marksPart(0)).toBe('');
   });
 });

@@ -5,7 +5,7 @@ import { CIRCLES, CIRCLE_LABEL, publishCounts, radioKey, useSearchState } from '
 import { inCurrentStage, useServerSearch, type ServerSearch } from './server';
 import clsx from 'clsx';
 import { files, type Circle } from '../../data/seed-notes';
-import { pastQuestions, timesAsked } from '../../data/seed-pyq';
+import { marksPart, pastQuestions, timesAsked } from '../../data/seed-pyq';
 import { practiceCards } from '../../data/seed-student';
 import { ME, channels, knowledge, messages } from '../../data/seed';
 import { demoUploaderShown } from '../../data/uploader';
@@ -582,7 +582,7 @@ function Result({ g }: { g: Group }) {
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-2">
             <span className="rounded-full border border-rule px-2 py-0.5 text-[12px] font-semibold text-ink">Past question</span>
             <span>
-              {pq.year} {pq.exam === 'University' ? 'university exam' : 'series exam'} · {pq.marks} marks
+              {pq.year} {pq.exam === 'University' ? 'university exam' : 'series exam'}{marksPart(pq.marks)}
             </span>
             <From circle={d.circle} institutionId={pq.institutionId} />
           </p>

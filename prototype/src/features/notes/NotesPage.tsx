@@ -30,7 +30,7 @@ import { plural } from '../../ui/plural';
 import { LibraryViews, type LibraryView } from './LibraryViews';
 import { useLibrary } from '../../data/library-store';
 import { REAL } from '../../data/mode';
-import { pastQuestions } from '../../data/seed-pyq';
+import { marksPart, pastQuestions } from '../../data/seed-pyq';
 import { inMyView } from '../../data/library';
 import { byStage, matching, pagesText, useNotesBundle, whereTag, type Circle, type NotesBundle, type PageTag } from './data';
 import { OtherTerms } from './OtherTerms';
@@ -515,7 +515,7 @@ function PastQuestionsList({ list, colleges, topic, board }: { list: import('../
             const body = (
               <>
                 <span className="block text-[12.5px] text-ink-2">
-                  {q.year} {q.exam === 'University' ? 'university exam' : 'series exam'} · {q.marks} marks · {colleges[q.institutionId]}
+                  {q.year} {q.exam === 'University' ? 'university exam' : 'series exam'}{marksPart(q.marks)} · {colleges[q.institutionId]}
                   {q.paperId && <span className="text-ink"> · open the paper, p {q.page}</span>}
                 </span>
                 <span className="mt-0.5 block text-[14px] leading-relaxed">{q.text}</span>

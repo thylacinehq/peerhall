@@ -314,6 +314,13 @@ describe('past questions, kept answers, messages, legal', () => {
     expect(q).toContain('eq("topic_id","t-dij")');
     expect(q).toContain('order("year",{"ascending":false})');
   });
+  it('with no node asks only for this stage subjects, so counts never include other stages', async () => {
+    const { client, calls } = fakeClient({ ...base, past_questions: [] });
+    await createSupabaseApi(client).pastQuestions.list({});
+    const q = ops(callsTo(calls, 'past_questions')[0]);
+    expect(q).toContain('in("subject_id",["s-daa"])');
+    expect(q.some((o) => o.startsWith('eq("module_id"'))).toBe(false);
+  });
   it('returns nothing for a topic name it does not know instead of an unfiltered list', async () => {
     const { client, calls } = fakeClient({ ...base, past_questions: [{ id: 'x' }] });
     expect(await createSupabaseApi(client).pastQuestions.list({ nodeId: 'm-3', topic: 'Nope' })).toEqual([]);
