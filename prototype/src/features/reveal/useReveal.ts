@@ -9,6 +9,7 @@ import { useQuery } from '../../data/api/hooks';
 import { classNotices } from '../classroom/classNotices';
 import { useShelfStore } from './useShelf';
 import { REAL } from '../../data/mode';
+import { bindDeviceMemory } from '../../data/device-memory';
 import {
   dailySuggestion, loadRecord, markDid, markSeen, reconcile, restart, saveRecord, setShowAll, unseen, visible, visibleIds, ageDays,
   type Content, type Did, type ItemId, type RevealRecord, type TabId, type Visible,
@@ -71,7 +72,12 @@ export function useRevealBoot() {
   useEffect(() => {
     let live = true;
     void (auth ? auth.getSession().then((s) => s?.user.id ?? 'local') : Promise.resolve('local')).then(
-      (id) => live && useReveal.getState().start(id),
+      (id) => {
+        if (!live) return;
+        useReveal.getState().start(id);
+        // Signed in: ticks and resume pages come back after a reload. The demo resets on reload, as it always has.
+        if (REAL) bindDeviceMemory(id);
+      },
       () => live && useReveal.getState().start('local'),
     );
     return () => {
