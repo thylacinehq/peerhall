@@ -237,7 +237,7 @@ export function createSupabaseApi(client: SupabaseClient): Api {
   async function placements(l: Loaded, fileIds: string[]): Promise<Map<string, PlacementRow[]>> {
     const byFile = new Map<string, PlacementRow[]>();
     for (const part of chunks(fileIds)) {
-      const rows = must<PlacementRow[]>(await client.from('page_placements').select('file_id,page_no,topic_id,confidence').in('file_id', part).limit(5000));
+      const rows = must<PlacementRow[]>(await client.from('page_placements').select('file_id,page_no,topic_id,confidence,source,created_at').in('file_id', part).limit(5000));
       await ensureTopics(l, rows.map((r) => r.topic_id));
       for (const r of rows) byFile.set(r.file_id, [...(byFile.get(r.file_id) ?? []), r]);
     }
@@ -459,7 +459,31 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       retract: (itemId) => noticeRpc.retract(itemId),
     },
 
-    files: createFilesApi({ client, ctx, syllabus: async () => (await loaded()).syllabus }),
+    files: {
+      ...createFilesApi({ client, ctx, syllabus: async () => (await loaded()).syllabus }),
+      async placePages(fileId, pages, place) {
+        const c = await ctx();
+        const l = await loaded();
+        let topicId: string | undefined;
+        if (place) {
+          topicId = [...l.topics].find(([, t]) => t.moduleId === place.moduleId && t.name === place.topic)?.[0];
+          if (!topicId) {
+            // A module from another stage: its topics were never read. Ask for this one by name.
+            const rows = must<NodeRow[]>(await client.from('syllabus_nodes').select('id,course_id,parent_id,ordinal,title').eq('parent_id', place.moduleId).eq('title', place.topic).limit(1));
+            topicId = rows[0]?.id;
+          }
+          if (!topicId) throw new Error('That topic is not in the syllabus on the server.');
+        }
+        const nums = Array.from({ length: Math.max(0, pages.to - pages.from + 1) }, (_, i) => pages.from + i);
+        // RLS lets a person add and remove only their own 'human' rows, with confidence 1, on a file they can see.
+        must(await client.from('page_placements').delete().eq('file_id', fileId).eq('source', 'human').eq('placed_by', c.userId).in('page_no', nums));
+        if (topicId) {
+          const rows = nums.map((page_no) => ({ file_id: fileId, page_no, topic_id: topicId, confidence: 1, source: 'human', placed_by: c.userId }));
+          // Moving a page back to where the reader first put it is a row that already exists: nothing to add.
+          must(await client.from('page_placements').upsert(rows, { onConflict: 'file_id,page_no,topic_id', ignoreDuplicates: true }));
+        }
+      },
+    },
 
     search: {
       async pages(query, limit = 30, opts = {}) {

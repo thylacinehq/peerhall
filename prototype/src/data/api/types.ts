@@ -376,6 +376,11 @@ export interface Api {
     url(fileId: ID): Promise<string | null>;
     /** Replaces where a person says each page belongs (after the review screen). */
     setPlacements(fileId: ID, subjectCode: string, pages: PlacedPage[]): Promise<void>;
+    /**
+     * A reader's "Wrong topic?" on a shared file: these pages belong on this topic, for the class and the person's other
+     * devices too. Null takes the person's own placement back. Absent where there is no server (the demo).
+     */
+    placePages?(fileId: ID, pages: { from: number; to: number }, place: { moduleId: ID; topic: string } | null): Promise<void>;
     /** Deletes a file the person uploaded, bytes included. */
     remove(fileId: ID): Promise<void>;
     /** May this person upload, and (with a hash) were these bytes removed after a complaint? */

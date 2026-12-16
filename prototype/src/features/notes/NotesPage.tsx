@@ -35,6 +35,7 @@ import { byStage, matching, pagesText, useNotesBundle, whereTag, type Circle, ty
 import { OtherTerms } from './OtherTerms';
 import { boardShort, circleLabel, circleWhere, isNewSince, moduleChip, namedList, shownName, unplacedLine, uploaderName } from './library-text';
 import { showToast } from '../../ui/Toast';
+import { fixToast, shareFix } from './wrong-topic';
 
 /**
  * Notes: one place for every file the class gets. Each file is read on arrival and its pages are
@@ -828,6 +829,8 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
     writeFixes(fileId, next);
   };
   const [fixing, setFixing] = useState<number | null>(null);
+  // Fixes the server has taken this visit, by the first page of the range.
+  const [shared, setShared] = useState<Record<number, boolean>>({});
   // "Explain this page" open: its own Ask box is the only one shown, and beside the page (>= 1024 px) this side
   // panel folds away so the page and the tutor's margin share the width.
   const [explain, setExplain] = useState({ open: false, wide: false });
@@ -857,12 +860,35 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
   const by = shownName(found?.uploader);
   const topicOf = (t: PageTag) => fixed[t.from] ?? t.topic;
   const resumeTag = resume ? tags.find((t) => resume >= t.from && resume <= t.to) : undefined;
-  // A hand fix: the strip, the list and the card all show it at once, and the toast can take it back.
-  const move = (t: PageTag, to: string) => {
+  // A hand fix: the strip, the list and the card all show it at once, and the toast can take it back. On a shared file
+  // it goes to the server too; the toast says "Moved" only once the server took it, else that it stayed on this device.
+  const move = (t: PageTag, to: string, kind: 'topic' | 'module' = 'topic') => {
     const before = fixed;
-    setFixed({ ...fixed, [t.from]: to });
+    const next = { ...fixed, [t.from]: to };
     setFixing(null);
-    showToast({ text: `Moved ${pagesText(t)} to ${to}`, undo: () => setFixed(before) });
+    const place = local ? undefined : api.files.placePages;
+    if (!place) {
+      setFixed(next);
+      showToast({ text: fixToast({ shared: false, why: '' }, pagesText(t), to, false), undo: () => setFixed(before) });
+      return;
+    }
+    setFixedState(next);
+    void shareFix(place, f!.id, t, kind === 'topic' ? { topic: to } : { module: to }).then((r) => {
+      if (r.shared) {
+        // The server holds it now, and the next read shows it: keep only this visit's copy.
+        const { [t.from]: _, ...kept } = readFixes(fileId);
+        writeFixes(fileId, kept);
+        setShared((s) => ({ ...s, [t.from]: true }));
+      } else writeFixes(fileId, next);
+      showToast({
+        text: fixToast(r, pagesText(t), to, true),
+        undo: () => {
+          setFixed(before);
+          setShared((s) => ({ ...s, [t.from]: false }));
+          if (r.shared) void place(f!.id, t, null).catch(() => showToast({ text: 'Could not take the move back. Try again.' }));
+        },
+      });
+    });
   };
   const current = here ? topicOf(here) : undefined;
   const mod = here ? syl.node(here.nodeId) : undefined;
@@ -990,7 +1016,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
               <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-ink-3">
                 {fixed[here.from] ? (
                   <>
-                    <SuccessCheck className="text-ink-2" /> Fixed by you, saved on this device
+                    <SuccessCheck className="text-ink-2" /> {shared[here.from] ? 'Fixed by you. Your class sees it too.' : 'Fixed by you, saved on this device'}
                   </>
                 ) : (
                   `${Math.round(here.conf * 100)}% sure`
@@ -1028,7 +1054,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
                           key={m.id}
                           type="button"
                           title={m.name}
-                          onClick={() => move(here, moduleChip(m.code, m.name, 40))}
+                          onClick={() => move(here, moduleChip(m.code, m.name, 40), 'module')}
                           className="hit inline-flex h-9 items-center rounded-full border border-dashed border-rule px-3 text-[12.5px] text-ink-2 hoverable:border-ink-3"
                         >
                           {moduleChip(m.code, m.name)}
