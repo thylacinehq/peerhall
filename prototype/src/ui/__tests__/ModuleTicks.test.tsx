@@ -36,6 +36,7 @@ describe('module ticks (issues #8, #9)', () => {
     const sidebar = src.slice(src.indexOf('function Sidebar()'), src.indexOf('function HomeSidebar()'));
     expect(sidebar).toContain('<PracticeTick ');
     expect(sidebar).not.toMatch(/<Tick /);
-    expect(sidebar).toContain('min-w-[272px]');
+    // A fixed width that never shrinks is the floor.
+    expect(sidebar).toContain('w-[272px] shrink-0');
   });
 });

@@ -75,19 +75,19 @@ export function ClassroomPage() {
       {/* Laptop: notices then subjects down the wide column, the short cards (stage, exam, electives, invite) beside them.
           The side column used to carry the subjects too and ran far below a short stream, leaving a tall empty
           region on the left (issue #6). The second row is 1fr so the side column's height never pushes the
-          subjects away from the stream. Phone: one column in source order, so the exam still comes before subjects. */}
+          subjects away from the stream. Auto-placement does the rest: stream at row 1 left, the side column spans both rows on the right, subjects fall into row 2 left. Phone: one column in source order, so the exam still comes before subjects. */}
       <div data-class-grid="" className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:items-start">
-        <div className="min-w-0 xl:col-start-1 xl:row-start-1">
+        <div className="min-w-0">
           <Stream onImport={() => setImporting(true)} onLive={onLive} composer={!(REAL && subs.length === 0)} />
         </div>
-        <aside className="grid min-w-0 gap-4 xl:sticky xl:top-6 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+        <aside className="grid min-w-0 gap-4 xl:sticky xl:top-6 xl:row-span-2">
           {REAL && <StageCard onMoved={onPicked} />}
           <ExamCard quiet={composerLive} />
           <ElectivePicks onChange={onPicked} />
           {/* Wide screens: Invite sits in the side column. Phone: it comes after Subjects (below). */}
           {REAL && <div className="hidden xl:block"><InviteClassmates /></div>}
         </aside>
-        <div className="min-w-0 xl:col-start-1 xl:row-start-2">
+        <div className="min-w-0">
           <Subjects />
         </div>
         {REAL && <div className="min-w-0 xl:hidden"><InviteClassmates /></div>}

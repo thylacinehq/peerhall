@@ -273,9 +273,6 @@ input.code-input:focus-visible {
 .anim-appear {
   animation: appear var(--dur-base) var(--ease-out) both;
 }
-.anim-slide {
-  animation: slide-in var(--dur-step) var(--ease-out) both;
-}
 /* The next cell of a progress strip while a step has no byte count yet. Left out of the
    reduced-motion list on purpose: waiting must still look alive. */
 /* Presence: "studying" breathes, the one ambient loop on a page (2.4s). Static ring under reduced motion. */
@@ -760,7 +757,6 @@ input.code-input:focus-visible {
 }
 @media (prefers-reduced-motion: reduce) {
   .anim-appear,
-  .anim-slide,
   .anim-sheet,
   .anim-stamp,
   .anim-error,

@@ -206,7 +206,7 @@ function Sidebar() {
 
   // Fixed width with a floor: the code, tick and name columns are sized for 272 px and never get squeezed (issue #9).
   return (
-    <aside className="flex h-full w-[272px] min-w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
+    <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
         <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">{REAL ? realClass.label || 'Your class' : 'S5 CSE B'}</h2>
         <p className="mt-0.5 text-[12px] text-ink-3">{REAL ? realClass.college : 'Periyar College · Semester 5'}</p>

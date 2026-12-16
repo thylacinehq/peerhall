@@ -263,7 +263,7 @@ await step('search to practice: shaky topic offers Practise, Close returns to th
   await p.getByRole('button', { name: 'Close practice' }).click();
   await p.waitForURL(/\/search\?q=/);
 });
-await step('practice: a whole session ends in a per-card summary with return days', async () => {
+await step('practice: a whole session ends in a per-card summary, with no return days nothing keeps', async () => {
   await go('/practice/daa-m3');
   for (let i = 0; i < 3; i++) {
     await p.getByRole('button', { name: "I don't know" }).click();
@@ -271,7 +271,8 @@ await step('practice: a whole session ends in a per-card summary with return day
   }
   const t = await p.locator('main').last().innerText();
   expect(/3 done · 0 right · 3 skipped/.test(t), `summary line: ${t.slice(0, 120)}`);
-  expect((t.match(/back /g) ?? []).length >= 3, 'no return day per card');
+  // Nothing schedules a card to come back yet, so the summary must not promise a day.
+  expect(!/\bback (on )?(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day/.test(t), 'summary still promises a return day');
 });
 await step('heatmap: month view and a tapped cell', async () => {
   await go('/me');

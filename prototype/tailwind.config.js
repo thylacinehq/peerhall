@@ -5,7 +5,8 @@
 const v = (name) => `color-mix(in oklch, var(--${name}) calc(<alpha-value> * 100%), transparent)`;
 export default {
   // The staging-only tour (src/features/staging) is left out of production CSS; a staging build sets VITE_STAGING_TOUR=1.
-  content: ['./index.html', './src/**/*.{ts,tsx}', ...(process.env.VITE_STAGING_TOUR === '1' ? [] : ['!./src/features/staging/**'])],
+  // Tests are not shipped UI: their ids and strings ('m-2') would otherwise become real classes.
+  content: ['./index.html', './src/**/*.{ts,tsx}', '!./src/**/__tests__/**', '!./src/**/*.test.{ts,tsx}', ...(process.env.VITE_STAGING_TOUR === '1' ? [] : ['!./src/features/staging/**'])],
   theme: {
     extend: {
       colors: {

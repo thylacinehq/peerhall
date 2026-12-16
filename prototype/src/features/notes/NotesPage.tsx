@@ -1121,7 +1121,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
             <ol
               ref={runList}
               data-page-runs=""
-              className="-mx-5 mt-3 flex snap-x gap-2 overflow-x-auto px-5 pb-1 xl:mx-0 xl:-mr-3 xl:block xl:max-h-[max(14rem,calc(100dvh/var(--zoom)-24rem))] xl:space-y-1.5 xl:overflow-y-auto xl:overflow-x-hidden xl:overscroll-contain xl:px-0 xl:pb-0 xl:pr-3"
+              className="-mx-5 mt-3 flex snap-x gap-2 overflow-x-auto px-5 pb-1 xl:mx-0 xl:block xl:max-h-[max(14rem,calc(100dvh/var(--zoom)-24rem))] xl:space-y-1.5 xl:overflow-y-auto xl:overscroll-contain xl:px-0 xl:pb-0"
             >
               {runs.map((run, i) => {
                 const t = run.tags[0];
