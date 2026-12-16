@@ -3,7 +3,7 @@ import { api } from './api';
 import { REAL } from './mode';
 import { fillLookups, fillNodes, useApp } from './store';
 import { SUBJECTS, examPortion } from './seed-student';
-import { files as seedFiles, setHomeCollege } from './seed-notes';
+import { files as seedFiles, setHomeCollege, setPageTags } from './seed-notes';
 import { pastQuestions } from './seed-pyq';
 import { otherSlots } from './seed-week';
 import { otherCourses } from './seed';
@@ -68,6 +68,8 @@ export async function loadRealData(): Promise<void> {
   examPortion.series2 = syl.examPortion;
   if (n) setHomeCollege(n.homeCollege);
   seedFiles.splice(0, seedFiles.length, ...resources);
+  // Files are stored against their subject; the tags say which modules their pages are on.
+  setPageTags(n ? Object.fromEntries(n.files.map((f) => [f.file.id, f.tags])) : {});
   pastQuestions.splice(0, pastQuestions.length, ...(pq.status === 'fulfilled' ? pq.value : []));
 
   if (cls.status === 'fulfilled' && cls.value) applyClass(cls.value);

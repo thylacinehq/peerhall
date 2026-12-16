@@ -8,12 +8,15 @@ export function Notch({
   due,
   kept,
   doubts,
+  files = 0,
   onOpen,
   active = false,
 }: {
   due: number;
   kept: number;
   doubts: number;
+  /** Files placed on the module. */
+  files?: number;
   onOpen: () => void;
   active?: boolean;
 }) {
@@ -21,6 +24,7 @@ export function Notch({
     due ? `${due} due` : '',
     kept ? `${kept} kept` : '',
     doubts ? `${doubts} doubt${doubts === 1 ? '' : 's'}` : '',
+    files ? `${files} file${files === 1 ? '' : 's'}` : '',
   ].filter(Boolean);
   if (!parts.length) return null;
   return (

@@ -261,7 +261,7 @@ export function SubjectPage() {
             <Link to={`/notes?in=ktu&node=${subj.id}`} className="mt-4 block rounded-[16px] border border-rule bg-paper px-3.5 py-2.5 hoverable:border-ink-3">
               <span className="block text-[12.5px] text-ink">No notes from your class yet</span>
               <span className="block text-[12px] text-verdigris-ink">
-                {elsewhere > 0 ? `${plural(elsewhere, 'file')} from other KTU colleges` : 'See what other KTU colleges shared'}
+                {elsewhere > 0 ? `${plural(elsewhere, 'file')} from other colleges` : 'See what other colleges shared'}
               </span>
             </Link>
           )}
@@ -298,9 +298,9 @@ export function SubjectPage() {
               const inExam = examPortion.series2.includes(mod.id);
               const cards = practiceCards.filter((x) => x.nodeId === mod.id).length;
               const isActive = wide && active === mod.id;
-              const empty = !c.due && !c.kept && !c.doubts;
+              const empty = !c.due && !c.kept && !c.doubts && !c.files;
               const right = p && p.right + p.wrong ? Math.round((p.right / (p.right + p.wrong)) * 100) : 0;
-              const pages = notesOf(subj.id).files.filter((f) => f.nodeId === mod.id).reduce((n, f) => n + (f.pages ?? 1), 0);
+              const pages = notes.pagesOn(mod.id);
               return (
                 <li
                   key={mod.id}
@@ -367,7 +367,7 @@ export function SubjectPage() {
                   )}
                   <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-2">
                     {empty ? null : (
-                      <Notch {...c} active={isActive} onOpen={() => openMargin(mod.id, c.due ? 'dated' : c.kept ? 'kept' : 'doubts')} />
+                      <Notch {...c} active={isActive} onOpen={() => openMargin(mod.id, c.due || c.files ? 'dated' : c.kept ? 'kept' : 'doubts')} />
                     )}
                     <span className="flex-1" />
                     <span className="flex gap-2">

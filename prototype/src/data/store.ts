@@ -3,6 +3,7 @@ import { differenceInCalendarDays } from '../ui/datefmt';
 import * as seed from './seed';
 import * as student from './seed-student';
 import * as week from './seed-week';
+import * as notes from './seed-notes';
 import { REAL } from './mode';
 import { dedupeCards } from '../ingest/notice-dedupe';
 import type { NoticeCard } from '../ingest/notice';
@@ -266,12 +267,23 @@ export function within(nodeId: ID, target: ID) {
   return target === nodeId || nodePath(target).some((x) => x.id === nodeId);
 }
 
+/**
+ * Pages of a file at or below a node: every page when the file itself sits there, else the distinct pages its tags
+ * place there. Signed in, files are stored against their subject, so a module sees a file only through its tags.
+ */
+export function pagesOn(r: Resource, nodeId: ID): number {
+  if (within(nodeId, r.nodeId)) return r.pages ?? 1;
+  const pages = new Set<number>();
+  for (const t of notes.pageTags[r.id] ?? []) if (within(nodeId, t.nodeId)) for (let p = t.from; p <= t.to; p++) pages.add(p);
+  return pages.size;
+}
+
 /** What hangs off one module, for the Margin Notch and the margin sheet. */
 export function marginOf(nodeId: ID) {
   const dated = seed.deadlines.filter((d) => within(nodeId, d.nodeId));
   const kept = seed.knowledge.filter((k) => within(nodeId, k.nodeId));
   const doubts = seed.questions.filter((q) => within(nodeId, q.nodeId) && q.status !== 'resolved');
-  const files = seed.resources.filter((r) => within(nodeId, r.nodeId));
+  const files = seed.resources.filter((r) => pagesOn(r, nodeId) > 0);
   return { dated, kept, doubts, files };
 }
 

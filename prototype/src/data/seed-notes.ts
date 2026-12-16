@@ -90,6 +90,15 @@ const demo_pageTags: Record<ID, PageTag[]> = {
 };
 export const pageTags = REAL ? ({} as typeof demo_pageTags) : demo_pageTags;
 
+/**
+ * Signed in, where each file's pages go arrives with the class's files (NoteFile.tags) and is kept here, in place, so
+ * a file stored against its subject still counts on the modules its pages were placed on.
+ */
+export function setPageTags(next: Record<ID, PageTag[]>) {
+  for (const k of Object.keys(pageTags)) delete pageTags[k];
+  Object.assign(pageTags, next);
+}
+
 /** What happened when each file arrived, newest first. */
 export interface Arrival {
   fileId: ID;

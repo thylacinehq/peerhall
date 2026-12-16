@@ -31,6 +31,7 @@ export function marginCounts(nodeId: ID, scope: Scope, extraDoubts = 0) {
     due: m.dated.filter((d) => daysUntil(d.due) >= 0).length,
     kept: keptAt(m.kept, scope).length,
     doubts: m.doubts.length + extraDoubts,
+    files: m.files.length,
   };
 }
 
