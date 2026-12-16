@@ -1,12 +1,14 @@
 /**
  * Everything Peerhall keeps in this browser, and the one function that removes it. "Delete my
- * account" calls this, so a new store of personal data has to be added here or the promise breaks.
+ * account" calls this, so a new store of personal data has to be added here or the promise breaks. Each key is listed,
+ * per user or per device, in data/device-keys.ts; sign-out clears the per-user ones (data/signout-clear.ts).
  *   localStorage:  peerhall-legal (consent, takedown reports), peerhall-done:*, peerhall-last-read:* and
  *                  peerhall-home-visit:* (Home ticks, resume pages, last visit), the Supabase session (sb-*)
  *   IndexedDB:     peerhall-local (uploaded PDFs, page text, placements)
  */
 import { useLegal } from './legal';
 import { useLocalFiles } from './local-files';
+import { clearUserDevice } from './signout-clear';
 
 const OURS = /^(peerhall|sb-)/i;
 
@@ -23,6 +25,8 @@ export function clearOwnedKeys(stores: Pick<Storage, 'length' | 'key' | 'removeI
 }
 
 export async function wipeThisDevice(): Promise<void> {
+  // The sign-out clear first (the per-user keys, files and open stores), then everything else of ours.
+  await clearUserDevice();
   useLegal.getState().wipe();
   useLegal.persist.clearStorage();
   try {
