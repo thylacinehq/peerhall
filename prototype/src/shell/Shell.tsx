@@ -124,6 +124,8 @@ function Rail({ show, inbox }: { show: Record<TabId, boolean>; inbox: { chats: n
         <span className={clsx(tile(college), 'font-mono text-[12px] font-medium')}>{tag}</span>
       </NavLink>
       )}
+      {/* Demo only: a wider-scope tile that does nothing yet. The real app shows no tile it cannot open. */}
+      {!REAL && (
       <span
         title="All KTU colleges. Opens once more colleges join."
         aria-label="All KTU colleges, not open yet"
@@ -133,6 +135,7 @@ function Rail({ show, inbox }: { show: Record<TabId, boolean>; inbox: { chats: n
           KTU
         </span>
       </span>
+      )}
       <div className="flex-1" />
       <NavLink to="/me" title="Your notebook" className="group relative flex w-full justify-center py-1">
         <span className="sr-only">Your notebook</span>

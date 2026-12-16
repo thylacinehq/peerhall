@@ -18,7 +18,7 @@ import { SuccessCheck } from '../../ui/Feedback';
 import { Icon } from '../../ui/Icon';
 import { MessageButton } from '../messages/MessageButton';
 import { SourceTag } from '../../ui/SourceTag';
-import { Tick } from '../../ui/ModuleTicks';
+import { PracticeTick } from '../../ui/ModuleTicks';
 import { Segmented, Tile } from '../../ui/Tile';
 import { PdfReader } from './PdfReader';
 import { RIcon } from './reader-icons';
@@ -1135,7 +1135,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
                       aria-current={on || undefined}
                       className={clsx('press flex min-h-14 w-full items-center gap-2.5 rounded-[14px] border px-3 py-2 text-left', on ? 'border-ink-2 bg-paper' : 'border-rule hoverable:border-ink-3 hoverable:bg-paper')}
                     >
-                      <Tick state={st} size="sm" />
+                      <PracticeTick state={st} size="sm" />
                       <span className="min-w-0 flex-1">
                         <span key={run.topic} className="anim-fade block truncate text-[13px] font-medium">
                           {run.topic}

@@ -8,6 +8,12 @@ Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq
 ## Unreleased
 Every semester of KTU B.Tech CSE, not just the fifth.
 
+- **Your class's notes show on their modules.** A file placed on Module 3 now counts on Module 3, with its pages, in the subject page and the margin. Before this, every module in a signed-in class said "No notes yet".
+- **Exams by their own name.** The countdown, the exam portion and the timetable read the exam's name from the class's notice ("Internal 1 in 3 days"), or say "your next exam". Nothing says "Series 2" any more. "Due this week" now shows when signed in, and the exam link on Home lands on the exam card.
+- **Sign-out clears your device.** Signing out, or a different person signing in, clears the previous person's files, saved explanations, drafts and reading state from that browser. The next person is asked their age and terms again.
+- **Nothing false on screen.** Removed promises nothing keeps ("Back on Friday", "Save to my notes", fixed response times), the KTU tile that opened nothing, and "KTU" in places that should name your own university. The landing page demo is marked "Sample".
+- **Tester fixes.** The reader's "Where these pages go" list scrolls and merges neighbouring pages on one topic (#4, #5). Sidebar ticks are one size and hidden until Practice exists (#8, #9). The class page puts subjects under the notices, with no empty area (#6).
+
 - **Semesters 1 to 8.** A class in any semester of the KTU 2024 CSE scheme gets its subjects, modules and topics, taken from the KTU scheme and college-hosted copies of the KTU syllabus. Courses the sources could not confirm are marked as unconfirmed. Goes live when migration `20261215000030` is applied.
 - **Pick your elective.** Classroom asks once for each choice the semester has (PE-3, or Physics or Chemistry) and shows that course in your subjects. You can change it later. Nobody gets the whole basket.
 - **Labs and projects listed.** A signed-in class sees its labs, project and MOOC under Other courses.

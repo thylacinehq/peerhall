@@ -84,11 +84,13 @@ export function ClassroomPage() {
           {REAL && <StageCard onMoved={onPicked} />}
           <ExamCard quiet={composerLive} />
           <ElectivePicks onChange={onPicked} />
-          {REAL && <InviteClassmates />}
+          {/* Wide screens: Invite sits in the side column. Phone: it comes after Subjects (below). */}
+          {REAL && <div className="hidden xl:block"><InviteClassmates /></div>}
         </aside>
         <div className="min-w-0 xl:col-start-1 xl:row-start-2">
           <Subjects />
         </div>
+        {REAL && <div className="min-w-0 xl:hidden"><InviteClassmates /></div>}
       </div>
       {importing && <ImportChatSheet onClose={() => setImporting(false)} />}
     </div>
