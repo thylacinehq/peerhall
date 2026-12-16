@@ -79,6 +79,9 @@ const demo_pastQuestions: PastQuestion[] = [
 ];
 export const pastQuestions = REAL ? ([] as typeof demo_pastQuestions) : demo_pastQuestions;
 
+/** " · 7 marks", or nothing when the paper gave no marks for it (a question read from a paper may have none). */
+export const marksPart = (marks: number) => (marks > 0 ? ` · ${marks} marks` : '');
+
 /** How many times a topic has come in past papers. */
 export function timesAsked(nodeId: ID, topic: string) {
   return pastQuestions.filter((p) => p.nodeId === nodeId && p.topic === topic).length;

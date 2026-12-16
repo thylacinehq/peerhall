@@ -1,7 +1,7 @@
 import MiniSearch, { type SearchResult } from 'minisearch';
 import pageText from './page-text.json';
 import { files, pageTags, HOME_COLLEGE, type Circle } from './seed-notes';
-import { pastQuestions } from './seed-pyq';
+import { marksPart, pastQuestions } from './seed-pyq';
 import { channels, knowledge, messages, nodes, people } from './seed';
 import type { ID, Resource } from './types';
 import type { LocalFile } from './local-db';
@@ -118,7 +118,7 @@ function buildDocs(): Doc[] {
   }
   for (const q of pastQuestions) {
     docs.push({
-      id: `pyq:${q.id}`, kind: 'pyq', ref: q.id, title: `${q.year} ${q.exam} · ${q.marks} marks`, topic: q.topic,
+      id: `pyq:${q.id}`, kind: 'pyq', ref: q.id, title: `${q.year} ${q.exam}${marksPart(q.marks)}`, topic: q.topic,
       where: whereOf(q.nodeId), text: q.text, nodeId: q.nodeId,
       // Your own college's old series papers stay in the college; university papers are open to all.
       circle: q.institutionId === HOME_COLLEGE ? 'college' : 'ktu',
