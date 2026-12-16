@@ -9,7 +9,7 @@ import { ME } from '../data/seed';
 import type { SourceKind } from '../data/types';
 import { Avatar } from '../ui/Avatar';
 import { Icon, type IconName } from '../ui/Icon';
-import { Tick } from '../ui/ModuleTicks';
+import { PracticeTick } from '../ui/ModuleTicks';
 import { SOURCE, SourceTag } from '../ui/SourceTag';
 import { SheetHost } from '../features/sheets/SheetHost';
 import { SearchSidebar } from '../features/search/SearchSidebar';
@@ -244,7 +244,7 @@ function Sidebar() {
                     <span aria-hidden="true" className="absolute bottom-2 left-[22px] top-0 w-px bg-rule" />
                     {mods.map((m) => (
                       <Row key={m.id} depth={1} to={`/classroom/${s.id}#${m.id}`} active={current === s.id && hash === `#${m.id}`}>
-                        <Tick state={progress[m.id]?.state ?? 'untouched'} size="sm" />
+                        <PracticeTick state={progress[m.id]?.state ?? 'untouched'} size="sm" />
                         <span className="w-6 shrink-0 font-mono text-[11px]">{m.code}</span>
                         <span className="truncate">{m.name}</span>
                       </Row>
