@@ -43,8 +43,8 @@ const hasDeck = (id: string) => practiceCards.some((c) => c.nodeId === id);
 
 /**
  * Classroom answers one question: what did my class say that I need to act on? So notices come first, with the
- * composer on top of them. The exam, the subjects (with marks and notes coverage folded into each row) and the
- * invite sit beside them on a laptop and below them on a phone.
+ * composer on top of them, and the subjects (with marks and notes coverage folded into each row) under them. The
+ * exam and the invite sit beside them on a laptop and between them on a phone.
  */
 export function ClassroomPage() {
   const subs = subjects();
@@ -72,15 +72,23 @@ export function ClassroomPage() {
       />
       <NowLine />
 
-      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start">
-        <Stream onImport={() => setImporting(true)} onLive={onLive} composer={!(REAL && subs.length === 0)} />
-        <aside className="grid min-w-0 gap-4 xl:sticky xl:top-6">
+      {/* Laptop: notices then subjects down the wide column, the short cards (stage, exam, electives, invite) beside them.
+          The side column used to carry the subjects too and ran far below a short stream, leaving a tall empty
+          region on the left (issue #6). The second row is 1fr so the side column's height never pushes the
+          subjects away from the stream. Phone: one column in source order, so the exam still comes before subjects. */}
+      <div data-class-grid="" className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:items-start">
+        <div className="min-w-0 xl:col-start-1 xl:row-start-1">
+          <Stream onImport={() => setImporting(true)} onLive={onLive} composer={!(REAL && subs.length === 0)} />
+        </div>
+        <aside className="grid min-w-0 gap-4 xl:sticky xl:top-6 xl:col-start-2 xl:row-span-2 xl:row-start-1">
           {REAL && <StageCard onMoved={onPicked} />}
           <ExamCard quiet={composerLive} />
           <ElectivePicks onChange={onPicked} />
-          <Subjects />
           {REAL && <InviteClassmates />}
         </aside>
+        <div className="min-w-0 xl:col-start-1 xl:row-start-2">
+          <Subjects />
+        </div>
       </div>
       {importing && <ImportChatSheet onClose={() => setImporting(false)} />}
     </div>
@@ -188,7 +196,8 @@ function Subjects() {
         </h2>
         <span className="text-[12.5px] text-ink-3">{subjects().length}</span>
       </div>
-      <ul className="space-y-2.5">
+      {/* Two across from md up: the list sits in the wide column now, and one card per row left each one mostly empty. */}
+      <ul className="grid gap-2.5 md:grid-cols-2">
         {subjects().map((subj, i) => {
           const mods = modulesOf(subj.id);
           const teacher = TEACHER[subj.id] ? peopleById.get(TEACHER[subj.id]) : undefined;
