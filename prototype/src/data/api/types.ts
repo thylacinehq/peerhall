@@ -45,6 +45,8 @@ export interface Syllabus {
   electives?: ElectiveGroup[];
   /** The rest of the stage: labs, projects, MOOCs. Courses with nothing to file notes under. */
   otherCourses?: OtherCourse[];
+  /** The curriculum's version year as file tags write it ("2024"), read from its version label. Absent when unknown. */
+  scheme?: string;
 }
 
 export interface ElectiveGroup {

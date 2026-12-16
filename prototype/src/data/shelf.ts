@@ -7,6 +7,8 @@
  *   need  = 0.5 x urgency (is the module in the next exam's portion, and how soon)
  *         + 0.3 x weakness (the student's own practice, at least 3 answers before calling anything weak)
  *         + 0.2 x unopened (in the portion and not opened for 14 days)
+ *         + BASE_NEED when the module belongs to the student's current subjects, so the shelf has something to
+ *           offer before any exam date or practice exists (without it nothing ever cleared NEED_MIN)
  *
  * Privacy (research 2026-12-14, section 4): the weakness and unopened terms use the student's own data and are
  * switched on only by the `personalise` consent; without it the shelf runs on the exam portion and date alone.
@@ -61,6 +63,8 @@ export interface ShelfInput {
   personalise: boolean;
   /** The student's own curriculum version. A file for another version is left out. */
   scheme?: string;
+  /** Module ids of the student's current subjects. Each gets BASE_NEED. Absent: no base need. */
+  current?: string[];
   /** People in the student's class, for the k rule on counts. */
   classSize: number;
   max?: number;
@@ -77,6 +81,8 @@ export interface Pick {
 export const SHELF_MAX = 3;
 /** A module needs at least this much `need` to be worth a place. About four weeks out, with no other signal. */
 export const NEED_MIN = 0.1;
+/** What every module of the current subjects needs with no other signal: just enough to clear NEED_MIN. */
+export const BASE_NEED = 0.12;
 export const MIN_ATTEMPTS = 3;
 export const UNOPENED_DAYS = 14;
 /** Within this many days of the exam, papers and solutions beat notes. */
@@ -120,7 +126,8 @@ export function needOf(moduleId: string, input: ShelfInput): Need {
   const last = input.personalise ? input.openedAt[`node:${moduleId}`] : undefined;
   const stale = !last || input.now.getTime() - Date.parse(last) > UNOPENED_DAYS * DAY_MS;
   const unopened = input.personalise && inPortion && stale ? 1 : 0;
-  return { urgency, weakness, unopened, need: 0.5 * urgency + 0.3 * weakness + 0.2 * unopened, accuracy, inPortion };
+  const base = input.current?.includes(moduleId) ? BASE_NEED : 0;
+  return { urgency, weakness, unopened, need: 0.5 * urgency + 0.3 * weakness + 0.2 * unopened + base, accuracy, inPortion };
 }
 
 export const qualityOf = (c: Candidate) => CONF[c.confidence] * Math.min(1, Math.max(0, c.legibility)) * Math.min(1.2, Math.max(0.8, c.trust ?? 1));

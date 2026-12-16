@@ -116,16 +116,20 @@ export function createSupabaseApi(client: SupabaseClient): Api {
     return ctxCache.value;
   }
 
+  /** "2024 scheme" -> "2024", the way file tags name a curriculum version. Anything without a year: unknown. */
+  const schemeOf = (label?: string | null) => label?.match(/\b(19|20)\d{2}\b/)?.[0];
+
   async function loaded(report?: Report): Promise<Loaded> {
     const c = await ctx();
     if (loadedCache?.classId !== c.classId) {
       const value = (async () => {
         report?.(0, 3, 'Reading your subjects');
         // The class's program points at its newest published curriculum (see supabase/README.md).
-        const cur = must<{ id: string }[]>(
-          await client.from('curricula').select('id').eq('program_id', c.programId).eq('status', 'published').order('effective_from', { ascending: false, nullsFirst: false }).limit(1),
+        const cur = must<{ id: string; version_label?: string | null }[]>(
+          await client.from('curricula').select('id,version_label').eq('program_id', c.programId).eq('status', 'published').order('effective_from', { ascending: false, nullsFirst: false }).limit(1),
         );
         const curId = cur[0]?.id;
+        const scheme = schemeOf(cur[0]?.version_label);
         const [placed, groups, picks] = curId
           ? await Promise.all([
               client.from('curriculum_courses').select('stage, required, group_id, course:courses(id,code,short_code,title,credits,category)').eq('curriculum_id', curId).then((r) => must<CurriculumCourseRow[]>(r)),
@@ -162,6 +166,7 @@ export function createSupabaseApi(client: SupabaseClient): Api {
             examPortion: [],
             ...(term.electives.length ? { electives: term.electives } : {}),
             ...(term.otherCourses.length ? { otherCourses: term.otherCourses } : {}),
+            ...(scheme ? { scheme } : {}),
           },
           subjectOfNode,
           topics: new Map(topics.map((t) => [t.id, { name: t.name, moduleId: t.module_id }])),
