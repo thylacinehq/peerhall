@@ -411,6 +411,7 @@ export function MePage() {
             <AccountRow title="My reports" body="Files and pages you reported, and where each one stands.">
               <Link to="/takedown/log" className="btn btn-secondary">My reports</Link>
             </AccountRow>
+            <ModeratorRow />
             {/* DPDP Act 2023, ss.11-13: see it (Download), correct it, erase it (Delete account), and a named person to complain to. */}
             <AccountRow title="Correct what we hold" body={'If something about you is wrong, such as your name or your class, tell us and we fix it or tell you why not.'}>
               <Link to="/help?about=privacy" className="btn btn-secondary">Ask for a correction</Link>
@@ -479,6 +480,28 @@ export function MePage() {
 }
 
 /** One Account row: what it does on the left, the control on the right. Wraps under on a narrow phone. */
+/**
+ * The way into /mod, for moderators only. my_staff_role answers 'admin' for the JWT claim and for an admin row; the
+ * console lets in admins and nobody else, so a developer is not sent to a page that turns them away. A failed
+ * answer shows nothing. The demo's role is 'developer', so the demo Me page does not change.
+ */
+function ModeratorRow() {
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    let live = true;
+    auth.staffRole().then((r) => live && setAdmin(r === 'admin'), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!admin) return null;
+  return (
+    <AccountRow title="Moderation" body="Reports, flags, takedowns and objections waiting for a moderator.">
+      <Link to="/mod" className="btn btn-secondary">Open the console</Link>
+    </AccountRow>
+  );
+}
+
 function AccountRow({ title, body, children }: { title: string; body?: string; children: ReactNode }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 py-4">
