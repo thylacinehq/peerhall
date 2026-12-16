@@ -6,7 +6,7 @@ import type { CaseDetail, CaseKind, CaseSummary, ModAction } from '../../data/ap
 import { StateView } from '../../ui/StateView';
 import { Icon } from '../../ui/Icon';
 import { ago } from '../../ui/time';
-import { actionLabel, aiUnsure, KIND_LABEL, KIND_PLURAL, LANE_LABEL, NEEDS_CONFIRM, SHORTCUT, actionsFor, countsByKind, dueState, laneOf, laneRule, reasonLabel, sortCases } from './queue-order';
+import { actionLabel, aiUnsure, KIND_LABEL, KIND_PLURAL, LANE_LABEL, NEEDS_CONFIRM, NEEDS_NOTE, SHORTCUT, actionsFor, countsByKind, dueState, laneOf, laneRule, reasonLabel, sortCases } from './queue-order';
 import { RESTORE_WAIT_DAYS } from '../../data/legal-rules';
 import { formatDate } from '../../ui/intl';
 
@@ -14,6 +14,7 @@ import { formatDate } from '../../ui/intl';
  * The moderator console: one queue, one case open at a time, keyboard first.
  *   j / k  move      a  allow      r  remove      s  remove and strike
  *   m  mute 24 h     x  suspend    d  dismiss     h  hide while checking (takedown)   b  restore (objection)
+ *   u  keep the file down (objection)
  *   f  next queue    Enter / Esc  confirm / cancel
  * Opening a case is logged (who, what, when). The list itself carries no message text.
  */
@@ -32,6 +33,7 @@ const DONE: Record<ModAction, string> = {
   dismiss: 'Dismissed.',
   hide: 'Hidden while it is checked.',
   restore: 'Restored. The file is back.',
+  keep_down: 'Closed. The file stays down.',
 };
 
 const CONFIRM: Record<ModAction, (k: CaseKind) => string> = {
@@ -43,6 +45,7 @@ const CONFIRM: Record<ModAction, (k: CaseKind) => string> = {
   suspend: () => 'Remove it and suspend the account? Add a note first.',
   hide: () => '',
   restore: () => `Put the file back? No court order came in ${RESTORE_WAIT_DAYS} days.`,
+  keep_down: () => 'Keep the file down and close this objection? Say why in the note.',
 };
 
 function useCases() {
@@ -98,7 +101,11 @@ function Console() {
 
   const run = useCallback(async (action: ModAction) => {
     if (!current || busy) return;
-    if (action === 'suspend' && !note.trim()) { noteRef.current?.focus(); setMsg({ text: 'A note is required to suspend.', bad: true }); return; }
+    if (NEEDS_NOTE.has(action) && !note.trim()) {
+      noteRef.current?.focus();
+      setMsg({ text: action === 'suspend' ? 'A note is required to suspend.' : 'A note is required to keep the file down.', bad: true });
+      return;
+    }
     setBusy(true);
     try {
       await api.mod.act(current.kind, current.ref, action, note);
@@ -122,7 +129,7 @@ function Console() {
     if (NEEDS_CONFIRM.has(action)) {
       setPending(action);
       setMsg(null);
-      if (action === 'suspend') setTimeout(() => noteRef.current?.focus(), 0);
+      if (NEEDS_NOTE.has(action)) setTimeout(() => noteRef.current?.focus(), 0);
     } else void run(action);
   }, [current, busy, run]);
 
@@ -197,7 +204,7 @@ function Console() {
                 <Row c={c} on={keyOf(c) === currentKey} onPick={() => { setSelected(keyOf(c)); setMobileOpen(true); }} />
               </li>
             ))}
-            <li className="hidden px-4 py-3 font-mono text-[11.5px] text-ink-3 lg:block">j/k move · a allow · r remove · s strike · m mute · x suspend · d dismiss · h hide · b restore · f queue</li>
+            <li className="hidden px-4 py-3 font-mono text-[11.5px] text-ink-3 lg:block">j/k move · a allow · r remove · s strike · m mute · x suspend · d dismiss · h hide · b restore · u keep down · f queue</li>
           </ul>
           <section aria-label="Case" className={clsx('min-h-0 overflow-y-auto', !mobileOpen && 'hidden lg:block')}>
             {current && (
@@ -403,7 +410,7 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
           <div role="group" aria-label="Confirm" className="anim-appear flex flex-col gap-2 rounded-card border border-bad bg-bad-soft p-3">
             <p className="text-[14px] font-semibold text-bad-ink">{CONFIRM[pending](c.kind)}</p>
             <label className="flex flex-col gap-1 text-[12.5px] text-ink-2">
-              {pending === 'suspend' ? 'Note (required, kept in the audit log)' : 'Note (optional, kept in the audit log)'}
+              {NEEDS_NOTE.has(pending) ? 'Note (required, kept in the audit log)' : 'Note (optional, kept in the audit log)'}
               <textarea
                 ref={noteRef}
                 value={note}
@@ -415,7 +422,7 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
               />
             </label>
             <div className="flex gap-2">
-              <button type="button" className="btn bg-bad text-paper hoverable:opacity-90 disabled:opacity-50" disabled={busy || (pending === 'suspend' && !note.trim())} onClick={onConfirm}>
+              <button type="button" className="btn bg-bad text-paper hoverable:opacity-90 disabled:opacity-50" disabled={busy || (NEEDS_NOTE.has(pending) && !note.trim())} onClick={onConfirm}>
                 {actionLabel(c.kind, pending)} <Kbd>Enter</Kbd>
               </button>
               <button type="button" className="btn btn-secondary" onClick={onCancel}>Cancel <Kbd>Esc</Kbd></button>

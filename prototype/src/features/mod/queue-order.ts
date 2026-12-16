@@ -39,7 +39,10 @@ export function countsByKind(cases: readonly CaseSummary[]): Record<CaseKind, nu
 }
 
 /** Actions that cannot be undone, or that touch the person: they ask first. */
-export const NEEDS_CONFIRM: ReadonlySet<ModAction> = new Set(['remove', 'remove_strike', 'mute_24h', 'suspend', 'restore']);
+export const NEEDS_CONFIRM: ReadonlySet<ModAction> = new Set(['remove', 'remove_strike', 'mute_24h', 'suspend', 'restore', 'keep_down']);
+
+/** Actions the audit log must explain: they refuse to run without a note. */
+export const NEEDS_NOTE: ReadonlySet<ModAction> = new Set(['suspend', 'keep_down']);
 
 export const ACTION_LABEL: Record<ModAction, string> = {
   allow: 'Allow',
@@ -50,6 +53,7 @@ export const ACTION_LABEL: Record<ModAction, string> = {
   dismiss: 'Dismiss report',
   hide: 'Hide while checking',
   restore: 'Restore file',
+  keep_down: 'Keep file down',
 };
 
 /** A takedown is a claim about a file, so its two main buttons say that. */
@@ -64,16 +68,17 @@ export function actionLabel(kind: CaseKind, a: ModAction): string {
 /**
  * What a moderator may do with a case. A takedown is about a file, not chat behaviour: no chat strike and no chat
  * mute (copyright strikes are counted on the removal record), and Hide while checking until the file is hidden.
- * An objection has one step: put the file back once the wait is over.
+ * An objection ends one of two ways: put the file back once the wait is over, or keep it down (a court order came in,
+ * or the objection fails), so the case can always leave the queue.
  */
 export function actionsFor(kind: CaseKind, hasMessage = true, c?: Pick<CaseSummary, 'hiddenAt'> & { hasFile?: boolean }): ModAction[] {
-  if (kind === 'objection') return ['restore'];
+  if (kind === 'objection') return ['restore', 'keep_down'];
   if (kind === 'takedown') return [...(c && !c.hiddenAt && c.hasFile !== false ? (['hide'] as const) : []), 'allow', 'remove', 'suspend'];
   if (kind === 'chat' && !hasMessage) return ['mute_24h', 'suspend', 'dismiss'];
   return ['allow', 'remove', 'remove_strike', 'mute_24h', 'suspend', 'dismiss'];
 }
 
-export const SHORTCUT: Record<ModAction, string> = { allow: 'a', remove: 'r', remove_strike: 's', mute_24h: 'm', suspend: 'x', dismiss: 'd', hide: 'h', restore: 'b' };
+export const SHORTCUT: Record<ModAction, string> = { allow: 'a', remove: 'r', remove_strike: 's', mute_24h: 'm', suspend: 'x', dismiss: 'd', hide: 'h', restore: 'b', keep_down: 'u' };
 
 // ---------- Takedown lanes ----------
 

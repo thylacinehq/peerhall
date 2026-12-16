@@ -14,6 +14,45 @@ describe('moderator console against Supabase', () => {
     const read = ops(callsTo(calls, 'file_removals')[0]);
     expect(read).toContain('not("objected_at","is",null)');
     expect(read).toContain('is("restored_at",null)');
+    expect(read).toContain('is("kept_down_at",null)');
+  });
+  it('without the kept_down_at column the objections still list, unfiltered', async () => {
+    const { client, calls } = fakeClient({ file_removals: [removal] }, {
+      rpc: () => ({ data: [], error: null }),
+      respond: (c) => (c.table === 'file_removals' && c.ops.some(([n, col]) => n === 'is' && col === 'kept_down_at') ? { data: null, error: { message: 'column does not exist', code: '42703' } } : undefined),
+    });
+    const q = await createSupabaseMod(client).queue();
+    expect(q.map((c) => c.ref)).toEqual(['r1']);
+    expect(callsTo(calls, 'file_removals')).toHaveLength(3);
+  });
+  it('opens an objection through mod_open_objection, which writes the audit row', async () => {
+    const opened = { kind: 'objection', ref: 'r1', lane: 'copyright', removed_at: removal.removed_at, objected_at: removal.objected_at, objection: 'My own notes.', file_title: 'Unit 4 notes', account: null };
+    const { client, calls, rpcCalls } = fakeClient({ file_removals: [removal] }, { rpc: () => ({ data: opened, error: null }) });
+    const d = await createSupabaseMod(client).open('objection', 'r1');
+    expect(rpcCalls).toEqual([{ fn: 'mod_open_objection', args: { p_removal: 'r1' } }]);
+    expect(callsTo(calls, 'file_removals')).toHaveLength(0);
+    expect(d).toMatchObject({ kind: 'objection', title: 'Unit 4 notes', body: 'My own notes.', lane: 'copyright', removedAt: removal.removed_at, restoreFrom: '2026-12-01T00:00:00.000Z' });
+  });
+  it('falls back to the direct read on a server without mod_open_objection', async () => {
+    const { client, calls } = fakeClient({ file_removals: [removal] }, { rpc: () => ({ data: null, error: { message: 'not found', code: 'PGRST202' } }) });
+    const d = await createSupabaseMod(client).open('objection', 'r1');
+    expect(d.body).toBe('My own notes.');
+    expect(callsTo(calls, 'file_removals')).toHaveLength(1);
+  });
+  it('a closed objection is not read around: the server refusal stands', async () => {
+    const { client, calls } = fakeClient({ file_removals: [removal] }, { rpc: () => ({ data: null, error: { message: 'no open case', code: 'P0002' } }) });
+    await expect(createSupabaseMod(client).open('objection', 'r1')).rejects.toThrow(/already dealt/);
+    expect(callsTo(calls, 'file_removals')).toHaveLength(0);
+  });
+  it('keep down calls mod_keep_down with the note, and needs one', async () => {
+    const { client, rpcCalls } = fakeClient({}, { rpc: () => ({ data: null, error: null }) });
+    const mod = createSupabaseMod(client);
+    await mod.act('objection', 'r1', 'keep_down', ' a court order came in ');
+    expect(rpcCalls).toEqual([{ fn: 'mod_keep_down', args: { p_removal: 'r1', p_note: 'a court order came in' } }]);
+    await expect(mod.act('objection', 'r1', 'keep_down', ' ')).rejects.toThrow(/note is required/);
+    await expect(mod.act('takedown', 't1', 'keep_down', 'x')).rejects.toThrow(/objection/);
+    const old = createSupabaseMod(fakeClient({}, { rpc: () => ({ data: null, error: { message: 'nf', code: 'PGRST202' } }) }).client);
+    await expect(old.act('objection', 'r1', 'keep_down', 'court order')).rejects.toThrow(/latest update/);
   });
   it('works against a server without the lane columns (migration not applied)', async () => {
     const { lane: _l, hidden_at: _h, ...old } = td;

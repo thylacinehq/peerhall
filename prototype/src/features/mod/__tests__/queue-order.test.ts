@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CaseSummary } from '../../../data/api/mod-types';
-import { actionsFor, aiUnsure, countsByKind, dueState, laneOf, laneRule, reasonLabel, sortCases } from '../queue-order';
+import { actionLabel, actionsFor, aiUnsure, countsByKind, dueState, laneOf, laneRule, NEEDS_CONFIRM, NEEDS_NOTE, reasonLabel, SHORTCUT, sortCases } from '../queue-order';
 import { ACT_HOURS, RESOLVE_DAYS } from '../../../data/legal-rules';
 
 const NOW = new Date('2026-12-14T12:00:00Z');
@@ -75,8 +75,15 @@ describe('what each case allows (audit #44)', () => {
     expect(actionsFor('takedown', true, { hasFile: false })).not.toContain('hide');
     for (const a of ['remove_strike', 'mute_24h'] as const) expect(actionsFor('takedown', true, {})).not.toContain(a);
   });
-  it('an objection only restores', () => {
-    expect(actionsFor('objection')).toEqual(['restore']);
+  it('an objection restores or keeps the file down, so it can always leave the queue', () => {
+    expect(actionsFor('objection')).toEqual(['restore', 'keep_down']);
+    expect(NEEDS_CONFIRM.has('keep_down')).toBe(true);
+    expect(NEEDS_NOTE.has('keep_down')).toBe(true);
+    expect(actionLabel('objection', 'keep_down')).toBe('Keep file down');
+    // Its shortcut is free: no other action and no list key (j, k, f) uses it.
+    const keys = Object.values(SHORTCUT);
+    expect(keys.filter((k) => k === SHORTCUT.keep_down)).toHaveLength(1);
+    expect(['j', 'k', 'f']).not.toContain(SHORTCUT.keep_down);
   });
   it('the AI unsure badge is for a case the AI check held, not any case with a category', () => {
     expect(aiUnsure({ source: 'hold' })).toBe(true);

@@ -18,8 +18,8 @@ Every semester of KTU B.Tech CSE, not just the fifth.
 - **Exams from notices.** A dated exam or series test notice drives the countdown and the exam-eve card.
 - **Counts only from people who said yes.** Class counts include only classmates who turned on class counts. Needs migration `20261217000400`.
 - **Held for review.** A flagged message or request shows as held and reaches the moderators. Group chats are hidden for now.
-- **Flag for review** on a classmate's file or notice. The moderator console shows each takedown's real deadline, objections and restore. Needs migration `20261217000500`.
-- **Past papers become questions.** Sharing a past paper splits it into questions under the right module. Needs migration `20261217000600`.
+- **Flag for review** on a classmate's file or notice. The moderator console shows each takedown's real deadline, objections and restore. An objection can also be closed with the file kept down, and opening one is logged. Needs migration `20261217000500`.
+- **Past papers become questions.** Sharing a past paper splits it into questions under the right module. A paper that is taken down takes its questions with it. Needs migration `20261217000600`.
 - **Fix a page's topic or a file's kind** and the class sees it too. Needs migration `20261217000300` for the kind.
 - **Edit your name** on Me. The data download now covers every table you can read.
 

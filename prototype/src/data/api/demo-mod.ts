@@ -93,9 +93,10 @@ export const demoMod: ModApi = {
     const c = find(kind, ref);
     const n = note?.trim() || undefined;
     if (action === 'suspend' && !n) throw new Error('A note is required to suspend.');
+    if (action === 'keep_down' && !n) throw new Error('A note is required to keep the file down.');
     if (c.summary.source === 'strikes' && (action === 'allow' || action === 'remove' || action === 'remove_strike')) throw new Error('This case is about an account, not a message.');
     if (kind === 'takedown' && (action === 'remove_strike' || action === 'mute_24h')) throw new Error('A takedown does not give chat strikes or mutes.');
-    if ((action === 'hide' && kind !== 'takedown') || (action === 'restore' && kind !== 'objection')) throw new Error('That step is not for this case.');
+    if ((action === 'hide' && kind !== 'takedown') || ((action === 'restore' || action === 'keep_down') && kind !== 'objection')) throw new Error('That step is not for this case.');
     if (action === 'restore' && c.summary.restoreFrom && Date.parse(c.summary.restoreFrom) > Date.now()) throw new Error('Wait until the 21 days are over.');
     if (action === 'hide') {
       // Hidden while checked: the case stays open, now due at the 7-day decision.

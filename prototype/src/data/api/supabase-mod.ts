@@ -5,8 +5,10 @@ import { RESTORE_WAIT_DAYS } from '../legal-rules';
 /**
  * The moderator console against supabase/migrations/20261214000700_moderator_console.sql (and 20261217000500, which
  * adds the takedown lane). Every function there checks the admin role itself; `access()` only decides whether to
- * show the screen. Objections are read straight from file_removals (admins may read every row) and restored with
- * admin_restore_file; a takedown is hidden while checked with admin_hide_for_takedown. Both write their own audit row.
+ * show the screen. Waiting objections are listed from file_removals (admins may read every row), opened with
+ * mod_open_objection (which writes the 'view' row), restored with admin_restore_file and closed with the file still
+ * down by mod_keep_down (migration 20261217000500). A takedown is hidden while checked with admin_hide_for_takedown.
+ * Each writes its own audit row. On a server without that migration, an objection opens from the table directly.
  */
 interface QueueRow {
   kind: CaseKind; ref: string; severity: number; due_at: string | null; created_at: string; label: string | null; reasons: string[] | null;
@@ -20,6 +22,7 @@ interface CaseJson {
   status?: string | null; target?: string | null; lane?: Lane | null; hide_due_at?: string | null; hidden_at?: string | null; channel?: 'account' | 'public' | null;
   has_file?: boolean | null; source?: string | null; state?: string | null; hidden?: boolean | null; item_kind?: string | null; file_kind?: string | null;
 }
+interface ObjectionJson { ref: string; lane: Lane; removed_at: string; objected_at: string; objection: string; file_title: string | null; account?: AccountJson | null }
 interface RemovalRow {
   id: string; lane: Lane; removed_at: string; objected_at: string; objection: string; file_id: string | null; uploader_id: string | null;
   file?: { title: string | null } | null;
@@ -34,17 +37,26 @@ const must = <T>(r: { data: T | null; error: { message: string; code?: string } 
 const account = (a: AccountJson | null | undefined): AccountHistory | undefined =>
   a ? { name: a.name, suspended: a.suspended, mutedUntil: a.muted_until ?? undefined, strikes30d: a.strikes_30d, strikes: a.strikes, actions: a.actions.map((x) => ({ ...x, note: x.note ?? undefined })) } : undefined;
 
+/** The server has no such function yet (PostgREST: not in its schema cache). */
+const missingFn = (e: { code?: string } | null) => e?.code === 'PGRST202';
 const restoreFrom = (objectedAt: string) => new Date(Date.parse(objectedAt) + RESTORE_WAIT_DAYS * DAY).toISOString();
 const REMOVAL_COLS = 'id,lane,removed_at,objected_at,objection,file_id,uploader_id';
 
 export function createSupabaseMod(client: SupabaseClient): ModApi {
-  /** Objections still waiting: the uploader objected and the file is not back yet. A failed read leaves them out. */
+  /**
+   * Objections still waiting: the uploader objected, the file is not back and nobody kept it down. A failed read
+   * leaves them out. Tried narrowest first: without the kept_down_at column (migration 20261217000500 not applied)
+   * every objection is still waiting; without the embedded title (an older PostgREST schema cache) the row comes alone.
+   */
   const objections = async (): Promise<RemovalRow[]> => {
-    const base = () => client.from('file_removals').select(`${REMOVAL_COLS},file:files(title)`).not('objected_at', 'is', null).is('restored_at', null);
     type Res = { data: unknown; error: { message: string } | null };
-    let r: Res = await base().order('objected_at', { ascending: true });
-    // Without the embedded title (an older PostgREST schema cache), ask for the row alone.
-    if (r.error) r = await client.from('file_removals').select(REMOVAL_COLS).not('objected_at', 'is', null).is('restored_at', null).order('objected_at', { ascending: true });
+    let r: Res = { data: null, error: { message: 'not read' } };
+    for (const [cols, kept] of [[`${REMOVAL_COLS},file:files(title)`, true], [REMOVAL_COLS, true], [`${REMOVAL_COLS},file:files(title)`, false], [REMOVAL_COLS, false]] as const) {
+      let b = client.from('file_removals').select(cols).not('objected_at', 'is', null).is('restored_at', null);
+      if (kept) b = b.is('kept_down_at', null);
+      r = await b.order('objected_at', { ascending: true });
+      if (!r.error) break;
+    }
     return r.error ? [] : ((r.data ?? []) as unknown as RemovalRow[]);
   };
   return {
@@ -73,6 +85,15 @@ export function createSupabaseMod(client: SupabaseClient): ModApi {
     },
     async open(kind, ref) {
       if (kind === 'objection') {
+        const opened = await client.rpc('mod_open_objection', { p_removal: ref });
+        if (!missingFn(opened.error)) {
+          const j = must<ObjectionJson>(opened);
+          return {
+            kind, ref, title: j.file_title ?? undefined, body: j.objection, context: [], reports: [], reportCount: 0, lane: j.lane,
+            removedAt: j.removed_at, restoreFrom: restoreFrom(j.objected_at), account: account(j.account),
+          };
+        }
+        // Older server: read the row directly (no audit row there; the migration adds it).
         const res = await client.from('file_removals').select(`${REMOVAL_COLS},file:files(title)`).eq('id', ref).limit(1);
         const r = must<RemovalRow[]>(res as unknown as { data: RemovalRow[] | null; error: { message: string; code?: string } | null });
         const o = r[0];
@@ -103,6 +124,14 @@ export function createSupabaseMod(client: SupabaseClient): ModApi {
       if (action === 'restore') {
         if (kind !== 'objection') throw new Error('Only an objection can restore a file.');
         must(await client.rpc('admin_restore_file', { p_removal: ref, p_note: n }));
+        return;
+      }
+      if (action === 'keep_down') {
+        if (kind !== 'objection') throw new Error('Only an objection can keep a file down.');
+        if (!n) throw new Error('A note is required to keep the file down.');
+        const r = await client.rpc('mod_keep_down', { p_removal: ref, p_note: n });
+        if (missingFn(r.error)) throw new Error('This server cannot close an objection yet. It needs the latest update.');
+        must(r);
         return;
       }
       must(await client.rpc('mod_act', { p_kind: kind, p_ref: ref, p_action: action, p_note: n }));

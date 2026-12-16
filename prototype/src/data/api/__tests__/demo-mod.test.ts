@@ -38,6 +38,12 @@ describe('demo moderator console', () => {
     await expect(demoMod.act('takedown', 'td-2', 'remove_strike')).rejects.toThrow(/chat strikes/);
     expect(demoAudit().at(-1)).toMatchObject({ action: 'hide', kind: 'takedown', ref: 'td-2' });
   });
+  it('keep down is only for an objection and needs a note', async () => {
+    const ob = (await demoMod.queue()).find((c) => c.kind === 'objection');
+    await expect(demoMod.act('objection', ob!.ref, 'keep_down', '  ')).rejects.toThrow(/note is required/);
+    await expect(demoMod.act('takedown', 'td-2', 'keep_down', 'court order')).rejects.toThrow(/not for this case/);
+    expect((await demoMod.queue()).some((c) => c.ref === ob!.ref)).toBe(true);
+  });
   it('an objection past its wait can be restored, and then leaves the queue', async () => {
     const ob = (await demoMod.queue()).find((c) => c.kind === 'objection');
     expect(ob).toBeDefined();

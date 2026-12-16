@@ -8,8 +8,11 @@ import type { Lane } from '../legal-rules';
  */
 /** 'objection': an uploader objected to a removal; after 21 days without a court order the file may come back. */
 export type CaseKind = 'chat' | 'takedown' | 'item' | 'file' | 'objection';
-/** 'hide' (a takedown: hide the file while it is checked) and 'restore' (an objection) are their own steps. */
-export type ModAction = 'allow' | 'remove' | 'remove_strike' | 'mute_24h' | 'suspend' | 'dismiss' | 'hide' | 'restore';
+/**
+ * 'hide' (a takedown: hide the file while it is checked), 'restore' and 'keep_down' (an objection: put the file back,
+ * or close the case with the file still down, for example after a court order) are their own steps.
+ */
+export type ModAction = 'allow' | 'remove' | 'remove_strike' | 'mute_24h' | 'suspend' | 'dismiss' | 'hide' | 'restore' | 'keep_down';
 /** A takedown's lane: how long the law gives to act (migrations 20261214001200, 20261214001310). */
 export type { Lane };
 
@@ -86,6 +89,6 @@ export interface ModApi {
   queue(): Promise<CaseSummary[]>;
   /** Opens a case and writes a 'view' row to the audit log. */
   open(kind: CaseKind, ref: string): Promise<CaseDetail>;
-  /** `suspend` needs a note. Every action is written to the audit log. */
+  /** `suspend` and `keep_down` need a note. Every action is written to the audit log. */
   act(kind: CaseKind, ref: string, action: ModAction, note?: string): Promise<void>;
 }
