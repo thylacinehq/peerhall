@@ -206,3 +206,58 @@ begin
 end $$;
 revoke all on function public.mod_act(text, uuid, text, text) from public, anon;
 grant execute on function public.mod_act(text, uuid, text, text) to authenticated;
+
+-- ---------- 4. Objections: opened through an audited call, and closed without a restore ----------
+-- Opening an objection used to read file_removals directly: the uploader's text and id reached the moderator with no
+-- 'view' row, the only case kind that skipped the audit. mod_open_objection writes it (case_kind 'takedown', the same
+-- ref admin_restore_file uses). And an objection could only end in a restore, so one where the file must stay down (a
+-- court order came in, or the moderator decides the objection fails) sat in the queue for good. mod_keep_down closes
+-- it with a required note; the file stays down and its hash block stays. A later restore still works (a court can
+-- side with the uploader after all). Clients without this part fall back to the direct read and offer only Restore.
+alter table public.file_removals add column if not exists kept_down_at timestamptz;
+alter table public.file_removals add column if not exists kept_down_note text;
+alter table public.file_removals drop constraint if exists file_removals_kept_down_check;
+alter table public.file_removals add constraint file_removals_kept_down_check check (
+  (kept_down_at is null or (objected_at is not null and kept_down_note is not null))
+  and (kept_down_note is null or char_length(kept_down_note) between 1 and 1000));
+
+alter table public.mod_audit drop constraint if exists mod_audit_action_check;
+alter table public.mod_audit add constraint mod_audit_action_check
+  check (action in ('view', 'allow', 'remove', 'remove_strike', 'mute_24h', 'suspend', 'dismiss', 'hide', 'restore', 'keep_down'));
+
+create or replace function public.mod_open_objection(p_removal uuid) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare r public.file_removals%rowtype;
+begin
+  if not (select private.is_admin()) then raise exception 'admin only' using errcode = '42501'; end if;
+  select * into r from public.file_removals
+   where id = p_removal and objected_at is not null and restored_at is null and kept_down_at is null;
+  if not found then raise exception 'no open case' using errcode = 'P0002'; end if;
+  insert into public.mod_audit (actor_id, action, case_kind, case_ref, target_user, note)
+    values ((select auth.uid()), 'view', 'takedown', coalesce(r.takedown_id, r.id), r.uploader_id, 'objection');
+  return jsonb_build_object('kind', 'objection', 'ref', r.id, 'lane', r.lane, 'removed_at', r.removed_at,
+    'objected_at', r.objected_at, 'objection', r.objection, 'restore_from', r.objected_at + private.restore_wait(),
+    'file_title', (select f.title from public.files f where f.id = r.file_id),
+    'account', private.mod_history(r.uploader_id));
+end $$;
+revoke all on function public.mod_open_objection(uuid) from public, anon;
+grant execute on function public.mod_open_objection(uuid) to authenticated;
+
+create or replace function public.mod_keep_down(p_removal uuid, p_note text) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare r public.file_removals%rowtype; v_note text := nullif(trim(coalesce(p_note, '')), '');
+begin
+  if not (select private.is_admin()) then raise exception 'admin only' using errcode = '42501'; end if;
+  if v_note is null then raise exception 'a note is required to keep the file down' using errcode = '22023'; end if;
+  if char_length(v_note) > 1000 then raise exception 'the note is too long' using errcode = '22023'; end if;
+  select * into r from public.file_removals
+   where id = p_removal and objected_at is not null and restored_at is null and kept_down_at is null for update;
+  if not found then raise exception 'no open case' using errcode = 'P0002'; end if;
+  update public.file_removals set kept_down_at = now(), kept_down_note = v_note where id = r.id;
+  insert into public.mod_audit (actor_id, action, case_kind, case_ref, target_user, note)
+    values ((select auth.uid()), 'keep_down', 'takedown', coalesce(r.takedown_id, r.id), r.uploader_id, v_note);
+end $$;
+revoke all on function public.mod_keep_down(uuid, text) from public, anon;
+grant execute on function public.mod_keep_down(uuid, text) to authenticated;

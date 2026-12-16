@@ -97,6 +97,60 @@ describe('dismiss puts a flagged notice back', () => {
   });
 });
 
+describe('objections: audited open, and closed without a restore', () => {
+  async function objected(t) {
+    const f = await t.upload(U.ana);
+    const td = await t.complain(f, 'copyright');
+    await t.adm('select public.admin_resolve_takedown($1, true)', [td]);
+    const [{ id }] = await t.one('select id from public.file_removals where takedown_id = $1', [td]);
+    await t.q(U.ana, `select public.object_to_removal($1, 'I wrote these notes by hand in class.')`, [id]);
+    return { f, td, id };
+  }
+  const views = (t, ref) => t.one(`select note from public.mod_audit where action = 'view' and case_kind = 'takedown' and case_ref = $1`, [ref]);
+
+  it('opening an objection writes a view row and returns the objection and the uploader history', async () => {
+    const t = await setup();
+    const o = await objected(t);
+    expect(await views(t, o.td)).toHaveLength(0);
+    const out = (await t.adm('select public.mod_open_objection($1) as c', [o.id])).rows[0].c;
+    expect(out).toMatchObject({ kind: 'objection', ref: o.id, lane: 'copyright', objection: 'I wrote these notes by hand in class.', file_title: 'lane test file' });
+    expect(out.restore_from).toBeTruthy();
+    expect(out.account).toBeTruthy();
+    expect(await views(t, o.td)).toEqual([{ note: 'objection' }]);
+    await expect(t.q(U.ben, 'select public.mod_open_objection($1)', [o.id])).rejects.toThrow(/admin only/);
+  });
+
+  it('keep down closes the case with a note, the file stays down, and a later restore still works', async () => {
+    const t = await setup();
+    const o = await objected(t);
+    await expect(t.q(U.ana, `select public.mod_keep_down($1, 'court order')`, [o.id])).rejects.toThrow(/admin only/);
+    await expect(t.adm(`select public.mod_keep_down($1, '  ')`, [o.id])).rejects.toThrow(/note is required/);
+    await t.adm(`select public.mod_keep_down($1, 'a court order came in')`, [o.id]);
+    const [r] = await t.one('select kept_down_at, kept_down_note, restored_at from public.file_removals where id = $1', [o.id]);
+    expect(r.kept_down_at).toBeTruthy();
+    expect(r.kept_down_note).toBe('a court order came in');
+    expect(r.restored_at).toBeNull();
+    expect((await t.one('select taken_down_at from public.files where id = $1', [o.f]))[0].taken_down_at).not.toBeNull();
+    expect(await t.one(`select note from public.mod_audit where action = 'keep_down' and case_ref = $1`, [o.td])).toEqual([{ note: 'a court order came in' }]);
+    // Closed: it cannot be opened or kept down again.
+    await expect(t.adm('select public.mod_open_objection($1)', [o.id])).rejects.toThrow(/no open case/);
+    await expect(t.adm(`select public.mod_keep_down($1, 'again')`, [o.id])).rejects.toThrow(/no open case/);
+    // A court can still side with the uploader later.
+    await t.db.query(`update public.file_removals set objected_at = now() - interval '22 days' where id = $1`, [o.id]);
+    await t.adm(`select public.admin_restore_file($1, 'appeal won')`, [o.id]);
+    expect((await t.one('select taken_down_at from public.files where id = $1', [o.f]))[0].taken_down_at).toBeNull();
+  });
+
+  it('a removal nobody objected to cannot be kept down from the queue', async () => {
+    const t = await setup();
+    const td = await t.complain(await t.upload(U.ana), 'copyright');
+    await t.adm('select public.admin_resolve_takedown($1, true)', [td]);
+    const [{ id }] = await t.one('select id from public.file_removals where takedown_id = $1', [td]);
+    await expect(t.adm(`select public.mod_keep_down($1, 'no')`, [id])).rejects.toThrow(/no open case/);
+    await expect(t.adm('select public.mod_open_objection($1)', [id])).rejects.toThrow(/no open case/);
+  });
+});
+
 describe('idempotent', () => {
   it('running the migration a second time changes nothing and keeps the grants', async () => {
     const t = await setup();
