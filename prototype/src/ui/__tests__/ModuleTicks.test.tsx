@@ -31,10 +31,11 @@ describe('module ticks (issues #8, #9)', () => {
     expect(renderToStaticMarkup(<PracticeTick state="solid" size="sm" />)).toBe('');
   });
 
-  it('the class sidebar draws its module tick through PracticeTick', () => {
+  it('the class sidebar draws its module tick through PracticeTick, and has a width floor', () => {
     const src = shellSrc;
     const sidebar = src.slice(src.indexOf('function Sidebar()'), src.indexOf('function HomeSidebar()'));
     expect(sidebar).toContain('<PracticeTick ');
     expect(sidebar).not.toMatch(/<Tick /);
+    expect(sidebar).toContain('min-w-[272px]');
   });
 });
