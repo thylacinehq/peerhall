@@ -6,7 +6,7 @@ import type { CaseDetail, CaseKind, CaseSummary, ModAction } from '../../data/ap
 import { StateView } from '../../ui/StateView';
 import { Icon } from '../../ui/Icon';
 import { ago } from '../../ui/time';
-import { actionLabel, aiUnsure, KIND_LABEL, KIND_PLURAL, LANE_LABEL, NEEDS_CONFIRM, NEEDS_NOTE, SHORTCUT, actionsFor, countsByKind, dueState, laneOf, laneRule, reasonLabel, sortCases } from './queue-order';
+import { actionLabel, aiUnsure, sourceLabel, KIND_LABEL, KIND_PLURAL, LANE_LABEL, NEEDS_CONFIRM, NEEDS_NOTE, SHORTCUT, actionsFor, countsByKind, dueState, laneOf, laneRule, reasonLabel, sortCases } from './queue-order';
 import { RESTORE_WAIT_DAYS } from '../../data/legal-rules';
 import { formatDate } from '../../ui/intl';
 
@@ -448,8 +448,6 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
   );
 }
 
-const SOURCE_LABEL: Record<string, string> = { report: 'Reported by someone in the chat', hold: 'Held by the AI check', strikes: 'Three strikes in 30 days' };
-
 /** The case's own facts in one quiet list: how it came in, where it stands. Only what the case carries. */
 function CaseFacts({ d, day }: { d: CaseDetail; day: (iso: string) => string }) {
   const facts: [string, string][] = [];
@@ -460,7 +458,7 @@ function CaseFacts({ d, day }: { d: CaseDetail; day: (iso: string) => string }) 
     if (d.status) facts.push(['Status', d.status.replace('_', ' ')]);
     if (d.hiddenAt) facts.push(['Hidden', day(d.hiddenAt)]);
   }
-  if (d.kind === 'chat' && d.source) facts.push(['Why it is here', SOURCE_LABEL[d.source] ?? d.source]);
+  if (d.kind === 'chat' && d.source) facts.push(['Why it is here', sourceLabel(d) ?? d.source]);
   if (d.kind === 'item') {
     if (d.itemKind) facts.push(['Notice type', d.itemKind]);
     if (d.hidden !== undefined) facts.push(['In the class', d.hidden ? 'Hidden by flags' : 'Still shown']);

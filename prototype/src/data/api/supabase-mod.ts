@@ -13,6 +13,7 @@ import { RESTORE_WAIT_DAYS } from '../legal-rules';
 interface QueueRow {
   kind: CaseKind; ref: string; severity: number; due_at: string | null; created_at: string; label: string | null; reasons: string[] | null;
   report_count: number | null; category: string | null; source: string | null; lane?: Lane | null; hidden_at?: string | null;
+  ai_verdict?: string | null;
 }
 interface AccountJson { name: string; suspended: boolean; muted_until: string | null; strikes_30d: number; strikes: { reason: string; at: string }[]; actions: { action: string; kind: CaseKind; note: string | null; at: string }[] }
 interface CaseJson {
@@ -21,6 +22,7 @@ interface CaseJson {
   file_title?: string | null; reasons?: string[]; reason?: string | null; account?: AccountJson | null;
   status?: string | null; target?: string | null; lane?: Lane | null; hide_due_at?: string | null; hidden_at?: string | null; channel?: 'account' | 'public' | null;
   has_file?: boolean | null; source?: string | null; state?: string | null; hidden?: boolean | null; item_kind?: string | null; file_kind?: string | null;
+  ai_verdict?: string | null;
 }
 interface ObjectionJson { ref: string; lane: Lane; removed_at: string; objected_at: string; objection: string; file_title: string | null; account?: AccountJson | null }
 interface RemovalRow {
@@ -73,7 +75,7 @@ export function createSupabaseMod(client: SupabaseClient): ModApi {
       const cases = must<QueueRow[]>(rows).map((r): CaseSummary => ({
         kind: r.kind, ref: r.ref, severity: Math.min(3, Math.max(1, r.severity)) as 1 | 2 | 3, dueAt: r.due_at ?? undefined, createdAt: r.created_at,
         label: r.label ?? undefined, reasons: r.reasons ?? [], reportCount: r.report_count ?? 0, category: r.category ?? undefined, source: r.source ?? undefined,
-        lane: r.lane ?? undefined, hiddenAt: r.hidden_at ?? undefined,
+        lane: r.lane ?? undefined, hiddenAt: r.hidden_at ?? undefined, ...(r.ai_verdict ? { aiVerdict: r.ai_verdict } : {}),
       }));
       return [
         ...cases,
@@ -111,6 +113,7 @@ export function createSupabaseMod(client: SupabaseClient): ModApi {
         lane: j.lane ?? undefined, hideDueAt: j.hide_due_at ?? undefined, hiddenAt: j.hidden_at ?? undefined, status: j.status ?? undefined,
         channel: j.channel ?? undefined, target: j.target ?? undefined, hasFile: j.has_file ?? undefined, source: j.source ?? undefined,
         state: j.state ?? undefined, hidden: j.hidden ?? undefined, itemKind: j.item_kind ?? undefined, fileKind: j.file_kind ?? undefined,
+        ...(j.ai_verdict ? { aiVerdict: j.ai_verdict } : {}),
       };
       return detail;
     },

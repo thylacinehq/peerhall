@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CaseSummary } from '../../../data/api/mod-types';
-import { actionLabel, actionsFor, aiUnsure, countsByKind, dueState, laneOf, laneRule, NEEDS_CONFIRM, NEEDS_NOTE, reasonLabel, SHORTCUT, sortCases } from '../queue-order';
+import { actionLabel, actionsFor, aiUnsure, sourceLabel, countsByKind, dueState, laneOf, laneRule, NEEDS_CONFIRM, NEEDS_NOTE, reasonLabel, SHORTCUT, sortCases } from '../queue-order';
 import { ACT_HOURS, RESOLVE_DAYS } from '../../../data/legal-rules';
 
 const NOW = new Date('2026-12-14T12:00:00Z');
@@ -85,9 +85,16 @@ describe('what each case allows (audit #44)', () => {
     expect(keys.filter((k) => k === SHORTCUT.keep_down)).toHaveLength(1);
     expect(['j', 'k', 'f']).not.toContain(SHORTCUT.keep_down);
   });
-  it('the AI unsure badge is for a case the AI check held, not any case with a category', () => {
-    expect(aiUnsure({ source: 'hold' })).toBe(true);
-    expect(aiUnsure({ source: 'report' })).toBe(false);
-    expect(aiUnsure({ source: undefined })).toBe(false);
+  it('the AI unsure badge needs an AI verdict saying unsure, not just a hold', () => {
+    expect(aiUnsure({ aiVerdict: 'unsure' })).toBe(true);
+    // A keyword hold (migration 20261217000400) carries no AI verdict.
+    expect(aiUnsure({})).toBe(false);
+    expect(aiUnsure({ aiVerdict: 'block' })).toBe(false);
+  });
+  it('a hold names the check that made it', () => {
+    expect(sourceLabel({ source: 'hold' })).toBe('Held by the keyword check');
+    expect(sourceLabel({ source: 'hold', aiVerdict: 'unsure' })).toBe('Held by the AI check');
+    expect(sourceLabel({ source: 'report' })).toBe('Reported by someone in the chat');
+    expect(sourceLabel({})).toBeUndefined();
   });
 });

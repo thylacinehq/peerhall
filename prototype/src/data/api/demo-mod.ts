@@ -9,7 +9,7 @@ const D = 24 * H;
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const ahead = (ms: number) => new Date(Date.now() + ms).toISOString();
 
-interface Seed { summary: CaseSummary; detail: Omit<CaseDetail, 'kind' | 'ref' | 'reportCount' | 'category' | 'dueAt' | 'lane' | 'hiddenAt' | 'source' | 'restoreFrom'> }
+interface Seed { summary: CaseSummary; detail: Omit<CaseDetail, 'kind' | 'ref' | 'reportCount' | 'category' | 'dueAt' | 'lane' | 'hiddenAt' | 'source' | 'aiVerdict' | 'restoreFrom'> }
 
 const quiet: AccountHistory = { name: 'A student', suspended: false, strikes30d: 0, strikes: [], actions: [] };
 
@@ -37,7 +37,7 @@ function seed(): Seed[] {
       },
     },
     {
-      summary: { kind: 'chat', ref: 'ch-2', severity: 2, createdAt: ago(2 * H), reasons: ['borderline'], reportCount: 0, category: 'borderline', source: 'hold' },
+      summary: { kind: 'chat', ref: 'ch-2', severity: 2, createdAt: ago(2 * H), reasons: ['borderline'], reportCount: 0, category: 'borderline', source: 'hold', aiVerdict: 'unsure' },
       detail: {
         body: 'we can meet near the canteen and sort the lab record out together',
         context: [{ who: 'other', body: 'Did you finish the Exp 7 record?', at: ago(2 * H + 5 * 60_000) }],
@@ -87,7 +87,7 @@ export const demoMod: ModApi = {
     const c = find(kind, ref);
     audit.push({ at: new Date().toISOString(), action: 'view', kind, ref });
     const s = c.summary;
-    return { kind, ref, ...c.detail, reportCount: s.reportCount, category: s.category, dueAt: s.dueAt, lane: s.lane, hiddenAt: s.hiddenAt, source: s.source, restoreFrom: s.restoreFrom };
+    return { kind, ref, ...c.detail, reportCount: s.reportCount, category: s.category, dueAt: s.dueAt, lane: s.lane, hiddenAt: s.hiddenAt, source: s.source, aiVerdict: s.aiVerdict, restoreFrom: s.restoreFrom };
   },
   async act(kind, ref, action, note) {
     const c = find(kind, ref);

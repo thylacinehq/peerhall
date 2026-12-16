@@ -116,5 +116,17 @@ export function reasonLabel(reason: string | undefined): string | undefined {
   return id ? REASONS.find((r) => r.id === id)!.label : reason?.split('\n')[0];
 }
 
-/** The AI check held it because it was unsure. Only then does a case carry the "AI unsure" badge. */
-export const aiUnsure = (c: Pick<CaseSummary, 'source'>) => c.source === 'hold';
+/**
+ * The AI check looked and said it was unsure. Only then does a case carry the "AI unsure" badge. A 'hold' alone is not
+ * enough: the soft keyword rule (migration 20261217000400) queues holds with no AI involved.
+ */
+export const aiUnsure = (c: Pick<CaseSummary, 'aiVerdict'>) => c.aiVerdict === 'unsure';
+
+/** Why a chat case is in the queue, in words. A hold names the check that made it. */
+export function sourceLabel(c: Pick<CaseSummary, 'source' | 'aiVerdict'>): string | undefined {
+  if (!c.source) return undefined;
+  if (c.source === 'hold') return c.aiVerdict ? 'Held by the AI check' : 'Held by the keyword check';
+  if (c.source === 'report') return 'Reported by someone in the chat';
+  if (c.source === 'strikes') return 'Three strikes in 30 days';
+  return c.source;
+}

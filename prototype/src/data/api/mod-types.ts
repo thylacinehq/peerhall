@@ -31,6 +31,8 @@ export interface CaseSummary {
   /** The AI check's category, when it held the message. */
   category?: string;
   source?: string;
+  /** The AI check's own verdict on a held case ('unsure', ...), when an AI looked at it. A keyword hold has none. */
+  aiVerdict?: string;
   /** A takedown's lane. */
   lane?: Lane;
   /** When the file under a takedown was hidden (by the urgent lane, or a moderator). */
@@ -71,8 +73,10 @@ export interface CaseDetail {
   channel?: 'account' | 'public';
   target?: string;
   hasFile?: boolean;
-  /** Chat: why it is in the queue ('report', 'hold' = the AI check was unsure, 'strikes') and the message state. */
+  /** Chat: why it is in the queue ('report', 'hold' = a check held it, 'strikes') and the message state. */
   source?: string;
+  /** The AI check's verdict, when an AI looked at the case. Absent for a keyword hold. */
+  aiVerdict?: string;
   state?: string;
   /** Notice: whether flags hid it; and its kind (exam, assignment...). File: its kind. */
   hidden?: boolean;
