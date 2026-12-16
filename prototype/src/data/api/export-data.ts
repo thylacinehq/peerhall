@@ -9,6 +9,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 export const EXPORT_TABLES: [table: string, column: string, key?: string][] = [
   ['profiles', 'id'],
   ['class_members', 'user_id'],
+  // Stage moves this person made (migration 20261217000100). Members read their own class's log.
+  ['class_stage_changes', 'changed_by'],
   ['enrolments', 'user_id'],
   ['college_emails', 'user_id'],
   ['staff_roles', 'user_id'],

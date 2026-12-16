@@ -109,7 +109,7 @@ describe('data export', () => {
   });
   it('covers the user tables the audit found missing, and requests sent through their function', async () => {
     const tables = new Set(EXPORT_TABLES.map(([t]) => t));
-    for (const t of ['enrolments', 'college_emails', 'staff_roles', 'file_removals', 'file_flags', 'tag_events', 'class_items', 'item_sightings', 'item_flags', 'class_reports', 'join_requests', 'syllabus_requests', 'proposals', 'conversation_members', 'conversation_invites', 'chat_mutes', 'chat_reports']) {
+    for (const t of ['enrolments', 'college_emails', 'staff_roles', 'file_removals', 'file_flags', 'tag_events', 'class_items', 'item_sightings', 'item_flags', 'class_reports', 'join_requests', 'syllabus_requests', 'proposals', 'conversation_members', 'conversation_invites', 'chat_mutes', 'chat_reports', 'class_stage_changes']) {
       expect(tables.has(t), t).toBe(true);
     }
     const sent = [{ id: 'r1', recipient_name: 'Asha', topic_label: 'DAA', status: 'pending' }];
