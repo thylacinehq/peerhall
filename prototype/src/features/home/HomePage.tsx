@@ -283,7 +283,13 @@ function NextStep({ v, examDays, quiet, files }: { v: ReturnType<typeof useVisib
   let title = '';
   let reason = '';
   let cta: { label: string; go: () => void } | undefined;
-  if (mode === 'exam-eve' || mode === 'guide') {
+  if (mode === 'exam-eve' && REAL && note.nodeId) {
+    // Signed in there are no practice cards yet, so the eve points at the module's notes, not at practice.
+    const nodeId = note.nodeId;
+    title = `Revise ${note.mark.trim()}`;
+    reason = `${note.before}Go over its notes once more.`;
+    cta = { label: 'Open the module', go: () => navigate(`/classroom/${subjectOf(nodeId)?.id ?? ''}#${nodeId}`) };
+  } else if (mode === 'exam-eve' || mode === 'guide') {
     title = note.nodeId ? `Revise ${note.mark.trim()}` : `Everything in the portion is${note.mark}`;
     reason = note.nodeId ? `${note.before}${guideReason}` : guideReason;
     if (note.nodeId) cta = { label: `Start, ${note.minutes ?? 15} min`, go: () => navigate(`/practice/${note.nodeId}`, { state: { from: '/today' } }) };

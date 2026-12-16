@@ -124,13 +124,14 @@ export function useRevealContent(): Content {
 }
 
 /**
- * Production: only the Home tiles that read the student's own class (subjects, coming up, today, the shelf). The rest
- * (readiness, the guide, the focus module, the circle, the goal, the figures above) have no real source yet and stay
- * out, whatever the account's history, so nothing on Home is a stand-in.
+ * Production: only the Home tiles that read the student's own class (subjects, coming up, today, the shelf, and the
+ * exam countdown once the class posts an exam notice with a date). The rest (readiness, the guide, the focus module,
+ * the circle, the goal, the other figures above) have no real source yet and stay out, whatever the account's
+ * history, so nothing on Home is a stand-in.
  */
 function realTiles(v: Visible): Visible {
   const t = v.tiles;
-  return { ...v, tiles: { subjects: true, comingUp: t.comingUp, today: t.today, shelf: t.shelf, statExam: false, statDue: false, statReady: false, statStudied: false, ready: false, guide: false, focus: false, goal: false, circle: false, asked: false } };
+  return { ...v, tiles: { subjects: true, comingUp: t.comingUp, today: t.today, shelf: t.shelf, statExam: t.statExam, statDue: false, statReady: false, statStudied: false, ready: false, guide: false, focus: false, goal: false, circle: false, asked: false } };
 }
 
 /** Which tabs and tiles show now. Until the record loads, everything calm-safe (Home only) shows. */
