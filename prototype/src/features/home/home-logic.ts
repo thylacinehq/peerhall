@@ -200,3 +200,40 @@ export function periodProgress(start: string, end: string, nowMin: number): numb
 
 export const ANSWER_MIN = 4;
 export const answerHint = (text: string) => (text.trim().length < ANSWER_MIN ? 'A bit more, so it helps.' : undefined);
+
+// ---------- Fallback hero (signed in, nothing else to say) ----------
+
+export interface Fallback {
+  kind: 'file' | 'notice' | 'period' | 'calm';
+  eyebrow: string;
+  title: string;
+  reason: string;
+  cta?: { label: string; to: string };
+}
+
+/**
+ * When Home has no guide, no daily suggestion and nothing to resume, it still says one true thing: the newest file or
+ * notice a classmate added since the last visit, else the next class today, else a calm line. Never someone else's
+ * stand-in, never the student's own upload as "new".
+ */
+export function pickFallback(i: {
+  since?: string;
+  me?: string | null;
+  files: { id: string; title: string; at: string; uploaderId?: string }[];
+  notices: { id: string; title: string; receivedAt: string; postedByMe?: boolean }[];
+  next?: { code: string; name: string; clock: string; now: boolean };
+}): Fallback {
+  const since = i.since ? Date.parse(i.since) : NaN;
+  if (Number.isFinite(since)) {
+    const file = i.files.filter((f) => f.uploaderId !== i.me && Date.parse(f.at) > since).sort((a, b) => b.at.localeCompare(a.at))[0];
+    const notice = i.notices.filter((n) => !n.postedByMe && Date.parse(n.receivedAt) > since).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))[0];
+    if (file && (!notice || Date.parse(file.at) >= Date.parse(notice.receivedAt)))
+      return { kind: 'file', eyebrow: 'New since your last visit', title: file.title, reason: 'A classmate added it to your class notes.', cta: { label: 'Open it', to: `/notes/${file.id}` } };
+    if (notice) return { kind: 'notice', eyebrow: 'New since your last visit', title: notice.title, reason: 'Posted in your class.', cta: { label: 'See notices', to: '/classroom' } };
+  }
+  if (i.next)
+    return i.next.now
+      ? { kind: 'period', eyebrow: 'Now', title: `${i.next.code}, until ${i.next.clock}`, reason: i.next.name, cta: { label: 'See the week', to: '/classroom/timetable' } }
+      : { kind: 'period', eyebrow: 'Next class', title: `${i.next.code} at ${i.next.clock}`, reason: i.next.name, cta: { label: 'See the week', to: '/classroom/timetable' } };
+  return { kind: 'calm', eyebrow: 'Today', title: 'All caught up.', reason: 'Nothing new from your class since your last visit.' };
+}

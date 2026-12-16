@@ -6,7 +6,7 @@ import * as week from './seed-week';
 import { REAL } from './mode';
 import { dedupeCards } from '../ingest/notice-dedupe';
 import type { NoticeCard } from '../ingest/notice';
-import type { ClassTimetable, GuideNote, ID, Institution, KnowledgeEntry, KNode, Person, Resource, ModuleState, Progress, StudyBlock, StudySession, Weekday } from './types';
+import type { ClassTimetable, Exam, GuideNote, ID, Institution, KnowledgeEntry, KNode, Person, Resource, ModuleState, Progress, StudyBlock, StudySession, Weekday } from './types';
 
 /**
  * Demo store. Seed data is static; the student's own state lives here so the screens react.
@@ -50,6 +50,8 @@ interface AppState {
 
   progress: Record<ID, Progress>;
   recordAnswer: (nodeId: ID, right: boolean) => void;
+  /** Answers given on this device since load. Only recordAnswer moves it, so a server pull never counts as practice. */
+  answers: number;
 
   notes: GuideNote[];
   /** Notes the student marked wrong: kept for one beat so the Fold can play, then removed. */
@@ -127,8 +129,9 @@ export const useApp = create<AppState>((set) => ({
         // Within one session a module can only reach "shaky": "solid" needs a right answer on a later day.
         state: p.state === 'untouched' ? 'shaky' : p.state,
       };
-      return { progress: { ...s.progress, [nodeId]: next } };
+      return { progress: { ...s.progress, [nodeId]: next }, answers: s.answers + 1 };
     }),
+  answers: 0,
 
   notes: student.guideNotes,
   forgetNote: (id) => set((s) => ({ notes: s.notes.filter((x) => x.id !== id) })),
@@ -288,8 +291,35 @@ export const DAY = 24 * 60 * 60 * 1000;
 // Calendar days, not elapsed time: two things due on the same date always read the same.
 export const daysUntil = (iso: string) => differenceInCalendarDays(new Date(iso), new Date());
 
-export const nextExam = () =>
-  [...student.exams].filter((e) => daysUntil(e.starts) >= 0).sort((a, b) => a.starts.localeCompare(b.starts))[0];
+/** Notice kinds that are an exam the countdown should follow. */
+const EXAM_KINDS: ReadonlySet<NoticeCard['kind']> = new Set(['exam', 'series-test']);
+
+/**
+ * Signed in, there is no exam list: the class's own notices are it. Every exam or series-test notice with a date it is
+ * sure of (or that someone confirmed) becomes an exam. Its portion is the modules the notice names, else the syllabus
+ * portion for the subjects it names, else the whole syllabus portion.
+ */
+export function examsFromNotices(cards: NoticeCard[], portion: ID[] = student.examPortion.series2 ?? []): Exam[] {
+  return cards
+    .filter((c) => EXAM_KINDS.has(c.kind) && c.due && (!c.due.ambiguous || c.dueConfirmed))
+    .map((c) => {
+      const subj = new Set(c.subjectIds.length ? c.subjectIds : c.subjectId ? [c.subjectId] : []);
+      const inPortion = subj.size ? portion.filter((m) => subj.has(nodesById.get(m)?.parentId ?? '')) : portion;
+      // No portion in the syllabus for these subjects: every module of the subjects the notice names.
+      const named = c.moduleIds?.length ? c.moduleIds : inPortion.length ? inPortion : [...subj].flatMap((id) => modulesOf(id).map((m) => m.id));
+      const code = subj.size === 1 ? nodesById.get([...subj][0])?.code : undefined;
+      const kind = c.kind === 'series-test' ? 'Series test' : 'Exam';
+      return { id: `notice-${c.id}`, name: code ? `${code} ${kind.toLowerCase()}` : kind, starts: c.due!.start, subjectIds: [...subj], moduleIds: named };
+    });
+}
+
+export const nextExam = (): Exam | undefined =>
+  (REAL ? examsFromNotices(useApp.getState().noticeCards) : [...student.exams])
+    .filter((e) => daysUntil(e.starts) >= 0)
+    .sort((a, b) => a.starts.localeCompare(b.starts))[0];
+
+/** The modules an exam covers: the seeded portion by id, else what the notice named. */
+export const portionOf = (exam: Exam | undefined): ID[] => (exam ? student.examPortion[exam.id] ?? exam.moduleIds ?? [] : []);
 
 /** Share of a subject's exam portion that is solid, 0..1. */
 export function readiness(subjectId: ID, progress: Record<ID, Progress>, examId = 'series2') {
@@ -334,11 +364,11 @@ export function pencilNote(s: Pick<AppState, 'progress' | 'notes' | 'notToday' |
   const proofs = has('g3');
 
   // Score every module in the exam portion that is not solid yet.
-  const portion = exam ? student.examPortion[exam.id] ?? [] : [];
+  const portion = portionOf(exam).filter((m) => nodesById.has(m));
   const scored = portion
     .map((m) => {
       const p = s.progress[m];
-      const subj = nodesById.get(m)!.parentId!;
+      const subj = nodesById.get(m)?.parentId ?? '';
       const mark = markFor(subj);
       let score = p?.state === 'solid' ? -99 : 0;
       score += p?.state === 'shaky' ? 4 : p?.state === 'due' ? 2 : p?.state === 'untouched' ? 3 : 0;
@@ -382,7 +412,7 @@ export function pencilNote(s: Pick<AppState, 'progress' | 'notes' | 'notToday' |
     nodeId: top.m,
     minutes,
     why: [
-      `${where} is ${s.progress[top.m]?.state ?? 'untouched'} and in the Series 2 portion.`,
+      `${where} is ${s.progress[top.m]?.state ?? 'untouched'} and in the ${name} portion.`,
       proofs && top.subj === 'daa' ? 'Your notebook says proofs in DAA are a weak spot.' : '',
       examples ? 'Your notebook says worked examples work best for you.' : '',
     ]

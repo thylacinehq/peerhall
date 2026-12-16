@@ -203,6 +203,8 @@ export interface Exam {
   /** First paper. */
   starts: string;
   subjectIds: ID[];
+  /** The modules it covers, when it came from a class notice rather than a seeded portion. */
+  moduleIds?: ID[];
 }
 
 /**

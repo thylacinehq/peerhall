@@ -23,6 +23,8 @@ export interface BuildInput {
   personalise: boolean;
   scheme?: string;
   classSize: number;
+  /** The student's current subjects: their modules get the shelf's base need. */
+  subjectIds?: string[];
 }
 
 export const confidenceOf = (conf: number): ShelfConfidence => (conf >= 1 ? 'checked' : conf >= 0.85 ? 'high' : conf >= 0.7 ? 'medium' : 'low');
@@ -75,6 +77,12 @@ export function buildCandidates(i: BuildInput): Candidate[] {
   return out;
 }
 
+/** Modules under the given subjects. */
+export function currentModules(nodes: KNode[], subjectIds: string[]): string[] {
+  const mine = new Set(subjectIds);
+  return nodes.filter((n) => n.kind === 'module' && !!n.parentId && mine.has(n.parentId)).map((n) => n.id);
+}
+
 /** Candidates in, picks out. */
 export function pick(i: BuildInput): Pick[] {
   return shelf({
@@ -86,5 +94,6 @@ export function pick(i: BuildInput): Pick[] {
     personalise: i.personalise,
     scheme: i.scheme,
     classSize: i.classSize,
+    current: i.subjectIds ? currentModules(i.nodes, i.subjectIds) : undefined,
   });
 }

@@ -9,6 +9,7 @@ import { useQuery } from '../../data/api/hooks';
 import { classNotices } from '../classroom/classNotices';
 import { useShelfStore } from './useShelf';
 import { REAL } from '../../data/mode';
+import { bindDeviceMemory } from '../../data/device-memory';
 import {
   dailySuggestion, loadRecord, markDid, markSeen, reconcile, restart, saveRecord, setShowAll, unseen, visible, visibleIds, ageDays,
   type Content, type Did, type ItemId, type RevealRecord, type TabId, type Visible,
@@ -59,9 +60,10 @@ export const useReveal = create<RevealState>((set, get) => {
   };
 });
 
-// Practising and asking happen outside the shell; watch the app store for them.
+// Practising and asking happen outside the shell; watch the app store for them. Only an answer counts as practice:
+// progress also changes when a sign-in pulls it from the server, and that is not this student practising here.
 useApp.subscribe((s, prev) => {
-  if (s.progress !== prev.progress) useReveal.getState().did('practiced');
+  if (s.answers !== prev.answers) useReveal.getState().did('practiced');
   if (s.doubts !== prev.doubts) useReveal.getState().did('asked');
 });
 
@@ -70,7 +72,12 @@ export function useRevealBoot() {
   useEffect(() => {
     let live = true;
     void (auth ? auth.getSession().then((s) => s?.user.id ?? 'local') : Promise.resolve('local')).then(
-      (id) => live && useReveal.getState().start(id),
+      (id) => {
+        if (!live) return;
+        useReveal.getState().start(id);
+        // Signed in: ticks and resume pages come back after a reload. The demo resets on reload, as it always has.
+        if (REAL) bindDeviceMemory(id);
+      },
       () => live && useReveal.getState().start('local'),
     );
     return () => {
@@ -117,13 +124,14 @@ export function useRevealContent(): Content {
 }
 
 /**
- * Production: only the Home tiles that read the student's own class (subjects, coming up, today, the shelf). The rest
- * (readiness, the guide, the focus module, the circle, the goal, the figures above) have no real source yet and stay
- * out, whatever the account's history, so nothing on Home is a stand-in.
+ * Production: only the Home tiles that read the student's own class (subjects, coming up, today, the shelf, and the
+ * exam countdown once the class posts an exam notice with a date). The rest (readiness, the guide, the focus module,
+ * the circle, the goal, the other figures above) have no real source yet and stay out, whatever the account's
+ * history, so nothing on Home is a stand-in.
  */
 function realTiles(v: Visible): Visible {
   const t = v.tiles;
-  return { ...v, tiles: { subjects: true, comingUp: t.comingUp, today: t.today, shelf: t.shelf, statExam: false, statDue: false, statReady: false, statStudied: false, ready: false, guide: false, focus: false, goal: false, circle: false, asked: false } };
+  return { ...v, tiles: { subjects: true, comingUp: t.comingUp, today: t.today, shelf: t.shelf, statExam: t.statExam, statDue: false, statReady: false, statStudied: false, ready: false, guide: false, focus: false, goal: false, circle: false, asked: false } };
 }
 
 /** Which tabs and tiles show now. Until the record loads, everything calm-safe (Home only) shows. */

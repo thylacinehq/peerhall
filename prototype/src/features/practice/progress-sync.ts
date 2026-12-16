@@ -22,13 +22,18 @@ export async function pullProgress(): Promise<void> {
   const rows = await api.progress.list();
   useApp.setState((s) => {
     const next = { ...s.progress };
+    let changed = false;
     for (const r of rows) {
       const seed = ids.toSeed(r.nodeId);
       if (!seed) continue;
       const mine = next[seed];
-      if (!mine || newer(r.lastPractised, mine.lastPractised)) next[seed] = { ...r, nodeId: seed };
+      if (!mine || newer(r.lastPractised, mine.lastPractised)) {
+        next[seed] = { ...r, nodeId: seed };
+        changed = true;
+      }
     }
-    return { progress: next };
+    // Nothing newer on the server: keep the same object, so nobody subscribed to progress sees a change.
+    return changed ? { progress: next } : s;
   });
 }
 
