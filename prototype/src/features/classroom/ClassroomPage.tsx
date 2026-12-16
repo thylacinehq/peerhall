@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import clsx from 'clsx';
 import { channels, otherCourses } from '../../data/seed';
 import { examPortion, practiceCards } from '../../data/seed-student';
-import { daysUntil, marginOf, markFor, modulesOf, nextExam, nodesById, peopleById, subjects, useApp } from '../../data/store';
+import { daysUntil, marginOf, markFor, modulesOf, nextExam, nodesById, peopleById, portionOf, subjects, useApp } from '../../data/store';
 import { notesOf } from '../../data/notes-of';
 import { api } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
@@ -34,7 +34,7 @@ import { KIND_LABEL } from '../../ingest/notice';
 import { TEACHER, classNotices } from './classNotices';
 import { REAL } from '../../data/mode';
 import { realClass } from '../../data/real-boot';
-import { byline, canRemove, countNew, nowStrip, readSeen, seenLabel, shakiestWithDeck, writeSeen } from './stream-logic';
+import { byline, canRemove, countNew, examStep, nowStrip, readSeen, seenLabel, writeSeen } from './stream-logic';
 
 export { TEACHER, classNotices };
 
@@ -122,9 +122,11 @@ function ExamCard({ quiet }: { quiet: boolean }) {
   const progress = useApp((s) => s.progress);
   const exam = nextExam();
   if (!exam) return null;
-  const portion = examPortion.series2;
+  // Signed in, the portion is what the exam notice names (store portionOf); the demo keeps its seeded portion.
+  const portion = REAL ? portionOf(exam).filter((m) => nodesById.has(m)) : examPortion.series2;
   const solid = portion.filter((m) => progress[m]?.state === 'solid').length;
-  const target = shakiestWithDeck(portion, (m) => progress[m]?.state ?? 'untouched', hasDeck);
+  const step = examStep(REAL, portion, (m) => progress[m]?.state ?? 'untouched', hasDeck);
+  const target = step?.id;
   const tCode = target ? `${nodesById.get(nodesById.get(target)?.parentId ?? '')?.code ?? ''} ${nodesById.get(target)?.code ?? ''}`.trim() : '';
   return (
     <section aria-labelledby="exam-h" className="rounded-tile border border-rule bg-sheet p-5">
@@ -161,9 +163,9 @@ function ExamCard({ quiet }: { quiet: boolean }) {
           </div>
         </div>
       )}
-      {target && (
-        <Link to={`/practice/${target}`} state={{ from: '/classroom' }} className={clsx('btn mt-3 h-auto min-h-11 whitespace-normal py-2 text-left', quiet ? 'btn-secondary' : 'btn-primary')}>
-          Practise {tCode}, your shakiest
+      {step && (
+        <Link to={step.to} state={{ from: '/classroom' }} className={clsx('btn mt-3 h-auto min-h-11 whitespace-normal py-2 text-left', quiet ? 'btn-secondary' : 'btn-primary')}>
+          {step.practice ? `Practise ${tCode}, your shakiest` : `Read ${tCode} notes`}
         </Link>
       )}
     </section>

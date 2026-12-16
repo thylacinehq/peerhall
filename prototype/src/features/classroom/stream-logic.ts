@@ -135,6 +135,16 @@ export function shakiestWithDeck(portion: ID[], state: (id: ID) => ModuleState, 
     .sort((a, b) => ORDER[state(a)] - ORDER[state(b)])[0];
 }
 
+/**
+ * Where the exam card's button goes. The demo practises the shakiest module that has a deck. Signed in there is no
+ * practice (#37): the button opens the notes of the shakiest portion module instead.
+ */
+export function examStep(real: boolean, portion: ID[], state: (id: ID) => ModuleState, hasDeck: (id: ID) => boolean): { id: ID; to: string; practice: boolean } | undefined {
+  const id = real ? shakiestWithDeck(portion, state, () => true) : shakiestWithDeck(portion, state, hasDeck);
+  if (!id) return undefined;
+  return real ? { id, to: `/notes?node=${encodeURIComponent(id)}`, practice: false } : { id, to: `/practice/${id}`, practice: true };
+}
+
 const SERVER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Postable = Pick<NoticeCard, 'id' | 'from' | 'postedBy' | 'postedByMe'>;
 

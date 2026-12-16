@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClassTimetable } from '../../../data/types';
-import { byline, canRemove, countNew, dueLine, missingLine, nowStrip, seenLabel, shakiestWithDeck } from '../stream-logic';
+import { byline, canRemove, countNew, dueLine, examStep, missingLine, nowStrip, seenLabel, shakiestWithDeck } from '../stream-logic';
 
 const TT: ClassTimetable = {
   classLabel: 'X',
@@ -105,5 +105,20 @@ describe('notice byline and Remove', () => {
   });
   it('a chat export keeps its author', () => {
     expect(byline({ id: 'h', from: { kind: 'whatsapp', author: 'Rep', sentAt: '' } })).toBe('Rep');
+  });
+});
+
+describe('examStep', () => {
+  const state = (m: string): 'solid' | 'shaky' | 'untouched' => (m === 'm1' ? 'solid' : m === 'm2' ? 'shaky' : 'untouched');
+  it('signed in: opens the notes of the shakiest portion module, never practice (#37)', () => {
+    const s = examStep(true, ['m1', 'm2', 'm3'], state, () => false);
+    expect(s).toEqual({ id: 'm2', to: '/notes?node=m2', practice: false });
+  });
+  it('the demo practises the shakiest module with a deck', () => {
+    expect(examStep(false, ['m1', 'm2', 'm3'], state, (m) => m === 'm3')).toEqual({ id: 'm3', to: '/practice/m3', practice: true });
+  });
+  it('nothing left to do: no button', () => {
+    expect(examStep(true, ['m1'], state, () => true)).toBeUndefined();
+    expect(examStep(true, [], state, () => true)).toBeUndefined();
   });
 });
