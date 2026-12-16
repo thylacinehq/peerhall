@@ -19,7 +19,9 @@ import {
   subjects,
   useApp,
 } from '../../data/store';
-import type { ID, ModuleState, StudyBlock, Weekday } from '../../data/types';
+import type { ClassTimetable, ID, ModuleState, StudyBlock, Weekday } from '../../data/types';
+import type { NoticeCard } from '../../ingest/notice';
+import { lastVisit } from '../../data/device-memory';
 import { blocksOn, dayPlan, endOf, nextClassDay, toMin, todayMinutes, weekMinutes } from '../../data/week';
 import { useQuery, useSessions } from '../../data/api/hooks';
 import { api } from '../../data/api';
@@ -52,6 +54,7 @@ import {
   homeGreeting,
   isExamEve,
   periodProgress,
+  pickFallback,
   pickResume,
   somethingElseLine,
   sortComingUp,
@@ -245,7 +248,24 @@ function StatStrip({ show, examDays }: { show: Record<string, boolean>; examDays
 
 // ---------- C: the one next step ----------
 
-function NextStep({ v, examDays, quiet, files }: { v: ReturnType<typeof useVisible>; examDays: number | undefined; quiet: boolean; files: { id: string; title: string; pages?: number }[] }) {
+const SERVER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The fallback hero's inputs, read from what Home already holds: class files, class notices, today's timetable. */
+function homeFallback(userId: string, files: { id: string; title: string; at: string; uploaderId?: string }[], notices: NoticeCard[], tt: ClassTimetable) {
+  const now = new Date();
+  const row = dayPlan(tt, now.getDay() as Weekday, now, isLab).find((r) => r.slot && r.state !== 'past');
+  const info = row ? slotInfo(row.slot) : undefined;
+  return pickFallback({
+    since: lastVisit(userId),
+    me: userId,
+    files,
+    // Only notices from the server: a card pasted on this device is the student's own, never "new".
+    notices: notices.filter((c) => SERVER_ID.test(c.id)),
+    next: row && info ? { code: info.code, name: info.name, clock: formatClock(row.state === 'now' ? row.end : row.start), now: row.state === 'now' } : undefined,
+  });
+}
+
+function NextStep({ v, examDays, quiet, files }: { v: ReturnType<typeof useVisible>; examDays: number | undefined; quiet: boolean; files: { id: string; title: string; pages?: number; at: string; uploaderId?: string }[] }) {
   const navigate = useNavigate();
   const t = v.tiles;
   const progress = useApp((s) => s.progress);
@@ -256,6 +276,9 @@ function NextStep({ v, examDays, quiet, files }: { v: ReturnType<typeof useVisib
   const openSheet = useApp((s) => s.openSheet);
   const lastRead = useApp((s) => s.lastRead);
   const did = useReveal((s) => s.did);
+  const userId = useReveal((s) => s.userId);
+  const noticeCards = useApp((s) => s.noticeCards);
+  const tt = useApp((s) => s.timetable);
   const daily = useDaily();
   const sessions = useSessions();
   const note = pencilNote({ progress, notes, notToday, tone });
@@ -270,12 +293,14 @@ function NextStep({ v, examDays, quiet, files }: { v: ReturnType<typeof useVisib
     : t.guide ? 'guide'
     : resume ? 'resume'
     : undefined;
-  if (!mode) return null;
+  // Signed in, past the first week (or with nothing to suggest): one true line instead of a blank Home.
+  const fallback = !mode && REAL && userId ? homeFallback(userId, files, noticeCards, tt) : undefined;
+  if (!mode && !fallback) return null;
 
   const goalMin = 15;
   const today = sessions.status === 'ready' ? todayMinutes(sessions.data, new Date()) : undefined;
   const met = today !== undefined && today >= goalMin;
-  const eyebrow = mode === 'resume' ? 'Pick up where you left off' : mode === 'daily' && daily.done ? 'Done for today' : heroEyebrow(mode, examDays, t.goal && met && mode === 'guide');
+  const eyebrow = fallback ? fallback.eyebrow : mode === 'resume' ? 'Pick up where you left off' : mode === 'daily' && daily.done ? 'Done for today' : heroEyebrow(mode!, examDays, t.goal && met && mode === 'guide');
 
   // The heading names the module, so the guide's sentence starts after it: "is still shaky, ..." becomes "Still shaky, ...".
   const rest = note.after.replace(/^\s*is\s+/, '').replace(/^\s*,?\s*/, '');
@@ -317,6 +342,11 @@ function NextStep({ v, examDays, quiet, files }: { v: ReturnType<typeof useVisib
     title = resume.title;
     reason = `You stopped on page ${resume.page}. It opens right there.`;
     cta = { label: `Continue, page ${resume.page}`, go: () => navigate(`/notes/${resume.fileId}?page=${resume.page}`) };
+  } else if (fallback) {
+    title = fallback.title;
+    reason = fallback.reason;
+    const to = fallback.cta?.to;
+    if (fallback.cta && to) cta = { label: fallback.cta.label, go: () => navigate(to) };
   }
   const guided = mode === 'guide' || mode === 'exam-eve' || mode === 'rest';
   const line = guided ? somethingElseLine(notToday) : undefined;
@@ -329,7 +359,7 @@ function NextStep({ v, examDays, quiet, files }: { v: ReturnType<typeof useVisib
           <p className="text-[13px] font-semibold text-ink-2">{eyebrow}</p>
           {t.goal && <GoalRing minutes={today} goal={goalMin} className="lg:hidden" />}
         </div>
-        <div key={`${mode}-${title}`} className="anim-fade">
+        <div key={`${mode ?? fallback?.kind}-${title}`} className="anim-fade">
           <h2 id="daily-h" className="mt-1 text-[19px] font-semibold leading-snug tracking-[-0.01em] lg:text-[22px]">{title}</h2>
           {reason && <p className={clsx('mt-2 max-w-read leading-[1.5] text-ink', guided ? 'font-read text-[16.5px] italic' : 'text-[14px] text-ink-2')}>{reason}</p>}
         </div>

@@ -8,6 +8,7 @@ import type { ID } from './types';
 
 export const DONE_PREFIX = 'peerhall-done:';
 export const LAST_READ_PREFIX = 'peerhall-last-read:';
+export const HOME_VISIT_PREFIX = 'peerhall-home-visit:';
 /** Enough for a year of deadlines; the oldest ticks drop first. */
 const MAX_DONE = 400;
 const MAX_READ = 60;
@@ -103,4 +104,29 @@ export function bindDeviceMemory(userId: string, st: Store | null = local()): ()
     unbind = undefined;
   };
   return unbind;
+}
+
+const visits = new Map<string, string | undefined>();
+
+/**
+ * When this user last opened the app on this device, before this page load. Read once per load and per user, then
+ * the key moves to now, so "new since your last visit" holds still while the student moves between pages.
+ */
+export function lastVisit(userId: string, st: Store | null = local(), now = new Date()): string | undefined {
+  if (visits.has(userId)) return visits.get(userId);
+  const key = HOME_VISIT_PREFIX + userId;
+  let prev: string | undefined;
+  try {
+    const raw = st?.getItem(key) ?? null;
+    prev = raw && Number.isFinite(Date.parse(raw)) ? raw : undefined;
+  } catch {
+    prev = undefined;
+  }
+  try {
+    st?.setItem(key, now.toISOString());
+  } catch {
+    /* blocked storage: every visit reads as the first */
+  }
+  visits.set(userId, prev);
+  return prev;
 }

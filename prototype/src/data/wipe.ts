@@ -1,8 +1,8 @@
 /**
  * Everything Peerhall keeps in this browser, and the one function that removes it. "Delete my
  * account" calls this, so a new store of personal data has to be added here or the promise breaks.
- *   localStorage:  peerhall-legal (consent, takedown reports), peerhall-done:* and peerhall-last-read:* (Home ticks,
- *                  resume pages), the Supabase session (sb-*)
+ *   localStorage:  peerhall-legal (consent, takedown reports), peerhall-done:*, peerhall-last-read:* and
+ *                  peerhall-home-visit:* (Home ticks, resume pages, last visit), the Supabase session (sb-*)
  *   IndexedDB:     peerhall-local (uploaded PDFs, page text, placements)
  */
 import { useLegal } from './legal';
