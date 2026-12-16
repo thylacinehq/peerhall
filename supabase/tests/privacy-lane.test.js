@@ -139,3 +139,26 @@ describe('the migration runs twice', () => {
     expect((await t.one('select count(*)::int as n from public.moderation_queue where request_id is not null'))[0].n).toBe(1);
   });
 });
+
+describe('the data export reads only what a student may read (audit #28)', () => {
+  // The list lives in the app (prototype/src/data/api/export-data.ts). Read it from there so the two cannot drift.
+  const src = readFileSync(new URL('../../prototype/src/data/api/export-data.ts', import.meta.url), 'utf8');
+  const list = src.slice(src.indexOf('EXPORT_TABLES'), src.indexOf('];', src.indexOf('EXPORT_TABLES')));
+  const tables = [...list.matchAll(/\['(\w+)', '(\w+)'/g)].map((m) => [m[1], m[2]]);
+  const rpcs = [...src.slice(src.indexOf('EXPORT_RPCS')).matchAll(/\['(\w+)', '\w+'\]/g)].map((m) => m[1]);
+  let t;
+  beforeAll(async () => { t = await setup(); });
+
+  it('found the list', () => {
+    expect(tables.length).toBeGreaterThan(30);
+    expect(rpcs).toEqual(['my_sent_requests']);
+  });
+  it('every table and column exists and a signed-in student may read it', async () => {
+    for (const [table, col] of tables) {
+      await expect(t.q(U.ana, `select * from public.${table} where ${col} = $1`, [U.ana]), `${table}.${col}`).resolves.toBeTruthy();
+    }
+  });
+  it('every function answers a signed-in student', async () => {
+    for (const fn of rpcs) await expect(t.q(U.ana, `select * from public.${fn}()`)).resolves.toBeTruthy();
+  });
+});
