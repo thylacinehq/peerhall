@@ -384,6 +384,8 @@ function Stream({ onImport, onLive, composer }: { onImport: () => void; onLive: 
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[12.5px] text-ink-2">
               <span>{c.due ? formatWhen(c.due, new Date().getFullYear()) : 'No date'}</span>
               {c.from && <span className="text-ink-3">from chat export{c.from.group ? `, ${c.from.group}` : ''}</span>}
+              {/* Not taken by the server yet (offline, or refused): it is kept here and sent again. */}
+              {REAL && !isServerId(c.id) && <span className="text-ink-3">Only on this device</span>}
               {canRemove(c) && (
                 <button onClick={() => remove(c)} className="hit text-[12px] text-ink-3 hoverable:text-ink">
                   Remove
