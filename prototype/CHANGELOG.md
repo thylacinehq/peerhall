@@ -8,6 +8,7 @@ Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq
 ## Unreleased
 Every semester of KTU B.Tech CSE, not just the fifth.
 
+- **Messages to the team reach a person.** What you send from Report a problem now lands in the moderator console with its acknowledge-by and resolve-by times, and shows as late once one passes. A moderator acknowledges it, replies and resolves it; you see where it stands and the reply under My reports. Moderators see how many cases are late or due within a day on the Me page.
 - **Your class's notes show on their modules.** A file placed on Module 3 now counts on Module 3, with its pages, in the subject page and the margin. Before this, every module in a signed-in class said "No notes yet".
 - **Exams by their own name.** The countdown, the exam portion and the timetable read the exam's name from the class's notice ("Internal 1 in 3 days"), or say "your next exam". Nothing says "Series 2" any more. "Due this week" now shows when signed in, and the exam link on Home lands on the exam card.
 - **Sign-out clears your device.** Signing out, or a different person signing in, clears the previous person's files, saved explanations, drafts and reading state from that browser. The next person is asked their age and terms again.

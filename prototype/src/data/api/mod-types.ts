@@ -6,13 +6,18 @@ import type { Lane } from '../legal-rules';
  * Privacy: `queue()` returns no message text. A case's text arrives only from `open()`, and every `open()` is
  * written to the audit log, so a moderator sees what they open and nothing else.
  */
-/** 'objection': an uploader objected to a removal; after 21 days without a court order the file may come back. */
-export type CaseKind = 'chat' | 'takedown' | 'item' | 'file' | 'objection';
+/**
+ * 'objection': an uploader objected to a removal; after 21 days without a court order the file may come back.
+ * 'grievance': a message from the Help page (the grievances table), due to be acknowledged, then resolved.
+ */
+export type CaseKind = 'chat' | 'takedown' | 'item' | 'file' | 'objection' | 'grievance';
 /**
  * 'hide' (a takedown: hide the file while it is checked), 'restore' and 'keep_down' (an objection: put the file back,
  * or close the case with the file still down, for example after a court order) are their own steps.
  */
-export type ModAction = 'allow' | 'remove' | 'remove_strike' | 'mute_24h' | 'suspend' | 'dismiss' | 'hide' | 'restore' | 'keep_down';
+export type ModAction = 'allow' | 'remove' | 'remove_strike' | 'mute_24h' | 'suspend' | 'dismiss' | 'hide' | 'restore' | 'keep_down'
+  // A grievance's own steps (migration 20261217100000): mark it seen, write the reply the sender reads, close it.
+  | 'acknowledge' | 'reply' | 'resolve';
 /** A takedown's lane: how long the law gives to act (migrations 20261214001200, 20261214001310). */
 export type { Lane };
 
@@ -21,7 +26,7 @@ export interface CaseSummary {
   ref: string;
   /** 1 low, 3 high. */
   severity: 1 | 2 | 3;
-  /** The legal deadline, for a takedown. Absent for everything else. */
+  /** The deadline, for a takedown or a grievance (acknowledge-by until acknowledged, then resolve-by). Absent for the rest. */
   dueAt?: string;
   createdAt: string;
   /** What the case is about, without message text: a file title, a notice title. */
@@ -39,6 +44,11 @@ export interface CaseSummary {
   hiddenAt?: string;
   /** An objection: the first day the file may be restored. */
   restoreFrom?: string;
+  /** A grievance: both due times, when it was acknowledged, and whether a reply is already written. Topic is `category`. */
+  ackDueAt?: string;
+  resolveDueAt?: string;
+  acknowledgedAt?: string;
+  hasReply?: boolean;
 }
 
 export interface AccountHistory {
@@ -85,6 +95,14 @@ export interface CaseDetail {
   /** Objection: when the file was removed and the first day it may come back. */
   removedAt?: string;
   restoreFrom?: string;
+  /** Grievance: its due times, when it was acknowledged, the reply so far, the contact the sender left, and whether
+   *  it came from an account that still exists (the reply shows in that account's My reports). */
+  ackDueAt?: string;
+  resolveDueAt?: string;
+  acknowledgedAt?: string;
+  response?: string;
+  contact?: string;
+  signedIn?: boolean;
 }
 
 export interface ModApi {
@@ -93,6 +111,6 @@ export interface ModApi {
   queue(): Promise<CaseSummary[]>;
   /** Opens a case and writes a 'view' row to the audit log. */
   open(kind: CaseKind, ref: string): Promise<CaseDetail>;
-  /** `suspend` and `keep_down` need a note. Every action is written to the audit log. */
+  /** `suspend`, `keep_down` and a grievance `reply` need a note (`resolve` too, unless a reply is there). Every action is audited. */
   act(kind: CaseKind, ref: string, action: ModAction, note?: string): Promise<void>;
 }

@@ -6,8 +6,9 @@ import type { CaseDetail, CaseKind, CaseSummary, ModAction } from '../../data/ap
 import { StateView } from '../../ui/StateView';
 import { Icon } from '../../ui/Icon';
 import { ago } from '../../ui/time';
-import { actionLabel, aiUnsure, sourceLabel, KIND_LABEL, KIND_PLURAL, LANE_LABEL, NEEDS_CONFIRM, NEEDS_NOTE, SHORTCUT, actionsFor, countsByKind, dueState, laneOf, laneRule, reasonLabel, sortCases } from './queue-order';
+import { actionLabel, aiUnsure, alertText, deadlineAlert, sourceLabel, GRIEVANCE_STEPS, KIND_LABEL, KIND_PLURAL, LANE_LABEL, NEEDS_CONFIRM, SHORTCUT, actionsFor, countsByKind, dueState, laneOf, laneRule, noteRequired, reasonLabel, sortCases } from './queue-order';
 import { RESTORE_WAIT_DAYS } from '../../data/legal-rules';
+import { GRIEVANCE_TOPIC, grievanceRef, type GrievanceCategory } from '../../data/grievance';
 import { formatDate } from '../../ui/intl';
 
 /**
@@ -15,11 +16,12 @@ import { formatDate } from '../../ui/intl';
  *   j / k  move      a  allow      r  remove      s  remove and strike
  *   m  mute 24 h     x  suspend    d  dismiss     h  hide while checking (takedown)   b  restore (objection)
  *   u  keep the file down (objection)
+ *   c  acknowledge   w  reply   v  resolve (grievance)
  *   f  next queue    Enter / Esc  confirm / cancel
  * Opening a case is logged (who, what, when). The list itself carries no message text.
  */
 type Filter = 'all' | CaseKind;
-const FILTERS: Filter[] = ['all', 'takedown', 'objection', 'chat', 'item', 'file'];
+const FILTERS: Filter[] = ['all', 'takedown', 'grievance', 'objection', 'chat', 'item', 'file'];
 const keyOf = (c: Pick<CaseSummary, 'kind' | 'ref'>) => `${c.kind}:${c.ref}`;
 /** A case is logged only if it stays selected this long, so skimming past with j/k opens nothing. */
 const OPEN_DELAY_MS = 350;
@@ -34,6 +36,17 @@ const DONE: Record<ModAction, string> = {
   hide: 'Hidden while it is checked.',
   restore: 'Restored. The file is back.',
   keep_down: 'Closed. The file stays down.',
+  acknowledge: 'Acknowledged. It is now due to be resolved.',
+  reply: 'Reply saved. The sender sees it in My reports.',
+  resolve: 'Resolved. The sender sees the reply in My reports.',
+};
+
+/** What a missing note says, per action that needs one. */
+const NOTE_MISSING: Partial<Record<ModAction, string>> = {
+  suspend: 'A note is required to suspend.',
+  keep_down: 'A note is required to keep the file down.',
+  reply: 'Write the reply first.',
+  resolve: 'Write a reply first. The sender reads it.',
 };
 
 const CONFIRM: Record<ModAction, (k: CaseKind) => string> = {
@@ -46,6 +59,9 @@ const CONFIRM: Record<ModAction, (k: CaseKind) => string> = {
   hide: () => '',
   restore: () => `Put the file back? No court order came in ${RESTORE_WAIT_DAYS} days.`,
   keep_down: () => 'Keep the file down and close this objection? Say why in the note.',
+  acknowledge: () => '',
+  reply: () => 'Your reply. The sender reads it in My reports; it is also kept in the audit log.',
+  resolve: () => 'Resolve it? Your reply is final, and the sender reads it in My reports.',
 };
 
 function useCases() {
@@ -82,6 +98,7 @@ function Console() {
   const noteRef = useRef<HTMLTextAreaElement>(null);
 
   const counts = useMemo(() => countsByKind(cases ?? []), [cases]);
+  const alert = useMemo(() => alertText(deadlineAlert(cases ?? [])), [cases]);
   const visible = useMemo(() => (cases ?? []).filter((c) => filter === 'all' || c.kind === filter), [cases, filter]);
   const current = visible.find((c) => keyOf(c) === selected) ?? visible[0];
   const currentKey = current ? keyOf(current) : null;
@@ -91,7 +108,9 @@ function Console() {
   useEffect(() => { if (currentKey !== selected) setSelected(currentKey); }, [currentKey, selected]);
   useEffect(() => { setPending(null); setNote(''); }, [currentKey]);
 
-  const detail = useDetail(current);
+  // Bumped when a step keeps the case open (acknowledge, reply), so the open case is read again with its new state.
+  const [rev, setRev] = useState(0);
+  const detail = useDetail(current, rev);
 
   const move = useCallback((d: number) => {
     if (!visible.length) return;
@@ -101,16 +120,16 @@ function Console() {
 
   const run = useCallback(async (action: ModAction) => {
     if (!current || busy) return;
-    if (NEEDS_NOTE.has(action) && !note.trim()) {
+    if (noteRequired(action, current) && !note.trim()) {
       noteRef.current?.focus();
-      setMsg({ text: action === 'suspend' ? 'A note is required to suspend.' : 'A note is required to keep the file down.', bad: true });
+      setMsg({ text: NOTE_MISSING[action] ?? 'A note is required.', bad: true });
       return;
     }
     setBusy(true);
     try {
       await api.mod.act(current.kind, current.ref, action, note);
-      // Hiding keeps the case open (it still needs a decision): fetch it again for its new deadline.
-      if (action === 'hide') reload();
+      // Hiding, acknowledging and replying keep the case open (it still needs a decision): fetch it again for its new deadline.
+      if (action === 'hide' || action === 'acknowledge' || action === 'reply') { reload(); setRev((r) => r + 1); }
       else setCases((cs) => (cs ?? []).filter((c) => keyOf(c) !== keyOf(current)));
       setMsg({ text: DONE[action] });
       setPending(null);
@@ -129,7 +148,7 @@ function Console() {
     if (NEEDS_CONFIRM.has(action)) {
       setPending(action);
       setMsg(null);
-      if (NEEDS_NOTE.has(action)) setTimeout(() => noteRef.current?.focus(), 0);
+      if (noteRequired(action, current) || GRIEVANCE_STEPS.has(action)) setTimeout(() => noteRef.current?.focus(), 0);
     } else void run(action);
   }, [current, busy, run]);
 
@@ -165,7 +184,10 @@ function Console() {
           <span className="hidden sm:inline">App</span>
         </Link>
         <h1 className="text-[17px] font-semibold tracking-[-0.01em]">Moderation</h1>
-        <p className="font-mono text-[12px] text-ink-2" aria-live="polite">{cases.length === 0 ? 'Nothing waiting' : `${cases.length} waiting`}</p>
+        <p className="font-mono text-[12px] text-ink-2" aria-live="polite">
+          {cases.length === 0 ? 'Nothing waiting' : `${cases.length} waiting`}
+          {alert && <span className="font-semibold text-bad-ink"> · {alert}</span>}
+        </p>
         <button type="button" onClick={reload} className="btn btn-tertiary">Refresh</button>
         <nav aria-label="Queues" className="-mb-px flex w-full gap-1 overflow-x-auto lg:ml-auto lg:w-auto">
           {FILTERS.map((f) => {
@@ -191,7 +213,7 @@ function Console() {
           <StateView
             kind="empty"
             title="Nothing waiting"
-            body={filter === 'all' ? 'Held messages, reports, takedown requests and flags land here.' : `No ${KIND_PLURAL[filter].toLowerCase()} in the queue.`}
+            body={filter === 'all' ? 'Held messages, reports, takedown requests, grievances and flags land here.' : `No ${KIND_PLURAL[filter].toLowerCase()} in the queue.`}
             primary={filter === 'all' ? undefined : { label: 'Show all queues', onClick: () => setFilter('all') }}
           />
           {msg && <Toast msg={msg} />}
@@ -204,7 +226,7 @@ function Console() {
                 <Row c={c} on={keyOf(c) === currentKey} onPick={() => { setSelected(keyOf(c)); setMobileOpen(true); }} />
               </li>
             ))}
-            <li className="hidden px-4 py-3 font-mono text-[11.5px] text-ink-3 lg:block">j/k move · a allow · r remove · s strike · m mute · x suspend · d dismiss · h hide · b restore · u keep down · f queue</li>
+            <li className="hidden px-4 py-3 font-mono text-[11.5px] text-ink-3 lg:block">j/k move · a allow · r remove · s strike · m mute · x suspend · d dismiss · h hide · b restore · u keep down · c acknowledge · w reply · v resolve · f queue</li>
           </ul>
           <section aria-label="Case" className={clsx('min-h-0 overflow-y-auto', !mobileOpen && 'hidden lg:block')}>
             {current && (
@@ -240,7 +262,7 @@ function Toast({ msg }: { msg: { text: string; bad?: boolean } }) {
 }
 
 /** Opens the current case once it has stayed selected for a moment. Opening is what the audit log records. */
-function useDetail(c: CaseSummary | undefined) {
+function useDetail(c: CaseSummary | undefined, rev = 0) {
   const [state, setState] = useState<{ key: string; detail?: CaseDetail; error?: string } | null>(null);
   const key = c ? keyOf(c) : null;
   useEffect(() => {
@@ -254,7 +276,7 @@ function useDetail(c: CaseSummary | undefined) {
     }, OPEN_DELAY_MS);
     return () => { live = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, rev]);
   return state && state.key === key ? state : null;
 }
 
@@ -282,14 +304,19 @@ function Row({ c, on, onPick }: { c: CaseSummary; on: boolean; onPick: () => voi
       </span>
       <span className="line-clamp-2 text-[14px] font-medium leading-snug text-ink">{c.label ?? (c.source === 'strikes' ? 'Three strikes in 30 days' : titleOf(c))}</span>
       <span className="text-[12.5px] text-ink-2">
-        {c.kind === 'takedown' ? `${LANE_LABEL[laneOf(c)]} · ${reasonLabel(c.reasons[0]) ?? ''}${c.hiddenAt ? ' · hidden' : ''}` : c.reasons.join(', ')}
+        {c.kind === 'grievance' ? grievanceLine(c)
+          : c.kind === 'takedown' ? `${LANE_LABEL[laneOf(c)]} · ${reasonLabel(c.reasons[0]) ?? ''}${c.hiddenAt ? ' · hidden' : ''}` : c.reasons.join(', ')}
         {c.reportCount > 0 ? `${c.reasons.length ? ' · ' : ''}${c.reportCount} ${c.reportCount === 1 ? 'report' : 'reports'}` : ''}
       </span>
     </button>
   );
 }
 
-const titleOf = (c: CaseSummary) => (c.source === 'hold' ? 'Held for review' : c.kind === 'chat' ? 'Reported message' : 'Flagged');
+const topicOf = (category?: string) => GRIEVANCE_TOPIC[category as GrievanceCategory] ?? 'A message to the team';
+const titleOf = (c: CaseSummary) => (c.kind === 'grievance' ? topicOf(c.category) : c.source === 'hold' ? 'Held for review' : c.kind === 'chat' ? 'Reported message' : 'Flagged');
+/** A grievance row's second line: its reference and the step it waits on. */
+const grievanceLine = (c: CaseSummary) =>
+  `${grievanceRef(c.ref)} · ${c.acknowledgedAt ? 'acknowledged, to resolve' : 'to acknowledge'}${c.hasReply ? ' · replied' : ''}`;
 
 function dueText(d: ReturnType<typeof dueState>) {
   const span = d.days > 0 ? `${d.days} ${d.days === 1 ? 'day' : 'days'}${d.hours ? ` ${d.hours} h` : ''}` : `${d.hours} h`;
@@ -305,7 +332,9 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
   const d = detail?.detail;
   const due = c.dueAt ? dueState(c.dueAt) : null;
   const hiddenAt = d?.hiddenAt ?? c.hiddenAt;
-  const acts = actionsFor(c.kind, c.source !== 'strikes', { hiddenAt, hasFile: d?.hasFile });
+  const acts = actionsFor(c.kind, c.source !== 'strikes', { hiddenAt, hasFile: d?.hasFile, acknowledgedAt: d?.acknowledgedAt ?? c.acknowledgedAt });
+  const griev = c.kind === 'grievance';
+  const needNote = pending ? noteRequired(pending, { hasReply: c.hasReply || !!d?.response }) : false;
   const lane = c.kind === 'takedown' ? (d?.lane ?? laneOf(c)) : undefined;
   const restoreFrom = d?.restoreFrom ?? c.restoreFrom;
   const canRestore = !restoreFrom || Date.parse(restoreFrom) <= Date.now();
@@ -326,7 +355,7 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
         {due && (
           <p className={clsx('flex items-center gap-2 rounded-card px-3 py-2 text-[14px] font-semibold', due.state === 'overdue' ? 'bg-bad-soft text-bad-ink' : 'bg-sunk text-ink')}>
             <Icon name="alert" size={16} />
-            {dueText(due)}. {lane ? laneRule(lane, !!hiddenAt) : ''}
+            {dueText(due)}. {lane ? laneRule(lane, !!hiddenAt) : griev ? (c.acknowledgedAt ? 'Resolve it, with a reply.' : 'Acknowledge it, then resolve it.') : ''}
           </p>
         )}
         {c.kind === 'objection' && restoreFrom && (
@@ -346,6 +375,7 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
         <>
           {d.title && <h2 className="text-[19px] font-semibold leading-snug tracking-[-0.01em]">{d.title}</h2>}
           {d.requester && <p className="text-[13px] text-ink-2">Requested by {d.requester}</p>}
+          {griev && <h2 className="text-[19px] font-semibold leading-snug tracking-[-0.01em]">{topicOf(d.category)}</h2>}
           <CaseFacts d={d} day={day} />
 
           {d.context.length > 0 && (
@@ -362,6 +392,13 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
             <blockquote className="whitespace-pre-wrap rounded-card border border-rule bg-sheet px-4 py-3.5 font-read text-[17px] leading-relaxed text-ink">
               {d.body}
             </blockquote>
+          )}
+
+          {d.response && (
+            <section aria-label="Reply so far">
+              <h3 className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-3">Reply so far</h3>
+              <p className="whitespace-pre-wrap text-[13.5px] text-ink">{d.response}</p>
+            </section>
           )}
 
           {d.reports.length > 0 && (
@@ -407,10 +444,10 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
 
       <section aria-label="Actions" className="sticky bottom-0 -mx-4 flex flex-col gap-3 border-t border-rule bg-paper px-4 py-3 lg:-mx-8 lg:px-8">
         {pending && (
-          <div role="group" aria-label="Confirm" className="anim-appear flex flex-col gap-2 rounded-card border border-bad bg-bad-soft p-3">
-            <p className="text-[14px] font-semibold text-bad-ink">{CONFIRM[pending](c.kind)}</p>
+          <div role="group" aria-label="Confirm" className={clsx('anim-appear flex flex-col gap-2 rounded-card border p-3', griev ? 'border-rule bg-sheet' : 'border-bad bg-bad-soft')}>
+            <p className={clsx('text-[14px] font-semibold', griev ? 'text-ink' : 'text-bad-ink')}>{CONFIRM[pending](c.kind)}</p>
             <label className="flex flex-col gap-1 text-[12.5px] text-ink-2">
-              {NEEDS_NOTE.has(pending) ? 'Note (required, kept in the audit log)' : 'Note (optional, kept in the audit log)'}
+              {griev ? (needNote ? 'Reply (required)' : 'Reply (optional: leave empty to keep the reply so far)') : needNote ? 'Note (required, kept in the audit log)' : 'Note (optional, kept in the audit log)'}
               <textarea
                 ref={noteRef}
                 value={note}
@@ -422,7 +459,7 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
               />
             </label>
             <div className="flex gap-2">
-              <button type="button" className="btn bg-bad text-paper hoverable:opacity-90 disabled:opacity-50" disabled={busy || (NEEDS_NOTE.has(pending) && !note.trim())} onClick={onConfirm}>
+              <button type="button" className={clsx('btn disabled:opacity-50', griev ? 'btn-primary' : 'bg-bad text-paper hoverable:opacity-90')} disabled={busy || (needNote && !note.trim())} onClick={onConfirm}>
                 {actionLabel(c.kind, pending)} <Kbd>Enter</Kbd>
               </button>
               <button type="button" className="btn btn-secondary" onClick={onCancel}>Cancel <Kbd>Esc</Kbd></button>
@@ -437,7 +474,7 @@ function CaseView({ c, detail, pending, note, setNote, noteRef, busy, onChoose, 
               disabled={busy || (a === 'restore' && !canRestore)}
               aria-keyshortcuts={SHORTCUT[a]}
               onClick={() => onChoose(a)}
-              className={clsx('btn', a === 'allow' ? 'btn-primary' : NEEDS_CONFIRM.has(a) ? 'bg-bad-soft text-bad-ink hoverable:bg-bad/30' : 'btn-secondary', pending === a && 'ring-2 ring-bad')}
+              className={clsx('btn', a === 'allow' || a === 'resolve' ? 'btn-primary' : GRIEVANCE_STEPS.has(a) ? 'btn-secondary' : NEEDS_CONFIRM.has(a) ? 'bg-bad-soft text-bad-ink hoverable:bg-bad/30' : 'btn-secondary', pending === a && (griev ? 'ring-2 ring-ink-3' : 'ring-2 ring-bad'))}
             >
               {actionLabel(c.kind, a)} <Kbd>{SHORTCUT[a]}</Kbd>
             </button>
@@ -465,6 +502,15 @@ function CaseFacts({ d, day }: { d: CaseDetail; day: (iso: string) => string }) 
   }
   if (d.kind === 'file' && d.fileKind) facts.push(['File type', d.fileKind]);
   if (d.kind === 'objection' && d.removedAt) facts.push(['Removed', day(d.removedAt)]);
+  if (d.kind === 'grievance') {
+    const at = (iso: string) => formatDate(new Date(iso), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    facts.push(['Reference', grievanceRef(d.ref)]);
+    if (d.ackDueAt) facts.push(['Acknowledge by', at(d.ackDueAt)]);
+    if (d.acknowledgedAt) facts.push(['Acknowledged', at(d.acknowledgedAt)]);
+    if (d.resolveDueAt) facts.push(['Resolve by', day(d.resolveDueAt)]);
+    facts.push(['Reply goes to', d.signedIn === false ? 'Nobody: the account was deleted' : 'My reports, on their Me page']);
+    if (d.contact) facts.push(['Contact', d.contact]);
+  }
   if (!facts.length) return null;
   return (
     <dl className="grid grid-cols-[7.5rem_1fr] gap-x-3 gap-y-1.5 text-[13.5px]">

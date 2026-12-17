@@ -1,4 +1,5 @@
 import type { AccountHistory, CaseDetail, CaseKind, CaseSummary, ModAction, ModApi } from './mod-types';
+import { demoGrievances, type DemoGrievance } from './demo-grievances';
 
 /**
  * Demo moderator console: seed cases in memory, the same rules the server enforces (a note to suspend, a closed
@@ -70,8 +71,20 @@ export interface AuditRow { at: string; action: ModAction | 'view'; kind: CaseKi
 let cases = seed();
 const audit: AuditRow[] = [];
 
-/** Test hook: start from the seed again and an empty audit. */
-export function resetDemoMod() { cases = seed(); audit.length = 0; }
+/** Test hook: start from the seed again and an empty audit (the demo grievances too). */
+export function resetDemoMod() { cases = seed(); audit.length = 0; demoGrievances.reset(); }
+
+/** An open grievance as a queue row: no text. Due at acknowledge-by until someone acknowledges, then resolve-by. */
+const grievanceCase = (g: DemoGrievance): CaseSummary => ({
+  kind: 'grievance', ref: g.id, severity: 2, createdAt: g.createdAt, dueAt: g.acknowledgedAt ? g.resolveDueAt : g.ackDueAt, reasons: [], reportCount: 0,
+  category: g.category, ackDueAt: g.ackDueAt, resolveDueAt: g.resolveDueAt, ...(g.acknowledgedAt ? { acknowledgedAt: g.acknowledgedAt } : {}), hasReply: !!g.response,
+});
+const openGrievance = (ref: string) => {
+  const g = demoGrievances.find(ref);
+  if (!g || g.resolvedAt) throw new Error('no open case');
+  return g;
+};
+const GRIEVANCE_ACTIONS: ReadonlySet<ModAction> = new Set(['acknowledge', 'reply', 'resolve']);
 export function demoAudit(): readonly AuditRow[] { return audit; }
 
 const find = (kind: CaseKind, ref: string) => {
@@ -82,16 +95,36 @@ const find = (kind: CaseKind, ref: string) => {
 
 export const demoMod: ModApi = {
   access: async () => true,
-  queue: async () => cases.map((c) => ({ ...c.summary })),
+  queue: async () => [...cases.map((c) => ({ ...c.summary })), ...demoGrievances.all().filter((g) => !g.resolvedAt).map(grievanceCase)],
   async open(kind, ref) {
+    if (kind === 'grievance') {
+      const g = openGrievance(ref);
+      audit.push({ at: new Date().toISOString(), action: 'view', kind, ref });
+      return {
+        ...grievanceCase(g), body: g.body, context: [], reports: [], status: g.status, response: g.response, contact: g.contact, signedIn: true,
+      };
+    }
     const c = find(kind, ref);
     audit.push({ at: new Date().toISOString(), action: 'view', kind, ref });
     const s = c.summary;
     return { kind, ref, ...c.detail, reportCount: s.reportCount, category: s.category, dueAt: s.dueAt, lane: s.lane, hiddenAt: s.hiddenAt, source: s.source, aiVerdict: s.aiVerdict, restoreFrom: s.restoreFrom };
   },
   async act(kind, ref, action, note) {
-    const c = find(kind, ref);
     const n = note?.trim() || undefined;
+    if (kind === 'grievance' || GRIEVANCE_ACTIONS.has(action)) {
+      if (kind !== 'grievance' || !GRIEVANCE_ACTIONS.has(action)) throw new Error('That step is not for this case.');
+      const g = openGrievance(ref);
+      if (action === 'reply' && !n) throw new Error('A reply is required.');
+      if (action === 'resolve' && !n && !g.response) throw new Error('A reply is required to resolve.');
+      const at = new Date().toISOString();
+      demoGrievances.update(ref, {
+        acknowledgedAt: g.acknowledgedAt ?? at, response: n ?? g.response,
+        status: action === 'resolve' ? 'resolved' : 'acknowledged', ...(action === 'resolve' ? { resolvedAt: at } : {}),
+      });
+      audit.push({ at, action, kind, ref, note: n });
+      return;
+    }
+    const c = find(kind, ref);
     if (action === 'suspend' && !n) throw new Error('A note is required to suspend.');
     if (action === 'keep_down' && !n) throw new Error('A note is required to keep the file down.');
     if (c.summary.source === 'strikes' && (action === 'allow' || action === 'remove' || action === 'remove_strike')) throw new Error('This case is about an account, not a message.');
