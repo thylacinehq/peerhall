@@ -15,6 +15,7 @@ import { plural } from '../../ui/plural';
 import { StateView } from '../../ui/StateView';
 import { showToast } from '../../ui/Toast';
 import { pageHashes } from '../../ingest/fingerprint';
+import { SavedSheetsTile } from './explain/SavedSheets';
 import type { NoteFile, NotesData } from '../../data/api/types';
 
 export type LibraryView = 'class' | 'mine' | 'saved';
@@ -218,7 +219,7 @@ function Tidying({ prefs, archivedCount }: { prefs: LibraryPrefs; archivedCount:
 
 /**
  * Mine and Saved. Mine: what I added first, then what I hid, then the housekeeping behind a disclosure. Saved:
- * what I kept from others. Everything here changes only my own view; a classmate's copy is never deleted from here.
+ * what I kept from others, then the explanation sheets I saved on this device. Everything here changes only my own view; a classmate's copy is never deleted from here.
  */
 export function LibraryViews({ view, notes, card, onAdd }: { view: Exclude<LibraryView, 'class'>; notes: NotesData; card: (nf: NoteFile) => ReactNode; onAdd: () => void }) {
   const me = useMyId();
@@ -275,6 +276,8 @@ export function LibraryViews({ view, notes, card, onAdd }: { view: Exclude<Libra
         )}
         {missing > 0 && <p className="mt-3 text-[12.5px] text-ink-3">{missing} saved file{missing === 1 ? ' is' : 's are'} not in this circle. Widen the circle to see {missing === 1 ? 'it' : 'them'}.</p>}
       </Tile>
+      {/* Sheets kept from "Explain this page": on this device only, each opens its page. */}
+      {view === 'saved' && <div className="lg:col-span-3"><SavedSheetsTile titleOf={(id) => notes.files.find((nf) => nf.file.id === id)?.file.title} /></div>}
       {view === 'mine' && <div className="lg:col-span-3"><Hidden prefs={prefs} files={mine} /></div>}
       {view === 'mine' && <div className="lg:col-span-3"><Tidying prefs={prefs} archivedCount={archivedCount} /></div>}
     </div>

@@ -21,12 +21,14 @@ import { buildTimeline, type Offsets } from './ink/timeline';
 import { INK, InkRenderer } from './ink/render';
 import { Clock, readPrefs, writePrefs, type Prefs } from './ink/clock';
 import { langOf, webVoice, type Speaking, type Voice } from './ink/voice';
+import { saveSheet, sheetEntry } from './saved';
 
 /**
  * "Explain this page": the tutor plays its steps on the page like a teacher with a pen. A small nib flies to each
  * spot on a curved path, pauses, and draws: rings, underlines, marker, and handwritten notes, tables and graphs on a
  * notebook sheet down the margin. One idea per step, at most three marks; earlier steps' ink goes quiet but stays,
- * so the sheet builds up into the summary. A tap, a click or Space finishes the
+ * so the sheet builds up into the summary, which can be saved on this device and is shown again under the page
+ * (SavedSheetRow) and in Notes > Saved. A tap, a click or Space finishes the
  * drawing at once; the speed is remembered.
  *
  * Layout: an SVG layer over the reader's stage (no pointer events, aria-hidden) holds the page ink; the caption is
@@ -100,6 +102,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(false);
   const [hot, setHot] = useState<number | null>(null);
+  const [saved, setSaved] = useState<'no' | 'yes' | 'failed'>('no');
   const panel = useRef<HTMLDivElement>(null);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [blocksEl, setBlocksEl] = useState<HTMLOListElement | null>(null);
@@ -151,6 +154,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     let streamed = false;
     setView({ kind: 'loading', phases: [] });
     setStep(0);
+    setSaved('no');
     const onPhase = (p: Phase) => live && setView((v) => (v.kind === 'loading' ? { kind: 'loading', phases: [...v.phases.filter((x) => x !== p), p] } : v));
     // A looped part (lasso): the answer stays on that part, and a follow-up question too.
     if (focus) {
@@ -590,8 +594,13 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
     setRun((r) => r + 1);
   };
 
+  const save = () => {
+    if (!ex) return;
+    setSaved(saveSheet(sheetEntry(ex, blocks, fileId, page)) ? 'yes' : 'failed');
+  };
+
   // The summary's words are on the sheet; the caption only says so.
-  const caption = summary ? (ink ? 'Every step, on one sheet.' : ex?.explanation) : line?.text;
+  const caption = summary ? (ink ? 'Every step, on one sheet. Save it to keep it on this device.' : ex?.explanation) : line?.text;
   const marked = ex && !summary ? markedLine(ex, step, (id) => items.get(id)?.str) : '';
   const speed = prefs.speed;
   const drawing = ink && busy && !still;
@@ -671,6 +680,20 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
           <p style={{ margin: '4px 0 0', font: '400 15px/1.45 Newsreader, Georgia, serif', color: 'oklch(0.27 0.03 258)' }}>{ex.explanation}</p>
         </div>
       )}
+    </div>
+  );
+
+  // Under the finished sheet: keep it. Its own row, so it never covers what is written on the paper. Read back by
+  // SavedSheetRow under the page and by Notes > Saved.
+  const saveRow = summary && ink && (
+    <div className="flex items-center gap-2">
+      <span role="status" className="min-w-0 flex-1 text-[12.5px] text-ink-3">
+        {saved === 'yes' ? 'Saved on this device. It shows under this page.' : saved === 'failed' ? 'Could not save on this device' : 'Kept on this device only'}
+      </span>
+      <button type="button" className="btn btn-primary" onClick={save} data-explain="save" aria-pressed={saved === 'yes'}>
+        {saved === 'yes' && <RIcon name="check" size={14} />}
+        {saved === 'yes' ? 'Saved to my notes' : 'Save to my notes'}
+      </button>
     </div>
   );
 
@@ -754,6 +777,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
             {head}
             {focusAnswer}
             {sheet || <div className="min-h-0 flex-1" />}
+            {saveRow}
             {foot}
           </div>,
           margin,
@@ -779,6 +803,7 @@ export function ExplainLayer({ doc, fileId, page, topic, quarter, stage, margin,
           {head}
           {focusAnswer}
           {sheet}
+          {saveRow}
           {foot}
         </div>,
         document.body,
