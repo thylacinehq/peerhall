@@ -41,6 +41,7 @@ export const DEVICE_KEYS: readonly DeviceKey[] = [
   { key: 'peerhall-notes-seen', store: 'local', scope: 'user', why: 'last Notes visit (the "new" dots)' },
   { key: 'peerhall-done:', prefix: true, store: 'local', scope: 'user', why: 'Mark done ticks, per user id' },
   { key: 'peerhall-last-read:', prefix: true, store: 'local', scope: 'user', why: 'resume page per subject, per user id' },
+  { key: 'peerhall-practice-due:', prefix: true, store: 'local', scope: 'user', why: 'when each practice card is next due, per user id' },
   { key: 'peerhall-home-visit:', prefix: true, store: 'local', scope: 'user', why: 'last Home visit, per user id' },
   { key: 'peerhall-reveal-', prefix: true, store: 'local', scope: 'user', why: 'what Home has shown, per user id' },
   { key: 'peerhall-new-class', store: 'local', scope: 'user', why: 'the class this person just started' },

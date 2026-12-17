@@ -5,10 +5,12 @@
  */
 import { useApp } from './store';
 import type { ID } from './types';
+import type { CardDue } from '../features/practice/practice-logic';
 
 export const DONE_PREFIX = 'peerhall-done:';
 export const LAST_READ_PREFIX = 'peerhall-last-read:';
 export const HOME_VISIT_PREFIX = 'peerhall-home-visit:';
+export const PRACTICE_DUE_PREFIX = 'peerhall-practice-due:';
 /** Enough for a year of deadlines; the oldest ticks drop first. */
 const MAX_DONE = 400;
 const MAX_READ = 60;
@@ -50,6 +52,19 @@ export function parseLastRead(v: unknown): LastRead {
     if (!isObj(x)) continue;
     const { fileId, page, at } = x;
     if (typeof fileId === 'string' && typeof page === 'number' && Number.isFinite(page) && page >= 1 && typeof at === 'string' && Number.isFinite(Date.parse(at))) out[k] = { fileId, page, at };
+  }
+  return out;
+}
+
+/** Only well-formed entries: a YYYY-MM-DD day, a whole step of 0 or more, and an optional sureMiss flag. */
+export function parseCardDue(v: unknown): Record<ID, CardDue> {
+  const out: Record<ID, CardDue> = {};
+  if (!isObj(v)) return out;
+  for (const [k, x] of Object.entries(v)) {
+    if (!isObj(x)) continue;
+    const { due, step, sureMiss } = x;
+    if (typeof due !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(due) || typeof step !== 'number' || !Number.isInteger(step) || step < 0) continue;
+    out[k] = sureMiss === true ? { due, step, sureMiss: true } : { due, step };
   }
   return out;
 }
@@ -104,6 +119,32 @@ export function bindDeviceMemory(userId: string, st: Store | null = local()): ()
     unbind = undefined;
   };
   return unbind;
+}
+
+let unbindDue: (() => void) | undefined;
+let boundDue: string | undefined;
+
+/**
+ * The practice schedule (when each card is due), per user, in both modes: "comes back tomorrow" has to hold after a
+ * reload, or the summary would promise a day nothing remembers. Same rules as bindDeviceMemory: a switch to another
+ * user starts from that user's own key, and answers given before the user was known are kept.
+ */
+export function bindPracticeDue(userId: string, st: Store | null = local()): () => void {
+  if (boundDue === userId && unbindDue) return unbindDue;
+  const carry = boundDue === undefined;
+  unbindDue?.();
+  boundDue = userId;
+  const key = PRACTICE_DUE_PREFIX + userId;
+  const saved = parseCardDue(readJson(st, key));
+  useApp.setState((s) => ({ cardDue: carry ? { ...saved, ...s.cardDue } : saved }));
+  const stop = useApp.subscribe((s, prev) => {
+    if (s.cardDue !== prev.cardDue) write(st, key, s.cardDue);
+  });
+  unbindDue = () => {
+    stop();
+    unbindDue = undefined;
+  };
+  return unbindDue;
 }
 
 const visits = new Map<string, string | undefined>();
