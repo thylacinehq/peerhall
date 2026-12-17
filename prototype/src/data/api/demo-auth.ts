@@ -2,6 +2,8 @@ import { clearUserDevice } from '../signout-clear';
 import type { Session } from '@supabase/supabase-js';
 import type { AuthApi, ClassPreview, StaffRole } from './auth';
 import { createDemoClasses } from './demo-classes';
+import { demoGrievances } from './demo-grievances';
+import type { MyGrievance } from '../grievance';
 import { markSignedIn, markSignedOutByUser, normalizeCode, pendingCode, rememberCode, type StorageLike } from '../../features/auth/onboarding';
 
 /**
@@ -133,9 +135,12 @@ export function createDemoAuth(st: StorageLike | null = local()) {
     /** The demo holds nothing on a server; the Me page downloads the device's own data instead. */
     exportMyData: async () => ({ exportedAt: new Date().toISOString(), account: { id: 'demo', email: read()?.email }, data: {} as Record<string, unknown[]>, missing: [] as string[] }),
     /** The demo sends nothing anywhere. */
-    // The demo sends nothing; a made-up id still lets the screen show what a reference looks like.
-    fileGrievance: async (_g: { category: 'content' | 'privacy' | 'account' | 'other'; body: string; contact?: string }): Promise<string | null> =>
-      globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2),
+    // The demo sends nothing off the device: it keeps the message in memory, so My reports and the demo moderator
+    // console can show it (demo-grievances.ts). A reload forgets it.
+    fileGrievance: async (g: { category: 'content' | 'privacy' | 'account' | 'other'; body: string; contact?: string }): Promise<string | null> =>
+      demoGrievances.add(g),
+    myGrievances: async (): Promise<MyGrievance[]> =>
+      demoGrievances.all().filter((g) => g.mine).map(({ mine: _m, contact: _c, ...g }) => g),
     hasClass: async (_userId?: string) => read()?.joined ?? false,
     async joinClass(code: string) {
       const made = classes.classIdForCode(normalizeCode(code));

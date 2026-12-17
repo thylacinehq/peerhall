@@ -32,6 +32,7 @@ import { useMyName } from '../auth/useMyName';
 import { InviteClassmates } from '../classroom/InviteClassmates';
 import { NameRow } from './NameRow';
 import { features } from '../../data/features';
+import { alertText, deadlineAlert } from '../mod/queue-order';
 
 const KIND_LABEL: Record<GuideNote['kind'], string> = {
   goal: 'Your goal, in your words',
@@ -509,20 +510,34 @@ export function MePage() {
  * The way into /mod, for moderators only. my_staff_role answers 'admin' for the JWT claim and for an admin row; the
  * console lets in admins and nobody else, so a developer is not sent to a page that turns them away. A failed
  * answer shows nothing. The demo's role is 'developer', so the demo Me page does not change.
+ *
+ * The deadline alert: once the role is known, the queue is read (no message text in it) and the row says how many
+ * cases are late or fall due within a day: takedowns and grievances. In-app only; a failed read shows no count.
  */
 function ModeratorRow() {
   const [admin, setAdmin] = useState(false);
+  const [alert, setAlert] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    auth.staffRole().then((r) => live && setAdmin(r === 'admin'), () => undefined);
+    auth.staffRole().then(
+      (r) => {
+        if (!live || r !== 'admin') return;
+        setAdmin(true);
+        api.mod.queue().then((q) => live && setAlert(alertText(deadlineAlert(q))), () => undefined);
+      },
+      () => undefined,
+    );
     return () => {
       live = false;
     };
   }, []);
   if (!admin) return null;
   return (
-    <AccountRow title="Moderation" body="Reports, flags, takedowns and objections waiting for a moderator.">
-      <Link to="/mod" className="btn btn-secondary">Open the console</Link>
+    <AccountRow title="Moderation" body="Reports, flags, takedowns, objections and grievances waiting for a moderator.">
+      <span className="flex flex-wrap items-center gap-2">
+        {alert && <span className="rounded-full bg-bad-soft px-2 py-0.5 text-[12px] font-semibold text-bad-ink" data-testid="mod-alert">{alert}</span>}
+        <Link to="/mod" className="btn btn-secondary" aria-label={alert ? `Open the console: ${alert}` : undefined}>Open the console</Link>
+      </span>
     </AccountRow>
   );
 }

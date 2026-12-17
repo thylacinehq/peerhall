@@ -2,7 +2,9 @@ import { useContext, useState } from 'react';
 import clsx from 'clsx';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { format } from '../../ui/datefmt';
-import { api } from '../../data/api';
+import { api, auth } from '../../data/api';
+import { GRIEVANCE_TOPIC, grievanceDue, grievanceRef, type MyGrievance } from '../../data/grievance';
+import { formatDate } from '../../ui/intl';
 import { useQuery } from '../../data/api/hooks';
 import { explain } from '../../data/api/errors';
 import { useLegal } from '../../data/legal';
@@ -346,9 +348,60 @@ export function TakedownLogPage() {
         )}
       </QueryView>
       )}
+      {signedIn && <MyGrievances />}
       {signedIn && <Removals key={local.length} />}
       <LegalLinks />
     </div>
+  );
+}
+
+/**
+ * Messages sent from Report a problem (the grievances table): where each stands, its due time, and the team's reply.
+ * Hidden when there are none. Late once the step it waits on is past due, the same word the reports above use.
+ */
+function MyGrievances() {
+  const q = useQuery(() => auth.myGrievances(), []);
+  if (q.status !== 'ready' || !q.data.length) return null;
+  return (
+    <Tile className="mt-3.5" title={<>Messages to the team <span className="font-mono text-[12px] font-medium text-ink-3">{q.data.length}</span></>}>
+      <ul className="mt-3 grid gap-2.5 lg:grid-cols-2">
+        {q.data.map((g) => (
+          <GrievanceRow key={g.id} g={g} />
+        ))}
+      </ul>
+    </Tile>
+  );
+}
+
+const G_STATUS: Record<MyGrievance['status'], string> = { open: 'Received', acknowledged: 'Acknowledged', resolved: 'Resolved', closed: 'Closed' };
+const whenLocal = (iso: string) => formatDate(new Date(iso), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+function GrievanceRow({ g }: { g: MyGrievance }) {
+  const due = grievanceDue(g);
+  return (
+    <li className="rounded-card border border-rule bg-paper p-4" data-testid="my-grievance">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <p className="text-[14.5px] font-semibold leading-snug">{GRIEVANCE_TOPIC[g.category] ?? GRIEVANCE_TOPIC.other}</p>
+          <p className="mt-0.5 text-[12.5px] text-ink-2">
+            <span className="font-mono">{grievanceRef(g.id)}</span> · sent {whenLocal(g.createdAt)}
+          </p>
+        </div>
+        <span className="text-[12.5px] font-semibold text-ink">{G_STATUS[g.status]}</span>
+      </div>
+      <p className="mt-2 line-clamp-2 text-[13px] leading-snug text-ink-2">{g.body}</p>
+      {due && (
+        <p className={clsx('mt-2 text-[13px]', due.late ? 'font-semibold text-ink' : 'text-ink-2')}>
+          {due.late ? 'Late. It was due to be ' : 'Due to be '}{due.step === 'acknowledge' ? 'acknowledged' : 'resolved'} by {whenLocal(due.by)}.
+        </p>
+      )}
+      {g.response && (
+        <div className="mt-3 rounded-card border border-rule bg-sunk/40 px-3.5 py-2.5">
+          <p className="text-[12.5px] font-semibold text-ink-3">Reply from the Peerhall team</p>
+          <p className="mt-1 whitespace-pre-wrap text-[13.5px] leading-snug text-ink">{g.response}</p>
+        </div>
+      )}
+    </li>
   );
 }
 

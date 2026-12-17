@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { explain } from './errors';
 import { exportMyData } from './export-data';
-import { reachTheTeam } from '../grievance';
+import { reachTheTeam, type MyGrievance } from '../grievance';
 import { createSupabaseClasses } from './supabase-classes';
 import { accountWasDeleted, markAccountGone, markSignedIn, markSignedOutByUser, normalizeCode, sessionDead, userGone, wasDropped } from '../../features/auth/onboarding';
 
@@ -122,6 +122,26 @@ export function createAuthApi(client: SupabaseClient) {
         .single();
       if (error) throw new Error(explain(new Error(error.message)));
       return (row as { id?: string } | null)?.id ?? null;
+    },
+    /**
+     * The signed-in person's own grievances, newest first, with status, due times and the team's reply (the
+     * grievances_read policy returns own rows only). Signed out: none.
+     */
+    async myGrievances(): Promise<MyGrievance[]> {
+      const { data } = await client.auth.getSession();
+      const userId = data.session?.user.id;
+      if (!userId) return [];
+      const { data: rows, error } = await client
+        .from('grievances')
+        .select('id,category,body,status,created_at,ack_due_at,resolve_due_at,acknowledged_at,resolved_at,response')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+      if (error) throw new Error(explain(new Error(error.message)));
+      type Row = { id: string; category: MyGrievance['category']; body: string; status: MyGrievance['status']; created_at: string; ack_due_at: string; resolve_due_at: string; acknowledged_at: string | null; resolved_at: string | null; response: string | null };
+      return ((rows ?? []) as Row[]).map((r) => ({
+        id: r.id, category: r.category, body: r.body, status: r.status, createdAt: r.created_at, ackDueAt: r.ack_due_at, resolveDueAt: r.resolve_due_at,
+        acknowledgedAt: r.acknowledged_at ?? undefined, resolvedAt: r.resolved_at ?? undefined, response: r.response ?? undefined,
+      }));
     },
     /** True when the signed-in person already belongs to a class. */
     async hasClass(userId: string): Promise<boolean> {

@@ -75,7 +75,42 @@ describe('moderator console against Supabase', () => {
     await expect(mod.act('chat', 'c1', 'hide')).rejects.toThrow(/takedown/);
   });
   it('a failed objection read leaves objections out instead of failing the queue', async () => {
-    const { client } = fakeClient({}, { rpc: () => ({ data: [td], error: null }), respond: (c) => (c.table === 'file_removals' ? { data: null, error: { message: 'denied' } } : undefined) });
+    const { client } = fakeClient({}, { rpc: (fn) => ({ data: fn === 'mod_queue' ? [td] : [], error: null }), respond: (c) => (c.table === 'file_removals' ? { data: null, error: { message: 'denied' } } : undefined) });
     expect((await createSupabaseMod(client).queue()).map((c) => c.kind)).toEqual(['takedown']);
+  });
+});
+
+const gRow = { ref: 'g1', category: 'privacy', status: 'open', created_at: '2026-12-16T00:00:00Z', ack_due_at: '2026-12-17T00:00:00Z', resolve_due_at: '2026-12-23T00:00:00Z', due_at: '2026-12-17T00:00:00Z', acknowledged_at: null, has_reply: false };
+
+describe('grievances against Supabase (migration 20261217100000)', () => {
+  it('queues grievances from mod_grievance_queue with both due times and no text', async () => {
+    const { client } = fakeClient({ file_removals: [] }, { rpc: (fn) => ({ data: fn === 'mod_grievance_queue' ? [gRow] : [], error: null }) });
+    const q = await createSupabaseMod(client).queue();
+    expect(q).toEqual([{
+      kind: 'grievance', ref: 'g1', severity: 2, dueAt: gRow.ack_due_at, createdAt: gRow.created_at, reasons: [], reportCount: 0, category: 'privacy',
+      ackDueAt: gRow.ack_due_at, resolveDueAt: gRow.resolve_due_at, hasReply: false,
+    }]);
+  });
+  it('a server without the migration still shows the rest of the queue', async () => {
+    const { client } = fakeClient({ file_removals: [] }, {
+      rpc: (fn) => (fn === 'mod_queue' ? { data: [td], error: null } : { data: null, error: { message: 'nf', code: 'PGRST202' } }),
+    });
+    expect((await createSupabaseMod(client).queue()).map((c) => c.kind)).toEqual(['takedown']);
+  });
+  it('opens through mod_open_grievance (the audited read) and acts through mod_grievance_act', async () => {
+    const opened = { ref: 'g1', category: 'privacy', body: 'My number is on a page.', status: 'acknowledged', created_at: gRow.created_at, ack_due_at: gRow.ack_due_at, resolve_due_at: gRow.resolve_due_at, acknowledged_at: '2026-12-16T05:00:00Z', response: null, contact: null, signed_in: true };
+    const { client, rpcCalls } = fakeClient({}, { rpc: () => ({ data: opened, error: null }) });
+    const mod = createSupabaseMod(client);
+    const d = await mod.open('grievance', 'g1');
+    expect(d).toMatchObject({ kind: 'grievance', body: 'My number is on a page.', dueAt: gRow.resolve_due_at, acknowledgedAt: '2026-12-16T05:00:00Z', signedIn: true });
+    await mod.act('grievance', 'g1', 'reply', ' Taken off. ');
+    await mod.act('grievance', 'g1', 'resolve');
+    expect(rpcCalls).toEqual([
+      { fn: 'mod_open_grievance', args: { p_grievance: 'g1' } },
+      { fn: 'mod_grievance_act', args: { p_grievance: 'g1', p_action: 'reply', p_note: 'Taken off.' } },
+      { fn: 'mod_grievance_act', args: { p_grievance: 'g1', p_action: 'resolve', p_note: null } },
+    ]);
+    await expect(mod.act('grievance', 'g1', 'remove')).rejects.toThrow(/not for this case/);
+    await expect(mod.act('chat', 'c1', 'acknowledge')).rejects.toThrow(/not for this case/);
   });
 });

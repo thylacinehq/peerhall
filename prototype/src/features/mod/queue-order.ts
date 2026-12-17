@@ -18,6 +18,28 @@ export function sortCases(cases: readonly CaseSummary[]): CaseSummary[] {
 
 export type Due = { state: 'overdue' | 'soon' | 'later'; days: number; hours: number };
 
+/**
+ * The deadline alert: how many cases are past their deadline, and how many fall due within the next 24 hours. The Me
+ * page's way into /mod and the console header show it, so a promised reply is not missed for want of opening the queue.
+ */
+export function deadlineAlert(cases: readonly Pick<CaseSummary, 'dueAt'>[], now: Date = new Date()): { overdue: number; soon: number } {
+  let overdue = 0;
+  let soon = 0;
+  for (const c of cases) {
+    if (!c.dueAt) continue;
+    const ms = t(c.dueAt) - now.getTime();
+    if (ms < 0) overdue++;
+    else if (ms < 86_400_000) soon++;
+  }
+  return { overdue, soon };
+}
+
+/** The alert in words, or null when nothing is late or close: "2 late, 1 due within a day". */
+export function alertText(a: { overdue: number; soon: number }): string | null {
+  const parts = [a.overdue ? `${a.overdue} late` : '', a.soon ? `${a.soon} due within a day` : ''].filter(Boolean);
+  return parts.length ? parts.join(', ') : null;
+}
+
 /** How far a legal deadline is. Overdue is anything past it; `soon` is under two days. */
 export function dueState(dueAt: string, now: Date = new Date()): Due {
   const ms = t(dueAt) - now.getTime();
@@ -29,20 +51,26 @@ export function dueState(dueAt: string, now: Date = new Date()): Due {
   };
 }
 
-export const KIND_LABEL: Record<CaseKind, string> = { chat: 'Chat', takedown: 'Takedown', item: 'Notice', file: 'File', objection: 'Objection' };
-export const KIND_PLURAL: Record<CaseKind, string> = { chat: 'Chat', takedown: 'Takedowns', item: 'Notices', file: 'Files', objection: 'Objections' };
+export const KIND_LABEL: Record<CaseKind, string> = { chat: 'Chat', takedown: 'Takedown', item: 'Notice', file: 'File', objection: 'Objection', grievance: 'Grievance' };
+export const KIND_PLURAL: Record<CaseKind, string> = { chat: 'Chat', takedown: 'Takedowns', item: 'Notices', file: 'Files', objection: 'Objections', grievance: 'Grievances' };
 
 export function countsByKind(cases: readonly CaseSummary[]): Record<CaseKind, number> {
-  const n: Record<CaseKind, number> = { chat: 0, takedown: 0, item: 0, file: 0, objection: 0 };
+  const n: Record<CaseKind, number> = { chat: 0, takedown: 0, item: 0, file: 0, objection: 0, grievance: 0 };
   for (const c of cases) n[c.kind]++;
   return n;
 }
 
 /** Actions that cannot be undone, or that touch the person: they ask first. */
-export const NEEDS_CONFIRM: ReadonlySet<ModAction> = new Set(['remove', 'remove_strike', 'mute_24h', 'suspend', 'restore', 'keep_down']);
+export const NEEDS_CONFIRM: ReadonlySet<ModAction> = new Set(['remove', 'remove_strike', 'mute_24h', 'suspend', 'restore', 'keep_down', 'reply', 'resolve']);
 
-/** Actions the audit log must explain: they refuse to run without a note. */
-export const NEEDS_NOTE: ReadonlySet<ModAction> = new Set(['suspend', 'keep_down']);
+/** Actions the audit log must explain: they refuse to run without a note. A grievance reply is the note. */
+export const NEEDS_NOTE: ReadonlySet<ModAction> = new Set(['suspend', 'keep_down', 'reply']);
+
+/** A grievance's steps: the note box is the reply the sender reads, not a red confirmation. */
+export const GRIEVANCE_STEPS: ReadonlySet<ModAction> = new Set(['acknowledge', 'reply', 'resolve']);
+
+/** Whether this action on this case needs a note: resolving a grievance needs a reply unless one is already written. */
+export const noteRequired = (a: ModAction, c?: Pick<CaseSummary, 'hasReply'>) => NEEDS_NOTE.has(a) || (a === 'resolve' && !c?.hasReply);
 
 export const ACTION_LABEL: Record<ModAction, string> = {
   allow: 'Allow',
@@ -54,6 +82,9 @@ export const ACTION_LABEL: Record<ModAction, string> = {
   hide: 'Hide while checking',
   restore: 'Restore file',
   keep_down: 'Keep file down',
+  acknowledge: 'Acknowledge',
+  reply: 'Reply',
+  resolve: 'Resolve',
 };
 
 /** A takedown is a claim about a file, so its two main buttons say that. */
@@ -71,14 +102,15 @@ export function actionLabel(kind: CaseKind, a: ModAction): string {
  * An objection ends one of two ways: put the file back once the wait is over, or keep it down (a court order came in,
  * or the objection fails), so the case can always leave the queue.
  */
-export function actionsFor(kind: CaseKind, hasMessage = true, c?: Pick<CaseSummary, 'hiddenAt'> & { hasFile?: boolean }): ModAction[] {
+export function actionsFor(kind: CaseKind, hasMessage = true, c?: Pick<CaseSummary, 'hiddenAt' | 'acknowledgedAt'> & { hasFile?: boolean }): ModAction[] {
+  if (kind === 'grievance') return c?.acknowledgedAt ? ['reply', 'resolve'] : ['acknowledge', 'reply', 'resolve'];
   if (kind === 'objection') return ['restore', 'keep_down'];
   if (kind === 'takedown') return [...(c && !c.hiddenAt && c.hasFile !== false ? (['hide'] as const) : []), 'allow', 'remove', 'suspend'];
   if (kind === 'chat' && !hasMessage) return ['mute_24h', 'suspend', 'dismiss'];
   return ['allow', 'remove', 'remove_strike', 'mute_24h', 'suspend', 'dismiss'];
 }
 
-export const SHORTCUT: Record<ModAction, string> = { allow: 'a', remove: 'r', remove_strike: 's', mute_24h: 'm', suspend: 'x', dismiss: 'd', hide: 'h', restore: 'b', keep_down: 'u' };
+export const SHORTCUT: Record<ModAction, string> = { allow: 'a', remove: 'r', remove_strike: 's', mute_24h: 'm', suspend: 'x', dismiss: 'd', hide: 'h', restore: 'b', keep_down: 'u', acknowledge: 'c', reply: 'w', resolve: 'v' };
 
 // ---------- Takedown lanes ----------
 

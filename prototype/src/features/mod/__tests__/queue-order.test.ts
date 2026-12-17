@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CaseSummary } from '../../../data/api/mod-types';
-import { actionLabel, actionsFor, aiUnsure, sourceLabel, countsByKind, dueState, laneOf, laneRule, NEEDS_CONFIRM, NEEDS_NOTE, reasonLabel, SHORTCUT, sortCases } from '../queue-order';
+import { actionLabel, actionsFor, aiUnsure, alertText, sourceLabel, countsByKind, deadlineAlert, dueState, laneOf, laneRule, NEEDS_CONFIRM, NEEDS_NOTE, noteRequired, reasonLabel, SHORTCUT, sortCases } from '../queue-order';
 import { ACT_HOURS, RESOLVE_DAYS } from '../../../data/legal-rules';
 
 const NOW = new Date('2026-12-14T12:00:00Z');
@@ -36,7 +36,7 @@ describe('due state', () => {
 
 describe('counts and actions', () => {
   it('counts per queue', () => {
-    expect(countsByKind([c('1'), c('2'), c('3', { kind: 'file' })])).toEqual({ chat: 2, takedown: 0, item: 0, file: 1, objection: 0 });
+    expect(countsByKind([c('1'), c('2'), c('3', { kind: 'file' }), c('4', { kind: 'grievance' })])).toEqual({ chat: 2, takedown: 0, item: 0, file: 1, objection: 0, grievance: 1 });
   });
   it('an account-only case cannot be allowed or removed', () => {
     expect(actionsFor('chat', false)).toEqual(['mute_24h', 'suspend', 'dismiss']);
@@ -96,5 +96,54 @@ describe('what each case allows (audit #44)', () => {
     expect(sourceLabel({ source: 'hold', aiVerdict: 'unsure' })).toBe('Held by the AI check');
     expect(sourceLabel({ source: 'report' })).toBe('Reported by someone in the chat');
     expect(sourceLabel({})).toBeUndefined();
+  });
+});
+
+describe('grievances (migration 20261217100000)', () => {
+  const g = (ref: string, o: Partial<CaseSummary> = {}) => c(ref, { kind: 'grievance', severity: 2, reasons: [], ackDueAt: h(10), resolveDueAt: h(150), dueAt: h(10), ...o });
+  it('sort by the same deadline-first rule: a late grievance outranks a later takedown and every undated case', () => {
+    const out = sortCases([
+      c('hi', { severity: 3 }),
+      c('td', { kind: 'takedown', dueAt: h(20) }),
+      g('late', { ackDueAt: h(-6), dueAt: h(-6) }),
+      g('acked', { acknowledgedAt: h(-20), dueAt: h(150) }),
+      g('fresh'),
+    ]);
+    expect(out.map((x) => x.ref)).toEqual(['late', 'fresh', 'td', 'acked', 'hi']);
+  });
+  it('dueState reads a grievance deadline like any other: past acknowledge-by is overdue', () => {
+    expect(dueState(h(-6), NOW)).toEqual({ state: 'overdue', days: 0, hours: 6 });
+    expect(dueState(h(10), NOW).state).toBe('soon');
+    expect(dueState(h(150), NOW).state).toBe('later');
+  });
+  it('acknowledge until acknowledged, then reply and resolve; a reply needs text, resolve only without one', () => {
+    expect(actionsFor('grievance')).toEqual(['acknowledge', 'reply', 'resolve']);
+    expect(actionsFor('grievance', true, { acknowledgedAt: h(-1) })).toEqual(['reply', 'resolve']);
+    expect(noteRequired('reply')).toBe(true);
+    expect(noteRequired('acknowledge')).toBe(false);
+    expect(noteRequired('resolve', { hasReply: false })).toBe(true);
+    expect(noteRequired('resolve', { hasReply: true })).toBe(false);
+    // Their shortcuts are free: no other action and no list key uses them.
+    const keys = Object.values(SHORTCUT);
+    for (const a of ['acknowledge', 'reply', 'resolve'] as const) {
+      expect(keys.filter((k) => k === SHORTCUT[a])).toHaveLength(1);
+      expect(['j', 'k', 'f']).not.toContain(SHORTCUT[a]);
+    }
+  });
+});
+
+describe('deadline alert (the badge on the way into /mod)', () => {
+  it('counts late cases and cases due within 24 hours; undated cases never count', () => {
+    const cases = [
+      c('a', { kind: 'takedown', dueAt: h(-1) }),
+      c('b', { kind: 'grievance', dueAt: h(-30) }),
+      c('d', { kind: 'grievance', dueAt: h(23) }),
+      c('e', { kind: 'takedown', dueAt: h(25) }),
+      c('f', { severity: 3 }),
+    ];
+    expect(deadlineAlert(cases, NOW)).toEqual({ overdue: 2, soon: 1 });
+    expect(alertText({ overdue: 2, soon: 1 })).toBe('2 late, 1 due within a day');
+    expect(alertText({ overdue: 0, soon: 3 })).toBe('3 due within a day');
+    expect(alertText(deadlineAlert([c('x'), c('y', { dueAt: h(48) })], NOW))).toBeNull();
   });
 });

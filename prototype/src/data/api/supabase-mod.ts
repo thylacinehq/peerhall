@@ -9,6 +9,8 @@ import { RESTORE_WAIT_DAYS } from '../legal-rules';
  * mod_open_objection (which writes the 'view' row), restored with admin_restore_file and closed with the file still
  * down by mod_keep_down (migration 20261217000500). A takedown is hidden while checked with admin_hide_for_takedown.
  * Each writes its own audit row. On a server without that migration, an objection opens from the table directly.
+ * Grievances (migration 20261217100000) come from mod_grievance_queue (no text), open with mod_open_grievance (which
+ * writes the 'view' row) and move with mod_grievance_act. On a server without it the queue simply has no grievances.
  */
 interface QueueRow {
   kind: CaseKind; ref: string; severity: number; due_at: string | null; created_at: string; label: string | null; reasons: string[] | null;
@@ -29,6 +31,19 @@ interface RemovalRow {
   id: string; lane: Lane; removed_at: string; objected_at: string; objection: string; file_id: string | null; uploader_id: string | null;
   file?: { title: string | null } | null;
 }
+
+interface GrievanceRow {
+  ref: string; category: string; status: string; created_at: string; ack_due_at: string; resolve_due_at: string; due_at: string;
+  acknowledged_at: string | null; has_reply: boolean;
+}
+interface GrievanceJson {
+  ref: string; category: string; body: string; status: string; created_at: string; ack_due_at: string; resolve_due_at: string;
+  acknowledged_at: string | null; response: string | null; contact: string | null; signed_in: boolean;
+}
+const grievanceCase = (g: GrievanceRow): CaseSummary => ({
+  kind: 'grievance', ref: g.ref, severity: 2, dueAt: g.due_at, createdAt: g.created_at, reasons: [], reportCount: 0, category: g.category,
+  ackDueAt: g.ack_due_at, resolveDueAt: g.resolve_due_at, ...(g.acknowledged_at ? { acknowledgedAt: g.acknowledged_at } : {}), hasReply: g.has_reply,
+});
 
 const DAY = 86_400_000;
 const must = <T>(r: { data: T | null; error: { message: string; code?: string } | null }): T => {
@@ -71,7 +86,7 @@ export function createSupabaseMod(client: SupabaseClient): ModApi {
       return !r.error && r.data === 'admin';
     },
     async queue() {
-      const [rows, objected] = await Promise.all([client.rpc('mod_queue'), objections()]);
+      const [rows, objected, griev] = await Promise.all([client.rpc('mod_queue'), objections(), client.rpc('mod_grievance_queue')]);
       const cases = must<QueueRow[]>(rows).map((r): CaseSummary => ({
         kind: r.kind, ref: r.ref, severity: Math.min(3, Math.max(1, r.severity)) as 1 | 2 | 3, dueAt: r.due_at ?? undefined, createdAt: r.created_at,
         label: r.label ?? undefined, reasons: r.reasons ?? [], reportCount: r.report_count ?? 0, category: r.category ?? undefined, source: r.source ?? undefined,
@@ -83,9 +98,19 @@ export function createSupabaseMod(client: SupabaseClient): ModApi {
           kind: 'objection', ref: o.id, severity: 2, createdAt: o.objected_at, label: o.file?.title ?? undefined, reasons: ['The uploader objected'],
           reportCount: 0, lane: o.lane, restoreFrom: restoreFrom(o.objected_at),
         })),
+        // A failed read (the migration not applied yet) leaves grievances out rather than blanking the console.
+        ...(griev.error ? [] : ((griev.data ?? []) as GrievanceRow[]).map(grievanceCase)),
       ];
     },
     async open(kind, ref) {
+      if (kind === 'grievance') {
+        const g = must<GrievanceJson>(await client.rpc('mod_open_grievance', { p_grievance: ref }));
+        return {
+          kind, ref, body: g.body, context: [], reports: [], reportCount: 0, category: g.category, status: g.status,
+          dueAt: g.acknowledged_at ? g.resolve_due_at : g.ack_due_at, ackDueAt: g.ack_due_at, resolveDueAt: g.resolve_due_at,
+          acknowledgedAt: g.acknowledged_at ?? undefined, response: g.response ?? undefined, contact: g.contact ?? undefined, signedIn: g.signed_in,
+        };
+      }
       if (kind === 'objection') {
         const opened = await client.rpc('mod_open_objection', { p_removal: ref });
         if (!missingFn(opened.error)) {
@@ -119,6 +144,11 @@ export function createSupabaseMod(client: SupabaseClient): ModApi {
     },
     async act(kind, ref, action, note) {
       const n = note?.trim() || null;
+      if (kind === 'grievance' || action === 'acknowledge' || action === 'reply' || action === 'resolve') {
+        if (kind !== 'grievance' || !(action === 'acknowledge' || action === 'reply' || action === 'resolve')) throw new Error('That step is not for this case.');
+        must(await client.rpc('mod_grievance_act', { p_grievance: ref, p_action: action, p_note: n }));
+        return;
+      }
       if (action === 'hide') {
         if (kind !== 'takedown') throw new Error('Only a takedown can be hidden while it is checked.');
         must(await client.rpc('admin_hide_for_takedown', { p_request: ref }));
