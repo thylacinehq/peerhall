@@ -13,6 +13,8 @@ import { PracticeTick } from '../ui/ModuleTicks';
 import { SOURCE, SourceTag } from '../ui/SourceTag';
 import { SheetHost } from '../features/sheets/SheetHost';
 import { SearchSidebar } from '../features/search/SearchSidebar';
+import { circleName } from '../features/search/state';
+import { boardShort } from '../features/notes/library-text';
 import { classNotices } from '../features/classroom/classNotices';
 import { circle, presence } from '../data/seed-student';
 import { Dot } from '../ui/Tile';
@@ -33,7 +35,7 @@ const NotesSidebar = lazy(() => import('../features/notes/NotesPage').then((m) =
 
 /**
  * Laptop: the familiar three-column chat-app frame.
- *  - rail: Today, then one tile per academic node (your college now, all of KTU later), you at the bottom
+ *  - rail: Today, then your class, then the whole syllabus (search across every college on it), you at the bottom
  *  - sidebar: the tree. Today, the class stream, then every subject opening into its modules
  *  - main: the page
  * Phone: four tabs at the bottom. Practice is full screen, outside this shell.
@@ -60,8 +62,8 @@ function EdgeBar({ on }: { on: boolean }) {
   );
 }
 
-function Rail({ show, inbox }: { show: Record<TabId, boolean>; inbox: { chats: number; requests: number } | null }) {
-  const { pathname } = useLocation();
+export function Rail({ show, inbox }: { show: Record<TabId, boolean>; inbox: { chats: number; requests: number } | null }) {
+  const { pathname, search } = useLocation();
   const myName = useMyName();
   const tag = REAL ? realClass.college || 'Class' : 'PCE';
   const tile = (active: boolean) =>
@@ -73,7 +75,10 @@ function Rail({ show, inbox }: { show: Record<TabId, boolean>; inbox: { chats: n
   const college = pathname.startsWith('/classroom');
   const me = under(pathname, '/me');
   const notes = pathname.startsWith('/notes');
-  const find = pathname.startsWith('/search');
+  const inWide = new URLSearchParams(search).get('in') === 'ktu';
+  const wide = pathname.startsWith('/search') && inWide;
+  const find = pathname.startsWith('/search') && !inWide;
+  const board = boardShort([...nodesById.values()]);
   const msgs = pathname.startsWith('/messages');
   // Messages is not a tab. On a laptop it shows in the rail once there is a chat or a request, or while you are in it.
   const showMsgs = msgs || (!!inbox && inbox.chats + inbox.requests > 0);
@@ -124,17 +129,18 @@ function Rail({ show, inbox }: { show: Record<TabId, boolean>; inbox: { chats: n
         <span className={clsx(tile(college), 'font-mono text-[12px] font-medium')}>{tag}</span>
       </NavLink>
       )}
-      {/* Demo only: a wider-scope tile that does nothing yet. The real app shows no tile it cannot open. */}
-      {!REAL && (
-      <span
-        title="All KTU colleges. Opens once more colleges join."
-        aria-label="All KTU colleges, not open yet"
-        className="relative flex w-full justify-center py-1"
-      >
-        <span className="grid h-[42px] w-[42px] place-items-center rounded-[14px] border border-dashed border-rail-2 font-mono text-[11px] text-rail-ink opacity-75">
-          KTU
-        </span>
-      </span>
+      {/* The whole syllabus: search every college on it. Real search covers them (the server's university ring), so the
+          tile opens something in both builds. Named from the syllabus data, never a literal university; no board, no tile. */}
+      {show.search && board && (
+        <NavLink
+          to="/search?in=ktu"
+          title={`${circleName('ktu')}: search every college on this syllabus`}
+          aria-label={`${circleName('ktu')}, search every college on this syllabus`}
+          className="group relative flex w-full justify-center py-1"
+        >
+          <EdgeBar on={wide} />
+          <span className={clsx(tile(wide), 'font-mono text-[12px] font-medium')}>{board.slice(0, 5)}</span>
+        </NavLink>
       )}
       <div className="flex-1" />
       <NavLink to="/me" title="Your notebook" className="group relative flex w-full justify-center py-1">

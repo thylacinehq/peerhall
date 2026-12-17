@@ -8,6 +8,7 @@ Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq
 ## Unreleased
 Every semester of KTU B.Tech CSE, not just the fifth.
 
+- **The syllabus tile opens.** The rail tile below your class is named from your syllabus (for example KTU) and opens search across every college on it. It used to open nothing, and was hidden for signed-in students.
 - **Your class's notes show on their modules.** A file placed on Module 3 now counts on Module 3, with its pages, in the subject page and the margin. Before this, every module in a signed-in class said "No notes yet".
 - **Exams by their own name.** The countdown, the exam portion and the timetable read the exam's name from the class's notice ("Internal 1 in 3 days"), or say "your next exam". Nothing says "Series 2" any more. "Due this week" now shows when signed in, and the exam link on Home lands on the exam card.
 - **Sign-out clears your device.** Signing out, or a different person signing in, clears the previous person's files, saved explanations, drafts and reading state from that browser. The next person is asked their age and terms again.
