@@ -256,7 +256,7 @@ export function LibraryViews({ view, notes, card, onAdd }: { view: Exclude<Libra
             <StateView
               kind="empty"
               compact
-              title={view === 'mine' ? 'Nothing added yet' : 'Nothing saved yet'}
+              title={view === 'mine' ? 'Nothing added yet' : 'No files saved yet'}
               body={view === 'mine' ? 'Add a PDF and every page lands on the syllabus, so your class finds it by topic.' : 'Tap Save on a file you will want again before the exam. It waits here.'}
               primary={view === 'mine' ? { label: 'Add a file', onClick: onAdd } : undefined}
             />
