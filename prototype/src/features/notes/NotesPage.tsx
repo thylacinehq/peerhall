@@ -21,6 +21,7 @@ import { SourceTag } from '../../ui/SourceTag';
 import { PracticeTick } from '../../ui/ModuleTicks';
 import { Segmented, Tile } from '../../ui/Tile';
 import { PdfReader } from './PdfReader';
+import { SavedSheetRow } from './explain/SavedSheets';
 import { RIcon } from './reader-icons';
 import { warmReader } from './pdf-early';
 import { counts as reviewCounts } from '../../placement/review';
@@ -1028,6 +1029,8 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
             note={scanned && scannedLine}
             noText={scannedLine}
           />
+          {/* A sheet saved from "Explain this page" for this page, read back from this device. */}
+          <SavedSheetRow fileId={f.id} page={page} />
         </section>
 
         {!fold && (

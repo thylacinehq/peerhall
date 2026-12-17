@@ -1,15 +1,12 @@
 /**
- * NOT SHOWN: the "Save to my notes" button was taken out (honesty pass, 2026-12-17) because nothing read the saved
- * sheets back. Kept for the real study-notes store (board plan P1), which should reuse this entry shape.
- *
  * "Save to my notes": the finished notebook sheet, kept as a note entry. One entry per page of a file (saving again
- * replaces it), newest first, at most 50.
+ * replaces it), newest first, at most 50. Read back in two places: the reader shows the saved sheet for the page
+ * on screen (SavedSheetRow), and Notes > Saved lists every one (SavedSheetsTile). Both can delete it.
  *
- * TODO(notes-store): the app has no store for a student's own study notes yet (store.ts `notes` is the guide's memory
- * of the student, not notes on a page). Until one exists the sheet is kept on this device only, in localStorage, in
- * the demo and in real builds alike. Move it into that store when it lands; the entry shape is meant to carry over.
- * Pure apart from the storage it is handed, for tests.
- */
+ * Kept on this device only, in localStorage, in the demo and in real builds alike: it is never sent to the server,
+ * so another device does not see it. It is one person's data (device-keys.ts, scope `user`), so every sign-out
+ * clears it. TODO(notes-store): move it into the student's own notes store when one exists; the entry shape is meant
+ * to carry over. Pure apart from the storage it is handed, for tests. */
 import type { Explanation } from './explain-core';
 import { blockText } from './player';
 
@@ -29,6 +26,14 @@ export const SAVED_KEY = 'peerhall.explain.saved.v1';
 const MAX = 50;
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
+
+// Screens that show saved sheets re-read when one is saved or deleted (same tab; storage events cover others).
+const listeners = new Set<() => void>();
+export function onSavedChange(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+const changed = () => listeners.forEach((fn) => fn());
 const local = (): Store | null => (typeof localStorage === 'undefined' ? null : localStorage);
 
 /** The sheet as an entry: every step's sheet blocks, and the summary. */
@@ -57,6 +62,7 @@ export function saveSheet(e: SavedSheet, store: Store | null = local()): boolean
   if (!store) return false;
   try {
     store.setItem(SAVED_KEY, JSON.stringify([e, ...savedSheets(store).filter((x) => x.id !== e.id)].slice(0, MAX)));
+    changed();
     return true;
   } catch {
     return false;
@@ -64,3 +70,18 @@ export function saveSheet(e: SavedSheet, store: Store | null = local()): boolean
 }
 
 export const isSaved = (fileId: string, page: number, store: Store | null = local()) => savedSheets(store).some((e) => e.id === `${fileId}#${page}`);
+
+/** The saved sheet for one page of a file, if there is one. */
+export const sheetFor = (fileId: string, page: number, store: Store | null = local()) => savedSheets(store).find((e) => e.id === `${fileId}#${page}`);
+
+/** Deletes one saved sheet. False when storage refused. */
+export function removeSheet(id: string, store: Store | null = local()): boolean {
+  if (!store) return false;
+  try {
+    store.setItem(SAVED_KEY, JSON.stringify(savedSheets(store).filter((x) => x.id !== id)));
+    changed();
+    return true;
+  } catch {
+    return false;
+  }
+}
