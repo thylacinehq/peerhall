@@ -8,6 +8,7 @@ import { REAL } from './mode';
 import { dedupeCards } from '../ingest/notice-dedupe';
 import type { NoticeCard } from '../ingest/notice';
 import { examNameOf } from './exam-name';
+import { scheduleCard, type CardDue, type Result } from '../features/practice/practice-logic';
 import type { ClassTimetable, Exam, GuideNote, ID, Institution, KnowledgeEntry, KNode, Person, Resource, ModuleState, Progress, StudyBlock, StudySession, Weekday } from './types';
 
 /**
@@ -54,6 +55,13 @@ interface AppState {
   recordAnswer: (nodeId: ID, right: boolean) => void;
   /** Answers given on this device since load. Only recordAnswer moves it, so a server pull never counts as practice. */
   answers: number;
+  /**
+   * When each practice card is next due, by card id (features/practice/practice-logic.ts, LADDER). Kept on this
+   * device per user (device-memory.ts, bindPracticeDue); the server's module_progress has no column for it.
+   */
+  cardDue: Record<ID, CardDue>;
+  /** Writes one answered card's next due day. `sure` is the How sure pick (0 Guessing, 1 Fairly, 2 Sure) or null. */
+  scheduleAnswer: (cardId: ID, result: Result, sure: number | null) => void;
 
   notes: GuideNote[];
   /** Notes the student marked wrong: kept for one beat so the Fold can play, then removed. */
@@ -134,6 +142,9 @@ export const useApp = create<AppState>((set) => ({
       return { progress: { ...s.progress, [nodeId]: next }, answers: s.answers + 1 };
     }),
   answers: 0,
+  cardDue: {},
+  scheduleAnswer: (cardId, result, sure) =>
+    set((s) => ({ cardDue: { ...s.cardDue, [cardId]: scheduleCard(s.cardDue[cardId], result, sure, new Date()) } })),
 
   notes: student.guideNotes,
   forgetNote: (id) => set((s) => ({ notes: s.notes.filter((x) => x.id !== id) })),

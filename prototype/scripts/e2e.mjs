@@ -263,7 +263,7 @@ await step('search to practice: shaky topic offers Practise, Close returns to th
   await p.getByRole('button', { name: 'Close practice' }).click();
   await p.waitForURL(/\/search\?q=/);
 });
-await step('practice: a whole session ends in a per-card summary, with no return days nothing keeps', async () => {
+await step('practice: a whole session ends in a per-card summary, and its return day is the schedule\'s', async () => {
   await go('/practice/daa-m3');
   for (let i = 0; i < 3; i++) {
     await p.getByRole('button', { name: "I don't know" }).click();
@@ -271,8 +271,19 @@ await step('practice: a whole session ends in a per-card summary, with no return
   }
   const t = await p.locator('main').last().innerText();
   expect(/3 done · 0 right · 3 skipped/.test(t), `summary line: ${t.slice(0, 120)}`);
-  // Nothing schedules a card to come back yet, so the summary must not promise a day.
-  expect(!/\bback (on )?(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day/.test(t), 'summary still promises a return day');
+  // The day said must be the one the scheduler stored (practice-logic.ts: a skip is due tomorrow), and nothing else.
+  const due = await p.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => x.startsWith('peerhall-practice-due:'));
+    return k ? Object.values(JSON.parse(localStorage.getItem(k) ?? '{}')).map((d) => d.due) : [];
+  });
+  const tomorrow = await p.evaluate(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  expect(due.includes(tomorrow), `no card stored as due tomorrow: ${due.join(', ')}`);
+  expect(/The ones you skipped come back tomorrow\./.test(t), `summary does not say tomorrow: ${t.slice(0, 200)}`);
+  expect(!/\bback (on )?(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day/.test(t), 'summary names a weekday the schedule did not set');
 });
 await step('heatmap: month view and a tapped cell', async () => {
   await go('/me');

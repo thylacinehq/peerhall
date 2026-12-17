@@ -12,7 +12,8 @@ import { SuccessCheck } from '../../ui/Feedback';
 import { showToast } from '../../ui/Toast';
 import { ago } from '../../ui/time';
 import { SheetHost } from '../sheets/SheetHost';
-import { lastTimeLine, practiceKey, summaryLine, summaryNote, practiceReturn, type Result } from './practice-logic';
+import { comesBackLine, dueWords, lastTimeLine, orderDeck, practiceKey, summaryLine, summaryNote, practiceReturn, type Result } from './practice-logic';
+import type { PracticeCard } from '../../data/types';
 
 const SESSION = 3;
 const SURE = ['Guessing', 'Fairly', 'Sure'] as const;
@@ -30,10 +31,17 @@ export function PracticePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const recordAnswer = useApp((s) => s.recordAnswer);
+  const scheduleAnswer = useApp((s) => s.scheduleAnswer);
+  const cardDue = useApp((s) => s.cardDue);
   const openSheet = useApp((s) => s.openSheet);
   const sheet = useApp((s) => s.sheet);
 
-  const deck = useMemo(() => practiceCards.filter((c) => c.nodeId === nodeId), [nodeId]);
+  const cards = useMemo(() => practiceCards.filter((c) => c.nodeId === nodeId), [nodeId]);
+  // Due cards first, then new ones (orderDeck). The order follows the schedule until the first answer, then holds
+  // still, so answering a card never reshuffles the session under the student.
+  const [frozen, setFrozen] = useState<PracticeCard[] | null>(null);
+  const live = useMemo(() => orderDeck(cards, cardDue, new Date()), [cards, cardDue]);
+  const deck = frozen ?? live;
   const subject = subjectOf(nodeId);
   const node = nodesById.get(nodeId);
   const back = practiceReturn(location.state, subject?.id, nodeId);
@@ -57,17 +65,21 @@ export function PracticePage() {
   const card = finished ? undefined : deck[start + step];
   const remaining = deck.length - start - sessionLen;
   const right = results.filter((r) => r === 'right').length;
+  const current: Result | undefined = checked ? results[step] : undefined;
 
   const check = useCallback(
     (idk: boolean) => {
       if (!card || checked) return;
       if (!idk && picked === null) return;
       const ok = !idk && picked === card.answer;
+      const result: Result = idk ? 'skipped' : ok ? 'right' : 'missed';
+      if (!frozen) setFrozen(deck);
       recordAnswer(nodeId, ok);
-      setResults((rs) => [...rs.slice(0, step), idk ? 'skipped' : ok ? 'right' : 'missed']);
+      scheduleAnswer(card.id, result, sure);
+      setResults((rs) => [...rs.slice(0, step), result]);
       setChecked(true);
     },
-    [card, checked, picked, nodeId, recordAnswer, step],
+    [card, checked, picked, nodeId, recordAnswer, scheduleAnswer, step, sure, frozen, deck],
   );
 
   const next = useCallback(() => {
@@ -156,6 +168,9 @@ export function PracticePage() {
     ? card.citations.filter((c) => c.kind === 'resource').map((c) => resourcesById.get(c.id)).filter(Boolean)
     : [];
   const valueText = `${answered} of ${sessionLen} answered, ${right} right`;
+  const now = new Date();
+  const backLine = finished ? comesBackLine(results.map((r, i) => ({ result: r, due: cardDue[deck[start + i].id] })), now) : '';
+  const cardBack = card && cardDue[card.id];
 
   return (
     <div className={shell}>
@@ -224,6 +239,8 @@ export function PracticePage() {
                 );
               })}
             </ol>
+            {/* Read from the schedule the session just wrote; says nothing when nothing is scheduled. */}
+            {backLine && <p className="mt-3 text-[13.5px] text-ink-2">{backLine}</p>}
             <p className="mt-5 font-read text-[1.1875rem] italic leading-relaxed text-ink-2">{summaryNote(results, moduleName)}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               {remaining > 0 && (
@@ -351,7 +368,10 @@ export function PracticePage() {
                     </div>
                   )}
 
-                  {/* No "back on <day>" line: nothing schedules a card to come back yet (audit 10, row "Return days"). */}
+                  {/* A confident miss goes to the front of the next session (orderDeck); the day is the schedule's. */}
+                  {current === 'missed' && sure === 2 && cardBack?.sureMiss && (
+                    <p className="mt-6 border-l-2 border-ink pl-3 text-[15px] font-medium text-ink">You were sure about this one, so it comes back first, {dueWords(cardBack.due, now)}.</p>
+                  )}
 
                   <div className="sticky bottom-0 -mx-5 mt-auto flex justify-end border-t border-rule bg-sheet px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:mt-8 md:border-0 md:p-0">
                     <button type="button" autoFocus onClick={next} className="btn btn-primary px-7 text-[14px]">

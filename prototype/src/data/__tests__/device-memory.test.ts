@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { useApp } from '../store';
-import { DONE_PREFIX, LAST_READ_PREFIX, bindDeviceMemory, parseLastRead } from '../device-memory';
+import { DONE_PREFIX, LAST_READ_PREFIX, PRACTICE_DUE_PREFIX, bindDeviceMemory, bindPracticeDue, parseCardDue, parseLastRead } from '../device-memory';
 import { clearOwnedKeys } from '../wipe';
 
 const mem = () => {
@@ -39,5 +39,36 @@ describe('device memory: Mark done and resume survive a reload', () => {
     const removed: string[] = [];
     clearOwnedKeys([{ length: keys.length, key: (i) => keys[i] ?? null, removeItem: (k) => void removed.push(k) }]);
     expect(removed).toEqual(keys.slice(0, 2));
+  });
+});
+
+describe('device memory: the practice schedule survives a reload, per user', () => {
+  it('saves a scheduled card and brings it back for the same user only', () => {
+    const { m, st } = mem();
+    useApp.setState({ cardDue: {} });
+    const stop = bindPracticeDue('u-a', st);
+    useApp.getState().scheduleAnswer('p1', 'missed', 2);
+    stop();
+    const saved = JSON.parse(m.get(`${PRACTICE_DUE_PREFIX}u-a`)!);
+    expect(saved.p1).toMatchObject({ step: 0, sureMiss: true });
+
+    useApp.setState({ cardDue: {} });
+    bindPracticeDue('u-b', st)();
+    expect(useApp.getState().cardDue).toEqual({});
+    bindPracticeDue('u-a', st)();
+    expect(useApp.getState().cardDue.p1).toEqual(saved.p1);
+  });
+
+  it('drops bad entries from a tampered key', () => {
+    expect(parseCardDue({ a: { due: '2026-12-15', step: 0, sureMiss: true }, b: { due: 'tomorrow', step: 1 }, c: { due: '2026-12-15', step: -1 }, d: 'x' })).toEqual({
+      a: { due: '2026-12-15', step: 0, sureMiss: true },
+    });
+  });
+
+  it('is cleared by wipeThisDevice', () => {
+    const keys = [`${PRACTICE_DUE_PREFIX}u`];
+    const removed: string[] = [];
+    clearOwnedKeys([{ length: keys.length, key: (i) => keys[i] ?? null, removeItem: (k) => void removed.push(k) }]);
+    expect(removed).toEqual(keys);
   });
 });

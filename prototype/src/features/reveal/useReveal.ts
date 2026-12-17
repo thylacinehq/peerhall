@@ -9,7 +9,7 @@ import { useQuery } from '../../data/api/hooks';
 import { classNotices } from '../classroom/classNotices';
 import { useShelfStore } from './useShelf';
 import { REAL } from '../../data/mode';
-import { bindDeviceMemory } from '../../data/device-memory';
+import { bindDeviceMemory, bindPracticeDue } from '../../data/device-memory';
 import {
   dailySuggestion, loadRecord, markDid, markSeen, reconcile, restart, saveRecord, setShowAll, suggestionModules, unseen, visible, visibleIds, ageDays,
   type Content, type Did, type ItemId, type RevealRecord, type TabId, type Visible,
@@ -77,6 +77,8 @@ export function useRevealBoot() {
         useReveal.getState().start(id);
         // Signed in: ticks and resume pages come back after a reload. The demo resets on reload, as it always has.
         if (REAL) bindDeviceMemory(id);
+        // The practice schedule is kept in both modes: the summary says when cards come back, so that day must survive.
+        bindPracticeDue(id);
       },
       () => live && useReveal.getState().start('local'),
     );

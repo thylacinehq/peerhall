@@ -4,7 +4,8 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type Reac
 import { Link, useNavigate } from 'react-router';
 import clsx from 'clsx';
 import { deadlines, knowledge, ME } from '../../data/seed';
-import { askedYou, circle, examPortion, presence } from '../../data/seed-student';
+import { askedYou, circle, examPortion, practiceCards, presence } from '../../data/seed-student';
+import { isDue, orderDeck } from '../practice/practice-logic';
 import {
   daysUntil,
   examPhrase,
@@ -525,6 +526,10 @@ function ReadinessTile({ className }: { className?: string }) {
   const notes = useApp((s) => s.notes);
   const notToday = useApp((s) => s.notToday);
   const tone = useApp((s) => s.tone);
+  const cardDue = useApp((s) => s.cardDue);
+  // Only cards the schedule says are due today; with none, the line is not shown at all.
+  const dueNow = new Date();
+  const dueCards = orderDeck(practiceCards, cardDue, dueNow).filter((c) => isDue(cardDue[c.id], dueNow));
   const note = pencilNote({ progress, notes, notToday, tone });
   const exam = nextExam();
   const portionLabel = `${examPhrase(exam, true)} portion`;
@@ -572,7 +577,16 @@ function ReadinessTile({ className }: { className?: string }) {
       }
     >
       <p className="text-[13px] text-ink-2">
-        <span className="font-mono font-semibold text-ink">{ready}%</span> of {portionLabel}. Right answers per module.{shaky > 0 && <span className="text-copper-ink"> {shaky} not sure yet.</span>} Tap a bar.
+        <span className="font-mono font-semibold text-ink">{ready}%</span> of {portionLabel}. Right answers per module.{shaky > 0 && <span className="text-copper-ink"> {shaky} not sure yet.</span>}{' '}
+        {dueCards.length > 0 && (
+          <>
+            <Link to={`/practice/${dueCards[0].nodeId}`} state={{ from: '/today' }} className="font-semibold text-ink hoverable:underline">
+              {dueCards.length} {dueCards.length === 1 ? 'card' : 'cards'} due today
+            </Link>
+            .{' '}
+          </>
+        )}
+        Tap a bar.
       </p>
       <div className="mt-5 min-w-0 overflow-x-auto">
         {/* Issue #1: each subject is its own framed lane, named on top, so the split between subjects reads at a glance. */}
