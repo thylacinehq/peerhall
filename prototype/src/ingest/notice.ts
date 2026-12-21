@@ -9,6 +9,7 @@
 import { browserDateCtx, findDates, formatWhen, resolvePhrase, toMs, type DateCtx, type ResolvedDate, type TimeInput } from './dates.ts';
 import type { KNode } from '../data/types.ts';
 import { kindRe, uniRe } from './lexicon.ts';
+import type { NoticeLayer } from './layers.ts';
 
 export type NoticeKind =
   | 'exam'
@@ -112,7 +113,13 @@ export interface NoticeCard {
   postedBy?: string;
   /** Where it came from when it was not pasted: a message in a chat export. */
   from?: { kind: 'whatsapp'; author: string; group?: string; sentAt: string };
+  /** Who it is for, when wider than the class. Unset: the class (every card before the smart add box). */
+  layer?: NoticeLayer;
+  /** A wider-layer post only its poster sees until one more person confirms it. */
+  waiting?: boolean;
 }
+
+export { CALENDAR_ROW, WIDE_CONFIRMERS, type NoticeLayer } from './layers.ts';
 
 // ---------- text helpers ----------
 

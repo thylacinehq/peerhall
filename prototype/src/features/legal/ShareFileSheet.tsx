@@ -71,17 +71,18 @@ const mb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${
  * student answers "Who made this?", picks the circle and ticks that they may share it; only then is it sent (with a
  * server). The answer, the circle and the tick are kept with the file; the server stores the tick as a consent row.
  */
-export function ShareFileSheet({ onClose }: { onClose: () => void }) {
+export function ShareFileSheet({ onClose, initialFile }: { onClose: () => void; initialFile?: File }) {
   const logShare = useLegal((s) => s.logShare);
   const navigate = useNavigate();
-  const [file, setFile] = useState<File | null>(null);
-  const [name, setName] = useState('');
+  // A file handed over by the add box starts chosen, as if picked here.
+  const [file, setFile] = useState<File | null>(initialFile ?? null);
+  const [name, setName] = useState(initialFile ? cleanTitle(initialFile.name) : '');
   const [over, setOver] = useState(false);
   const [wrong, setWrong] = useState<SubjectGuess | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const result = useRef<HTMLDivElement>(null);
   const [subjectId, setSubjectId] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(initialFile ? checkFile(initialFile) : null);
   const [full, setFull] = useState(false);
   const [work, setWork] = useState<Progress | null>(null);
   const [placed, setPlaced] = useState<LocalFile | null>(null);

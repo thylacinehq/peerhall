@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { NoticeCard } from '../../ingest/notice';
+import { WIDE_CONFIRMERS, type NoticeLayer } from '../../ingest/layers';
 import { joinMessage } from './auth';
 
 /**
@@ -24,6 +25,8 @@ export interface ItemRow {
   created_at: string;
   /** Who first posted it. Null once that account is deleted. */
   created_by?: string | null;
+  /** Who it is for (20261221000100). Missing on a server without that migration: the class. */
+  layer?: NoticeLayer;
 }
 
 /** What the screen shows for a server item: a card-shaped view without the client-only parsing detail. */
@@ -43,6 +46,10 @@ export interface ClassItem {
   postedByMe?: boolean;
   /** The first poster's display name, when the app may show it. Unset: "a classmate". */
   postedBy?: string;
+  /** Wider than the class: the college, or everyone on the syllabus. Unset: the class. */
+  layer?: NoticeLayer;
+  /** A wider item fewer than two people have posted: only its poster sees it. */
+  waiting?: boolean;
 }
 
 export function toItem(r: ItemRow): ClassItem {
@@ -55,6 +62,7 @@ export function toItem(r: ItemRow): ClassItem {
     dateState: r.date_state,
     seenVia: r.seen_via,
     createdAt: r.created_at,
+    ...(r.layer && r.layer !== 'class' ? { layer: r.layer, waiting: r.seen_via < WIDE_CONFIRMERS } : {}),
   };
 }
 
@@ -73,6 +81,12 @@ export function postArgs(classId: string, card: NoticeCard, source: SourceKind =
   };
 }
 
+/** Arguments for post_wide_item: the same notice, for the college or everyone on the syllabus. No subject (it is per class). */
+export function wideArgs(classId: string, card: NoticeCard, layer: Exclude<NoticeLayer, 'class'>, source: SourceKind = 'paste') {
+  const { p_subject: _subject, ...rest } = postArgs(classId, card, source);
+  return { ...rest, p_layer: layer };
+}
+
 export function createNoticesApi(client: SupabaseClient) {
   const one = async (fn: string, args: Record<string, unknown>): Promise<ClassItem> => {
     const { data, error } = await client.rpc(fn, args);
@@ -86,6 +100,8 @@ export function createNoticesApi(client: SupabaseClient) {
   return {
     /** Post a notice. If the class already has it, it merges and `seenVia` goes up (once per person). */
     postOrMerge: (classId: string, card: NoticeCard, source?: SourceKind) => one('post_or_merge', postArgs(classId, card, source)),
+    /** Post for a wider circle. It merges with the same post from anyone in that circle; it shows once two people posted it. */
+    postWide: (classId: string, card: NoticeCard, layer: Exclude<NoticeLayer, 'class'>, source?: SourceKind) => one('post_wide_item', wideArgs(classId, card, layer, source)),
     /** "I looked at this and it is right." */
     confirm: (itemId: string) => one('confirm_item', { p_item: itemId }),
     correct: (itemId: string, fix: { title?: string; due?: string; allDay?: boolean; subjectId?: string }) =>

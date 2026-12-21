@@ -21,7 +21,8 @@ export type Sheet =
   | { kind: 'margin'; nodeId: ID; layer: Layer }
   | { kind: 'ask'; nodeId: ID; draft?: string }
   | { kind: 'kept'; id: ID }
-  | { kind: 'share' }
+  /** `file`: a file the add box already has, so the sheet opens with it chosen. */
+  | { kind: 'share'; file?: File }
   | null;
 
 export type Tone = 'gentle' | 'blunt';

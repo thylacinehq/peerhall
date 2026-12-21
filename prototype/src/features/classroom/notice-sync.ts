@@ -44,6 +44,7 @@ export function toCard(n: ServerNotice, ids: IdMap): NoticeCard {
     seenByMe: n.seenByMe,
     postedByMe: n.postedByMe,
     postedBy: n.postedBy,
+    ...(n.layer ? { layer: n.layer, waiting: !!n.waiting } : {}),
   };
 }
 
@@ -60,6 +61,7 @@ const withServer = (device: NoticeCard, server: NoticeCard): NoticeCard => ({
   postedByMe: server.postedByMe ?? device.postedByMe,
   postedBy: server.postedBy ?? device.postedBy,
   subjectId: device.subjectId ?? server.subjectId,
+  ...(server.layer ? { layer: server.layer, waiting: !!server.waiting } : {}),
 });
 
 let applying = false;
@@ -104,6 +106,17 @@ export async function pushCard(card: NoticeCard): Promise<void> {
   } finally {
     posting.delete(card.id);
   }
+}
+
+/**
+ * Demo: a card for the college or the whole syllabus goes to the in-memory board, which says whether it still waits
+ * for a second person. With a server, pushCard does this through post_wide_item.
+ */
+export async function settleWide(card: NoticeCard): Promise<void> {
+  if (api.backend === 'supabase' || !card.layer || card.layer === 'class') return;
+  const item = await api.notices.post(card);
+  if (!item) return;
+  useApp.setState((s) => ({ noticeCards: s.noticeCards.map((c) => (c.id === card.id ? { ...c, waiting: !!item.waiting, seenVia: item.seenVia } : c)) }));
 }
 
 /** "I looked at this and it is right." */
