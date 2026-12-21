@@ -35,7 +35,7 @@ export interface Candidate {
   moduleLabel: string;
   role: Role;
   form?: Form;
-  /** Curriculum version, "2019" or "2024". */
+  /** Curriculum version: a scheme name from the syllabus data. */
   scheme?: string;
   confidence: ShelfConfidence;
   /** 0 to 1, how much of it can be read. */

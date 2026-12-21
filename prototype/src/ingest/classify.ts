@@ -26,6 +26,8 @@ export interface ClassifyPage {
 export interface ClassifyInput {
   pages: ClassifyPage[];
   meta?: Pick<PdfMeta, 'producer' | 'creator'>;
+  /** The scheme of the syllabus the file is placed on (issue #12). When given, it decides; the text only hints without it. */
+  scheme?: string;
 }
 
 /** A tag below this is asked about. Calling notes a question paper hides them, so the claim roles need more. */
@@ -198,12 +200,15 @@ export function classifyLanguage(input: ClassifyInput): TagValue<Language> {
   return tv<Language>('mixed', c(0.6), true);
 }
 
-const CODE_2024 = /\b[A-Z]{3}[A-Z]{2}\d{3}\b/;
-const CODE_2019 = /\b[A-Z]{3}\s?\d{3}\b/;
-const SAYS_SCHEME = /\b(2019|2024)\s*(scheme|regulations?|syllabus|admission)/i;
+/** "<year> scheme" (or regulations, syllabus) written near the top. Any year: which schemes exist is the syllabus's business. */
+const SAYS_SCHEME = /\b((?:19|20)\d{2})\s*(?:scheme|regulations?|syllabus)\b/i;
 
-/** The curriculum version, from the course-code pattern near the top (a prior from the research, to be checked on real papers). */
+/**
+ * The curriculum version. The syllabus the file is placed on decides it (the uploader chose that class); a scheme
+ * written on the first two pages is only a hint, used when there is no syllabus, and it asks.
+ */
 export function classifyScheme(input: ClassifyInput): TagValue<string> {
+  if (input.scheme) return tv<string>(input.scheme, 0.95, false);
   const head = input.pages
     .filter((p) => !p.needsVision && !p.unreadable)
     .slice(0, 2)
@@ -211,12 +216,7 @@ export function classifyScheme(input: ClassifyInput): TagValue<string> {
     .join('\n');
   if (!head) return none();
   const said = SAYS_SCHEME.exec(head);
-  if (said) return tv<string>(said[1], 0.9, false);
-  const a = CODE_2024.test(head);
-  const b = CODE_2019.test(head.replace(CODE_2024, ''));
-  if (a && !b) return tv<string>('2024', 0.65, true);
-  if (b && !a) return tv<string>('2019', 0.6, true);
-  return none();
+  return said ? tv<string>(said[1], 0.6, true) : none();
 }
 
 /** How much of the file can be read: text pages count 1, photo pages 0.7 (probably fine, not measured), junk text 0. */

@@ -3,6 +3,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { Link, useLocation, useNavigate } from 'react-router';
 import { CIRCLES, circleName, kindChips, pagesMatch, publishCounts, radioKey, scopeCount, useSearchState } from './state';
 import { inCurrentStage, useServerSearch, type ServerSearch } from './server';
+import { SchemeToggle, groupScheme } from './scheme-filter';
+import { useSyllabus } from '../../data/api/syllabus';
+import { schemeLabel, splitByScheme } from '../../data/scheme';
 import clsx from 'clsx';
 import { files, type Circle } from '../../data/seed-notes';
 import { marksPart, pastQuestions, timesAsked } from '../../data/seed-pyq';
@@ -159,6 +162,11 @@ export function SearchPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [q, circle, kind, exact, synced, serverHits],
   );
+  // Hits from files written for another scheme wait behind one quiet row (#12).
+  const sy = useSyllabus();
+  const own = sy.status === 'ready' ? sy.data.scheme : undefined;
+  const [allSchemes, setAllSchemes] = useState(false);
+  const bySchemes = useMemo(() => splitByScheme(res.groups, (g) => groupScheme(g, locals, files), own), [res.groups, locals, own]);
   useEffect(() => {
     publishCounts(res.query ? { matches: res.counts, files: res.files } : null);
   }, [res]);
@@ -261,14 +269,26 @@ export function SearchPage() {
             // Not "nothing" yet while the server may still have it.
             asking ? null : <Nothing query={res.query} circle={circle} total={res.counts.ktu} suggestion={res.suggestion} onPick={type} nodeId={res.topic?.nodeId} />
           ) : (
-            <ol ref={list} className="mt-4 space-y-3">
-              {res.groups.map((g, i) => (
-                // Keys stay stable, so a result already on screen never re-animates on a keystroke; only new ones rise in.
-                <li key={g.key} className="anim-appear" style={{ animationDelay: `${Math.min(i, 5) * 30}ms` }}>
-                  <Result g={g} />
-                </li>
-              ))}
-            </ol>
+            <>
+              <ol ref={list} className="mt-4 space-y-3">
+                {bySchemes.mine.map((g, i) => (
+                  // Keys stay stable, so a result already on screen never re-animates on a keystroke; only new ones rise in.
+                  <li key={g.key} className="anim-appear" style={{ animationDelay: `${Math.min(i, 5) * 30}ms` }}>
+                    <Result g={g} />
+                  </li>
+                ))}
+              </ol>
+              <SchemeToggle n={bySchemes.other.length} schemes={bySchemes.schemes} open={allSchemes} onToggle={() => setAllSchemes(!allSchemes)} />
+              {allSchemes && bySchemes.other.length > 0 && (
+                <ol className="anim-appear mt-3 space-y-3">
+                  {bySchemes.other.map((g) => (
+                    <li key={g.key}>
+                      <Result g={g} scheme={groupScheme(g, locals, files)} />
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
           )}
         </>
       )}
@@ -495,7 +515,7 @@ function Card({ to, onClick, children }: { to?: string; onClick?: () => void; ch
   );
 }
 
-function Result({ g }: { g: Group }) {
+function Result({ g, scheme }: { g: Group; /** Set only on a hit from another scheme: shown as a small label. */ scheme?: string }) {
   const locals = useLocalFiles((s) => s.files);
   const openSheet = useApp((s) => s.openSheet);
   const navigate = useNavigate();
@@ -537,6 +557,7 @@ function Result({ g }: { g: Group }) {
               {`${code(f.nodeId) ? ' · ' : ''}${pagesMatch(g.hits.length)}`}
               {by ? ` · ${by}` : ''}
               <From circle={d.circle} institutionId={f.institutionId} />
+              {scheme && <span className="ml-2 rounded-full border border-rule px-2 py-0.5 text-[12px] text-ink-2">{schemeLabel(scheme)}</span>}
             </p>
           </div>
         </header>

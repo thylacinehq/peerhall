@@ -128,21 +128,24 @@ describe('language and script', () => {
   });
 });
 
-describe('scheme', () => {
-  it('a 2024-pattern code, and a 2019-pattern code, are read but ask (a prior, unmeasured)', () => {
-    expect(classifyScheme({ pages: [page('Course Code: PCCST502 Design and Analysis of Algorithms')] })).toMatchObject({ value: '2024', ask: true });
-    expect(classifyScheme({ pages: [page('Course Code: CST 303 Design and Analysis')] })).toMatchObject({ value: '2019', ask: true });
+describe('scheme (#12)', () => {
+  it('the syllabus the file is placed on decides it, whatever the text says', () => {
+    expect(classifyScheme({ pages: [page('B.Tech 2019 Scheme Semester 5')], scheme: 'R24' })).toMatchObject({ value: 'R24', ask: false, by: 'rule' });
+    expect(classifyScheme({ pages: [scan()], scheme: '2024' })).toMatchObject({ value: '2024', ask: false });
+    expect(classify({ pages: [page()], scheme: 'Revised' }).scheme.value).toBe('Revised');
   });
-  it('an explicit "2019 scheme" is trusted', () => {
-    expect(classifyScheme({ pages: [page('B.Tech 2019 Scheme Semester 5')] })).toMatchObject({ value: '2019', ask: false });
+  it('with no syllabus, a scheme written on the page is only a hint, and asks', () => {
+    expect(classifyScheme({ pages: [page('B.Tech 2019 Scheme Semester 5')] })).toMatchObject({ value: '2019', ask: true });
+    expect(classifyScheme({ pages: [page('Regulations 2031 apply. 2031 regulations')] })).toMatchObject({ value: '2031', ask: true });
   });
-  it('both patterns, or neither, means no scheme', () => {
-    expect(classifyScheme({ pages: [page('PCCST502 and CST 303')] }).value).toBeNull(); // both patterns: not guessed
+  it('course codes no longer guess a scheme: which codes mean which version is not known here', () => {
+    expect(classifyScheme({ pages: [page('Course Code: PCCST502 Design and Analysis of Algorithms')] }).value).toBeNull();
+    expect(classifyScheme({ pages: [page('Course Code: CST 303 Design and Analysis')] }).value).toBeNull();
     expect(classifyScheme({ pages: [page(LONG)] }).value).toBeNull();
     expect(classifyScheme({ pages: [scan()] }).value).toBeNull();
   });
-  it('only the first two pages are read for a code', () => {
-    expect(classifyScheme({ pages: [page(LONG), page(LONG), page('CST 303')] }).value).toBeNull();
+  it('only the first two pages are read for a hint', () => {
+    expect(classifyScheme({ pages: [page(LONG), page(LONG), page('2019 scheme')] }).value).toBeNull();
   });
 });
 

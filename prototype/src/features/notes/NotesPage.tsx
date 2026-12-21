@@ -35,6 +35,7 @@ import { marksPart, pastQuestions } from '../../data/seed-pyq';
 import { inMyView } from '../../data/library';
 import { byStage, matching, pagesText, useNotesBundle, whereTag, type Circle, type NotesBundle, type PageTag } from './data';
 import { OtherTerms } from './OtherTerms';
+import { isOtherScheme, otherSchemesLabel, schemeLabel, splitByScheme } from '../../data/scheme';
 import { useMyId } from './my-id';
 import { arrivalsSince, boardShort, circleLabel, circleWhere, isNewSince, moduleChip, namedList, shownName, unplacedLine, uploaderName } from './library-text';
 import { showToast } from '../../ui/Toast';
@@ -197,9 +198,11 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
   // What this student sees: hidden and archived files are out of the list and out of the header's counts.
   const keep = useMemo(() => new Set(inMyView(notes.files.map((nf) => ({ id: nf.file.id, at: nf.file.at })), prefs).map((x) => x.id)), [notes.files, prefs]);
   // Files on another stage's subjects (an S5 file in an S6 class) sit in one folded row under the list, out of the counts.
-  const { here: list, other } = useMemo(() => byStage(matching(notes.files, syl, node, topic).filter((x) => keep.has(x.f.id)), syl), [notes.files, syl, node, topic, keep]);
+  const { here, other } = useMemo(() => byStage(matching(notes.files, syl, node, topic).filter((x) => keep.has(x.f.id)), syl), [notes.files, syl, node, topic, keep]);
+  // Files written for another scheme (#12) fold into one quiet row too. A file with no scheme is shown: unknown is not other.
+  const { mine: list, other: otherScheme, schemes } = useMemo(() => splitByScheme(here, (x) => x.f.scheme, syl.scheme), [here, syl.scheme]);
   // A file waiting out its undo window is already out of every count.
-  const all = notes.files.filter((nf) => keep.has(nf.file.id) && !gone.has(nf.file.id) && !syl.elsewhere(nf.file.nodeId));
+  const all = notes.files.filter((nf) => keep.has(nf.file.id) && !gone.has(nf.file.id) && !syl.elsewhere(nf.file.nodeId) && !isOtherScheme(nf.file, syl.scheme));
   const listCount = list.filter((x) => !gone.has(x.f.id)).length;
   const empty = useEmptyAfterExit(listCount);
   const pages = all.reduce((n, nf) => n + (nf.file.pages ?? 1), 0);
@@ -324,6 +327,13 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
                     <FileCard key={f.id} b={b} f={f} tags={tags.length ? tags : placed} narrowed={!!(node || topic)} fresh={isNewSince(f.at, seen)} order={i} />
                   ))}
                 </ul>
+              )}
+              {!unknown && (
+                <OtherTerms
+                  list={otherScheme.filter((x) => !gone.has(x.f.id))}
+                  label={(n, open) => `${otherSchemesLabel(n, schemes)}: ${open ? 'hide' : 'show'}`}
+                  card={({ f, tags, all: placed }) => <FileCard key={f.id} b={b} f={f} tags={tags.length ? tags : placed} narrowed={!!(node || topic)} fresh={isNewSince(f.at, seen)} />}
+                />
               )}
               {!unknown && (
                 <OtherTerms
@@ -576,6 +586,7 @@ function FileCard({ b, f, tags, narrowed, fresh = false, order = 9 }: { b: Notes
               </span>
             )}
             {local && <span className="rounded-full border border-rule px-2 py-0.5 text-[12px] text-ink-2">Only on this device</span>}
+            {isOtherScheme(f, b.syl.scheme) && <span className="rounded-full border border-rule px-2 py-0.5 text-[12px] text-ink-2">{schemeLabel(f.scheme as string)}</span>}
             {other && <span className="ml-auto rounded-full border border-rule px-2 py-0.5 text-[12px] text-ink-2">from {other}</span>}
           </span>
           {/* Two lines always reserved, so cards in a row line up. */}

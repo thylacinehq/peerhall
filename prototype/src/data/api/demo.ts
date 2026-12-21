@@ -27,6 +27,8 @@ const syllabus: Syllabus = {
   nodes: seed.nodes,
   subjectIds: [...student.SUBJECTS],
   examPortion: student.examPortion.syllabus,
+  scheme: seed.SCHEME,
+  schemes: [seed.SCHEME, seed.OLD_SCHEME],
 };
 
 /**

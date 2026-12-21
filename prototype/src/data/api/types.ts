@@ -45,8 +45,10 @@ export interface Syllabus {
   electives?: ElectiveGroup[];
   /** The rest of the stage: labs, projects, MOOCs. Courses with nothing to file notes under. */
   otherCourses?: OtherCourse[];
-  /** The curriculum's version year as file tags write it ("2024"), read from its version label. Absent when unknown. */
+  /** The class's scheme as file tags write it, read from its curriculum's version label (src/data/scheme.ts). Absent when unknown. */
   scheme?: string;
+  /** Every scheme the class's programme has a curriculum for, newest first, so an uploader can name another. */
+  schemes?: string[];
 }
 
 /** Where the class is in its scheme. `word` is the scheme's own word for a stage ("Semester", "Year"), from data. */

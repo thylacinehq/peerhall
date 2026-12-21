@@ -76,7 +76,14 @@ export async function uploadGate(sha256: string): Promise<void> {
  */
 export async function addPdf(
   file: File,
-  opts: { subjectId: string; ccBy?: boolean; /** The title the student typed; the file's own name when left out. */ name?: string },
+  opts: {
+    subjectId: string;
+    ccBy?: boolean;
+    /** The title the student typed; the file's own name when left out. */
+    name?: string;
+    /** The scheme of the syllabus the file goes on (issue #12): the file's scheme, unless the uploader says otherwise. */
+    scheme?: string;
+  },
   onProgress: (p: Progress) => void,
 ): Promise<LocalFile> {
   const bad = checkFile(file);
@@ -159,6 +166,7 @@ export async function addPdf(
   const tags = classify({
     pages: pages.map((pg, i) => ({ text: pg.text, needsVision: pg.needsVision, unreadable: unreadable[i], aspect: aspects[i], module: pg.module, confidence: pg.confidence, checked: pg.checked })),
     meta: pdfMeta,
+    scheme: opts.scheme,
   });
 
   onProgress({ step: 'save' });

@@ -45,7 +45,7 @@ export interface FileTags {
   form: TagValue<Form>;
   role: TagValue<Role>;
   language: TagValue<Language>;
-  /** The curriculum version, "2019" or "2024". */
+  /** The curriculum version (a scheme name from the syllabus data). From where the file was placed; the text only hints. */
   scheme: TagValue<string>;
   /** Module codes with at least one confidently placed page, e.g. ["M3","M4"]. */
   modules: string[];

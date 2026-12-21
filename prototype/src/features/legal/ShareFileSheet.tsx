@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import clsx from 'clsx';
 import { api } from '../../data/api';
 import type { ShareReach, UploadStanding } from '../../data/api/types';
+import { useSyllabus } from '../../data/api/syllabus';
 import { ORIGINS, UPLOAD_OFF_TEXT, canWiden, ccByAllowed, defaultShare, shareFor, type Origin, type UploadShare } from '../../data/legal-rules';
 import { features } from '../../data/features';
 import { useLegal } from '../../data/legal';
@@ -93,6 +94,9 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
   const [standing, setStanding] = useState<UploadStanding | null>(null);
   const [reach, setReach] = useState<ShareReach | null>(null);
   const busy = useRef(false);
+  // The class's scheme: a file placed on this syllabus was written for it unless the uploader says otherwise (#12).
+  const syl = useSyllabus();
+  const scheme = syl.status === 'ready' ? syl.data.scheme : undefined;
   const firstOrigin = useRef<HTMLButtonElement>(null);
   const off = standing?.canUpload === false;
   const ok = !!file && !!subjectId && !problem && !work && !off;
@@ -163,7 +167,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
     run(async () => {
       if (!ok || !file) return;
       setWork({ step: 'read' });
-      const saved = await addPdf(file, { subjectId, name: savedName(name, file.name) }, setWork);
+      const saved = await addPdf(file, { subjectId, name: savedName(name, file.name), scheme }, setWork);
       setSame(await duplicateNotice(saved, useLocalFiles.getState().files));
       setWrong(await subjectCheck(saved).catch(() => null));
       setPlaced(saved);

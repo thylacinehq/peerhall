@@ -102,6 +102,7 @@ export function asResource(f: LocalFile): Resource {
     // A file that went to the server is not only here any more.
     source: { kind: 'native', label: f.serverId ? undefined : 'Only on this device' },
     excerpt: '',
+    ...(f.tags?.scheme?.value ? { scheme: f.tags.scheme.value } : {}),
   };
 }
 

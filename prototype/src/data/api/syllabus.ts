@@ -8,6 +8,10 @@ import type { Syllabus } from './types';
 /** Lookups over a syllabus, the same shape the screens used from the store (nodesById, subjectOf, modulesOf). */
 export interface SyllabusIndex {
   nodes: KNode[];
+  /** The class's own scheme. Undefined when the syllabus does not name one. */
+  scheme?: string;
+  /** Every scheme the data names, own first. */
+  schemes: string[];
   examPortion: ID[];
   node(id: ID | undefined): KNode | undefined;
   /** Root first. */
@@ -39,6 +43,8 @@ export function buildIndex(s: Syllabus): SyllabusIndex {
   const { elsewhere } = makeStageLookup(s.nodes, s.subjectIds);
   return {
     nodes: s.nodes,
+    ...(s.scheme ? { scheme: s.scheme } : {}),
+    schemes: [...new Set([s.scheme, ...(s.schemes ?? [])].filter((x): x is string => !!x))],
     examPortion: s.examPortion,
     node: (id) => (id ? byId.get(id) : undefined),
     path,

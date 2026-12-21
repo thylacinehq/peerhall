@@ -4,6 +4,8 @@ import { Icon } from '../../ui/Icon';
 import { dbAddTagEvent } from '../../data/local-db';
 import { useLocalFiles } from '../../data/local-files';
 import { api } from '../../data/api';
+import { useSyllabus } from '../../data/api/syllabus';
+import { schemeChoices, schemeLabel } from '../../data/scheme';
 import { shareTags } from './tag-sync';
 import { FORMS, FORM_LABEL, ROLES, ROLE_LABEL, describeTags, type FileTags, type Form, type Role } from '../../data/tags';
 
@@ -66,6 +68,9 @@ export function TagChips({ fileId }: { fileId: string }) {
   const [open, setOpen] = useState<boolean | null>(null);
   // After sending: whether the class sees the change too, or it stayed on this device.
   const [synced, setSynced] = useState<string | null>(null);
+  // Schemes come from the syllabus data: the class's own first, then any other the data names (#12).
+  const syl = useSyllabus();
+  const schemes = syl.status === 'ready' ? schemeChoices(syl.data.scheme, syl.data.schemes, tags?.scheme.value) : schemeChoices(undefined, [], tags?.scheme.value);
   if (!tags) return null;
   const unsure = tags.form.ask || tags.role.ask;
   const shown = open ?? unsure;
@@ -80,7 +85,7 @@ export function TagChips({ fileId }: { fileId: string }) {
   return (
     <div key={confirmed ? 'saved' : 'asking'} className="anim-fade space-y-3 rounded-card border border-rule bg-paper px-3.5 py-3" data-testid="tag-chips">
       <p className="text-[14px] leading-snug">
-        {confirmed ? 'Saved as' : 'Looks like'}: <span className="font-semibold">{describeTags(tags)}</span>
+        {confirmed ? 'Saved as' : 'Looks like'}: <span className="font-semibold">{[describeTags(tags), tags.scheme.value ? schemeLabel(tags.scheme.value) : ''].filter(Boolean).join(', ')}</span>
         {confirmed ? '.' : ' – right?'}
       </p>
       {synced && <p className="text-[12.5px] text-ink-3">{synced}</p>}
@@ -102,6 +107,16 @@ export function TagChips({ fileId }: { fileId: string }) {
             ask={tags.role.ask && tags.role.by === 'rule'}
             onPick={(v) => save({ ...tags, role: said(v) })}
           />
+          {schemes.length > 0 && (
+            <Row<string>
+              legend="Written for"
+              options={schemes}
+              label={schemeLabel}
+              value={tags.scheme.value}
+              ask={tags.scheme.ask && tags.scheme.by === 'rule' && !!tags.scheme.value}
+              onPick={(v) => save({ ...tags, scheme: said(v) })}
+            />
+          )}
         </div>
       )}
       <div className="flex flex-wrap gap-2">
