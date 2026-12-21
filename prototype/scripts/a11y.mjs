@@ -76,7 +76,7 @@ for (const w of WIDTHS) {
 }
 
 // ---------- signed in: the demo sign-up, then every main route ----------
-const ROUTES = ['/today', '/classroom', '/classroom/timetable', '/me', '/me/people', '/me/settings', '/me/data', '/me/help', '/me/account', '/notes', '/search', '/terms', '/privacy', '/takedown', '/takedown/log'];
+const ROUTES = ['/today', '/classroom', '/classroom/timetable', '/me', '/me/people', '/me/settings', '/me/help', '/me/account', '/notes', '/search', '/terms', '/privacy', '/takedown', '/takedown/log'];
 for (const w of WIDTHS) {
   await session(w, async (p) => {
     await go(p, '/today');

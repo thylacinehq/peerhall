@@ -24,7 +24,7 @@ describe('Me: one row per screen', () => {
     const html = at('/me', '/me', <MePage />);
     expect(html).toContain('data-testid="me-rows"');
     for (const s of ME_SCREENS) expect(html, s.id).toContain(`href="/me/${s.id}"`);
-    expect(html).toMatch(/Sign out, or delete your account/);
+    expect(html).toMatch(/Download your data, sign out, or delete your account/);
     // The long scroll is gone: no region headings, no phone jump row of buttons, no actions inline.
     expect(html).not.toContain('r-account');
     expect(html).not.toContain('Delete account</button>');
@@ -35,7 +35,7 @@ describe('Me: one row per screen', () => {
     expect(everyone).not.toContain('Moderation');
     expect(everyone).not.toContain('href="/mod"');
     const order = [...everyone.matchAll(/href="\/me\/(\w+)"/g)].map((m) => m[1]);
-    expect(order).toEqual(['people', 'settings', 'data', 'help', 'account']);
+    expect(order).toEqual(['people', 'settings', 'help', 'account']);
     const staff = rows({ alert: '2 late' });
     expect(staff).toContain('href="/mod"');
     expect(staff).toContain('data-testid="mod-alert"');
@@ -54,9 +54,12 @@ describe('Me: one row per screen', () => {
   it('each screen has a way back and its own actions', () => {
     for (const s of ME_SCREENS) expect(screen(s.id), s.id).toContain('href="/me"');
     expect(screen('settings')).toContain('Choose notes for me');
-    const data = screen('data');
+    // Your data lives on Account and data, above sign out; an old /me/data link moves there.
+    expect(screen('data')).toBe('');
+    const data = screen('account');
     expect(data).toContain('>Download</button>');
     expect(data).toContain('Ask for a correction');
+    expect(data.indexOf('>Download</button>')).toBeLessThan(data.indexOf('Sign out'));
     const help = screen('help');
     expect(help).toContain('href="/help?about=account"');
     expect(help).toContain('href="/takedown/log"');

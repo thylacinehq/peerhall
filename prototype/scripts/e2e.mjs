@@ -754,7 +754,7 @@ await step('copyright report on an uploaded file: 36-hour hide, uphold, objectio
 await step('me: one row per screen, back works, old anchors land, danger delete, demo download gives a receipt', async () => {
   await go('/me');
   const rows = await p.getByTestId('me-rows').getByRole('link').evaluateAll((els) => els.map((e) => new URL(e.href).pathname.replace(/^.*\/me/, '/me')));
-  expect(rows.join(',') === '/me/people,/me/settings,/me/data,/me/help,/me/account', `rows: ${rows}`);
+  expect(rows.join(',') === '/me/people,/me/settings,/me/help,/me/account', `rows: ${rows}`);
   expect(!(await p.getByRole('link', { name: /^Moderation/ }).count()), 'moderation row shown to a non-admin');
   await p.getByTestId('me-rows').getByRole('link', { name: /^Account/ }).click();
   await p.waitForURL(/\/me\/account$/);
@@ -765,7 +765,9 @@ await step('me: one row per screen, back works, old anchors land, danger delete,
   await go('/today');
   await go('/me#settings');
   await p.waitForURL(/\/me\/settings$/);
+  // "Your data" folded into Account and data: the old link lands there.
   await go('/me/data');
+  await p.waitForURL(/\/me\/account$/);
   const dl = p.waitForEvent('download');
   await p.getByRole('button', { name: 'Download', exact: true }).click();
   expect((await dl).suggestedFilename() === 'peerhall-my-data.json', 'file not named');

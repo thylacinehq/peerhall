@@ -349,30 +349,21 @@ function HomeSidebar() {
   );
 }
 
-/** Me's sidebar: the notebook's tiles (demo), then one row per Me screen, in page order. Help (/help) uses it too. */
+/** Me's sidebar: the notebook page, then one row per Me screen, in page order. Help (/help) uses it too. */
 function MeSidebar() {
-  const { hash, pathname } = useLocation();
+  const { pathname } = useLocation();
   const onMe = pathname === '/me' || pathname === '/me/';
-  const tiles: { id: string; label: string; icon: IconName }[] = REAL
-    ? []
-    : [
-        { id: 'noted', label: 'What the guide noted', icon: 'me' },
-        { id: 'next', label: 'Next note and tone', icon: 'ask' },
-        { id: 'marks', label: 'Marks', icon: 'file' },
-        { id: 'week', label: 'This week', icon: 'library' },
-      ];
   return (
     <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
         <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">Your notebook</h2>
       </header>
       <div className="flex-1 space-y-px overflow-y-auto pb-6 pt-3">
-        {tiles.map((it, i) => (
-          <Row key={it.id} to={`/me#${it.id}`} active={onMe && (hash ? hash === `#${it.id}` : i === 0)}>
-            <Icon name={it.icon} size={16} className="shrink-0 opacity-70" />
-            <span className="truncate">{it.label}</span>
-          </Row>
-        ))}
+        {/* The notebook page itself; its tiles are on the page, not listed here (fewer rows, 2026-12-21). */}
+        <Row to="/me" active={onMe}>
+          <Icon name="me" size={16} className="shrink-0 opacity-70" />
+          <span className="truncate">Notebook</span>
+        </Row>
         {ME_SCREENS.map((it) => (
           // Report a problem (/help) is reached from Help and reports, so that row stays lit there.
           <Row key={it.id} to={`/me/${it.id}`} active={under(pathname, `/me/${it.id}`) || (it.id === 'help' && under(pathname, '/help'))}>

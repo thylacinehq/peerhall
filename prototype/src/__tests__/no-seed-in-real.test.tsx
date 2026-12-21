@@ -41,7 +41,6 @@ const ROUTES: [string, string, string][] = [
   ['/me', '../features/me/MePage', 'MePage'],
   ['/me/people', '../features/me/MeScreens', 'MeScreen'],
   ['/me/settings', '../features/me/MeScreens', 'MeScreen'],
-  ['/me/data', '../features/me/MeScreens', 'MeScreen'],
   ['/me/help', '../features/me/MeScreens', 'MeScreen'],
   ['/me/account', '../features/me/MeScreens', 'MeScreen'],
   ['/practice/daa-m3', '../features/practice/PracticePage', 'PracticePage'],

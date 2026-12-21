@@ -27,10 +27,11 @@ import { formatBytes, isMeScreen } from './me-logic';
 /** /me/:section. An unknown section goes back to Me rather than showing an empty screen. */
 export function MeScreen() {
   const { section } = useParams();
+  // "Your data" is part of Account and data now; an old /me/data link lands there.
+  if (section === 'data') return <Navigate to="/me/account" replace />;
   if (!isMeScreen(section)) return <Navigate to="/me" replace />;
   if (section === 'people') return <PeopleScreen />;
   if (section === 'settings') return <SettingsScreen />;
-  if (section === 'data') return <DataScreen />;
   if (section === 'help') return <HelpScreen />;
   return <AccountScreen />;
 }
@@ -73,7 +74,7 @@ function SettingsScreen() {
 const FILE = 'peerhall-my-data.json';
 
 /** DPDP Act 2023, ss.11-13: see it (Download) and correct it here; erase it under Account. */
-function DataScreen() {
+function DataRows() {
   const notes = useApp((s) => s.notes);
   const progress = useApp((s) => s.progress);
   const [exporting, setExporting] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
@@ -113,8 +114,7 @@ function DataScreen() {
   };
 
   return (
-    <MeScreenFrame title="Your data">
-      <Rows id="me-data">
+    <Rows id="me-data">
         <AccountRow
           title="Download a copy of your data"
           body={
@@ -141,8 +141,7 @@ function DataScreen() {
             <span className="anim-appear font-mono text-[13px] text-ink-2">{formatBytes(used)}</span>
           </AccountRow>
         )}
-      </Rows>
-    </MeScreenFrame>
+    </Rows>
   );
 }
 
@@ -176,8 +175,10 @@ function AccountScreen() {
   const [everywhere, setEverywhere] = useState(false);
 
   return (
-    <MeScreenFrame title="Account">
+    <MeScreenFrame title="Account and data">
+      <DataRows />
       {auth && (
+        <div className="mt-3.5">
         <Rows id="me-account">
           <NameRow name={myName} onSaved={setSavedName} />
           <AccountRow title="Sign out" body={isDemoAuth(auth) ? 'This device forgets you. Your notebook stays in the demo.' : 'This device forgets you. Your notebook stays on your account.'}>
@@ -209,6 +210,7 @@ function AccountScreen() {
             </li>
           )}
         </Rows>
+        </div>
       )}
       {/* Danger last, on its own. */}
       <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-tile border border-rule bg-sheet px-5 py-4 lg:px-6">

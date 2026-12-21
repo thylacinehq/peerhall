@@ -7,8 +7,7 @@
 export const ME_SCREENS = [
   { id: 'people', label: 'People', icon: 'people' },
   { id: 'settings', label: 'Settings', icon: 'menu' },
-  { id: 'data', label: 'Your data', icon: 'storage' },
   { id: 'help', label: 'Help and reports', icon: 'alert' },
-  { id: 'account', label: 'Account', icon: 'lock' },
+  { id: 'account', label: 'Account and data', icon: 'lock' },
 ] as const;
 export type MeScreenId = (typeof ME_SCREENS)[number]['id'];

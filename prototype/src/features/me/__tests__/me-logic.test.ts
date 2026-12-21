@@ -22,10 +22,12 @@ describe('identityLine', () => {
 
 describe('Me screens (one row, one screen)', () => {
   it('lists the screens in page order, Account last', () => {
-    expect(ME_SCREENS.map((r) => r.id)).toEqual(['people', 'settings', 'data', 'help', 'account']);
+    expect(ME_SCREENS.map((r) => r.id)).toEqual(['people', 'settings', 'help', 'account']);
   });
   it('knows its own screens and nothing else', () => {
-    expect(isMeScreen('data')).toBe(true);
+    expect(isMeScreen('help')).toBe(true);
+    // Your data folded into Account and data.
+    expect(isMeScreen('data')).toBe(false);
     expect(isMeScreen('notebook')).toBe(false);
     expect(isMeScreen(undefined)).toBe(false);
   });

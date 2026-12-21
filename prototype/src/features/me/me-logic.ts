@@ -12,6 +12,8 @@ export const isMeScreen = (id: string | undefined): id is MeScreenId => ME_SCREE
 export function screenForAnchor(hash: string): MeScreenId | null {
   const id = hash.replace(/^#/, '');
   if (id === 'people' || id === 'settings' || id === 'account') return id;
+  // "Your data" folded into Account and data (fewer rows, 2026-12-21).
+  if (id === 'data') return 'account';
   return null;
 }
 

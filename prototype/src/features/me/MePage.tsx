@@ -352,9 +352,8 @@ function MeRows({ name }: { name: string }) {
       ? `${c.chats} ${c.chats === 1 ? 'chat' : 'chats'}${c.requests ? `, ${c.requests} ${c.requests === 1 ? 'request' : 'requests'} waiting` : ''}.`
       : REAL ? 'Invite classmates, and your messages.' : 'Messages and group invites.',
     settings: settingsLine(on, Object.keys(optional).length),
-    data: `Download a copy, or ask for a correction.${used !== null ? ` ${formatBytes(used)} on this device.` : ''}`,
     help: reportsLine(open),
-    account: `${name ? `Signed in as ${name}. ` : ''}Sign out, or delete your account.`,
+    account: `${name ? `Signed in as ${name}. ` : ''}Download your data, sign out, or delete your account.${used !== null ? ` ${formatBytes(used)} on this device.` : ''}`,
   };
   return <MeRowList lines={lines} staff={staff} />;
 }
