@@ -35,7 +35,7 @@ describe('device key registry', () => {
   });
   it('keeps only device-wide settings on the allow-list', () => {
     expect(DEVICE_KEYS.filter((e) => e.scope === 'device').map((e) => e.key).sort()).toEqual(
-      ['peerhall-age-refusals', 'peerhall-demo-classes', 'peerhall-demo-staff', 'peerhall-errors', 'peerhall-invite-code', 'peerhall.explain.v1', 'peerhall.reader.v1'].sort(),
+      ['peerhall-age-refusals', 'peerhall-demo-classes', 'peerhall-demo-staff', 'peerhall-errors', 'peerhall-invite-code', 'peerhall-whatsnew-seen', 'peerhall.explain.v1', 'peerhall.reader.v1'].sort(),
     );
   });
 });

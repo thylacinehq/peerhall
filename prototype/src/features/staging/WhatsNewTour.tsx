@@ -119,15 +119,17 @@ const readSeen = (): string[] => {
     return [];
   }
 };
-const markSeen = (id: string) => {
+/** Exported for tests. The list holds step ids only, so it is a device key and survives sign-out (#10). */
+export const markSeen = (ids: string[]) => {
   const s = readSeen();
-  if (!s.includes(id)) localStorage.setItem(SEEN_KEY, JSON.stringify([...s, id]));
+  const add = ids.filter((id) => !s.includes(id));
+  if (add.length) localStorage.setItem(SEEN_KEY, JSON.stringify([...s, ...add]));
 };
 
 // The tour's place, kept per tab: some pages (the takedown pages) sit in another part of the tree, so React builds a
 // new tour there. It picks up where it was instead of starting again.
 const RUN_KEY = 'peerhall-whatsnew-run';
-const loadRun = (): { ids: string[]; i: number } | null => {
+export const loadRun = (): { ids: string[]; i: number } | null => {
   try {
     const v = JSON.parse(sessionStorage.getItem(RUN_KEY) ?? 'null');
     return v && Array.isArray(v.ids) && typeof v.i === 'number' ? v : null;
@@ -135,8 +137,28 @@ const loadRun = (): { ids: string[]; i: number } | null => {
     return null;
   }
 };
-const saveRun = (q: Step[] | null, i: number) =>
+export const saveRun = (q: Step[] | null, i: number) =>
   q ? sessionStorage.setItem(RUN_KEY, JSON.stringify({ ids: q.map((s) => s.id), i })) : sessionStorage.removeItem(RUN_KEY);
+// This module runs once per page load, so a run left by the page before a refresh is dropped here: a refresh ends the
+// tour instead of playing it again (#10). Remounts within one load (the takedown pages) still resume.
+try {
+  sessionStorage.removeItem(RUN_KEY);
+} catch {
+  // Storage blocked: nothing to resume anyway.
+}
+
+/** The steps autoplay would play now: none mid-run, else the unseen ones. Exported for tests. */
+export const freshSteps = (): Step[] => (loadRun() ? [] : STEPS.filter((s) => !readSeen().includes(s.id)));
+/** Autoplay begins: every step in it counts as seen from here (#10). */
+export const beginAutoplay = (): Step[] => {
+  const q = freshSteps();
+  markSeen(q.map((s) => s.id));
+  return q;
+};
+/** Skip, Escape and Done all end here: every step in the run counts as seen, not only the ones stepped past. */
+export const endRun = (q: Step[] | null) => {
+  if (q) markSeen(q.map((s) => s.id));
+};
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -194,8 +216,13 @@ function Tour() {
   const el = useRef<HTMLElement | null>(null);
   useEffect(() => saveRun(queue, i), [queue, i]);
   const run = useRef(0);
+  const queueRef = useRef(queue);
+  useEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
 
   const stop = useCallback(() => {
+    endRun(queueRef.current);
     run.current++;
     setQueue(null);
     setBox(null);
@@ -206,10 +233,12 @@ function Tour() {
 
   // New steps play by themselves once, a moment after the app settles. Practice is full screen; wait for the shell.
   useEffect(() => {
-    if (pathname.startsWith('/practice') || pathname.startsWith('/mod') || loadRun()) return;
-    const fresh = STEPS.filter((s) => !readSeen().includes(s.id));
-    if (!fresh.length) return;
-    const t = setTimeout(() => setQueue((q) => q ?? fresh), 1500);
+    if (pathname.startsWith('/practice') || pathname.startsWith('/mod') || !freshSteps().length) return;
+    const t = setTimeout(() => {
+      // Seen once it starts: signing in again, a refresh or a closed tab mid-tour never plays it a second time (#10).
+      const fresh = beginAutoplay();
+      if (fresh.length) setQueue((q) => q ?? fresh);
+    }, 1500);
     return () => clearTimeout(t);
     // Only on first mount: later route changes are the tour's own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -253,7 +282,7 @@ function Tour() {
       setCursor((c) => ({ ...c, tap: c.tap + 1 }));
       if (r) setBox({ x: r.left - PAD, y: r.top - PAD, w: r.width + PAD * 2, h: r.height + PAD * 2 });
       setReady(step.id);
-      markSeen(step.id);
+      markSeen([step.id]);
     })();
   }, [step, navigate]);
 
