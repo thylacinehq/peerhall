@@ -8,6 +8,7 @@ Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq
 ## Unreleased
 Every semester of KTU B.Tech CSE, not just the fifth.
 
+- **Search numbers say what they count (#13).** The counts beside Your class, Your college and the syllabus circle are matching pages now, with the word on them ("25 pages", and "in 2 files" underneath when signed in), not a bare "2" that meant files. The Notes pages tab counts pages, each file says "14 pages match", and its last line says how many more matching pages it has.
 - **The staging tour plays once (#10).** The "What's new" walkthrough no longer starts again after signing in or refreshing. It counts as seen the moment it starts, Skip counts every step in it, and signing out keeps the list. The "What's new" button still replays all of it.
 - **The syllabus tile opens.** The rail tile below your class is named from your syllabus (for example KTU) and opens search across every college on it. It used to open nothing, and was hidden for signed-in students.
 - **Messages to the team reach a person.** What you send from Report a problem now lands in the moderator console with its acknowledge-by and resolve-by times, and shows as late once one passes. A moderator acknowledges it, replies and resolves it; you see where it stands and the reply under My reports. Moderators see how many cases are late or due within a day on the Me page.

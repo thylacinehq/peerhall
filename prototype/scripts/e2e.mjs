@@ -470,6 +470,13 @@ await step('review survives a reload', async () => {
   await p.reload({ waitUntil: 'networkidle' });
   expect((await checked()) === before, 'lost review state');
 });
+await step('search counts say what they count (#13)', async () => {
+  await go('/search?q=dijkstra');
+  await p.getByText(/\d+ pages match/).first().waitFor();
+  const t = await p.locator('body').innerText();
+  expect(/\d+ more matching pages? in this file/.test(t), 'the "more" line does not say matching pages');
+  expect(!/\d+ more pages? in this file/.test(t), 'a bare "more pages" line is back');
+});
 await step('search finds words inside the uploaded file', async () => {
   await go('/search?q=octets');
   await p.waitForTimeout(800);
