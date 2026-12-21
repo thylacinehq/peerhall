@@ -395,6 +395,13 @@ export function SubjectPage() {
               );
             })}
           </ol>
+          {/* Testers looked for question cards here. Signed-in classes have none yet (Practice runs on demo cards
+              only), so say so once instead of leaving them to hunt. */}
+          {REAL && (
+            <p className="mt-3 text-[12.5px] text-ink-3">
+              No practice cards or past questions in this class yet. A past paper added as a PDF is searchable like any notes.
+            </p>
+          )}
         </article>
 
         {/* ---------- the margin (laptop) ---------- */}

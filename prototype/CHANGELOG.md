@@ -9,6 +9,7 @@ Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq
 Every semester of KTU B.Tech CSE, not just the fifth.
 
 - **The staging tour plays once (#10).** The "What's new" walkthrough no longer starts again after signing in or refreshing. It counts as seen the moment it starts, Skip counts every step in it, and signing out keeps the list. The "What's new" button still replays all of it.
+- **Subject pages say where the questions are.** A signed-in class has no practice cards or past questions yet, so the module list says so once, and that a past paper added as a PDF is searchable.
 - **The syllabus tile opens.** The rail tile below your class is named from your syllabus (for example KTU) and opens search across every college on it. It used to open nothing, and was hidden for signed-in students.
 - **Messages to the team reach a person.** What you send from Report a problem now lands in the moderator console with its acknowledge-by and resolve-by times, and shows as late once one passes. A moderator acknowledges it, replies and resolves it; you see where it stands and the reply under My reports. Moderators see how many cases are late or due within a day on the Me page.
 - **Your class's notes show on their modules.** A file placed on Module 3 now counts on Module 3, with its pages, in the subject page and the margin. Before this, every module in a signed-in class said "No notes yet".
