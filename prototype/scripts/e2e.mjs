@@ -389,21 +389,30 @@ await step('who made this: defaults, the class switch, the book rule, the tick',
   expect(await share.isDisabled(), 'Share it enabled before the tick');
   await dlg.getByLabel(/I'm allowed to share this/).check();
   await share.click();
-  await p.getByText(/Placed \d+ page/).waitFor({ timeout: 30000 });
-  return (await p.getByText(/Placed \d+ page/).innerText()).replace(/\s+/g, ' ');
+  // Every page is placed already: one primary, Open the file. The check screen is a quiet link, only for unsure pages.
+  await dlg.getByRole('button', { name: 'Open the file' }).waitFor({ timeout: 30000 });
+  expect(!(await dlg.getByRole('button', { name: /Review placements/ }).count()), 'the upload still routes to the check screen');
+  const line = (await dlg.getByText(/^Placed on \d+ topics?\./).innerText()).replace(/\s+/g, ' ');
+  expect(/unsure: check them$/.test(line) === !!(await dlg.getByRole('link', { name: 'check them' }).count()), `unsure line and link disagree: ${line}`);
+  return line;
 });
+let reviewUrl = '';
 await step('open it in the viewer', async () => {
   await p.getByRole('button', { name: 'Open the file' }).click();
   await p.locator('canvas').first().waitFor({ timeout: 20000 });
   expect(await p.getByText('Only on this device').count(), 'no device badge');
+  reviewUrl = (await p.getByRole('link', { name: 'Check placements' }).first().getAttribute('href')) ?? '';
+  expect(/\/review/.test(reviewUrl), `no check link in the viewer: ${reviewUrl}`);
 });
-let reviewUrl = '';
 await step('library lists it as only on this device', async () => {
   await go('/notes');
   expect(await p.getByText('Only on this device').count(), 'no badge in library');
+  // The card asks for a look only when pages are unsure.
   const link = p.getByRole('link', { name: /Check placements/ }).first();
-  reviewUrl = (await link.getAttribute('href')) ?? '';
-  return await link.innerText();
+  if (!(await link.count())) return 'no unsure pages, no check link';
+  const text = await link.innerText();
+  expect(/unsure/.test(text), `card link does not count unsure pages: ${text}`);
+  return text;
 });
 
 await step('notes: hide a file, the named toast takes it back, counts follow', async () => {
@@ -441,9 +450,13 @@ await step('notes on a phone: subject chip opens its modules, picking one narrow
 // ---------- Review and labels ----------
 const checked = async () => (await p.locator('[aria-label$="pages checked"]').getAttribute('aria-label')) ?? '';
 await step('review: confirm one page and fix a range', async () => {
-  await p.getByRole('link', { name: /Check placements/ }).first().click();
+  await go(`/notes/${/notes\/([^/?]+)\/review/.exec(reviewUrl)?.[1]}/review`);
   await p.waitForURL(/\/review/);
+  expect((await p.getByRole('button', { name: 'All correct' }).count()) === 1, 'not exactly one All correct');
+  expect(!(await p.getByRole('button', { name: /Mark every page/ }).count()), 'the old bulk button is back');
   const start = await checked();
+  // Confident pages fold away; open them when there is nothing unsure to look at.
+  if (!(await p.getByRole('button', { name: 'Looks right' }).count())) await p.getByRole('button', { name: /confidence, show$/ }).click();
   await p.getByRole('button', { name: 'Looks right' }).first().click();
   // The row says Checked for a beat, then leaves; the toast offers Undo.
   await p.locator('.toast').getByText(/^Checked p /).waitFor();
@@ -464,6 +477,14 @@ await step('download labels CSV', async () => {
   expect(/file.*page_from.*page_to.*module.*topic/.test(lines[0]), `bad header: ${lines[0]}`);
   expect(lines.length > 1, 'no rows');
   return `${lines.length - 1} rows`;
+});
+await step('All correct checks every page in one tap', async () => {
+  await p.getByRole('button', { name: 'All correct' }).click();
+  await p.locator('.toast').getByText(/correct$/).waitFor();
+  const [, done, total] = /(\d+) of (\d+)/.exec(await checked()) ?? [];
+  expect(done && done === total, `not every page checked (${await checked()})`);
+  expect(!(await p.getByRole('button', { name: 'All correct' }).count()), 'All correct still offered');
+  return `${done} of ${total}`;
 });
 await step('review survives a reload', async () => {
   const before = await checked();

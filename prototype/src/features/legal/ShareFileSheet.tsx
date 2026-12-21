@@ -8,7 +8,7 @@ import { features } from '../../data/features';
 import { useLegal } from '../../data/legal';
 import type { LocalFile } from '../../data/local-db';
 import { subjects } from '../../data/store';
-import { counts } from '../../placement/review';
+import { counts, isUnsure } from '../../placement/review';
 import { MAX_BYTES, UploadError, addPdf, checkFile, duplicateNotice, moveSubject, shareLocal, subjectCheck, type Progress, type SubjectGuess } from '../notes/upload';
 import { ElectiveRow } from '../classroom/ElectivePicks';
 import { stageLine } from './share-copy';
@@ -21,7 +21,7 @@ import { TagChips } from '../notes/TagChips';
 import { StateView } from '../../ui/StateView';
 import { Icon } from '../../ui/Icon';
 import { Segmented } from '../../ui/Tile';
-import { originNote, reachLine, sentLine, topicCount, wideLabel } from './share-copy';
+import { afterShare, originNote, reachLine, sentLine, topicCount, wideLabel } from './share-copy';
 
 /** The upload warning, in one place so every share flow says the same thing. A quiet line, so it never pushes the drop zone down. */
 export function UploadWarning({ className = '' }: { className?: string }) {
@@ -44,12 +44,12 @@ function Cells({ frac }: { frac: number }) {
   );
 }
 
-/** One block per page: ink-2 where the reader is sure, copper where it is not (the reader's strip, small). */
+/** One block per page: ink-2 where the page is placed, copper where the reader is unsure (the reader's strip, small). */
 function PageStrip({ pages }: { pages: LocalFile['pages'] }) {
   return (
-    <span className="flex h-2 w-full gap-[2px]" role="img" aria-label={`${pages.filter((p) => p.confidence === 'high').length} of ${pages.length} pages placed for sure`}>
+    <span className="flex h-2 w-full gap-[2px]" role="img" aria-label={`${pages.filter(isUnsure).length} of ${pages.length} pages unsure`}>
       {pages.map((p) => (
-        <span key={p.page} className={clsx('h-full flex-1 rounded-[1px]', p.confidence === 'high' ? 'bg-ink-2' : 'bg-copper/70')} />
+        <span key={p.page} className={clsx('h-full flex-1 rounded-[1px]', isUnsure(p) ? 'bg-copper/70' : 'bg-ink-2')} />
       ))}
     </span>
   );
@@ -181,8 +181,8 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
 
   const shown = done ?? placed;
   const c = shown ? counts(shown.pages) : null;
-  const unreadableCount = shown ? shown.pages.filter((p) => p.textUnreadable).length : 0;
-  const unsure = c ? c.medium + c.low : 0;
+  const unsure = shown ? shown.pages.filter(isUnsure).length : 0;
+  const next = done ? afterShare(done) : null;
   const topics = placed ? topicCount(placed.pages) : 0;
   const pickedCode = subjects().find((x) => x.id === (placed?.subjectId ?? subjectId))?.code ?? '';
   const hint = off ? null : !file ? 'Pick a PDF' : problem ? null : !subjectId ? 'Pick a subject' : null;
@@ -218,28 +218,17 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
       title={placed && !done ? 'Who made this?' : 'Add a file'}
       onClose={onClose}
       footer={
-        done ? (
-          // One primary: Review when some pages are not sure, else Open the file.
-          <div className={clsx('flex gap-2', !unsure && 'flex-row-reverse')}>
-            <button
-              onClick={() => {
-                onClose();
-                navigate(`/notes/${done.id}/review`);
-              }}
-              className={clsx('btn', unsure ? 'btn-primary flex-1' : 'btn-tertiary')}
-            >
-              Review placements
-            </button>
-            <button
-              onClick={() => {
-                onClose();
-                navigate(`/notes/${done.serverId ?? done.id}`);
-              }}
-              className={clsx('btn', unsure ? 'btn-secondary' : 'btn-primary flex-1')}
-            >
-              Open the file
-            </button>
-          </div>
+        done && next ? (
+          // Every page is already placed: the file is the next thing, never the check screen (tester: "so many steps").
+          <button
+            onClick={() => {
+              onClose();
+              navigate(next.open);
+            }}
+            className="btn btn-primary w-full"
+          >
+            Open the file
+          </button>
         ) : placed ? (
           <button form="who-form" type="submit" disabled={!canShare} className="btn btn-primary w-full">
             {work ? 'Sharing' : 'Share it'}
@@ -258,26 +247,33 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
         )
       }
     >
-      {done && c ? (
+      {done && next ? (
         <div ref={result} role="status" tabIndex={-1} className="anim-appear space-y-3 px-5 py-5 outline-none">
           <p className="[overflow-wrap:anywhere] text-[16px] font-semibold leading-snug">{done.name.replace(/\.pdf$/i, '')}</p>
           {/* Who can see it, said plainly: the thank-you is honest about the circle. */}
           <p className="text-[14px] leading-relaxed text-ink">
             {done.serverId ? (done.share === 'class' ? 'Your class can find this by topic now.' : `${wideLabel(reach)} can find this by topic now.`) : 'Saved on this device. Only you can see it.'}
-            {unsure ? ` ${plural(unsure, 'page')} ${unsure === 1 ? 'needs' : 'need'} a look.` : ''}
           </p>
           <PageStrip pages={done.pages} />
-          <p className="text-[15px] leading-relaxed">
-            Placed {plural(done.pages.length, 'page')}. {c.high} look sure, {unsure} {unsure === 1 ? 'is' : 'are'} not sure
-            {c.noText ? `, ${c.noText} need${c.noText === 1 ? 's' : ''} a photo reader` : ''}.
-            {unreadableCount ? ` ${unreadableCount} page${unreadableCount === 1 ? ' has' : 's have'} text this app cannot read, so ${unreadableCount === 1 ? 'it was' : 'they were'} placed from the pages around.` : ''}
+          {/* One quiet line. The check link shows only when some pages are unsure; confident pages need nothing. */}
+          <p className="text-[14px] leading-relaxed text-ink-2">
+            {next.line}
+            {next.check && (
+              <>
+                {' '}
+                <span className="text-copper-ink">{plural(next.unsure, 'page')} unsure:</span>{' '}
+                <Link to={next.check} onClick={onClose} className="underline">
+                  check them
+                </Link>
+              </>
+            )}
           </p>
           <TagChips fileId={done.id} />
           {same && <p className="rounded-card border border-rule bg-sunk/40 px-3 py-2 text-[14px] leading-relaxed">{same}</p>}
           <p className="text-[13px] text-ink-2">
             Read in {(done.timings.total / 1000).toFixed(1)} s.{' '}
             {done.serverId ? sentLine(done.share, reach, true) : done.syncError ? `It is saved on this device, but it is not shared yet: ${done.syncError}` : 'The file is only on this device.'}
-            {done.ccBy ? ' It is marked CC BY 4.0.' : ''} Check the pages that are not sure, and fix any that are wrong.
+            {done.ccBy ? ' It is marked CC BY 4.0.' : ''}
           </p>
         </div>
       ) : placed && c ? (
@@ -324,7 +320,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
             · {placed.pages.length} page{placed.pages.length === 1 ? '' : 's'}
             {unsure ? (
               <>
-                , <span className="text-copper-ink">{unsure} not sure</span>
+                , <span className="text-copper-ink">{unsure} unsure</span>
               </>
             ) : null}
             .

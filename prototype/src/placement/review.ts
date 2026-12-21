@@ -110,6 +110,15 @@ export function reviewOrder(pages: PlacedPage[]): PlacedPage[] {
   return [...pages].sort((a, b) => Number(a.checked) - Number(b.checked) || key(a) - key(b) || a.page - b.page);
 }
 
+/**
+ * A page worth a person's look: nothing was read on it, or the reader is least sure (low). Medium and high pages are
+ * placed well enough to read from; a checked page never counts. The upload line and the check screen share this.
+ */
+export const isUnsure = (p: PlacedPage) => !p.checked && (p.needsVision || p.confidence === 'low');
+
+/** Accepts every page as placed, in one go: the same "checked" as Looks right, for the whole file. */
+export const confirmAll = (pages: PlacedPage[]) => (pages.length ? confirmRange(pages, pages[0].page, pages[pages.length - 1].page) : pages);
+
 export function counts(pages: PlacedPage[]) {
   const c = { total: pages.length, high: 0, medium: 0, low: 0, noText: 0, checked: 0 };
   for (const p of pages) {

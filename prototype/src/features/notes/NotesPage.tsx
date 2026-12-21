@@ -24,7 +24,7 @@ import { PdfReader } from './PdfReader';
 import { SavedSheetRow } from './explain/SavedSheets';
 import { RIcon } from './reader-icons';
 import { warmReader } from './pdf-early';
-import { counts as reviewCounts } from '../../placement/review';
+import { isUnsure } from '../../placement/review';
 import { isLocalId, useLocalFiles } from '../../data/local-files';
 import { ExitBox, FileMenu, useEmptyAfterExit, usePendingIds } from './FileActions';
 import { plural } from '../../ui/plural';
@@ -544,8 +544,8 @@ function PastQuestionsList({ list, colleges, topic, board }: { list: import('../
 function FileCard({ b, f, tags, narrowed, fresh = false, order = 9 }: { b: NotesBundle; f: Resource; tags: PageTag[]; narrowed: boolean; fresh?: boolean; order?: number }) {
   const other = f.institutionId !== b.notes.homeCollege ? b.notes.colleges[f.institutionId] : undefined;
   const local = useLocalFiles((s) => (isLocalId(f.id) ? s.files.find((x) => x.id === f.id) : undefined));
-  const c = local ? reviewCounts(local.pages) : null;
-  const todo = c ? c.total - c.checked : 0;
+  // The card asks for a look only when some pages are unsure; confident pages are done (the reader keeps the check link).
+  const unsure = local ? local.pages.filter(isUnsure).length : 0;
   const saved = useLibrary((s) => f.id in s.prefs.saved);
   const toggleSaved = useLibrary((s) => s.toggleSaved);
   const gone = usePendingIds().has(f.id);
@@ -596,9 +596,9 @@ function FileCard({ b, f, tags, narrowed, fresh = false, order = 9 }: { b: Notes
           )}
         </Link>
         <span className="flex flex-wrap items-center gap-2 border-t border-rule px-3 py-2">
-          {local && c && (
+          {unsure > 0 && (
             <Link to={`/notes/${f.id}/review`} className="btn btn-secondary h-8 px-3 text-[12.5px]">
-              {todo === 0 ? 'Review placements' : `Check placements, ${todo} to go`}
+              Check placements, {unsure} unsure
             </Link>
           )}
           <button onClick={() => toggleSaved(f.id)} aria-pressed={saved} className="btn btn-tertiary h-8 px-3 text-[12.5px]">
@@ -946,7 +946,8 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
           {local ? 'Only on this device' : [`Shared by ${by}`, f.source.label].filter(Boolean).join(' · ')}
         </span>
         {local && (
-          <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-secondary h-9 px-3 text-[12.5px]">
+          // The whole file's check screen, not a fix sheet for this page: Wrong topic? below opens that one.
+          <Link to={`/notes/${f.id}/review`} className="btn btn-secondary h-9 px-3 text-[12.5px]">
             Check placements
           </Link>
         )}

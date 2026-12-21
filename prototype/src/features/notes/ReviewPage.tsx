@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { isLocalId, useLocalFiles } from '../../data/local-files';
 import type { LocalFile } from '../../data/local-db';
 import { modulesOf, nodesById } from '../../data/store';
-import { applyFix, confirmRange, counts, labelsCsv, reviewOrder, runEnd, type Fix, type PlacedPage } from '../../placement/review';
+import { applyFix, confirmAll, confirmRange, counts, isUnsure, labelsCsv, reviewOrder, runEnd, type Fix, type PlacedPage } from '../../placement/review';
 import { PageHeader } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
 import { StateView } from '../../ui/StateView';
@@ -17,8 +17,9 @@ import { plural } from '../../ui/plural';
 
 /**
  * Page by page: where each page of a file added on this device was placed, how sure the reader is,
- * and a quick way to fix it. Pages are listed least sure first. Fixing takes a range, because notes
- * stay on one topic for many pages. The pages you check or fix become labels you can download.
+ * and a quick way to fix it. Unsure pages come first; confident ones fold away until asked for. One tap, All correct,
+ * accepts every page. Fixing takes a range, because notes stay on one topic for many pages. The pages you check or fix
+ * become labels you can download.
  */
 
 const LEVEL: Record<PlacedPage['confidence'], string> = { high: 'High', medium: 'Medium', low: 'Low' };
@@ -94,11 +95,17 @@ function Review({ f }: { f: LocalFile }) {
     }, 260);
   };
 
-  const rows = useMemo(() => {
-    const ordered = reviewOrder(f.pages);
-    return view === 'all' ? [...f.pages] : ordered.filter((p) => !p.checked);
-  }, [f.pages, view]);
+  // To check: unsure pages open, the rest folded behind one line until asked for (tester: "so many steps").
+  const [more, setMore] = useState(false);
+  const { rows, folded, foldMedium } = useMemo(() => {
+    if (view === 'all') return { rows: [...f.pages], folded: 0, foldMedium: false };
+    const open = reviewOrder(f.pages).filter((p) => !p.checked);
+    const rest = open.filter((p) => !isUnsure(p));
+    const shownRows = more ? open : open.filter(isUnsure);
+    return { rows: shownRows, folded: more ? 0 : rest.length, foldMedium: rest.some((p) => p.confidence === 'medium') };
+  }, [f.pages, view, more]);
   const toLook = f.pages.length - c.checked;
+  const allCorrect = () => change(confirmAll(f.pages), `Marked ${plural(toLook, 'page')} correct`);
   const save = () => {
     const name = `${title}-labels.csv`;
     download(name, labelsCsv(f.name, f.subjectId, f.pages));
@@ -162,16 +169,14 @@ function Review({ f }: { f: LocalFile }) {
             ))}
           </span>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button onClick={save} disabled={c.checked === 0} className="btn btn-primary">
+            {/* The one way to accept every page. The toast can take it back. Once all are checked, labels are the next thing. */}
+            {toLook > 0 && (
+              <button onClick={allCorrect} className="btn btn-primary">
+                <Icon name="check" size={16} /> All correct
+              </button>
+            )}
+            <button onClick={save} disabled={c.checked === 0} className={clsx('btn', toLook > 0 ? 'btn-tertiary disabled:cursor-not-allowed disabled:opacity-50' : 'btn-primary')}>
               {c.checked === 0 ? 'Download labels (check a page first)' : 'Download labels (CSV)'}
-            </button>
-            {/* The bulk action turns every guess into a label, so it is quiet, and the toast can take it back. */}
-            <button
-              onClick={() => change(confirmRange(f.pages, 1, f.pages.length), `Marked ${plural(toLook, 'page')} as checked`)}
-              disabled={toLook === 0}
-              className="btn btn-tertiary disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Mark every page checked
             </button>
           </div>
           {saveError && (
@@ -185,7 +190,7 @@ function Review({ f }: { f: LocalFile }) {
           className="lg:col-span-3"
           title={
             <>
-              Pages <span className="font-mono text-[12px] font-medium text-ink-3">{rows.length}</span>
+              Pages <span className="font-mono text-[12px] font-medium text-ink-3">{rows.length + folded}</span>
             </>
           }
           action={
@@ -199,17 +204,11 @@ function Review({ f }: { f: LocalFile }) {
             />
           }
         >
-          {rows.length === 0 ? (
+          {rows.length === 0 && folded === 0 ? (
             <div className="anim-appear mt-3 rounded-[18px] border border-rule bg-sunk/40">
-              <StateView
-                kind="empty"
-                compact
-                title={`All ${plural(f.pages.length, 'page')} checked`}
-                body="Your labels are ready. Switch to All pages to change one."
-                primary={{ label: 'Download labels (CSV)', onClick: save }}
-              />
+              <StateView kind="empty" compact title={`All ${plural(f.pages.length, 'page')} checked`} body="Your labels are ready. Switch to All pages to change one." />
             </div>
-          ) : (
+          ) : rows.length === 0 ? null : (
             <ul className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {rows.map((p) => (
                 <li key={p.page} className={clsx('flex gap-3 rounded-[18px] border border-rule bg-paper p-3', leaving === p.page && 'anim-exit')}>
@@ -266,6 +265,11 @@ function Review({ f }: { f: LocalFile }) {
                 </li>
               ))}
             </ul>
+          )}
+          {folded > 0 && (
+            <button onClick={() => setMore(true)} className="btn btn-tertiary mt-3 -ml-2">
+              {rows.length === 0 ? `All ${plural(folded, 'page')}` : `${plural(folded, 'more page', 'more pages')}`} placed with {foldMedium ? 'medium or high' : 'high'} confidence, show
+            </button>
           )}
         </Tile>
       </div>
