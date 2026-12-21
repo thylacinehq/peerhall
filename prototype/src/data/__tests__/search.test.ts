@@ -21,19 +21,43 @@ describe('search', () => {
       expect(counts.class).toBeLessThanOrEqual(counts.college);
       expect(counts.college).toBeLessThanOrEqual(counts.ktu);
     }
-    expect(search('dijkstra', 'ktu').counts).toEqual({ class: 6, college: 7, ktu: 10 });
+    // Matches, not results: every matching page counts (#13).
+    expect(search('dijkstra', 'ktu').counts).toEqual({ class: 23, college: 24, ktu: 28 });
+  });
+
+  it('a scope count is the sum of its hits, and the kind counts add up to it (#13)', () => {
+    for (const q of ['dijkstra', 'support vectors', 'tcp']) {
+      for (const c of ['class', 'college', 'ktu'] as const) {
+        const r = search(q, c);
+        const hits = r.groups.reduce((n, g) => n + g.hits.length, 0);
+        expect(r.counts[c]).toBe(hits);
+        expect(Object.values(r.byKind).reduce((a, b) => a + b, 0)).toBe(hits);
+        // Pages count pages; files are the page groups.
+        expect(r.byKind.page).toBe(r.groups.filter((g) => g.kind === 'page').reduce((n, g) => n + g.hits.length, 0));
+        expect(r.files[c]).toBe(r.groups.filter((g) => g.kind === 'page').length);
+      }
+    }
+  });
+
+  it('"Notes pages" counts pages, not files: one file with many matching pages is many (#13)', () => {
+    const r = search('dijkstra', 'class');
+    const greedy = r.groups.find((g) => g.key === 'file:r-daa-greedy')!;
+    expect(greedy.hits.length).toBeGreaterThan(1);
+    expect(r.byKind.page).toBeGreaterThan(r.files.class);
+    expect(r.byKind.page).toBeGreaterThanOrEqual(greedy.hits.length);
   });
 
   it('"support vectors" has fewer class results than ktu results', () => {
     const { counts } = search('support vectors', 'class');
     expect(counts.class).toBeLessThan(counts.ktu);
-    expect(counts).toEqual({ class: 1, college: 1, ktu: 5 });
+    expect(counts).toEqual({ class: 1, college: 1, ktu: 10 });
   });
 
   it('the circle argument limits groups to that circle', () => {
     const r = search('support vectors', 'class');
-    expect(r.groups).toHaveLength(r.counts.class);
-    expect(search('support vectors', 'ktu').groups).toHaveLength(r.counts.ktu);
+    const hits = (x: typeof r) => x.groups.reduce((n, g) => n + g.hits.length, 0);
+    expect(hits(r)).toBe(r.counts.class);
+    expect(hits(search('support vectors', 'ktu'))).toBe(r.counts.ktu);
   });
 
   it.each(['dijsktra', 'knapsak'])('typo "%s" still finds results', (q) => {
@@ -74,6 +98,7 @@ describe('search', () => {
     const r = search('zzzqqq', 'ktu');
     expect(r.groups).toEqual([]);
     expect(r.counts).toEqual({ class: 0, college: 0, ktu: 0 });
+    expect(r.files).toEqual({ class: 0, college: 0, ktu: 0 });
     expect(r.byKind).toEqual({ page: 0, pyq: 0, kept: 0, message: 0 });
   });
 

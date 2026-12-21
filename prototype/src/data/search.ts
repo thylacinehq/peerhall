@@ -444,8 +444,14 @@ export interface Results {
   query: string;
   question: boolean;
   groups: Group[];
-  /** Results (files count once) visible from each circle. */
+  /**
+   * Matches visible from each circle (#13). A match is one page, one past question, one kept answer or one message:
+   * a file that matches on 21 pages is 21, not 1, so the number agrees with "21 pages match" on its card.
+   */
   counts: Record<Circle, number>;
+  /** Files with a matching page, per circle: the "in 2 files" beside a page count. */
+  files: Record<Circle, number>;
+  /** Matches of each kind in the chosen circle: pages, questions, answers, messages. They add up to counts[circle]. */
   byKind: Record<Kind, number>;
   topic?: TopicGuess;
   /** A spelling fix when nothing matched. */
@@ -578,17 +584,22 @@ export interface SearchExtra {
 /** `literal` searches the words as typed, with no typo matching ("Search djikstra instead"). */
 export function search(q: string, circle: Circle, kind?: Kind, literal = false, extra: SearchExtra = {}): Results {
   const query = q.trim();
-  if (!query) return { query, question: false, groups: [], counts: { class: 0, college: 0, ktu: 0 }, byKind: { ...EMPTY_KINDS } };
+  if (!query) return { query, question: false, groups: [], counts: { class: 0, college: 0, ktu: 0 }, files: { class: 0, college: 0, ktu: 0 }, byKind: { ...EMPTY_KINDS } };
   const local = run(query, literal);
   const all = extra.server?.length ? mergeHits(local, serverHits(extra.server)) : local;
   const counts = { class: 0, college: 0, ktu: 0 } as Record<Circle, number>;
-  for (const c of ['class', 'college', 'ktu'] as Circle[]) counts[c] = group(all.filter((h) => RANK[h.doc.circle] <= RANK[c])).length;
+  const inFiles = { class: 0, college: 0, ktu: 0 } as Record<Circle, number>;
+  for (const c of ['class', 'college', 'ktu'] as Circle[]) {
+    const seen = group(all.filter((h) => RANK[h.doc.circle] <= RANK[c]));
+    counts[c] = seen.reduce((n, g) => n + g.hits.length, 0);
+    inFiles[c] = seen.filter((g) => g.kind === 'page').length;
+  }
   const visible = all.filter((h) => RANK[h.doc.circle] <= RANK[circle]);
   const pref = extra.preferred;
   // Stable sort: within each half the order by score stays.
   const groups = pref ? group(visible).sort((a, b) => Number(pref(b.hits[0].doc.nodeId)) - Number(pref(a.hits[0].doc.nodeId))) : group(visible);
   const byKind = { ...EMPTY_KINDS };
-  groups.forEach((g) => byKind[g.kind]++);
+  groups.forEach((g) => (byKind[g.kind] += g.hits.length));
   const question = looksLikeQuestion(query);
   let suggestion: string | undefined;
   if (!all.length) {
@@ -600,6 +611,7 @@ export function search(q: string, circle: Circle, kind?: Kind, literal = false, 
     question,
     groups: kind ? groups.filter((g) => g.kind === kind) : groups,
     counts,
+    files: inFiles,
     byKind,
     topic: question ? guessTopic(visible.length ? visible : all) : undefined,
     suggestion,

@@ -1,7 +1,7 @@
 import { REAL } from '../../data/mode';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { CIRCLES, circleName, kindChips, publishCounts, radioKey, useSearchState } from './state';
+import { CIRCLES, circleName, kindChips, pagesMatch, publishCounts, radioKey, scopeCount, useSearchState } from './state';
 import { inCurrentStage, useServerSearch, type ServerSearch } from './server';
 import clsx from 'clsx';
 import { files, type Circle } from '../../data/seed-notes';
@@ -14,6 +14,7 @@ import { institutionsById, nodesById, peopleById, subjectOf, subjects, useApp } 
 import { dropMissingLocalFiles, nearDuplicate, search, snippet, syncLocalFileSteps, RANK, type Group, type Kind, type Piece } from '../../data/search';
 import type { ID } from '../../data/types';
 import { Icon } from '../../ui/Icon';
+import { plural } from '../../ui/plural';
 import { StateView } from '../../ui/StateView';
 import { SourceTag } from '../../ui/SourceTag';
 
@@ -159,7 +160,7 @@ export function SearchPage() {
     [q, circle, kind, exact, synced, serverHits],
   );
   useEffect(() => {
-    publishCounts(res.query ? res.counts : null);
+    publishCounts(res.query ? { matches: res.counts, files: res.files } : null);
   }, [res]);
   useEffect(() => () => publishCounts(null), []);
   const type = (v: string) => {
@@ -345,7 +346,7 @@ function ScopeRow({ circle, counts, onPick }: { circle: Circle; counts: Record<C
               )}
             >
               {circleName(c)}
-              <span className="font-mono text-[12px] tabular-nums text-ink-3">{counts[c]}</span>
+              <span className="font-mono text-[12px] tabular-nums text-ink-3">{scopeCount(counts[c])}</span>
             </button>
           </span>
         );
@@ -368,7 +369,7 @@ function Widen({ circle, counts, onPick }: { circle: Circle; counts: Record<Circ
   if (counts[circle] > 0) {
     return (
       <p className="anim-appear mt-2 text-[13.5px] text-ink-2">
-        {more} more in {where} ·{' '}
+        {scopeCount(more, true)} in {where} ·{' '}
         <button type="button" onClick={() => onPick(next)} className="hit font-semibold text-ink underline-offset-4 hoverable:underline">
           Look there
         </button>
@@ -383,7 +384,7 @@ function Widen({ circle, counts, onPick }: { circle: Circle; counts: Record<Circ
     >
       <Icon name="explore" size={18} className="shrink-0 text-ink-2" />
       <span className="min-w-0 flex-1 text-[13.5px]">
-        <b className="font-semibold">Nothing in {circleName(circle).toLowerCase()} yet.</b> <span className="text-ink-2">{more} in {where}.</span>
+        <b className="font-semibold">Nothing in {circleName(circle).toLowerCase()} yet.</b> <span className="text-ink-2">{scopeCount(more)} in {where}.</span>
       </span>
       <span className="shrink-0 text-[13px] font-semibold text-ink">Look there</span>
     </button>
@@ -533,6 +534,7 @@ function Result({ g }: { g: Group }) {
             </Link>
             <p className="mt-0.5 truncate text-[12.5px] text-ink-2">
               <span className="font-mono text-[12px]">{code(f.nodeId)}</span>
+              {`${code(f.nodeId) ? ' · ' : ''}${pagesMatch(g.hits.length)}`}
               {by ? ` · ${by}` : ''}
               <From circle={d.circle} institutionId={f.institutionId} />
             </p>
@@ -558,7 +560,7 @@ function Result({ g }: { g: Group }) {
         </ul>
         {rest.length > 0 && (
           <Link to={`/notes/${f.id}?page=${rest[0].doc.page}`} className="hit mt-1 inline-block pl-[3.25rem] text-[12.5px] text-ink-2 underline-offset-4 hoverable:text-ink hoverable:underline sm:pl-[3.75rem]">
-            {rest.length} more page{rest.length === 1 ? '' : 's'} in this file
+            {plural(rest.length, 'more matching page')} in this file
           </Link>
         )}
       </article>

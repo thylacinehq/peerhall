@@ -51,7 +51,9 @@ describe('search with the server', () => {
 
   it('counts wider circles, and shows them only when widened', () => {
     const server = [hit('srv-a', 1, 0, 0.5), hit('srv-b', 1, 1, 0.5), hit('srv-c', 2, 2, 0.5), hit('srv-c', 3, 2, 0.2)];
-    expect(search('quokkas', 'ktu', undefined, false, { server }).counts).toEqual({ class: 1, college: 2, ktu: 3 });
+    // Four matching pages in three files: the counts are pages, the files ride alongside (#13).
+    expect(search('quokkas', 'ktu', undefined, false, { server }).counts).toEqual({ class: 1, college: 2, ktu: 4 });
+    expect(search('quokkas', 'ktu', undefined, false, { server }).files).toEqual({ class: 1, college: 2, ktu: 3 });
     expect(search('quokkas', 'class', undefined, false, { server }).groups.map((g) => g.key)).toEqual(['file:srv-a']);
     const wide = search('quokkas', 'ktu', undefined, false, { server });
     expect(wide.groups.find((g) => g.key === 'file:srv-c')?.hits).toHaveLength(2);
@@ -86,6 +88,6 @@ describe('search with the server', () => {
 
   it('with no server answer the demo search is unchanged', () => {
     expect(search('dijkstra', 'ktu', undefined, false, {})).toEqual(search('dijkstra', 'ktu'));
-    expect(search('dijkstra', 'ktu', undefined, false, { server: [] }).counts).toEqual({ class: 6, college: 7, ktu: 10 });
+    expect(search('dijkstra', 'ktu', undefined, false, { server: [] }).counts).toEqual({ class: 23, college: 24, ktu: 28 });
   });
 });

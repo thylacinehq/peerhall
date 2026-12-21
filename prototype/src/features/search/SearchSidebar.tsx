@@ -4,7 +4,7 @@ import { REAL } from '../../data/mode';
 import { useApp } from '../../data/store';
 import type { Circle } from '../../data/seed-notes';
 import { Icon } from '../../ui/Icon';
-import { CIRCLES, circleName, radioKey, useScopeCounts, useSearchState } from './state';
+import { CIRCLES, circleName, inFiles, radioKey, scopeCount, useScopeCounts, useSearchState } from './state';
 
 // The real build searches the pages of shared files and of files on this device. Messages and notices are not indexed
 // there, so its copy does not promise them.
@@ -70,8 +70,15 @@ export function SearchSidebar() {
                   <span className="block text-[13px] font-semibold">{circleName(c)}</span>
                   <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-2">{WHAT[c]}</span>
                 </span>
-                <span key={counts ? counts[c] : 'none'} className="anim-fade shrink-0 pt-0.5 font-mono text-[12px] tabular-nums text-ink-2">
-                  {counts && q.trim() ? counts[c] : '–'}
+                <span key={counts ? counts.matches[c] : 'none'} className="anim-fade shrink-0 pt-0.5 text-right font-mono text-[12px] tabular-nums text-ink-2">
+                  {counts && q.trim() ? (
+                    <>
+                      <span className="block">{scopeCount(counts.matches[c])}</span>
+                      {inFiles(counts.files[c]) && <span className="block text-ink-3">{inFiles(counts.files[c])}</span>}
+                    </>
+                  ) : (
+                    '–'
+                  )}
                 </span>
               </button>
             );
