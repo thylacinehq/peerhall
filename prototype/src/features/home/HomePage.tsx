@@ -68,6 +68,7 @@ import {
   type Stat,
 } from './home-logic';
 import { FirstRunToday } from './FirstRunToday';
+import { HomeNotices } from './HomeCalendar';
 import './home.css';
 
 const ShelfTile = lazy(() => import('./ShelfTile'));
@@ -81,6 +82,7 @@ const linkCls = 'hit text-[13px] font-semibold text-ink-2 hoverable:text-ink';
  * Home answers one question first, "what do I do right now?", then how I stand, then what is coming
  * (docs/specs/apple/home-today.md):
  *  A  greeting, the date in the device's own words, three numbers in a strip
+ *  N  the class calendar (issue #11), or the notice composer while the class has posted nothing
  *  B  interrupts, only when they apply (join requests, a class you just started)
  *  C  the one next step, with today's goal ring beside it
  *  D  a 2-column grid that never leaves an empty cell
@@ -143,6 +145,10 @@ export function HomePage() {
           </Link>
         )}
       </header>
+
+      {/* The class's dates lead (issue #11): the composer while nothing is posted, then the calendar. The demo's seed
+          notices belong to the seeded class, not to one the student just started. */}
+      <HomeNotices seed={!REAL && !fresh} />
 
       <Suspense fallback={null}>
         <JoinRequestsCard onCount={setRequests} />
