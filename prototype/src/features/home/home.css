@@ -54,7 +54,121 @@
   transition: width var(--dur-slow) linear;
 }
 
+/*
+ * The calendar (issue #11). Lives here, in Home's own chunk, so the first-load CSS budget does not pay for it.
+ * Marks never rely on colour: exam is a solid dot, due a ring, holiday and other a short bar. Teal stays the one
+ * primary action; today is an ink ring, the tapped day a sunk fill.
+ */
+.cal-wrap {
+  display: grid;
+  gap: 1.5rem;
+}
+@media (min-width: 1024px) {
+  .cal-wrap {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 2rem;
+  }
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.cal-wd {
+  padding-block: 0.25rem;
+  text-align: center;
+  text-decoration: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.cal-day {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  height: 2.75rem;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.cal-day[data-past] {
+  color: var(--ink-3);
+}
+@media (hover: hover) {
+  .cal-day:hover {
+    background: var(--sunk);
+  }
+}
+.cal-day[aria-pressed='true'] {
+  background: var(--sunk);
+}
+.cal-day[data-today] {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  font-weight: 700;
+}
+.cal-day:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.cal-mark {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+}
+.cal-mark[data-k='exam'] {
+  background: var(--ink);
+}
+.cal-mark[data-k='due'] {
+  box-shadow: inset 0 0 0 1.5px var(--ink-2);
+}
+.cal-mark[data-k='other'] {
+  width: 9px;
+  height: 3px;
+  margin-block: 1.5px;
+  background: var(--ink-3);
+}
+.cal-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+.cal-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+/* The composer draws a rule under itself for the Classroom stream; inside a Home card the card is the edge. */
+.paste-host > :first-child {
+  border-bottom-width: 0;
+  padding-bottom: 0;
+}
+.cal-flip {
+  rotate: 180deg;
+}
+.cal-input {
+  height: 2.5rem;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+  padding-inline: 0.75rem;
+  font-size: 14px;
+  color: var(--ink);
+}
+.cal-input:focus {
+  outline: none;
+  border-color: var(--verdigris);
+  box-shadow: 0 0 0 4px var(--verdigris-soft);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .cal-day {
+    transition: none;
+  }
   .anim-bar,
   .anim-settle,
   .anim-arc {
