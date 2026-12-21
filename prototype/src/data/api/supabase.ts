@@ -4,7 +4,8 @@
  * the explicit filters here only choose which of the rows a person may see to ask for.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { ID, Progress, StudyBlock } from '../types';
+import type { ID, Progress, Resource, StudyBlock } from '../types';
+import { schemeFromLabel } from '../scheme';
 import {
   consentInserts, placementsToTags, toOptionalConsents, toUsage, studyBlockInsert, studySessionInsert, takedownInsert, timetableToRows, toConsent,
   studyable, toMessage, toModuleRows, toNodes, toSubjectRows, toTerm, toTopicRows, toPastQuestion, toResource, toStudyBlock, toStudySession, toTakedown, toTimetable,
@@ -158,8 +159,20 @@ export function createSupabaseApi(client: SupabaseClient): Api {
     return ctxCache.value;
   }
 
-  /** "2024 scheme" -> "2024", the way file tags name a curriculum version. Anything without a year: unknown. */
-  const schemeOf = (label?: string | null) => label?.match(/\b(19|20)\d{2}\b/)?.[0];
+  /**
+   * Each file's scheme (issue #12), read from public.files: files_shown does not carry the column, and a column the
+   * view lacks would fail the whole list. A read that fails leaves every scheme unknown, and unknown is always shown.
+   */
+  async function schemesOf(ids: string[]): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    for (const part of chunks(ids)) {
+      const { data, error } = await client.from('files').select('id,scheme').in('id', part);
+      if (error) return out;
+      for (const r of (data ?? []) as { id: string; scheme: string | null }[]) if (r.scheme) out.set(r.id, r.scheme);
+    }
+    return out;
+  }
+  const withScheme = (r: Resource, schemes: Map<string, string>): Resource => (schemes.has(r.id) ? { ...r, scheme: schemes.get(r.id) } : r);
 
   async function loaded(report?: Report): Promise<Loaded> {
     const c = await ctx();
@@ -167,11 +180,14 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       const value = (async () => {
         report?.(0, 3, 'Reading your subjects');
         // The class's program points at its newest published curriculum (see supabase/README.md).
+        // Every published curriculum of the programme, newest first: the first is the class's, the others name the
+        // schemes an uploader may say a file was written for.
         const cur = must<{ id: string; version_label?: string | null }[]>(
-          await client.from('curricula').select('id,version_label').eq('program_id', c.programId).eq('status', 'published').order('effective_from', { ascending: false, nullsFirst: false }).limit(1),
+          await client.from('curricula').select('id,version_label').eq('program_id', c.programId).eq('status', 'published').order('effective_from', { ascending: false, nullsFirst: false }),
         );
         const curId = cur[0]?.id;
-        const scheme = schemeOf(cur[0]?.version_label);
+        const scheme = schemeFromLabel(cur[0]?.version_label);
+        const schemes = [...new Set(cur.map((x) => schemeFromLabel(x.version_label)).filter((x): x is string => !!x))];
         const [placed, groups, picks] = curId
           ? await Promise.all([
               client.from('curriculum_courses').select('stage, required, group_id, course:courses(id,code,short_code,title,credits,category)').eq('curriculum_id', curId).then((r) => must<CurriculumCourseRow[]>(r)),
@@ -209,6 +225,7 @@ export function createSupabaseApi(client: SupabaseClient): Api {
             ...(term.electives.length ? { electives: term.electives } : {}),
             ...(term.otherCourses.length ? { otherCourses: term.otherCourses } : {}),
             ...(scheme ? { scheme } : {}),
+            ...(schemes.length ? { schemes } : {}),
           },
           subjectOfNode,
           topics: new Map(topics.map((t) => [t.id, { name: t.name, moduleId: t.module_id }])),
@@ -421,12 +438,13 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         report?.(1, 4, 'Reading where each page goes');
         const byFile = await placements(l, rows.map((r) => r.id));
         report?.(2, 4, 'Finding who shared them');
-        const [people, colleges] = await Promise.all([
+        const [people, colleges, schemes] = await Promise.all([
           names(rows.map((r) => r.uploader_id ?? '')),
           client.from('colleges').select('id,short').then((r) => must<{ id: string; short: string }[]>(r)),
+          schemesOf(rows.map((r) => r.id)),
         ]);
         report?.(3, 4, 'Putting it together');
-        const files: NoteFile[] = rows.map((r) => ({ file: toResource(r), tags: placementsToTags(byFile.get(r.id) ?? [], l.topics) }));
+        const files: NoteFile[] = rows.map((r) => ({ file: withScheme(toResource(r), schemes), tags: placementsToTags(byFile.get(r.id) ?? [], l.topics) }));
         report?.(4, 4, 'Done');
         return { files, colleges: Object.fromEntries(colleges.map((x) => [x.id, x.short])), people, homeCollege: c.collegeId, arrivals: null };
       },
@@ -558,9 +576,10 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         for (const part of chunks(fileIds)) {
           for (const f of must<FileRow[]>(await client.from(FILES).select(FILE_COLS).in('id', part))) byId.set(f.id, f);
         }
+        const schemes = await schemesOf([...byId.keys()]);
         return rows.map((r) => {
           const f = r.kind === 'page' ? byId.get(r.ref_id) : undefined;
-          return { kind: r.kind, refId: r.ref_id, page: r.page_no ?? undefined, ring: r.ring, rank: r.rank, snippet: r.snippet, ...(f ? { file: toResource(f) } : {}) };
+          return { kind: r.kind, refId: r.ref_id, page: r.page_no ?? undefined, ring: r.ring, rank: r.rank, snippet: r.snippet, ...(f ? { file: withScheme(toResource(f), schemes) } : {}) };
         });
       },
     },

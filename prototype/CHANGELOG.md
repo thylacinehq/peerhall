@@ -8,6 +8,7 @@ Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq
 ## Unreleased
 Every semester of KTU B.Tech CSE, not just the fifth.
 
+- **Notes carry their syllabus scheme (#12).** A file takes the scheme of the syllabus you add it to, and you can change it on the Done screen. Notes and Search show your own scheme's files and files with no scheme; files from another scheme wait behind one "N files from the <scheme> scheme: show" row and carry a small scheme label when shown. Scheme names come from the syllabus data, not a list of years.
 - **The staging tour plays once (#10).** The "What's new" walkthrough no longer starts again after signing in or refreshing. It counts as seen the moment it starts, Skip counts every step in it, and signing out keeps the list. The "What's new" button still replays all of it.
 - **Subject pages say where the questions are.** A signed-in class has no practice cards or past questions yet, so the module list says so once, and that a past paper added as a PDF is searchable.
 - **Adding a file takes one step after sharing.** Every page is placed when you add it, and Open the file is the only button. You only see Check placements if some pages are unsure: one line says how many, with a link. On Check placements, All correct accepts every page in one tap, unsure pages come first, and confident ones fold away until you ask.

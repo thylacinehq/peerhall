@@ -1,5 +1,5 @@
 import type { ID, Resource } from './types';
-import { resources } from './seed';
+import { OLD_SCHEME, resources } from './seed';
 import { REAL } from './mode';
 
 /**
@@ -17,7 +17,7 @@ const extra: Resource[] = [
     source: { kind: 'whatsapp', label: 'S5 CSE B (WhatsApp)' }, excerpt: '0/1 knapsack table filled row by row. Matrix chain order for four matrices. Floyd-Warshall on a four-vertex graph, one matrix per step.' },
   { id: 'r-cn-m2-notes', title: 'CN handwritten notes: CRC and sliding windows', kind: 'notes', nodeId: 'cn-m2', institutionId: 'pce', uploaderId: 'u-sneha', at: ago(28), scope: 'college', pages: 12,
     source: { kind: 'telegram', label: 'CSE B notes (Telegram)' }, excerpt: 'CRC worked example and checksum (Module 3), then stop-and-wait timing, go-back-N with a window of 7 and selective repeat (Module 2).' },
-  { id: 'r-daa-m1-ppt', title: 'DAA Module 1 slides', kind: 'slides', nodeId: 'daa-m1', institutionId: 'pce', uploaderId: 'u-joseph', at: ago(240), scope: 'college', pages: 22,
+  { id: 'r-daa-m1-ppt', title: 'DAA Module 1 slides', kind: 'slides', nodeId: 'daa-m1', institutionId: 'pce', uploaderId: 'u-joseph', at: ago(240), scope: 'college', pages: 22, scheme: OLD_SCHEME,
     source: { kind: 'classroom', label: 'DAA, S5 CSE B' }, excerpt: 'Big O, Omega, Theta with limits. Substitution, recursion tree and master theorem with three cases. AVL rotations.' },
 ];
 

@@ -145,6 +145,8 @@ export interface Resource {
   excerpt: string;
   /** The class it was shared in, from the server. Absent in the demo. Says whether it is "your class" in search. */
   classId?: ID;
+  /** The syllabus scheme it was written for (issue #12), from where it was placed or the uploader's word. Absent: unknown. */
+  scheme?: string;
 }
 
 export type QuestionStatus = 'open' | 'answered' | 'resolved';

@@ -30,6 +30,10 @@ function at(days: number, hh: number, mm = 0): string {
 
 export const ME = 'u-me';
 
+/** The demo class's syllabus scheme, and an older one of the same university that some shared files were written for (#12). */
+export const SCHEME = '2024';
+export const OLD_SCHEME = '2019';
+
 // ---------- Node tree ----------
 const rawNodes: KNode[] = [
   { id: 'ktu', kind: 'board', name: 'APJ Abdul Kalam Technological University', code: 'KTU', parentId: null },
@@ -247,11 +251,11 @@ const demo_resources: Resource[] = [
     source: { kind: 'email', label: 'examcell@pce (demo)' }, excerpt: 'Series exam 2 for S5 from Wednesday. Every subject covers Modules 3 and 4. One paper per day, 9:30 am.' },
   { id: 'r-cn-m3', title: 'CN Module 2 slides: addressing and routing', kind: 'slides', nodeId: 'cn-m2', institutionId: 'pce', uploaderId: 'u-meera', at: at(-4, 11, 0), scope: 'college', pages: 48,
     source: { kind: 'classroom', label: 'CN, S5 CSE B' }, excerpt: 'IPv4 classes, CIDR, subnetting with worked examples, distance vector routing (Bellman-Ford), count-to-infinity, link state routing with Dijkstra.' },
-  { id: 'r-cn-qp23', title: 'Computer Networks, series paper 2023', kind: 'question-paper', nodeId: 'cn', institutionId: 'mit', uploaderId: 'u-lakshmi', at: at(-20, 9, 0), scope: 'global', pages: 3,
+  { id: 'r-cn-qp23', title: 'Computer Networks, series paper 2023', kind: 'question-paper', nodeId: 'cn', institutionId: 'mit', uploaderId: 'u-lakshmi', at: at(-20, 9, 0), scope: 'global', pages: 3, scheme: OLD_SCHEME,
     source: { kind: 'lms', label: 'MIT-K portal' }, excerpt: 'Q4: Divide 192.168.10.0/24 into 6 subnets. Q7: Compare distance vector and link state routing. Q9: Explain TCP congestion control with slow start.' },
   { id: 'r-cn-lab', title: 'CN lab manual, S5', kind: 'lab-manual', nodeId: 'cn', institutionId: 'pce', uploaderId: 'u-rahul', at: at(-6, 15, 0), scope: 'college', pages: 36,
     source: { kind: 'whatsapp', label: 'CN Lab S5 B' }, excerpt: 'Program 5: TCP file server and client. Close the connection after the transfer so the client sees end of file.' },
-  { id: 'r-daa-greedy', title: 'Greedy method notes (knapsack, Kruskal, Prim, Dijkstra)', kind: 'notes', nodeId: 'daa-m3', institutionId: 'pce', uploaderId: 'u-fathima', at: at(-5, 12, 0), scope: 'college', pages: 14,
+  { id: 'r-daa-greedy', title: 'Greedy method notes (knapsack, Kruskal, Prim, Dijkstra)', kind: 'notes', nodeId: 'daa-m3', institutionId: 'pce', uploaderId: 'u-fathima', at: at(-5, 12, 0), scope: 'college', pages: 14, scheme: SCHEME,
     source: { kind: 'classroom', label: 'DAA, S5 CSE B' }, excerpt: 'Dijkstra assumes non-negative edge weights: once a vertex is extracted its distance is final. Counter-example with a negative edge on page 6. Bellman-Ford handles negative edges in O(VE). Prim grows one tree from any start vertex; Kruskal adds the cheapest edge that makes no cycle. Fractional knapsack: take items in order of value per kilogram. Greedy-choice property: a locally best choice can be extended to an optimal solution.' },
   { id: 'r-daa-qp24', title: 'DAA, university paper 2024 with DP outlines', kind: 'question-paper', nodeId: 'daa', institutionId: 'wgec', uploaderId: 'u-devika', at: at(-3, 18, 0), scope: 'global', pages: 5,
     source: { kind: 'native' }, excerpt: 'Q11: 0/1 knapsack with dynamic programming, table method. Q12: Matrix chain multiplication. Q14: Prove Dijkstra correct for non-negative weights. Q16: Explain P, NP and NP-complete with an example.' },

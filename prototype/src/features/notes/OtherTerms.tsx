@@ -11,7 +11,17 @@ export const otherTermsLabel = (n: number) => `${plural(n, 'file')} from other t
  * Files on a subject from another stage (an S5 file in an S6 class), folded into one row under All files. They are
  * not hidden or deleted: the row opens in place to list them, and search finds them as before.
  */
-export function OtherTerms<T extends { f: { id: string; nodeId: string } }>({ list, card }: { list: T[]; syl?: SyllabusIndex; card: (x: T, i: number) => ReactNode }) {
+export function OtherTerms<T extends { f: { id: string; nodeId: string } }>({
+  list,
+  card,
+  label = otherTermsLabel,
+}: {
+  list: T[];
+  syl?: SyllabusIndex;
+  card: (x: T, i: number) => ReactNode;
+  /** The row's words. Files from another scheme (#12) use the same fold with their own words. */
+  label?: (n: number, open: boolean) => string;
+}) {
   const [open, setOpen] = useState(false);
   if (list.length === 0) return null;
   return (
@@ -23,7 +33,7 @@ export function OtherTerms<T extends { f: { id: string; nodeId: string } }>({ li
         className="press flex min-h-11 w-full items-center gap-2 rounded-[12px] px-3 text-left text-[13.5px] text-ink-2 hoverable:bg-paper"
       >
         <Icon name="down" size={14} className={clsx('shrink-0 transition-transform duration-150', !open && '-rotate-90')} />
-        <span className="min-w-0 flex-1 truncate">{otherTermsLabel(list.length)}</span>
+        <span className="min-w-0 flex-1 truncate">{label(list.length, open)}</span>
       </button>
       {open && (
         <ul className="anim-appear mt-2 grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">{list.map((x, i) => card(x, i))}</ul>
