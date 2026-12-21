@@ -18,6 +18,8 @@ const ClassroomPage = page(() => import('./features/classroom/ClassroomPage'), '
 const SubjectPage = page(() => import('./features/classroom/SubjectPage'), 'SubjectPage');
 const TimetablePage = page(() => import('./features/classroom/TimetablePage'), 'TimetablePage');
 const MePage = page(() => import('./features/me/MePage'), 'MePage');
+// Each Me row opens its own screen (Settings, Your data, Help and reports, Account, People): one chunk for all five.
+const MeScreen = page(() => import('./features/me/MeScreens'), 'MeScreen');
 const PracticePage = page(() => import('./features/practice/PracticePage'), 'PracticePage');
 const NotesPage = page(() => import('./features/notes/NotesPage'), 'NotesPage');
 const MessagesPage = page(() => import('./features/messages/MessagesPage'), 'MessagesPage');
@@ -64,6 +66,7 @@ export default function App() {
         <Route path="/classroom/timetable" element={<TimetablePage />} />
         <Route path="/classroom/:subjectId" element={<SubjectPage />} />
         <Route path="/me" element={<MePage />} />
+        <Route path="/me/:section" element={<MeScreen />} />
         <Route path="/messages" element={<MessagesPage />} />
         <Route path="/messages/requests/:rid" element={<MessagesPage />} />
         <Route path="/messages/:id" element={<MessagesPage />} />

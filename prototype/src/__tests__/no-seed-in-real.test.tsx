@@ -39,6 +39,11 @@ const ROUTES: [string, string, string][] = [
   ['/classroom/timetable', '../features/classroom/TimetablePage', 'TimetablePage'],
   ['/classroom/daa', '../features/classroom/SubjectPage', 'SubjectPage'],
   ['/me', '../features/me/MePage', 'MePage'],
+  ['/me/people', '../features/me/MeScreens', 'MeScreen'],
+  ['/me/settings', '../features/me/MeScreens', 'MeScreen'],
+  ['/me/data', '../features/me/MeScreens', 'MeScreen'],
+  ['/me/help', '../features/me/MeScreens', 'MeScreen'],
+  ['/me/account', '../features/me/MeScreens', 'MeScreen'],
   ['/practice/daa-m3', '../features/practice/PracticePage', 'PracticePage'],
   ['/notes', '../features/notes/NotesPage', 'NotesPage'],
   ['/messages', '../features/messages/MessagesPage', 'MessagesPage'],
@@ -61,7 +66,7 @@ async function load(real: boolean, tables: Record<string, unknown[]> = {}) {
 }
 
 function render(Page: React.ComponentType, path: string) {
-  const pattern = path.startsWith('/practice') ? '/practice/:nodeId' : path.startsWith('/classroom/') && path !== '/classroom/timetable' ? '/classroom/:subjectId' : path;
+  const pattern = path.startsWith('/practice') ? '/practice/:nodeId' : path.startsWith('/me/') ? '/me/:section' : path.startsWith('/classroom/') && path !== '/classroom/timetable' ? '/classroom/:subjectId' : path;
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={[path]}>
       <Routes>

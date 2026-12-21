@@ -90,9 +90,13 @@ describe('a real class sees no empty demo furniture', () => {
   it('Me: no study heatmap, no static "Explained by you" tile, and no reply time nobody keeps', async () => {
     await load(true);
     const html = await page('../features/me/MePage', 'MePage', '/me', '/me');
-    expect(html).toContain('Account and data');
-    for (const s of ['When you study', 'Explained by you', 'Minutes you read', 'replies within 24 hours', 'within 24 hours']) expect(html, s).not.toContain(s);
-    expect(html).toContain('answered as soon as we can');
+    expect(html).toContain('Help and reports');
+    const help = await page('../features/me/MeScreens', 'MeScreen', '/me/help', '/me/:section');
+    for (const s of ['When you study', 'Explained by you', 'Minutes you read', 'replies within 24 hours', 'within 24 hours']) {
+      expect(html, s).not.toContain(s);
+      expect(help, s).not.toContain(s);
+    }
+    expect(help).toContain('answered as soon as we can');
   });
 });
 

@@ -1,13 +1,33 @@
+import { ME_SCREENS, type MeScreenId } from './screens';
 // Small pure pieces of the Notebook page, kept out of the component so they can be tested.
 
-/** The four regions of /me, in page order. The phone jump row and the laptop sidebar both point at these ids. */
-export const ME_REGIONS = [
-  { id: 'notebook', label: 'Notebook' },
-  { id: 'people', label: 'People' },
-  { id: 'settings', label: 'Settings' },
-  { id: 'account', label: 'Account' },
-] as const;
-export type MeRegion = (typeof ME_REGIONS)[number]['id'];
+export { ME_SCREENS, type MeScreenId };
+
+export const isMeScreen = (id: string | undefined): id is MeScreenId => ME_SCREENS.some((s) => s.id === id);
+
+/**
+ * Where an old /me#region link goes now. The page used to be one long scroll; a bookmark or an old link to
+ * /me#account still lands on the right screen. Notebook tiles (#activity, #marks...) stay anchors on /me: null.
+ */
+export function screenForAnchor(hash: string): MeScreenId | null {
+  const id = hash.replace(/^#/, '');
+  if (id === 'people' || id === 'settings' || id === 'account') return id;
+  return null;
+}
+
+/** The Help row's one line: how many reports are still open, when the list could be read. */
+export function reportsLine(open: number | null): string {
+  if (open === null) return 'Get help, see your reports, or reach the grievance officer.';
+  if (open === 0) return 'No reports open. Get help or reach the grievance officer.';
+  return `${open} ${open === 1 ? 'report' : 'reports'} open.`;
+}
+
+/** The Settings row's one line: how many of the optional uses are switched on. */
+export function settingsLine(on: number, of: number): string {
+  if (on === 0) return 'Optional uses of your data are off.';
+  if (on === of) return `${of === 2 ? 'Both' : 'All'} optional uses of your data are on.`;
+  return `${on} of ${of} optional uses of your data on.`;
+}
 
 /** "24 kB", "48 MB", "1.2 GB" in the device's own number format. */
 export function formatBytes(n: number, locale?: string): string {
@@ -25,13 +45,6 @@ export function formatBytes(n: number, locale?: string): string {
 /** What the student should see on the identity line: the name they typed wins over any sample name. */
 export function identityLine(parts: { typed?: string; fallback?: string; college?: string; group?: string }): string {
   return [parts.typed?.trim() || parts.fallback, parts.college, parts.group].filter(Boolean).join(' · ');
-}
-
-/** The region whose top has most recently scrolled past the line under the sticky jump row. */
-export function activeRegion(tops: { id: MeRegion; top: number }[], line: number): MeRegion {
-  let best: MeRegion = tops[0]?.id ?? 'notebook';
-  for (const t of tops) if (t.top <= line) best = t.id;
-  return best;
 }
 
 /**

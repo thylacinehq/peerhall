@@ -160,7 +160,7 @@ await step('day one is calm: three tabs, one suggestion, no empty tiles', async 
   return tabs.map((t) => t.replace(/\s+/g, ' ')).join(' / ');
 });
 await step('Show everything in Me brings back every tab and tile', async () => {
-  await go('/me');
+  await go('/me/settings');
   await p.getByRole('switch', { name: 'Show everything' }).click();
   await go('/today');
   expect((await p.getByRole('navigation', { name: 'Main' }).getByRole('link').count()) === 5, 'not five tabs');
@@ -708,13 +708,16 @@ await step('lasso: a loop round nothing asks nothing; the keyboard picks a line 
 });
 await step('Me: My reports, a correction and the grievance officer; the footer has no takedown log', async () => {
   await go('/me');
-  const rights = p.getByTestId('data-rights');
+  expect(!(await p.getByRole('link', { name: 'Takedown log' }).count()), 'the takedown log is still in the footer');
+  await p.getByTestId('me-rows').getByRole('link', { name: /^Your data/ }).click();
+  await p.waitForURL(/\/me\/data$/);
+  await p.getByTestId('me-data').getByRole('link', { name: 'Ask for a correction' }).waitFor();
+  await go('/me/help');
+  const rights = p.getByTestId('me-help');
   await rights.waitFor();
   // One grievance constant: "being appointed" until named, never the [to be added] placeholder.
   expect(/being appointed/i.test(await rights.getByTestId('grievance-contact').innerText()), 'grievance officer not shown as being appointed');
   expect(!/to be added/.test(await rights.innerText()), 'grievance placeholder shown on Me');
-  expect(await rights.getByRole('link', { name: 'Ask for a correction' }).count(), 'no correction path');
-  expect(!(await p.getByRole('link', { name: 'Takedown log' }).count()), 'the takedown log is still in the footer');
   await rights.getByRole('link', { name: 'My reports' }).click();
   await p.getByRole('heading', { name: 'My reports' }).waitFor();
 });
@@ -748,11 +751,21 @@ await step('copyright report on an uploaded file: 36-hour hide, uphold, objectio
   await p.getByRole('alert').filter({ hasText: /removed after a complaint/ }).waitFor({ timeout: 15000 });
   await p.keyboard.press('Escape');
 });
-await step('me: four regions in order, danger delete, demo download gives a receipt', async () => {
+await step('me: one row per screen, back works, old anchors land, danger delete, demo download gives a receipt', async () => {
   await go('/me');
-  const order = await p.locator('main section[aria-labelledby^="r-"]').evaluateAll((els) => els.map((e) => e.id));
-  expect(order.join(',') === 'notebook,people,settings,account', `regions: ${order}`);
+  const rows = await p.getByTestId('me-rows').getByRole('link').evaluateAll((els) => els.map((e) => new URL(e.href).pathname.replace(/^.*\/me/, '/me')));
+  expect(rows.join(',') === '/me/people,/me/settings,/me/data,/me/help,/me/account', `rows: ${rows}`);
+  expect(!(await p.getByRole('link', { name: /^Moderation/ }).count()), 'moderation row shown to a non-admin');
+  await p.getByTestId('me-rows').getByRole('link', { name: /^Account/ }).click();
+  await p.waitForURL(/\/me\/account$/);
   expect(await p.getByRole('button', { name: 'Delete account' }).evaluate((el) => el.classList.contains('btn-danger')), 'delete is not danger');
+  await p.goBack();
+  await p.getByTestId('me-rows').waitFor();
+  // A link to the old long page still lands on the right screen.
+  await go('/today');
+  await go('/me#settings');
+  await p.waitForURL(/\/me\/settings$/);
+  await go('/me/data');
   const dl = p.waitForEvent('download');
   await p.getByRole('button', { name: 'Download', exact: true }).click();
   expect((await dl).suggestedFilename() === 'peerhall-my-data.json', 'file not named');
@@ -773,7 +786,7 @@ await step('help: ?about=account preselects, sending shows a reference', async (
   await p.getByText(/^PH-[0-9A-Z]{8}$/).waitFor();
 });
 await step('delete account clears everything', async () => {
-  await go('/me');
+  await go('/me/account');
   await p.getByRole('button', { name: 'Delete account' }).click();
   expect(await p.getByRole('dialog').getByRole('button', { name: 'Keep my account' }).evaluate((el) => el === document.activeElement), 'safe choice not focused');
   await p.getByRole('dialog').getByRole('button', { name: /Delete/i }).last().click();

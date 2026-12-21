@@ -24,6 +24,13 @@ type Step = {
 
 export const STEPS: Step[] = [
   {
+    id: '2026-12-21-me-screens',
+    route: '/me',
+    target: '[data-testid="me-rows"]',
+    title: 'Me: one row, one screen',
+    body: 'Settings, Your data, Help and reports, and Account each open their own screen, like a phone\'s settings. Each row says what is inside, such as how many reports are open.',
+  },
+  {
     id: '2026-12-17-search',
     route: '/search',
     target: 'textarea, input[type="search"]',
@@ -47,7 +54,7 @@ export const STEPS: Step[] = [
   {
     id: '2026-12-14b-me',
     route: '/me',
-    target: '[data-testid="data-rights"]',
+    target: '[data-testid="me-rows"]',
     title: 'Me, regrouped',
     body: 'Notebook, People, Settings and Account. Account holds My reports, asking for a correction, the grievance contact, download your data and sign out everywhere.',
   },
