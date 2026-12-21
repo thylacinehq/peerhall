@@ -4,6 +4,7 @@
  */
 import type { Origin, UploadShare } from '../../data/legal-rules';
 import type { ShareReach } from '../../data/api/types';
+import { isUnsure, type PlacedPage } from '../../placement/review';
 
 /** "Everyone on KTU", or a plain fallback when the name is not known. */
 export const wideLabel = (r: ShareReach | null) => (r?.label ? `Everyone on ${r.label}` : 'Everyone on your syllabus');
@@ -29,6 +30,22 @@ export function originNote(o: Origin): string | null {
 /** "Placed on 7 topics", from the pages the placement put somewhere. */
 export function topicCount(pages: { module?: string | null; topic?: string | null }[]): number {
   return new Set(pages.filter((p) => p.module && p.topic).map((p) => `${p.module}/${p.topic}`)).size;
+}
+
+/**
+ * Where an upload lands, and the one quiet line under it. The student is sent to the file, never to the check screen;
+ * the check link is there only when some pages are unsure. `fileId` is the local id: the check screen reads the
+ * device copy, while the file opens at its server id once shared.
+ */
+export function afterShare(f: { id: string; serverId?: string; pages: PlacedPage[] }): { open: string; line: string; unsure: number; check: string | null } {
+  const unsure = f.pages.filter(isUnsure).length;
+  const topics = topicCount(f.pages);
+  return {
+    open: `/notes/${f.serverId ?? f.id}`,
+    line: `Placed on ${topics} topic${topics === 1 ? '' : 's'}.`,
+    unsure,
+    check: unsure ? `/notes/${f.id}/review` : null,
+  };
 }
 
 /** What the done screen says about where the file went. */
