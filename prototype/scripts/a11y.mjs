@@ -76,7 +76,7 @@ for (const w of WIDTHS) {
 }
 
 // ---------- signed in: the demo sign-up, then every main route ----------
-const ROUTES = ['/today', '/classroom', '/classroom/timetable', '/me', '/notes', '/search', '/terms', '/privacy', '/takedown', '/takedown/log'];
+const ROUTES = ['/today', '/classroom', '/classroom/timetable', '/me', '/me/people', '/me/settings', '/me/data', '/me/help', '/me/account', '/notes', '/search', '/terms', '/privacy', '/takedown', '/takedown/log'];
 for (const w of WIDTHS) {
   await session(w, async (p) => {
     await go(p, '/today');
@@ -94,7 +94,7 @@ for (const w of WIDTHS) {
     await p.getByRole('button', { name: 'Yes, this is my class' }).click();
     await p.getByRole('heading', { name: 'Today', exact: true }).waitFor({ timeout: 8000 });
     // Show every tab and tile, so nothing hides from the audit.
-    await go(p, '/me');
+    await go(p, '/me/settings');
     await p.getByRole('switch', { name: 'Show everything' }).click();
     for (const r of ROUTES) {
       await go(p, r);

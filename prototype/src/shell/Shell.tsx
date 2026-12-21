@@ -18,6 +18,7 @@ import { boardShort } from '../features/notes/library-text';
 import { classNotices } from '../features/classroom/classNotices';
 import { circle, presence } from '../data/seed-student';
 import { Dot } from '../ui/Tile';
+import { ME_SCREENS } from '../features/me/screens';
 import { HomeSkeleton } from '../features/home/HomeSkeleton';
 import { ago } from '../ui/time';
 import { useReveal, useVisible } from '../features/reveal/useReveal';
@@ -348,36 +349,37 @@ function HomeSidebar() {
   );
 }
 
-/** Me's sidebar: the notebook's regions, in page order. Help uses it too, because Help is reached from Me. */
+/** Me's sidebar: the notebook's tiles (demo), then one row per Me screen, in page order. Help (/help) uses it too. */
 function MeSidebar() {
   const { hash, pathname } = useLocation();
-  const onMe = under(pathname, '/me');
-  const items: { id: string; label: string; icon: IconName; demoOnly?: boolean }[] = [
-    { id: 'noted', label: 'What the guide noted', icon: 'me', demoOnly: true },
-    { id: 'next', label: 'Next note and tone', icon: 'ask', demoOnly: true },
-    { id: 'marks', label: 'Marks', icon: 'file', demoOnly: true },
-    { id: 'week', label: 'This week', icon: 'library', demoOnly: true },
-    { id: 'people', label: 'People', icon: 'people' },
-    { id: 'settings', label: 'Settings', icon: 'menu' },
-    { id: 'account', label: 'Account and data', icon: 'lock' },
-  ];
-  const shown = REAL ? items.filter((it) => !it.demoOnly) : items;
+  const onMe = pathname === '/me' || pathname === '/me/';
+  const tiles: { id: string; label: string; icon: IconName }[] = REAL
+    ? []
+    : [
+        { id: 'noted', label: 'What the guide noted', icon: 'me' },
+        { id: 'next', label: 'Next note and tone', icon: 'ask' },
+        { id: 'marks', label: 'Marks', icon: 'file' },
+        { id: 'week', label: 'This week', icon: 'library' },
+      ];
   return (
     <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
         <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">Your notebook</h2>
       </header>
       <div className="flex-1 space-y-px overflow-y-auto pb-6 pt-3">
-        {shown.map((it, i) => (
+        {tiles.map((it, i) => (
           <Row key={it.id} to={`/me#${it.id}`} active={onMe && (hash ? hash === `#${it.id}` : i === 0)}>
             <Icon name={it.icon} size={16} className="shrink-0 opacity-70" />
             <span className="truncate">{it.label}</span>
           </Row>
         ))}
-        <Row to="/help" active={under(pathname, '/help')}>
-          <Icon name="alert" size={16} className="shrink-0 opacity-70" />
-          <span className="truncate">Report a problem</span>
-        </Row>
+        {ME_SCREENS.map((it) => (
+          // Report a problem (/help) is reached from Help and reports, so that row stays lit there.
+          <Row key={it.id} to={`/me/${it.id}`} active={under(pathname, `/me/${it.id}`) || (it.id === 'help' && under(pathname, '/help'))}>
+            <Icon name={it.icon} size={16} className="shrink-0 opacity-70" />
+            <span className="truncate">{it.label}</span>
+          </Row>
+        ))}
       </div>
     </aside>
   );

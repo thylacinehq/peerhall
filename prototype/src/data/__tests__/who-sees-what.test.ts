@@ -143,10 +143,10 @@ describe('the grievance officer', () => {
   it('only GrievanceContact shows the officer, and no page renders an officer Fact', async () => {
     const fs = (await import(/* @vite-ignore */ 'node:' + 'fs')) as { readFileSync: (u: URL, e: string) => string };
     const read = (f: string) => fs.readFileSync(new URL(`../../features/${f}`, import.meta.url), 'utf8');
-    for (const f of ['legal/LegalDoc.tsx', 'legal/HelpPage.tsx', 'legal/TakedownPage.tsx', 'legal/PrivacyPage.tsx', 'legal/TermsPage.tsx', 'me/MePage.tsx']) {
+    for (const f of ['legal/LegalDoc.tsx', 'legal/HelpPage.tsx', 'legal/TakedownPage.tsx', 'legal/PrivacyPage.tsx', 'legal/TermsPage.tsx', 'me/MePage.tsx', 'me/MeScreens.tsx']) {
       expect(read(f)).not.toMatch(/<Fact of="officer/);
     }
-    for (const f of ['legal/HelpPage.tsx', 'legal/TakedownPage.tsx', 'me/MePage.tsx']) expect(read(f)).toContain('<GrievanceContact');
+    for (const f of ['legal/HelpPage.tsx', 'legal/TakedownPage.tsx', 'me/MeScreens.tsx']) expect(read(f)).toContain('<GrievanceContact');
   });
 });
 

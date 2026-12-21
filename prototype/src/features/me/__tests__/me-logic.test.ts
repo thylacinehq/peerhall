@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeRegion, formatBytes, fromAccount, identityLine, ME_REGIONS, NAME_MAX, nameProblem } from '../me-logic';
+import { formatBytes, fromAccount, identityLine, isMeScreen, ME_SCREENS, NAME_MAX, nameProblem, reportsLine, screenForAnchor, settingsLine } from '../me-logic';
 
 describe('formatBytes', () => {
   it('names the size in the locale, one decimal under ten', () => {
@@ -20,15 +20,32 @@ describe('identityLine', () => {
   });
 });
 
-describe('activeRegion', () => {
-  it('lights the last region whose top has passed the line', () => {
-    const tops = ME_REGIONS.map((r, i) => ({ id: r.id, top: i * 500 - 300 }));
-    expect(activeRegion(tops, 60)).toBe('notebook');
-    expect(activeRegion(tops, 250)).toBe('people');
-    expect(activeRegion(tops.map((t) => ({ ...t, top: t.top - 2000 })), 60)).toBe('account');
+describe('Me screens (one row, one screen)', () => {
+  it('lists the screens in page order, Account last', () => {
+    expect(ME_SCREENS.map((r) => r.id)).toEqual(['people', 'settings', 'data', 'help', 'account']);
   });
-  it('the regions are the four the spec names, in page order', () => {
-    expect(ME_REGIONS.map((r) => r.id)).toEqual(['notebook', 'people', 'settings', 'account']);
+  it('knows its own screens and nothing else', () => {
+    expect(isMeScreen('data')).toBe(true);
+    expect(isMeScreen('notebook')).toBe(false);
+    expect(isMeScreen(undefined)).toBe(false);
+  });
+  it('sends old /me#region links to the new screens, and leaves notebook anchors alone', () => {
+    expect(screenForAnchor('#account')).toBe('account');
+    expect(screenForAnchor('#settings')).toBe('settings');
+    expect(screenForAnchor('#people')).toBe('people');
+    expect(screenForAnchor('#activity')).toBeNull();
+    expect(screenForAnchor('')).toBeNull();
+  });
+  it('says how many reports are open, or what the screen holds when the list was not read', () => {
+    expect(reportsLine(2)).toBe('2 reports open.');
+    expect(reportsLine(1)).toBe('1 report open.');
+    expect(reportsLine(0)).toMatch(/^No reports open/);
+    expect(reportsLine(null)).toMatch(/^Get help/);
+  });
+  it('counts the optional uses that are on', () => {
+    expect(settingsLine(0, 2)).toBe('Optional uses of your data are off.');
+    expect(settingsLine(1, 2)).toBe('1 of 2 optional uses of your data on.');
+    expect(settingsLine(2, 2)).toBe('Both optional uses of your data are on.');
   });
 });
 

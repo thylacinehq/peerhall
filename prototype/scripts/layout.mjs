@@ -262,7 +262,7 @@ async function signIn(p) {
   await p.getByRole('button', { name: 'Continue' }).click();
   await p.getByRole('button', { name: 'Yes, this is my class' }).click();
   await p.getByRole('heading', { name: 'Today', exact: true }).waitFor({ timeout: 8000 });
-  await p.goto(BASE + '/me', { waitUntil: 'networkidle' });
+  await p.goto(BASE + '/me/settings', { waitUntil: 'networkidle' });
   await p.getByRole('switch', { name: 'Show everything' }).click(); // every tab and tile
 }
 
@@ -285,7 +285,7 @@ for (const from of ['/classroom', '/notes', '/messages', '/today']) {
 }
 await setupCtx.close();
 const note = found.note;
-const SIGNED_IN = ['/today', '/classroom', '/classroom/timetable', found.subject, '/me', '/messages', found.thread, found.req, '/terms', '/privacy', '/takedown', '/takedown/log', '/notes', note, note && `${note}/review`, '/search', '/search?q=dynamic+programming', '/search?q=zzzqqx', '/mod', found.practice, '/no-such-page'].filter(Boolean);
+const SIGNED_IN = ['/today', '/classroom', '/classroom/timetable', found.subject, '/me', '/me/people', '/me/settings', '/me/data', '/me/help', '/me/account', '/messages', found.thread, found.req, '/terms', '/privacy', '/takedown', '/takedown/log', '/notes', note, note && `${note}/review`, '/search', '/search?q=dynamic+programming', '/search?q=zzzqqx', '/mod', found.practice, '/no-such-page'].filter(Boolean);
 console.log(`signed-in routes: ${SIGNED_IN.join(' ')}`);
 console.log(`routes: ${SIGNED_IN.length} signed in, 3 signed out; viewports: ${VIEWPORTS.length}; output: ${OUT}`);
 
