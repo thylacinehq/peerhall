@@ -12,6 +12,6 @@ export function SheetHost() {
   const close = useCallback(() => openSheet(null), [openSheet]);
   if (!sheet) return null;
   if (sheet.kind === 'margin' || sheet.kind === 'kept') return <Suspense fallback={null}><MarginOrKept sheet={sheet} onClose={close} /></Suspense>;
-  if (sheet.kind === 'share') return <Suspense fallback={null}><ShareFileSheet onClose={close} /></Suspense>;
+  if (sheet.kind === 'share') return <Suspense fallback={null}><ShareFileSheet onClose={close} initialFile={sheet.file} /></Suspense>;
   return <Suspense fallback={null}><AskSheet nodeId={sheet.nodeId} draft={sheet.draft} onClose={close} /></Suspense>;
 }

@@ -23,8 +23,16 @@ describe('notices on the server', () => {
     expect(out?.[0]).toEqual({ id: 'i-1', kind: 'series-test', title: 'DAA test', subjectId: 's-daa', due: { start: '2026-12-16T04:00:00Z', allDay: false }, dateState: 'inferred', seenVia: 2, createdAt: '2026-12-10T00:00:00Z', seenByMe: false, postedByMe: false, postedBy: undefined });
     // Only the person's own sightings decide whether "Looks right" is still offered.
     expect(out?.map((i) => i.seenByMe)).toEqual([false, true]);
-    expect(ops(callsTo(calls, 'class_items')[0])).toContain('eq("class_id","class-1")');
+    // The class's items plus the wider ones RLS lets this person read (20261221000100).
+    expect(ops(callsTo(calls, 'class_items')[0])).toContain('or("class_id.eq.class-1,layer.neq.class")');
     expect(ops(callsTo(calls, 'item_sightings')[0])).toContain('eq("user_id","u1")');
+  });
+
+  it('marks a college item that one person posted as waiting, and one two people posted as shown', async () => {
+    const wide = { ...item, id: 'w-1', layer: 'college', seen_via: 1 };
+    const { client } = fakeClient({ class_members: [member], class_items: [wide, { ...wide, id: 'w-2', seen_via: 2 }, { ...item, id: 'c-1', layer: 'class' }], item_sightings: [] });
+    const out = await createSupabaseApi(client).notices.list();
+    expect(out?.map((i) => [i.id, i.layer, i.waiting])).toEqual([['w-1', 'college', true], ['w-2', 'college', false], ['c-1', undefined, undefined]]);
   });
 
   it('names the first poster, and only the poster (first, or again) may take it back', async () => {
@@ -70,6 +78,16 @@ describe('notices on the server', () => {
     expect(out?.id).toBe('i-1');
     expect(rpcCalls[0].fn).toBe('post_or_merge');
     expect(rpcCalls[0].args).toMatchObject({ p_class: 'class-1', p_due_checked: true, p_subject: 's-daa', p_source_kind: 'chat' });
+  });
+
+  it('posts a college card through post_wide_item, without a subject, and a calendar row as an upload', async () => {
+    const { client, rpcCalls } = fakeClient({ class_members: [member] }, { rpc: () => ({ data: { ...item, layer: 'college', seen_via: 1 }, error: null }) });
+    const card = { id: 'h', kind: 'event', title: 'Commencement of classes', sourceText: 'Commencement of classes 16.12.2026', reasons: ['A row of a calendar'], due: { start: '2026-12-16T00:00:00+05:30', allDay: true }, dueConfirmed: true, subjectId: 's-daa', layer: 'college' };
+    const out = await createSupabaseApi(client).notices.post(card as never);
+    expect(rpcCalls[0].fn).toBe('post_wide_item');
+    expect(rpcCalls[0].args).toMatchObject({ p_class: 'class-1', p_layer: 'college', p_source_kind: 'upload', p_all_day: true });
+    expect(rpcCalls[0].args).not.toHaveProperty('p_subject');
+    expect(out).toMatchObject({ layer: 'college', waiting: true });
   });
 
   it('confirms and retracts by the server id', async () => {

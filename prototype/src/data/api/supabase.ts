@@ -18,6 +18,7 @@ import { emptyWeek } from '../../features/classroom/week-setup';
 import { peekMissing, toClassPreview } from './peek';
 import { lazyChat } from './lazy-chat';
 import { createNoticesApi, toItem, type ItemRow } from './notices';
+import { CALENDAR_ROW } from '../../ingest/layers';
 import { createFilesApi } from './supabase-files';
 import { lazyMod } from './lazy-mod';
 import type { Api, ClassStage, Classmate, Confirmer, GroupInvite, NoteFile, NotesData, Report, ServerHit, SlotInfo, Syllabus, Topic } from './types';
@@ -506,7 +507,11 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       },
       async list() {
         const c = await ctx();
-        const rows = must<ItemRow[]>(await client.from('class_items').select(ITEM_COLS).eq('class_id', c.classId).order('created_at', { ascending: false }).limit(200));
+        // The class's items, and the college- or syllabus-wide ones RLS lets this person see (confirmed, or their own).
+        let res: { data: unknown; error: { message: string; code?: string } | null } = await client.from('class_items').select(`${ITEM_COLS},layer`).or(`class_id.eq.${c.classId},layer.neq.class`).order('created_at', { ascending: false }).limit(200);
+        // A server without migration 20261221000100 has no layer column: the class's items, as before.
+        if (res.error?.code === '42703') res = await client.from('class_items').select(ITEM_COLS).eq('class_id', c.classId).order('created_at', { ascending: false }).limit(200);
+        const rows = must<ItemRow[]>(res);
         const sightings = must<{ item_id: string; kind?: string }[]>(await client.from('item_sightings').select('item_id,kind').eq('class_id', c.classId).eq('user_id', c.userId));
         const mine = new Set(sightings.map((r) => r.item_id));
         // Posting it again counts as posting: the server lets either person take their post back.
@@ -523,7 +528,11 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         }));
       },
       async post(card) {
-        return { ...(await noticeRpc.postOrMerge((await ctx()).classId, card, card.from ? 'chat' : 'paste')), seenByMe: true, postedByMe: true };
+        const classId = (await ctx()).classId;
+        const source = card.from ? 'chat' : card.reasons?.includes(CALENDAR_ROW) ? 'upload' : 'paste';
+        // A card for the college or the whole syllabus is one item for that circle, seen by others once two people posted it.
+        const item = card.layer && card.layer !== 'class' ? await noticeRpc.postWide(classId, card, card.layer, source) : await noticeRpc.postOrMerge(classId, card, source);
+        return { ...item, seenByMe: true, postedByMe: true };
       },
       confirm: async (itemId) => ({ ...(await noticeRpc.confirm(itemId)), seenByMe: true }),
       retract: (itemId) => noticeRpc.retract(itemId),

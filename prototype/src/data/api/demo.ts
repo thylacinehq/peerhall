@@ -18,7 +18,11 @@ import { onChatChange } from './chat-bus';
 import { lazyChat } from './lazy-chat';
 import { lazyMod } from './lazy-mod';
 import { emptyWeek } from '../../features/classroom/week-setup';
+import { createWideBoard, isWaiting } from './demo-wide';
 import { settled, type Api, type ClassPreview, type NotesData, type Syllabus, type Topic } from './types';
+
+/** Wider-layer posts in this tab: the second-person rule, in memory. Exported for tests. */
+export const demoWide = createWideBoard();
 
 /** Demo only: how many times "I am under 18" was answered in this browser. */
 export const AGE_REFUSALS_KEY = 'peerhall-age-refusals';
@@ -161,7 +165,25 @@ export const demoApi: Api = {
     confirmers: (id) => settled(confirmersOf(useApp.getState().noticeCards.find((c) => c.id === id), classmateNames)),
     // Cards live in the local store in the demo; there is no class to merge them with.
     list: () => settled(null),
-    post: () => settled(null),
+    // A class card stays in the store. A card for the college or the whole syllabus goes on the in-memory board, which
+    // says whether it still waits for a second person.
+    post: (card) => {
+      if (!card.layer || card.layer === 'class') return settled(null);
+      const it = demoWide.post(seed.ME, card, card.layer);
+      return settled({
+        id: card.id,
+        kind: card.kind,
+        title: card.title,
+        due: card.due ? { start: card.due.start, allDay: card.due.allDay } : undefined,
+        dateState: card.dueConfirmed ? 'checked' : card.due ? 'inferred' : 'none',
+        seenVia: it.confirmers.length,
+        createdAt: card.receivedAt,
+        seenByMe: true,
+        postedByMe: it.createdBy === seed.ME,
+        layer: it.layer,
+        waiting: isWaiting(it),
+      });
+    },
     confirm: () => settled(null),
     retract: () => settled(undefined),
     // No moderators in the demo: the flag is thanked for and goes nowhere.

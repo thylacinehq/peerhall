@@ -146,13 +146,18 @@ export function examStep(real: boolean, portion: ID[], state: (id: ID) => Module
 }
 
 const SERVER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-type Postable = Pick<NoticeCard, 'id' | 'from' | 'postedBy' | 'postedByMe'>;
+type Postable = Pick<NoticeCard, 'id' | 'from' | 'postedBy' | 'postedByMe' | 'waiting'>;
 
-/** Whose notice this is. A card only on this device is the person's own; a class notice names its first poster. */
+/** Said on a college- or syllabus-wide post that only its poster sees so far. */
+export const WAITING_LINE = 'waiting for one more person to confirm';
+
+/**
+ * Whose notice this is. A card only on this device is the person's own; a class notice names its first poster. A wider
+ * post that still waits for a second person says so: nobody else sees it yet.
+ */
 export function byline(c: Postable): string {
-  if (c.from) return c.from.author;
-  if (!SERVER_ID.test(c.id) || c.postedByMe) return 'Posted by you';
-  return `Posted by ${c.postedBy || 'a classmate'}`;
+  const by = c.from ? c.from.author : !SERVER_ID.test(c.id) || c.postedByMe ? 'Posted by you' : `Posted by ${c.postedBy || 'a classmate'}`;
+  return c.waiting ? `${by}, ${WAITING_LINE}` : by;
 }
 
 /** Remove is offered only to whoever can take it back: the poster, or the device that holds the only copy. */
