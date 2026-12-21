@@ -1,27 +1,41 @@
 /**
- * Refuses PDFs that carry active content: JavaScript, launch actions, embedded files, XFA forms.
- * Lecture notes almost never do; an attacker's PDF almost always has one. Students also open these files outside
- * the app (Acrobat, a phone viewer), so we do not sanitise, we turn the file away and say why.
+ * Finds active content in a PDF: JavaScript, launch and remote-go-to actions, embedded files, XFA, form submits and
+ * rich media. Lecture notes almost never need any of it; an attacker's PDF almost always has one. Students also open
+ * these files outside the app (Acrobat, a phone viewer), so a file with any of it is either rewritten to a clean copy
+ * (pdf-strip.ts) or turned away.
  *
  * Two layers, because neither is enough alone:
- *   1. checkPdfBytes: reads the file's own syntax. Compressed streams are skipped (random bytes would give false
+ *   1. findActiveContent: reads the file's own syntax. Compressed streams are skipped (random bytes would give false
  *      hits), but object streams (/ObjStm), which hide whole dictionaries in modern PDFs, are inflated and read too.
- *      Names written with #xx escapes (/J#61vaScript) are decoded first.
+ *      Names written with #xx escapes (/J#61vaScript) are decoded first. It fails closed: an object stream it cannot
+ *      read (too many, over the inflate budget, a filter it does not know, a broken zlib stream) is reported as
+ *      'Unchecked', which the upload treats like active content.
  *   2. checkPdfDocument: asks pdf.js, which has parsed the real structure, for scripts, attachments and XFA.
  * Not a malware scanner: it looks for the doors, not for what is behind them.
  */
 
-/** Names that mean active content. /EmbeddedFiles is the name tree that holds /EmbeddedFile entries. */
-const BAD = new Set(['JavaScript', 'JS', 'Launch', 'EmbeddedFile', 'EmbeddedFiles', 'XFA']);
+/** Names that mean active content, mapped to the name they are reported as. */
+const BAD = new Map<string, string>([
+  ['JavaScript', 'JavaScript'], ['JS', 'JS'], ['Launch', 'Launch'], ['XFA', 'XFA'],
+  ['EmbeddedFile', 'EmbeddedFile'], ['EmbeddedFiles', 'EmbeddedFile'], ['EF', 'EmbeddedFile'], ['FileAttachment', 'EmbeddedFile'],
+  ['RichMedia', 'Media'], ['Rendition', 'Media'], ['Sound', 'Media'], ['Movie', 'Media'], ['3D', 'Media'],
+  ['ImportData', 'FormAction'], ['SubmitForm', 'FormAction'],
+  ['GoToE', 'GoToR'], ['GoToR', 'GoToR'],
+]);
+/** Reported when part of the file could not be read, so it cannot be called clean. */
+export const UNCHECKED = 'Unchecked';
 const MAX_OBJSTM = 200;
 const MAX_INFLATED = 32 * 1024 * 1024;
 
 const latin1 = new TextDecoder('latin1');
 
+const decodeName = (n: string) => n.replace(/#([0-9a-fA-F]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
+const NAME = /\/([^\s/<>[\](){}%]+)/g;
+
 function namesIn(text: string, into: Set<string>) {
-  for (const m of text.matchAll(/\/([^\s/<>[\](){}%]+)/g)) {
-    const name = m[1].replace(/#([0-9a-fA-F]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
-    if (BAD.has(name)) into.add(name === 'EmbeddedFiles' ? 'EmbeddedFile' : name);
+  for (const m of text.matchAll(NAME)) {
+    const bad = BAD.get(decodeName(m[1]));
+    if (bad) into.add(bad);
   }
 }
 
@@ -47,35 +61,72 @@ async function inflate(data: Uint8Array, room: number): Promise<Uint8Array | nul
   }
 }
 
-/** The names of active-content keys the file's own syntax uses, sorted. */
-/** `maxInflated` is the total bytes object streams may inflate to; tests pass a small one. */
-export async function findActiveContent(bytes: Uint8Array, maxInflated = MAX_INFLATED): Promise<string[]> {
+export interface PdfScan {
+  /** Active-content names found, sorted; may include UNCHECKED. */
+  found: string[];
+  /** The file names an /Encrypt dictionary. Names are never encrypted, so the outer syntax still reads. */
+  encrypted: boolean;
+}
+
+/** Each stream in the file: its dictionary text and where its data starts and ends. */
+function* streams(text: string): Generator<{ dict: string; start: number; end: number }> {
+  const re = /\bstream\r?\n/g;
+  let from = 0;
+  for (;;) {
+    re.lastIndex = from;
+    const m = re.exec(text);
+    if (!m) return;
+    const start = m.index + m[0].length;
+    const end = text.indexOf('endstream', start);
+    // The dictionary sits between this object's "obj" and "stream" (an indirect object's stream always has one).
+    const before = text.slice(Math.max(from, m.index - 65536), m.index);
+    let objAt = 0;
+    for (const h of before.matchAll(/\d+\s+\d+\s+obj\b/g)) objAt = h.index;
+    const dict = before.slice(objAt);
+    if (end < 0) { yield { dict, start, end: text.length }; return; }
+    yield { dict, start, end };
+    from = end + 'endstream'.length;
+  }
+}
+
+/** The file's own syntax: active-content names, whether it is encrypted. `maxInflated` caps object-stream inflation. */
+export async function scanPdf(bytes: Uint8Array, maxInflated = MAX_INFLATED): Promise<PdfScan> {
   const found = new Set<string>();
   const text = latin1.decode(bytes);
 
   // Layer 1a: everything outside stream bodies.
-  namesIn(text.replace(/\bstream\r?\n[\s\S]*?\bendstream/g, 'stream endstream'), found);
+  const outside = text.replace(/\bstream\r?\n[\s\S]*?\bendstream/g, 'stream endstream');
+  namesIn(outside, found);
+  const encrypted = [...outside.matchAll(NAME)].some((m) => decodeName(m[1]) === 'Encrypt');
 
   // Layer 1b: object streams carry ordinary objects, compressed. Inflate each (bounded) and read the names.
   let budget = maxInflated;
   let seen = 0;
-  for (const m of text.matchAll(/<<([^>]|>(?!>))*\/ObjStm([^>]|>(?!>))*>>\s*stream\r?\n/g)) {
-    if (++seen > MAX_OBJSTM || budget <= 0) break;
-    const start = (m.index ?? 0) + m[0].length;
-    const end = text.indexOf('endstream', start);
-    if (end < 0) continue;
-    const raw = bytes.subarray(start, end);
+  for (const s of streams(text)) {
+    const names = [...s.dict.matchAll(NAME)].map((m) => decodeName(m[1]));
+    if (!names.includes('ObjStm')) continue;
+    if (++seen > MAX_OBJSTM || budget <= 0) { found.add(UNCHECKED); break; }
+    const raw = bytes.subarray(s.start, s.end);
+    // Only no filter or one /FlateDecode with no predictor can be read here. Anything else is not called clean.
+    const filters = names.filter((n) => /Decode$/.test(n) || n === 'Fl' || n === 'AHx' || n === 'A85' || n === 'LZW' || n === 'RL' || n === 'Crypt');
+    const flate = filters.length === 1 && (filters[0] === 'FlateDecode' || filters[0] === 'Fl');
+    if ((filters.length && !flate) || names.includes('Predictor')) { found.add(UNCHECKED); continue; }
     // The EOL before "endstream" is not part of the data, but a real zlib stream may end in a 0x0A byte: try both.
     const eol = raw.length >= 2 && raw[raw.length - 2] === 13 && raw[raw.length - 1] === 10 ? 2
       : raw.length >= 1 && (raw[raw.length - 1] === 10 || raw[raw.length - 1] === 13) ? 1 : 0;
-    const out = /FlateDecode/.test(m[0])
+    const out = flate
       ? (await inflate(raw.subarray(0, raw.length - eol), budget)) ?? (eol ? await inflate(raw, budget) : null)
       : raw;
-    if (!out) continue;
+    if (!out) { found.add(UNCHECKED); continue; }
     budget -= out.length;
     namesIn(latin1.decode(out), found);
   }
-  return [...found].sort();
+  return { found: [...found].sort(), encrypted };
+}
+
+/** The names of active-content keys the file's own syntax uses, sorted (UNCHECKED when part could not be read). */
+export async function findActiveContent(bytes: Uint8Array, maxInflated = MAX_INFLATED): Promise<string[]> {
+  return (await scanPdf(bytes, maxInflated)).found;
 }
 
 /** The slice of a pdf.js document this check uses, so it can be tested without pdf.js. */
@@ -107,6 +158,7 @@ export async function findActiveContentInDocument(doc: PdfDocLike): Promise<stri
 
 const WHAT: Record<string, string> = {
   JavaScript: 'scripts', JS: 'scripts', Launch: 'a program launcher', EmbeddedFile: 'embedded files', XFA: 'an XFA form',
+  Media: 'embedded media', FormAction: 'form actions', GoToR: 'links into other files', [UNCHECKED]: 'parts that could not be checked',
 };
 
 /** One sentence for the person, or null when the list is empty. */

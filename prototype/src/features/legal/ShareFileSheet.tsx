@@ -383,6 +383,7 @@ export function ShareFileSheet({ onClose }: { onClose: () => void }) {
           {problemLine}
           {progress}
           {same && <p className="rounded-card border border-rule bg-sunk/40 px-3 py-2 text-[13.5px] leading-relaxed">{same}</p>}
+          {placed?.cleaned && <p className="text-[12.5px] text-ink-3">Hidden attachments and scripts were removed from this copy.</p>}
           <p className="text-[12.5px] text-ink-3">
             {api.backend === 'supabase' && features.fileSharing ? 'It is sent when you tap Share it. A copy stays in this browser.' : api.backend === 'supabase' ? 'Sharing files is coming soon. For now the file stays in this browser and only you can see it.' : 'In this demo the file stays in this browser.'}{' '}
             If something shared should not be here, anyone can <Link to="/takedown" onClick={onClose} className="underline">report it</Link>.

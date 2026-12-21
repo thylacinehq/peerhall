@@ -138,6 +138,8 @@ describe('r2-sign', () => {
   it('download gives a GET only for a ready file the store lets the caller read', async () => {
     const { body } = await handle(up(), ME, w.store, w.r2);
     expect((await handle({ action: 'download', fileId: body.fileId }, ME, w.store, w.r2)).status).toBe(409); // still queued
+    w.rows.get(body.fileId).status = 'uploaded'; // never confirmed: not served either
+    expect((await handle({ action: 'download', fileId: body.fileId }, ME, w.store, w.r2)).status).toBe(409);
     w.rows.get(body.fileId).status = 'ready';
     const ok = await handle({ action: 'download', fileId: body.fileId }, OTHER, w.store, w.r2); // store (RLS) decides who can read
     expect(ok.status).toBe(200);

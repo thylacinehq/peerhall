@@ -20,12 +20,14 @@ export interface LocalFile {
   pages: PlacedPage[];
   /** How long each step took, in milliseconds. */
   timings: { text: number; place: number; total: number };
-  /** SHA-256 of the original bytes, hex. Absent on files added before DB version 2. */
+  /** SHA-256 of the stored bytes (the clean copy when `cleaned`), hex. Absent on files added before DB version 2. */
   sha256?: string;
   /** One hash per page of its normalised text, null for pages with too little text. Absent before version 2. */
   pageHashes?: (string | null)[];
-  /** Title, author and so on from the PDF's own Info/XMP. Read only; the PDF is never rewritten. */
+  /** Title, author and so on from the PDF's own Info/XMP. Read only; the PDF is rewritten only to remove active content. */
   pdfMeta?: PdfMeta;
+  /** Set when the PDF carried scripts or attachments and the stored bytes are a clean copy without them. */
+  cleaned?: boolean;
   /** Set when this file looked like one already on the device. Both copies are kept. */
   duplicateOf?: DuplicateMatch;
   /** Later uploads that looked like this file. Credit stays here: nothing is dropped. */
