@@ -8,6 +8,7 @@ Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq
 ## Unreleased
 Every semester of KTU B.Tech CSE, not just the fifth.
 
+- **Notes PDFs with hidden attachments can be added.** Many notes websites tuck files or scripts inside their PDFs, and the app used to turn those away. Now it keeps the pages, drops the attachments and scripts, and stores that clean copy. A file it cannot clean, such as a password-locked one with scripts, is still refused.
 - **The syllabus tile opens.** The rail tile below your class is named from your syllabus (for example KTU) and opens search across every college on it. It used to open nothing, and was hidden for signed-in students.
 - **Messages to the team reach a person.** What you send from Report a problem now lands in the moderator console with its acknowledge-by and resolve-by times, and shows as late once one passes. A moderator acknowledges it, replies and resolves it; you see where it stands and the reply under My reports. Moderators see how many cases are late or due within a day on the Me page.
 - **Your class's notes show on their modules.** A file placed on Module 3 now counts on Module 3, with its pages, in the subject page and the margin. Before this, every module in a signed-in class said "No notes yet".

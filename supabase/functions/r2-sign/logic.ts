@@ -162,7 +162,9 @@ async function download(b: Record<string, unknown>, store: Store, r2: R2): Promi
   if (typeof b.fileId !== 'string' || !UUID.test(b.fileId)) return fail(400, 'fileId must be a uuid');
   const f = await store.getFile(b.fileId); // RLS: only a file this person may read comes back
   if (!f || f.taken_down_at) return fail(404, 'no such file');
-  if (f.status !== 'ready' && f.status !== 'uploaded') return fail(409, 'the file is still uploading', { reason: 'pending' });
+  // Only bytes confirm() checked. 'uploaded' is the insert default: an R2 row is in it only between insert and
+  // reserve (no path yet), and rows from the old Storage bucket in it have no R2 key, so neither was ever servable.
+  if (f.status !== 'ready') return fail(409, 'the file is still uploading', { reason: 'pending' });
   const key = r2Key(f);
   if (!key) return fail(400, 'that file is not in R2');
   return { status: 200, body: { url: await r2.presignGet(key), expiresIn: 300 } };

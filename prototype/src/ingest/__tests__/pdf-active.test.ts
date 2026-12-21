@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { activeContentMessage, checkPdfBytes, checkPdfDocument, findActiveContent } from '../pdf-active';
+import { UNCHECKED, activeContentMessage, checkPdfBytes, checkPdfDocument, findActiveContent, scanPdf } from '../pdf-active';
 
 const enc = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
 const cat = (a: Uint8Array[]) => {
@@ -27,6 +27,10 @@ describe('findActiveContent (file syntax)', () => {
     expect(await findActiveContent(pdf('1 0 obj << /Type /EmbeddedFile /Length 0 >> endobj'))).toEqual(['EmbeddedFile']);
     expect(await findActiveContent(pdf('1 0 obj << /Names << /EmbeddedFiles 5 0 R >> >> endobj'))).toEqual(['EmbeddedFile']);
     expect(await findActiveContent(pdf('1 0 obj << /AcroForm << /XFA [ (template) 4 0 R ] >> >> endobj'))).toEqual(['XFA']);
+  });
+  it('notices an encrypted file without calling it active', async () => {
+    expect(await scanPdf(pdf(CLEAN + '\ntrailer << /Encrypt 5 0 R >>'))).toEqual({ found: [], encrypted: true });
+    expect((await scanPdf(pdf(CLEAN))).encrypted).toBe(false);
   });
   it('sees through #xx name escapes', async () => {
     expect(await findActiveContent(pdf('1 0 obj << /S /J#61vaScr#69pt /#4AS (x) >> endobj'))).toEqual(['JS', 'JavaScript']);
@@ -56,7 +60,7 @@ describe('findActiveContent (file syntax)', () => {
     ]);
     expect(await findActiveContent(file)).toEqual([]);
   });
-  it('a decompression bomb in an object stream is not inflated past the cap and does not hang', async () => {
+  it('a decompression bomb in an object stream is not inflated past the cap, does not hang, and is not called clean', async () => {
     // Same shape as a real bomb at a scale that stays fast under a parallel run: 4 MB against a 1 MB cap.
     const bomb = await deflate(new Uint8Array(4 * 1024 * 1024).fill(32));
     const file = cat([
@@ -64,7 +68,46 @@ describe('findActiveContent (file syntax)', () => {
       bomb,
       enc('\nendstream\nendobj\n%%EOF'),
     ]);
-    expect(await findActiveContent(file, 1024 * 1024)).toEqual([]);
+    expect(await findActiveContent(file, 1024 * 1024)).toEqual([UNCHECKED]);
+  });
+  it('flags the newer names: attachments, media, form actions and links into other files', async () => {
+    expect(await findActiveContent(pdf('1 0 obj << /Type /Filespec /EF << /F 4 0 R >> >> endobj'))).toEqual(['EmbeddedFile']);
+    expect(await findActiveContent(pdf('1 0 obj << /Subtype /FileAttachment >> endobj'))).toEqual(['EmbeddedFile']);
+    for (const n of ['RichMedia', 'Rendition', 'Sound', 'Movie', '3D']) expect(await findActiveContent(pdf(`1 0 obj << /Subtype /${n} >> endobj`))).toEqual(['Media']);
+    expect(await findActiveContent(pdf('1 0 obj << /S /SubmitForm >> << /S /ImportData >> endobj'))).toEqual(['FormAction']);
+    expect(await findActiveContent(pdf('1 0 obj << /S /GoToR >> << /S /GoToE >> endobj'))).toEqual(['GoToR']);
+    expect(await checkPdfBytes(pdf('1 0 obj << /Subtype /RichMedia >> endobj'))).toMatch(/embedded media/);
+  });
+  it('reads an object stream whose dictionary has a nested /DecodeParms dictionary', async () => {
+    const inner = await deflate(enc('<< /S /JavaScript /JS (x) >>'));
+    const file = cat([
+      enc('%PDF-1.7\n5 0 obj\n<< /Type /ObjStm /N 1 /First 5 /Filter /FlateDecode /DecodeParms << /Columns 1 >> /Length ' + inner.length + ' >>\nstream\n'),
+      inner,
+      enc('\nendstream\nendobj\n%%EOF'),
+    ]);
+    expect(await findActiveContent(file)).toEqual(['JS', 'JavaScript']);
+  });
+  it('an object stream it cannot read is not called clean: broken zlib, a predictor, an unknown filter', async () => {
+    const wrap = (dict: string, data: Uint8Array) => cat([enc(`%PDF-1.7\n5 0 obj\n<< /Type /ObjStm /N 1 /First 5 ${dict} /Length ${data.length} >>\nstream\n`), data, enc('\nendstream\nendobj\n%%EOF')]);
+    const good = await deflate(enc('<< /Type /Page >>'));
+    expect(await findActiveContent(wrap('/Filter /FlateDecode', enc('not zlib at all')))).toEqual([UNCHECKED]);
+    expect(await findActiveContent(wrap('/Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 5 >>', good))).toEqual([UNCHECKED]);
+    expect(await findActiveContent(wrap('/Filter [/ASCIIHexDecode /FlateDecode]', good))).toEqual([UNCHECKED]);
+    expect(await findActiveContent(wrap('/Filter /FlateDecode', good))).toEqual([]);
+    expect(await findActiveContent(wrap('', enc('<< /Type /Page >>')))).toEqual([]);
+  });
+  it('an object stream named with #xx escapes is still read', async () => {
+    const inner = await deflate(enc('<< /S /Launch >>'));
+    const file = cat([enc(`%PDF-1.7\n5 0 obj\n<< /Type /Obj#53tm /Filter /FlateDecode /Length ${inner.length} >>\nstream\n`), inner, enc('\nendstream\nendobj\n%%EOF')]);
+    expect(await findActiveContent(file)).toEqual(['Launch']);
+  });
+  it('more object streams than the cap is not called clean', async () => {
+    const one = await deflate(enc('<< /Type /Page >>'));
+    const parts: Uint8Array[] = [enc('%PDF-1.7\n')];
+    for (let i = 1; i <= 201; i++) parts.push(enc(`${i} 0 obj\n<< /Type /ObjStm /N 1 /First 5 /Filter /FlateDecode /Length ${one.length} >>\nstream\n`), one, enc('\nendstream\nendobj\n'));
+    parts.push(enc('%%EOF'));
+    expect(await findActiveContent(cat(parts))).toEqual([UNCHECKED]);
+    expect(await findActiveContent(cat([...parts.slice(0, 1 + 200 * 3), enc('%%EOF')]))).toEqual([]);
   });
 });
 
