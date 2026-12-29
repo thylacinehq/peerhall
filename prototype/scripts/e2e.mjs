@@ -709,9 +709,9 @@ await step('lasso: a loop round nothing asks nothing; the keyboard picks a line 
 await step('Me: My reports, a correction and the grievance officer; the footer has no takedown log', async () => {
   await go('/me');
   expect(!(await p.getByRole('link', { name: 'Takedown log' }).count()), 'the takedown log is still in the footer');
-  await p.getByTestId('me-rows').getByRole('link', { name: /^Your data/ }).click();
-  await p.waitForURL(/\/me\/data$/);
-  await p.getByTestId('me-data').getByRole('link', { name: 'Ask for a correction' }).waitFor();
+  await p.getByTestId('me-rows').getByRole('link', { name: /^Account and data/ }).click();
+  await p.waitForURL(/\/me\/account$/);
+  await p.locator('#main').getByRole('link', { name: 'Ask for a correction' }).waitFor();
   await go('/me/help');
   const rights = p.getByTestId('me-help');
   await rights.waitFor();
