@@ -100,6 +100,63 @@ describe('wider-layer items wait for a second person', () => {
     expect(await sees(db, a1, cls.id)).toBe(true);
   });
 
+  const rpc = (user, sql, args) => as(db, user, (d) => d.query(sql, args)).then((r) => r.rows);
+  const seen = async (id) => (await db.query(`select seen_via, title, due, hidden_at, retracted_at, source_text from public.class_items where id = $1`, [id])).rows[0];
+  const D = '2026-11-02T00:00:00+05:30';
+
+  it('nobody can edit or confirm a wider item in place, not even its posters', async () => {
+    const one = await wide(db, a1, C(1), 'ktu', 'Exam starts', 'Exam starts 2.11.2026', D);
+    await wide(db, nce, C(3), 'ktu', 'Exam starts', 'Exam starts 2.11.2026', D);
+    for (const u of [a1, a2]) {
+      await expect(rpc(u, `select public.correct_item($1, 'Exam cancelled')`, [one.id])).rejects.toThrow(/more than the class/);
+      await expect(rpc(u, `select public.confirm_item($1)`, [one.id])).rejects.toThrow(/more than the class/);
+    }
+    expect(await seen(one.id)).toMatchObject({ title: 'Exam starts', seen_via: 2, source_text: null });
+  });
+
+  it('the same text under another title, or at another time that day, is another item', async () => {
+    const forged = await wide(db, a1, C(1), 'college', 'Forged title', 'Sports day 2.11.2026', D);
+    const honest = await wide(db, b1, C(2), 'college', 'Sports day', 'Sports day 2.11.2026', D);
+    expect(honest.id).not.toBe(forged.id);
+    const later = await wide(db, a2, C(1), 'college', 'Sports day', 'Sports day 2.11.2026', '2026-11-02T09:00:00+05:30');
+    expect(later.id).not.toBe(honest.id);
+    for (const it of [forged, honest, later]) expect((await seen(it.id)).seen_via).toBe(1);
+  });
+
+  it('new accounts never confirm each other, by taking back or by deleting an account', async () => {
+    const [f1, f2, f3] = [await member(db, 'LITA0001', { fresh: true }), await member(db, 'LITB0002', { fresh: true }), await member(db, 'LITB0002', { fresh: true })];
+    const one = await wide(db, f1, C(1), 'college', 'Fake holiday', 'Fake holiday 2.11.2026', D);
+    await wide(db, f2, C(2), 'college', 'Fake holiday', 'Fake holiday 2.11.2026', D);
+    await wide(db, f3, C(2), 'college', 'Fake holiday', 'Fake holiday 2.11.2026', D);
+    await rpc(f1, `select public.retract_item($1)`, [one.id]);
+    expect((await seen(one.id)).seen_via).toBe(1);
+    await db.query(`update public.item_sightings set user_id = null where item_id = $1 and user_id = $2`, [one.id, f2]);
+    await db.query(`select private.recompute_item($1)`, [one.id]);
+    expect((await seen(one.id)).seen_via).toBe(1);
+    expect(await sees(db, a1, one.id)).toBe(false);
+  });
+
+  it('a poster in another class can take their own post back, and it waits again', async () => {
+    const one = await wide(db, a1, C(1), 'college', 'Arts fest', 'Arts fest 2.11.2026', D);
+    await wide(db, b1, C(2), 'college', 'Arts fest', 'Arts fest 2.11.2026', D);
+    expect(await sees(db, a2, one.id)).toBe(true);
+    await rpc(b1, `select public.retract_item($1)`, [one.id]);
+    expect(await sees(db, a2, one.id)).toBe(false);
+    expect(await sees(db, a1, one.id)).toBe(true);
+  });
+
+  it('readers in any class can flag it, enough flags hide it; people who cannot see it cannot flag or probe it', async () => {
+    const one = await wide(db, a1, C(1), 'college', 'Spam', 'Spam 2.11.2026', D);
+    await expect(rpc(b1, `select public.flag_item($1)`, [one.id])).rejects.toThrow(/no such item/);
+    await wide(db, a2, C(1), 'college', 'Spam', 'Spam 2.11.2026', D);
+    await expect(rpc(nce, `select public.flag_item($1)`, [one.id])).rejects.toThrow(/no such item/);
+    expect(await rpc(b1, `select * from public.item_confirmers($1)`, [one.id])).toEqual([]);
+    const n = Math.max(3, (await db.query(`select private.removal_flag_threshold() as n`)).rows[0].n);
+    await rpc(b1, `select public.flag_item($1, 'spam')`, [one.id]);
+    for (let i = 1; i < n; i++) await rpc(await member(db, 'LITB0002'), `select public.flag_item($1)`, [one.id]);
+    expect((await seen(one.id)).hidden_at).not.toBeNull();
+  });
+
   it('refuses a bad layer, and a non-member of the class', async () => {
     await expect(wide(db, a1, C(1), 'class', 'x', 'x')).rejects.toThrow(/layer/);
     await expect(wide(db, a1, C(1), 'world', 'x', 'x')).rejects.toThrow(/layer/);

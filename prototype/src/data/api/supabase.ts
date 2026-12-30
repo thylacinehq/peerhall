@@ -41,6 +41,7 @@ interface Ctx {
   classId: string;
   collegeId: string;
   collegeShort: string;
+  universityId?: string;
   programId: string;
   classLabel: string;
   semester: number;
@@ -130,12 +131,12 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         const rows = must<
           {
             role: Ctx['role'];
-            class: { id: string; college_id: string; program_id: string; semester: number; division: string; program: { code: string }; college: { short: string } };
+            class: { id: string; college_id: string; program_id: string; semester: number; division: string; program: { code: string }; college: { short: string; university_id?: string } };
           }[]
         >(
           await client
             .from('class_members')
-            .select('role, class:classes(id, college_id, program_id, semester, division, program:programs(code), college:colleges(short))')
+            .select('role, class:classes(id, college_id, program_id, semester, division, program:programs(code), college:colleges(short, university_id))')
             .eq('user_id', userId)
             .limit(1),
         );
@@ -148,7 +149,7 @@ export function createSupabaseApi(client: SupabaseClient): Api {
           .order('effective_from', { ascending: false, nullsFirst: false }).limit(1);
         const word = cur.error ? undefined : termWordOf((cur.data?.[0] as { label_pack?: unknown } | undefined)?.label_pack);
         return {
-          userId, role: m.role, classId: c.id, collegeId: c.college_id, collegeShort: c.college.short, programId: c.program_id,
+          userId, role: m.role, classId: c.id, collegeId: c.college_id, collegeShort: c.college.short, universityId: c.college.university_id, programId: c.program_id,
           semester: c.semester, classLabel: classLabelOf({ word, stage: c.semester, programme: c.program.code, division: c.division }),
         };
       })();
@@ -508,16 +509,27 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       async list() {
         const c = await ctx();
         // The class's items, and the college- or syllabus-wide ones RLS lets this person see (confirmed, or their own).
-        let res: { data: unknown; error: { message: string; code?: string } | null } = await client.from('class_items').select(`${ITEM_COLS},layer`).or(`class_id.eq.${c.classId},layer.neq.class`).order('created_at', { ascending: false }).limit(200);
+        // Two reads, so a long college calendar cannot push the class's own notices past the limit. Hidden and taken
+        // back items, and other circles', are left out here too: RLS shows a moderator every one of them.
+        const newest = (cols: string) => client.from('class_items').select(cols).is('hidden_at', null).is('retracted_at', null);
+        type Res = { data: unknown; error: { message: string; code?: string } | null };
+        const circles = [`and(layer.eq.college,college_id.eq.${c.collegeId})`, ...(c.universityId ? [`and(layer.eq.ktu,university_id.eq.${c.universityId})`] : [])];
+        let [own, wide]: [Res, Res] = await Promise.all([
+          newest(`${ITEM_COLS},layer`).eq('class_id', c.classId).eq('layer', 'class').order('created_at', { ascending: false }).limit(200),
+          newest(`${ITEM_COLS},layer`).or(circles.join(',')).order('created_at', { ascending: false }).limit(200),
+        ]);
         // A server without migration 20261221000100 has no layer column: the class's items, as before.
-        if (res.error?.code === '42703') res = await client.from('class_items').select(ITEM_COLS).eq('class_id', c.classId).order('created_at', { ascending: false }).limit(200);
-        const rows = must<ItemRow[]>(res);
+        if (own.error?.code === '42703') {
+          own = await newest(ITEM_COLS).eq('class_id', c.classId).order('created_at', { ascending: false }).limit(200);
+          wide = { data: [], error: null };
+        }
+        const rows = [...new Map([...must<ItemRow[]>(own), ...must<ItemRow[]>(wide)].map((r) => [r.id, r])).values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
         const sightings = must<{ item_id: string; kind?: string }[]>(await client.from('item_sightings').select('item_id,kind').eq('class_id', c.classId).eq('user_id', c.userId));
         const mine = new Set(sightings.map((r) => r.item_id));
         // Posting it again counts as posting: the server lets either person take their post back.
         const posted = new Set(sightings.filter((r) => r.kind === 'post' || r.kind === 'merge').map((r) => r.item_id));
         // A failed name read costs only the byline ("a classmate"), never the notices.
-        const who = await names(rows.map((r) => r.created_by ?? '').filter((u) => u && u !== c.userId)).catch(() => ({}) as Record<ID, string>);
+        const who = await names(rows.filter((r) => !r.layer || r.layer === 'class').map((r) => r.created_by ?? '').filter((u) => u && u !== c.userId)).catch(() => ({}) as Record<ID, string>);
         return rows.map((r) => ({
           ...toItem(r),
           seenByMe: mine.has(r.id),

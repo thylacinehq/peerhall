@@ -797,11 +797,11 @@ function comingUpRows(cards: NoticeCard[]) {
   return [
     ...deadlines
       .filter((d) => d.id !== 'd4' && daysUntil(d.due) >= -1)
-      .map((d) => ({ id: d.id, title: d.title, due: d.due, when: formatDate(new Date(d.due), { weekday: 'short', day: 'numeric', month: 'short' }), src: messagesById.get(d.sourceMessageId)?.source, seenVia: 0, cardId: undefined as string | undefined })),
+      .map((d) => ({ id: d.id, title: d.title, due: d.due, when: formatDate(new Date(d.due), { weekday: 'short', day: 'numeric', month: 'short' }), src: messagesById.get(d.sourceMessageId)?.source, seenVia: 0, cardId: undefined as string | undefined, wide: false })),
     // Notices the student pasted and confirmed. Shown in the class's zone, the way the card was read.
     ...cards
       .filter((c) => c.due && daysUntil(c.due.start) >= -1)
-      .map((c) => ({ id: `n-${c.id}`, title: c.title, due: c.due!.start, when: formatWhen(c.due!, new Date().getFullYear()), src: undefined, seenVia: c.seenVia, cardId: c.id })),
+      .map((c) => ({ id: `n-${c.id}`, title: c.title, due: c.due!.start, when: formatWhen(c.due!, new Date().getFullYear()), src: undefined, seenVia: c.seenVia, cardId: c.id, wide: !!c.layer && c.layer !== 'class' })),
   ];
 }
 
@@ -877,7 +877,7 @@ function ComingUpTile({ className }: { className?: string }) {
                 <span className="mt-0.5 flex items-center gap-2 text-[12px] text-ink-3">
                   {d.when}
                   {d.src && d.src.kind !== 'native' && <SourceTag kind={d.src.kind} />}
-                  {d.cardId && <SeenVia itemId={d.cardId} count={d.seenVia} title={d.title} />}
+                  {d.cardId && <SeenVia itemId={d.cardId} count={d.seenVia} title={d.title} wide={d.wide} />}
                 </span>
               </span>
               <button

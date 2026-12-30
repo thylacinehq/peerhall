@@ -24,7 +24,12 @@ describe('notices on the server', () => {
     // Only the person's own sightings decide whether "Looks right" is still offered.
     expect(out?.map((i) => i.seenByMe)).toEqual([false, true]);
     // The class's items plus the wider ones RLS lets this person read (20261221000100).
-    expect(ops(callsTo(calls, 'class_items')[0])).toContain('or("class_id.eq.class-1,layer.neq.class")');
+    const [own, wide] = callsTo(calls, 'class_items').map(ops);
+    expect(own).toContain('eq("class_id","class-1")');
+    expect(own).toContain('eq("layer","class")');
+    // Only this person's own circles: a moderator's RLS shows every college's, hidden ones included.
+    expect(wide).toContain('or("and(layer.eq.college,college_id.eq.col-1)")');
+    for (const q of [own, wide]) expect(q).toContain('is("hidden_at",null)');
     expect(ops(callsTo(calls, 'item_sightings')[0])).toContain('eq("user_id","u1")');
   });
 

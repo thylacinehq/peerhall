@@ -18,13 +18,10 @@ export interface WideItem {
   confirmers: string[];
 }
 
-/** Letters and digits of any script, lower-cased: enough to tell two wordings of one row apart without notice.ts. */
-const norm = (t: string) => t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
-const dayOf = (c: NoticeCard) => c.due?.start.slice(0, 10) ?? '';
-/** The same thing: the same row text, or the same kind, day and title. Mirrors the server's merge for wider items. */
+const dueOf = (c: NoticeCard) => (c.due ? `${c.due.start} ${c.due.allDay}` : '');
+/** The same thing: the same kind, date and title. Mirrors the server's merge for wider items: the text alone is not enough. */
 const same = (a: NoticeCard, b: NoticeCard) =>
-  norm(a.sourceText || a.title) === norm(b.sourceText || b.title) ||
-  (a.kind === b.kind && dayOf(a) === dayOf(b) && a.title.trim().toLowerCase() === b.title.trim().toLowerCase());
+  a.kind === b.kind && dueOf(a) === dueOf(b) && a.title.trim().toLowerCase() === b.title.trim().toLowerCase();
 
 export const isWaiting = (it: Pick<WideItem, 'confirmers'>) => it.confirmers.length < WIDE_CONFIRMERS;
 

@@ -103,6 +103,11 @@ describe('notice byline and Remove', () => {
     expect(byline({ id: SERVER, postedByMe: true, postedBy: 'Meera' })).toBe('Posted by you');
     expect(canRemove({ id: SERVER, postedByMe: true })).toBe(true);
   });
+  it('a college- or syllabus-wide notice never names its poster', () => {
+    expect(byline({ id: SERVER, layer: 'college', postedBy: 'Meera' })).toBe('Posted by people at your college');
+    expect(byline({ id: SERVER, layer: 'ktu', postedBy: 'Meera' })).toBe('Posted by people on your syllabus');
+    expect(byline({ id: SERVER, layer: 'college', postedByMe: true, waiting: true })).toMatch(/^Posted by you, waiting/);
+  });
   it('a chat export keeps its author', () => {
     expect(byline({ id: 'h', from: { kind: 'whatsapp', author: 'Rep', sentAt: '' } })).toBe('Rep');
   });

@@ -34,7 +34,7 @@ import { KIND_LABEL } from '../../ingest/notice';
 import { TEACHER, classNotices } from './classNotices';
 import { REAL } from '../../data/mode';
 import { realClass } from '../../data/real-boot';
-import { byline, canRemove, countNew, examStep, nowStrip, readSeen, seenLabel, writeSeen } from './stream-logic';
+import { byline, canRemove, countNew, examStep, isWide, nowStrip, readSeen, seenLabel, writeSeen } from './stream-logic';
 
 export { TEACHER, classNotices };
 
@@ -400,8 +400,8 @@ function Stream({ onImport, onLive, composer }: { onImport: () => void; onLive: 
                   {nodesById.get(c.subjectId)?.code}
                 </Link>
               )}
-              <SeenVia itemId={c.id} count={c.seenVia} title={c.title} />
-              {isServerId(c.id) && !c.seenByMe && (
+              <SeenVia itemId={c.id} count={c.seenVia} title={c.title} wide={isWide(c)} />
+              {isServerId(c.id) && !c.seenByMe && !isWide(c) && (
                 <button type="button" onClick={() => void confirmCard(c.id).catch(() => {})} className="hit text-[12px] font-semibold text-verdigris-ink hoverable:underline">
                   Looks right
                 </button>

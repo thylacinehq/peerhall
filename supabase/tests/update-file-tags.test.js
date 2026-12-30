@@ -35,7 +35,7 @@ describe('update_file_tags', () => {
 
   it('refuses a value outside the lists', async () => {
     await expect(tags(U.ana, f, null, 'memes')).rejects.toThrow(/not a known tag value/);
-    await expect(tags(U.ana, f, null, null, null, '20x4')).rejects.toThrow(/not a known tag value/);
+    await expect(tags(U.ana, f, null, null, null, ' 2024')).rejects.toThrow(/not a known tag value/);
   });
 
   it('only the uploader, and only while a member of the class', async () => {
