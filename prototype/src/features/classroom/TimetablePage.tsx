@@ -40,7 +40,7 @@ function useWide() {
 export function TimetablePage() {
   const q = useQuery(() => api.timetable.get(), [], ['timetable']);
   const syl = useSyllabus();
-  const box = 'mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7';
+  const box = 'w-full px-4 pb-14 pt-5 lg:p-[var(--gut)]';
   if (q.status !== 'ready' || syl.status !== 'ready') {
     return (
       <div className={box}>

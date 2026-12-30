@@ -71,6 +71,7 @@ async function writeAsA() {
   ls.setItem('peerhall-last-signin', JSON.stringify({ method: 'email', email: 'a@college.edu' }));
   ss.setItem('peerhall-start-draft', '{}');
   ss.setItem('peerhall-answer-drafts', '{"q":"x"}');
+  ss.setItem('peerhall-notice-draft', 'CN test');
   ss.setItem('peerhall-whatsnew-run', '{}');
   ss.setItem('peerhall-return-to', '/notes/f1');
   ss.setItem('peerhall-invite-confirmed', 'ABCD1234');

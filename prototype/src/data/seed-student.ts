@@ -22,6 +22,8 @@ const demo_portion: ID[] = ['daa-m3', 'daa-m4', 'cn-m3', 'cn-m4', 'ml-m3', 'ml-m
 const demo_exams: Exam[] = [
   { id: 'series2', name: 'Series 2', starts: at(6, 9, 30), subjectIds: ['daa', 'cn', 'ml', 'ai', 'mc'], moduleIds: demo_portion },
 ];
+/** Tests already written, so the study chart can mark them. */
+export const pastExams: { name: string; starts: string }[] = REAL ? [] : [{ name: 'Series 1', starts: at(-72, 9, 30) }];
 export const exams = REAL ? ([] as typeof demo_exams) : demo_exams;
 
 /**
@@ -67,7 +69,6 @@ const demo_guideNotes: GuideNote[] = [
   { id: 'g1', kind: 'goal', byStudent: true, text: '8.5 SGPA this semester', because: 'You wrote this on day one.' },
   { id: 'g2', kind: 'style', text: 'You learn faster from worked examples than from definitions', because: 'In DAA Module 2 you got 4 of 5 right after a worked example, and 1 of 4 after reading the definition first.' },
   { id: 'g3', kind: 'weak', text: 'Proof questions in DAA', because: 'Series 1: you lost 9 of the 12 marks on the two proof questions.' },
-  { id: 'g4', kind: 'habit', text: 'You study best between 9 and 11 pm', because: 'Most of your practice in the last three weeks started after 9 pm, and your accuracy is higher then.' },
   { id: 'g5', kind: 'habit', text: 'Short sessions work for you; long ones you skip', because: 'You finished 11 of 12 sessions under 20 minutes and 1 of 5 longer ones.' },
 ];
 export const guideNotes = REAL ? ([] as typeof demo_guideNotes) : demo_guideNotes;

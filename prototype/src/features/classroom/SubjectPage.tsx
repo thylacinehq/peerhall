@@ -154,7 +154,7 @@ export function SubjectPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7">
+    <div className="w-full px-4 pb-14 pt-5 lg:p-[var(--gut)]">
       <PageHeader
         title={subj.name}
         sub={

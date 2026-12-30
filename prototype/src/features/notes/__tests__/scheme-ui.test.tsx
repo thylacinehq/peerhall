@@ -42,8 +42,8 @@ describe('upload Done screen: the scheme is shown and can be changed (#12)', () 
 describe('Notes: files of another scheme fold into one quiet row', () => {
   const list = [{ f: { id: 'x', nodeId: 'n', scheme: 'R19' } }, { f: { id: 'y', nodeId: 'n', scheme: 'R19' } }];
   it('closed by default, counted, and named by its scheme', () => {
-    const out = renderToStaticMarkup(<OtherTerms list={list} label={(n, open) => `${otherSchemesLabel(n, ['R19'])}: ${open ? 'hide' : 'show'}`} card={(x) => <li key={x.f.id}>card {x.f.id}</li>} />);
-    expect(out).toContain('2 files from the R19 scheme: show');
+    const out = renderToStaticMarkup(<OtherTerms list={list} label={(n) => otherSchemesLabel(n, ['R19'])} card={(x) => <li key={x.f.id}>card {x.f.id}</li>} />);
+    expect(out.replace(/<[^>]+>/g, '')).toContain('2 files from the R19 scheme. Show them');
     expect(out).toContain('aria-expanded="false"');
     expect(out).not.toContain('card x');
   });

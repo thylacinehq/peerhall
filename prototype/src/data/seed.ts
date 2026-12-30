@@ -40,37 +40,44 @@ const rawNodes: KNode[] = [
   { id: 'ktu-cse', kind: 'program', name: 'B.Tech Computer Science', code: 'CSE', parentId: 'ktu' },
   { id: 's5', kind: 'semester', name: 'Semester 5', code: 'S5', parentId: 'ktu-cse' },
 
-  { id: 'daa', kind: 'subject', name: 'Design and Analysis of Algorithms', code: 'DAA', parentId: 's5', course: { code: 'PCCST502', credits: 4, slot: 'B' } },
+  { id: 'daa', kind: 'subject', name: 'Design and Analysis of Algorithms', code: 'DAA', parentId: 's5', stage: 5, course: { code: 'PCCST502', credits: 4, slot: 'B' } },
   { id: 'daa-m1', kind: 'module', name: 'Analysis, recurrences and AVL trees', code: 'M1', parentId: 'daa' },
   { id: 'daa-m2', kind: 'module', name: 'Disjoint sets, graphs, divide and conquer', code: 'M2', parentId: 'daa' },
   { id: 'daa-m3', kind: 'module', name: 'Greedy, dynamic programming, backtracking', code: 'M3', parentId: 'daa' },
   { id: 'daa-m4', kind: 'module', name: 'Branch and bound, complexity, randomized algorithms', code: 'M4', parentId: 'daa' },
 
-  { id: 'cn', kind: 'subject', name: 'Computer Networks', code: 'CN', parentId: 's5', course: { code: 'PCCST501', credits: 4, slot: 'A' } },
+  { id: 'cn', kind: 'subject', name: 'Computer Networks', code: 'CN', parentId: 's5', stage: 5, course: { code: 'PCCST501', credits: 4, slot: 'A' } },
   { id: 'cn-m1', kind: 'module', name: 'Internet and application layer', code: 'M1', parentId: 'cn' },
   { id: 'cn-m2', kind: 'module', name: 'Transport and network layer', code: 'M2', parentId: 'cn' },
   { id: 'cn-m3', kind: 'module', name: 'Data link layer and wireless', code: 'M3', parentId: 'cn' },
   { id: 'cn-m4', kind: 'module', name: 'Network management and physical layer', code: 'M4', parentId: 'cn' },
 
-  { id: 'ml', kind: 'subject', name: 'Machine Learning', code: 'ML', parentId: 's5', course: { code: 'PCCST503', credits: 3, slot: 'C' } },
+  { id: 'ml', kind: 'subject', name: 'Machine Learning', code: 'ML', parentId: 's5', stage: 5, course: { code: 'PCCST503', credits: 3, slot: 'C' } },
   { id: 'ml-m1', kind: 'module', name: 'Introduction, estimation and regression', code: 'M1', parentId: 'ml' },
   { id: 'ml-m2', kind: 'module', name: 'Classification', code: 'M2', parentId: 'ml' },
   { id: 'ml-m3', kind: 'module', name: 'SVM and neural networks', code: 'M3', parentId: 'ml' },
   { id: 'ml-m4', kind: 'module', name: 'Unsupervised learning and ensembles', code: 'M4', parentId: 'ml' },
 
   // Not a core course: AI is one option for the PE-2 elective slot. This student chose it.
-  { id: 'ai', kind: 'subject', name: 'Artificial Intelligence', code: 'AI', parentId: 's5', course: { code: 'PECST522', credits: 3, slot: 'E', elective: 'PE-2' } },
+  { id: 'ai', kind: 'subject', name: 'Artificial Intelligence', code: 'AI', parentId: 's5', stage: 5, course: { code: 'PECST522', credits: 3, slot: 'E', elective: 'PE-2' } },
   { id: 'ai-m1', kind: 'module', name: 'Introduction to AI', code: 'M1', parentId: 'ai' },
   { id: 'ai-m2', kind: 'module', name: 'Search', code: 'M2', parentId: 'ai' },
   { id: 'ai-m3', kind: 'module', name: 'Knowledge-based agents', code: 'M3', parentId: 'ai' },
   { id: 'ai-m4', kind: 'module', name: 'Reinforcement learning', code: 'M4', parentId: 'ai' },
 
   // Project based: marks split 60 internal / 40 end-semester, unlike the 40/60 theory courses.
-  { id: 'mc', kind: 'subject', name: 'Microcontrollers', code: 'MC', parentId: 's5', course: { code: 'PBCST504', credits: 4, slot: 'D' } },
+  { id: 'mc', kind: 'subject', name: 'Microcontrollers', code: 'MC', parentId: 's5', stage: 5, course: { code: 'PBCST504', credits: 4, slot: 'D' } },
   { id: 'mc-m1', kind: 'module', name: 'ARM Cortex-M architecture', code: 'M1', parentId: 'mc' },
   { id: 'mc-m2', kind: 'module', name: 'STM32 and peripheral programming', code: 'M2', parentId: 'mc' },
   { id: 'mc-m3', kind: 'module', name: 'Communication protocols and USB', code: 'M3', parentId: 'mc' },
   { id: 'mc-m4', kind: 'module', name: 'IoT, wireless, RTOS and TrustZone', code: 'M4', parentId: 'mc' },
+
+  // Earlier stages, for the class's older notes. Subjects only: no modules are studied here now.
+  { id: 's4', kind: 'semester', name: 'Semester 4', code: 'S4', parentId: 'ktu-cse' },
+  { id: 'dbms', kind: 'subject', name: 'Database Management Systems', code: 'DBMS', parentId: 's4', stage: 4 },
+  { id: 'os', kind: 'subject', name: 'Operating Systems', code: 'OS', parentId: 's4', stage: 4 },
+  { id: 's3', kind: 'semester', name: 'Semester 3', code: 'S3', parentId: 'ktu-cse' },
+  { id: 'dsa', kind: 'subject', name: 'Data Structures and Algorithms', code: 'DSA', parentId: 's3', stage: 3 },
 ];
 
 /**

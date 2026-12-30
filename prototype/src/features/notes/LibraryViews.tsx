@@ -15,6 +15,7 @@ import { plural } from '../../ui/plural';
 import { StateView } from '../../ui/StateView';
 import { showToast } from '../../ui/Toast';
 import { pageHashes } from '../../ingest/fingerprint';
+import { CARD_GRID } from './OtherTerms';
 import { SavedSheetsTile } from './explain/SavedSheets';
 import type { NoteFile, NotesData } from '../../data/api/types';
 
@@ -103,7 +104,9 @@ function Cleanup({ prefs }: { prefs: LibraryPrefs }) {
         prefs,
         new Date(),
       ),
-    [files, prefs],
+    // The parts of prefs the list reads. A Save changes neither, and comparing every file's pages again is slow.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [files, prefs.hidden, prefs.opened],
   );
   return (
     <Tile
@@ -239,30 +242,28 @@ export function LibraryViews({ view, notes, card, onAdd }: { view: Exclude<Libra
 
   return (
     <div className="mt-4 grid gap-4 lg:grid-cols-3 lg:items-start">
-      <Tile
-        className="lg:col-span-3"
-        title={<>{view === 'mine' ? 'Files I added' : 'Saved'} <span className="font-mono text-[12px] font-medium text-ink-3">{count}</span></>}
-        action={
-          archivedCount > 0 || archived ? (
+      <section className="min-w-0 lg:col-span-3">
+        <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-3">
+          <h2 className="text-[17px] font-semibold tracking-[-0.01em]">{view === 'mine' ? 'Files I added' : 'Saved'} <span className="font-mono text-[12px] font-medium text-ink-3">{count}</span></h2>
+          {(archivedCount > 0 || archived) && (
             <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[12.5px] text-ink-2">
               <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} className="tick-box" />
               Include archived{archivedCount ? ` (${archivedCount})` : ''}
             </label>
-          ) : undefined
-        }
-      >
+          )}
+        </div>
         {empty ? (
           <div className="anim-appear mt-3 rounded-[18px] border border-rule bg-sunk/40">
             <StateView
               kind="empty"
               compact
               title={view === 'mine' ? 'Nothing added yet' : 'No files saved yet'}
-              body={view === 'mine' ? 'Add a PDF and every page lands on the syllabus, so your class finds it by topic.' : 'Tap Save on a file you will want again before the exam. It waits here.'}
-              primary={view === 'mine' ? { label: 'Add a file', onClick: onAdd } : undefined}
+              body={view === 'mine' ? 'Add a PDF and every page lands on the syllabus, so your class finds it by topic.' : 'Tap the bookmark on a file you will want again before the exam. It waits here.'}
+              secondary={view === 'mine' ? { label: 'Add a file', onClick: onAdd } : undefined}
             />
           </div>
         ) : (
-          <div className={`mt-3 grid grid-cols-1 items-start gap-3 ${shown.length > 2 ? 'md:grid-cols-2 xl:grid-cols-3' : ''}`}>
+          <div className={`mt-3 ${CARD_GRID}`}>
             {shown.map((nf) => {
               const l = local.find((x) => x.id === nf.file.id);
               return (
@@ -275,7 +276,7 @@ export function LibraryViews({ view, notes, card, onAdd }: { view: Exclude<Libra
           </div>
         )}
         {missing > 0 && <p className="mt-3 text-[12.5px] text-ink-3">{missing} saved file{missing === 1 ? ' is' : 's are'} not in this circle. Widen the circle to see {missing === 1 ? 'it' : 'them'}.</p>}
-      </Tile>
+      </section>
       {/* Sheets kept from "Explain this page": on this device only, each opens its page. */}
       {view === 'saved' && <div className="min-w-0 lg:col-span-3"><SavedSheetsTile titleOf={(id) => notes.files.find((nf) => nf.file.id === id)?.file.title} /></div>}
       {view === 'mine' && <div className="lg:col-span-3"><Hidden prefs={prefs} files={mine} /></div>}

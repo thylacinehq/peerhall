@@ -6,3 +6,7 @@ import { createContext } from 'react';
  * True everywhere else, and always in the demo.
  */
 export const SignedInContext = createContext(true);
+
+/** Pages anyone may open without an account: the legal pages, the takedown form (a rights holder has no account) and the states gallery. */
+const OPEN = ['/terms', '/privacy', '/help', '/takedown', '/takedown/log', '/dev/states'];
+export const isOpenPage = (pathname: string) => OPEN.includes(pathname);

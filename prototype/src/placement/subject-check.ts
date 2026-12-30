@@ -1,7 +1,7 @@
 // Did the student pick the right subject? Each page votes for the subject whose topics match it best (BM25 over
 // that subject's topics, the same index placement uses). When most pages that match anything vote for one other
 // subject, the sheet asks "Most pages look like CN, not DAA. Move it to CN?". Cheap: no model, no network.
-import { buildIndex, scoreAll, type Bm25Index, type Keywords } from './bm25';
+import { buildIndex, scoreTokens, tokens, type Bm25Index, type Keywords } from './bm25';
 import type { Subjects } from './syllabus';
 
 /** A page must score at least this to vote, so a cover or a blank page says nothing. */
@@ -30,10 +30,11 @@ export function betterSubject(texts: string[], subjects: Subjects, picked: strin
   let voters = 0;
   for (const t of texts) {
     if (!t.trim()) continue;
+    const words = new Set(tokens(t));
     let best = '';
     let top = MIN_VOTE;
     for (const id of ids) {
-      const s = scoreAll(idx.get(id)!, t);
+      const s = scoreTokens(idx.get(id)!, words);
       const m = s.length ? Math.max(...s) : 0;
       if (m > top) (top = m), (best = id);
     }

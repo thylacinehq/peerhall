@@ -19,7 +19,7 @@ export function AccountRow({ title, body, children }: { title: string; body?: st
 export function MeScreenFrame({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
   return (
     // relative: the sr-only error placeholders are absolute and would otherwise stretch the whole document.
-    <div className="relative mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7">
+    <div className="relative w-full px-4 pb-14 pt-5 lg:p-[var(--gut)]">
       <Link to="/me" className="btn btn-tertiary -ml-2 mb-1 lg:hidden">
         <Icon name="chevron" size={16} className="rotate-180" /> Notebook
       </Link>

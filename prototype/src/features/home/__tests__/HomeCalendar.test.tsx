@@ -26,18 +26,18 @@ const card = (id: string, start: string): NoticeCard => ({
 const html = (el: React.ReactElement) => renderToStaticMarkup(<MemoryRouter>{el}</MemoryRouter>);
 
 describe('Home notices block', () => {
-  it('a class with no notices: the composer is the first card, and says notices fill the calendar', () => {
+  it('a class with no notices: the add bar is lit and says notices fill the calendar', () => {
     const out = html(<NoticesLead count={0} items={[]} />);
-    expect(out.startsWith('<section aria-labelledby="paste-first-h"')).toBe(true);
-    expect(out).toContain('data-testid="paste-notice"');
+    expect(out).toMatch(/<button[^>]*data-primary="true"/);
     expect(out).toMatch(/fill the calendar/);
     expect(out).not.toContain('data-testid="home-calendar"');
   });
 
-  it('once the class has a notice: a one-line paste entry, then the calendar', () => {
+  it('once the class has a notice: a quiet add bar, then the calendar', () => {
     const cards = [card('a', '2026-12-25T00:00:00+05:30')];
     const out = html(<NoticesLead count={cards.length} items={calendarItems(cards, [], () => undefined)} />);
     expect(out).not.toContain('data-testid="paste-notice"');
+    expect(out).not.toContain('data-primary');
     const entry = out.indexOf('data-testid="paste-entry"');
     expect(entry).toBeGreaterThanOrEqual(0);
     expect(entry).toBeLessThan(out.indexOf('data-testid="home-calendar"'));
@@ -65,6 +65,15 @@ describe('calendar tile', () => {
   it('the next 14 days list the soonest first', () => {
     const out = html(<CalendarTile items={items} now={now} locale="en-US" />);
     expect(out.indexOf('Series test DAA')).toBeLessThan(out.indexOf('Holiday x'));
+  });
+
+  it('only things to hand in get a box to tick; two days or less is marked as near', () => {
+    const due = { id: 'z', day: '2026-12-22', at: '2026-12-22T09:00:00+05:30', title: 'CN record', kind: 'due' as const, label: 'Lab record' };
+    const out = html(<CalendarTile items={[...items, due]} now={now} locale="en-US" />);
+    expect(out).toContain('aria-label="Mark CN record done"');
+    expect(out).not.toContain('Mark Series test DAA done');
+    expect(out).not.toContain('Mark Holiday x done');
+    expect(out.match(/data-soon="true"/g)).toHaveLength(2);
   });
 
   it('the week starts where the locale says: Sunday in en-US, Monday in en-GB', () => {

@@ -5,6 +5,31 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq.github.io/peerhall/
 
+## 0.19.0 (2026-12-30, on staging)
+**The front page is new.** Scrolling moves one camera through one story: the notes, notices and dates of a term scattered over five apps, one page a classmate wrote, and what Peerhall does with it.
+
+- Someone signed out who opens any page inside the app, like /notes, gets the front page, and signing in takes them to the page they asked for. Invite links, Terms, Privacy, Help and the takedown pages open as before.
+- Signing out goes to the front page. The address stays the plain site address instead of /about/.
+- Tapping the name in the corner runs the story back to the start. Questions and image credits open over the last scene.
+- It fits small phones and phones held sideways, keeps your place when the screen turns, and downloads less on a phone.
+
+The new laptop design, not finished: Class, Subject, Search and the questions screens still have the old one.
+
+- **Home starts with the one thing to do now.** That card comes first and is the biggest, with the only teal button on the page. Under it, one bar takes a pasted notice or a dropped PDF or photo, then the calendar and Read next. On a laptop, today's classes and the questions classmates asked you sit in the sidebar: one bright card for the class that is on with the minutes left, the rest of the day under it, and one question at a time. The three numbers at the top, Coming up, How ready you are and Your subjects are gone from Home: the calendar has the dates and Class has the subjects.
+- **Tap the place you are in to start over.** Tapping Home while on Home, or Class while on Class, takes that screen back to how it first opens: top of the page, everything closed. Every place in the menu does it, on a laptop and a phone.
+- **The same space around every laptop page.** Cards line up with each other, with one gap on all four sides.
+- **Notes is one page of files.** On a laptop the files get the whole width, newest first. The subjects sit above them as chips, and a chip opens its modules with their page counts. Drop a PDF or a photo anywhere on the page to add it. Each card says where the file sits, how far you read, and when some pages need a check; a file that just came in shows its reading there, so the Just came in list is gone.
+- **Notes shows what earlier semesters left you.** If your class has notes from before this semester, an Earlier semesters chip sits after the subjects with the number of files. It opens a list by semester with the subjects in each. No older notes, no chip.
+- **People is one list of everyone you can message.** What is waiting for you comes first (a chat request or a group invite, with Accept and Decline), then whoever is on the same module as you, your class, other colleges and teachers. Each person is listed once, and tapping a classmate you have never messaged starts the chat. Chats and Groups narrow the same list. Group invites moved here from Me.
+- **A message's options are behind an arrow.** Point at a message, or press and hold it on a phone, for Copy and Report. Nothing sits under each message any more.
+- **Asking someone outside your class has no long list.** Write what you are stuck on and the topic fills in from your words. If it is wrong, pick a subject and a module.
+- **A new You page.** SGPA and CGPA against your targets, half a year of study days with your tests marked, and each subject's mark against its target. You type the numbers in; nothing comes from a college portal. The guide's tone moved to Settings.
+- **The laptop rail says its names.** Home, Class, Notes, Search, People and You, each with a word under the icon. People opens your chats, requests and your circle, which used to be beside Home. The separate syllabus tile is gone; Search still covers every college on your syllabus. Class shows from the first day.
+- **Home has a class calendar (#11).** A month grid marks every day your class has posted something for (a dot for an exam, a ring for a due, a bar for a holiday or anything else), with the next 14 days listed beside it: days left in a ring, where it was posted, and a box to tick when it is handed in. Tap a day to see what is on it, and tap a thing to read the notice it came from. Every date comes from a notice someone in the class posted; there is no built-in holiday list. Add a date nobody posted, like a holiday, and it becomes a notice too, so a classmate adding the same one merges into it. Weeks start and days are named the way your phone's language does.
+- **Everything asks for less and does less.** Signed in, each screen makes fewer requests and downloads less, and typing in a chat, saving a file or adding a whole calendar redraws only what changed. Large files opened earlier are closed when they take too much memory. Nothing looks different.
+- **Signing in as someone else on the same tab starts the page over.** The class name and timetable of the person before stayed on screen until a reload.
+- A class that did not load is tried again when you open another screen.
+
 ## 0.18.1 (2026-12-30, on staging)
 - **A failed upload is sent again.** A file that could not be sent (no connection, or the server was down) goes up the next time you open Peerhall. It used to stay on your device for good.
 - My reports fits the narrowest phones, and staging's "What's new" button no longer covers Explain's Next button.

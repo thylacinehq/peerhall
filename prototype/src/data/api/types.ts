@@ -274,7 +274,11 @@ export interface ChatSummary {
   college?: string;
   /** Same class: a direct chat. Everyone else came in through a request. */
   classmate: boolean;
+  /** The person on the other end of a DM. */
+  peerId?: ID;
   last?: string;
+  /** The last message is the student's own. Unknown where the server does not say. */
+  lastMine?: boolean;
   at: string;
 }
 
@@ -289,6 +293,8 @@ export interface ChatThread extends ChatSummary {
 export interface MessageRequest {
   id: ID;
   from: string;
+  /** Who sent it, where the server says. */
+  fromId?: ID;
   college: string;
   topic: RequestTopic;
   firstMessage: string;

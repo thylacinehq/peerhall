@@ -1,0 +1,82 @@
+/* The You page's own marks, loaded with its chunk. One hue: Peerhall's teal, stronger for more. */
+.you-meter {
+  position: relative;
+  height: 12px;
+  border-radius: 99px;
+  background: var(--fill);
+}
+.you-meter > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: color-mix(in oklab, var(--verdigris) 62%, var(--sheet));
+  transform-origin: left;
+  animation: you-fill 500ms var(--ease-out) both;
+}
+.you-meter[data-met] > i {
+  background: var(--verdigris);
+}
+/* The target: a line through the bar, with a gap of the card's colour so it reads over the fill. */
+.you-meter > b {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 3px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--sheet);
+}
+@keyframes you-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.you-days {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 38px);
+  gap: clamp(2px, 0.28vw, 5px);
+}
+.you-week {
+  display: grid;
+  grid-template-rows: 20px;
+  gap: inherit;
+  align-content: start;
+}
+/* A phone shows the last 16 of the 26 weeks; all of them would leave squares too small to press. */
+@media (max-width: 639px) {
+  .you-days > .you-week:nth-child(-n + 10) {
+    display: none;
+  }
+}
+.you-day {
+  aspect-ratio: 1;
+  border-radius: 24%;
+  background: var(--fill);
+}
+.you-day[data-k='1'] {
+  background: color-mix(in oklab, var(--verdigris) 30%, var(--sheet));
+}
+.you-day[data-k='2'] {
+  background: color-mix(in oklab, var(--verdigris) 52%, var(--sheet));
+}
+.you-day[data-k='3'] {
+  background: color-mix(in oklab, var(--verdigris) 76%, var(--sheet));
+}
+.you-day[data-k='4'] {
+  background: var(--verdigris);
+}
+.you-day[data-later] {
+  border: 1px dashed var(--rule);
+  background: none;
+}
+.you-day[data-on] {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .you-meter > i {
+    animation: none;
+  }
+}

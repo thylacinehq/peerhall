@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import clsx from 'clsx';
 import { api } from '../../data/api';
@@ -118,6 +118,8 @@ function Console() {
     setSelected(keyOf(next));
   }, [visible, idx]);
 
+  const pick = useCallback((c: CaseSummary) => { setSelected(keyOf(c)); setMobileOpen(true); }, []);
+
   const run = useCallback(async (action: ModAction) => {
     if (!current || busy) return;
     if (noteRequired(action, current) && !note.trim()) {
@@ -223,7 +225,7 @@ function Console() {
           <ul aria-label="Cases" className={clsx('min-h-0 overflow-y-auto border-rule lg:border-r', mobileOpen && 'hidden lg:block')}>
             {visible.map((c) => (
               <li key={keyOf(c)}>
-                <Row c={c} on={keyOf(c) === currentKey} onPick={() => { setSelected(keyOf(c)); setMobileOpen(true); }} />
+                <Row c={c} on={keyOf(c) === currentKey} when={ago(c.createdAt)} dueIn={c.dueAt ? dueText(dueState(c.dueAt)) : undefined} onPick={pick} />
               </li>
             ))}
             <li className="hidden px-4 py-3 font-mono text-[11.5px] text-ink-3 lg:block">j/k move · a allow · r remove · s strike · m mute · x suspend · d dismiss · h hide · b restore · u keep down · c acknowledge · w reply · v resolve · f queue</li>
@@ -282,12 +284,13 @@ function useDetail(c: CaseSummary | undefined, rev = 0) {
 
 const sev = (n: number) => (n >= 3 ? 'bg-bad' : n === 2 ? 'bg-ink-3' : 'bg-rule');
 
-function Row({ c, on, onPick }: { c: CaseSummary; on: boolean; onPick: () => void }) {
+/** The two times come in as text, so they stay right while typing a note leaves the other rows alone. */
+const Row = memo(function Row({ c, on, when, dueIn, onPick }: { c: CaseSummary; on: boolean; when: string; dueIn?: string; onPick: (c: CaseSummary) => void }) {
   const due = c.dueAt ? dueState(c.dueAt) : null;
   return (
     <button
       type="button"
-      onClick={onPick}
+      onClick={() => onPick(c)}
       aria-current={on ? 'true' : undefined}
       className={clsx('relative flex w-full flex-col gap-1 border-b border-rule px-4 py-3 text-left transition-colors', on ? 'bg-sunk' : 'hoverable:bg-sunk/60')}
     >
@@ -297,10 +300,10 @@ function Row({ c, on, onPick }: { c: CaseSummary; on: boolean; onPick: () => voi
         {aiUnsure(c) && <span className="rounded-full bg-copper-soft px-2 py-0.5 font-semibold text-copper-ink">AI unsure</span>}
         {due && (
           <span className={clsx('font-mono font-semibold', due.state === 'overdue' ? 'text-bad-ink' : due.state === 'soon' ? 'text-copper-ink' : 'text-ink-2')}>
-            {dueText(due)}
+            {dueIn}
           </span>
         )}
-        <span className="ml-auto font-mono text-ink-3">{ago(c.createdAt)}</span>
+        <span className="ml-auto font-mono text-ink-3">{when}</span>
       </span>
       <span className="line-clamp-2 text-[14px] font-medium leading-snug text-ink">{c.label ?? (c.source === 'strikes' ? 'Three strikes in 30 days' : titleOf(c))}</span>
       <span className="text-[12.5px] text-ink-2">
@@ -310,7 +313,7 @@ function Row({ c, on, onPick }: { c: CaseSummary; on: boolean; onPick: () => voi
       </span>
     </button>
   );
-}
+});
 
 const topicOf = (category?: string) => GRIEVANCE_TOPIC[category as GrievanceCategory] ?? 'A message to the team';
 const titleOf = (c: CaseSummary) => (c.kind === 'grievance' ? topicOf(c.category) : c.source === 'hold' ? 'Held for review' : c.kind === 'chat' ? 'Reported message' : 'Flagged');

@@ -152,7 +152,7 @@ await step('day one is calm: three tabs, one suggestion, no empty tiles', async 
   const tabs = await p.getByRole('navigation', { name: 'Main' }).getByRole('link').allInnerTexts();
   expect(tabs.length === 3, `tabs: ${tabs.join(', ')}`);
   expect(await p.getByRole('heading', { name: 'For today' }).count() || (await p.locator('#daily-h').count()), 'no daily suggestion');
-  expect(await p.getByRole('heading', { name: 'Your subjects' }).count(), 'no subjects tile');
+  expect(!(await p.getByRole('heading', { name: 'Your subjects' }).count()), 'the subjects list is back on Home (Class has it)');
   expect(!(await p.getByTestId('goal-ring').count()), 'goal ring shown on day one');
   expect((await p.locator('.btn-primary:visible').count()) <= 1, 'more than one teal button on day one');
   // The old Focus tile and the Circle half are gone from Home.
@@ -168,9 +168,9 @@ await step('Show everything in Me brings back every tab and tile', async () => {
   expect(await hero.getByRole('button', { name: /^Start, \d+ min$/ }).count(), 'no next step with everything on');
   expect(await p.getByRole('heading', { name: 'Today', exact: true }).count(), 'no Today tile');
   expect((await p.locator('.btn-primary:visible').count()) === 1, 'not exactly one teal button');
-  const studied = (await p.getByRole('link', { name: /Studied/ }).innerText()).replace(/\s+/g, ' ');
-  expect(/\dh \d+m|New week|Nothing yet/.test(studied), `studied reads ${studied}`);
-  return studied;
+  const exam = (await p.getByTestId('hero-exam').innerText()).replace(/\s+/g, ' ');
+  expect(/today|tomorrow|in \d+ days/.test(exam), `exam line reads ${exam}`);
+  return exam;
 });
 await step('Something else swaps the next step, then rests', async () => {
   await go('/today');
@@ -187,11 +187,12 @@ await step('Something else swaps the next step, then rests', async () => {
 });
 await step('ticking a deadline sinks it to the bottom, Undo brings it back', async () => {
   await go('/today');
-  const tile = p.locator('section').filter({ has: p.getByRole('heading', { name: 'Coming up', exact: true }) });
+  const tile = p.getByTestId('cal-list');
   const first = await tile.locator('li').first().locator('.strike').innerText();
   await tile.locator('li').first().getByRole('button', { name: /^Mark .* done$/ }).click();
   await p.getByRole('status').filter({ hasText: 'Marked done' }).waitFor();
-  await p.waitForTimeout(900);
+  // The row holds its place for 1.5 s before it sinks.
+  await p.waitForTimeout(1900);
   const last = await tile.locator('li').last().locator('.strike').innerText();
   expect(last === first, `done row did not sink: last is ${last}`);
   await p.getByRole('button', { name: /^Undo/ }).click();
@@ -199,6 +200,43 @@ await step('ticking a deadline sinks it to the bottom, Undo brings it back', asy
   const back = await tile.locator('li').first().locator('.strike').innerText();
   expect(back === first, `undo did not restore: first is ${back}`);
   return first;
+});
+await step('the add bar opens, and Done closes it on the first click with nothing typed', async () => {
+  await go('/today');
+  await p.getByTestId('paste-entry').click();
+  const done = p.getByTestId('paste-open').getByRole('button', { name: 'Done', exact: true });
+  await done.waitFor();
+  await p.waitForTimeout(400);
+  await done.scrollIntoViewIfNeeded();
+  // A held press, as a hand makes it: the box used to shrink on blur and move Done from under the pointer.
+  const b = await done.boundingBox();
+  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await p.mouse.down();
+  await p.waitForTimeout(80);
+  await p.mouse.up();
+  await p.getByTestId('paste-open').waitFor({ state: 'detached', timeout: 3000 });
+});
+await step('tapping the place you are in starts its screen over', async () => {
+  const places = p.locator('nav[aria-label="Places"], nav[aria-label="Main"]').filter({ visible: true });
+  for (const [path, name] of [['/today', 'Home'], ['/classroom', /^Class/]]) {
+    await go(path);
+    if (path === '/today') {
+      await p.locator('.add-bar').click();
+      await p.locator('#main textarea').first().fill('CN test on 4/1');
+    }
+    await p.evaluate(() => { document.querySelector('#main').scrollTop = 300; });
+    expect(await p.evaluate(() => document.querySelector('#main').scrollTop) > 0, `${path} did not scroll, so this checks nothing`);
+    await places.getByRole('link', { name }).click();
+    await p.waitForFunction(() => document.querySelector('#main').scrollTop === 0);
+    if (path === '/today') {
+      await p.getByTestId('paste-open').waitFor({ state: 'detached' });
+      // The screen starts over; what was typed does not get lost.
+      await p.locator('.add-bar').click();
+      expect((await p.locator('#main textarea').first().inputValue()) === 'CN test on 4/1', 'the half-typed notice was lost');
+      await p.locator('#main textarea').first().fill('');
+      await p.getByTestId('paste-open').getByRole('button', { name: 'Done', exact: true }).last().click();
+    }
+  }
 });
 await step('an unknown address shows a not-found page with a way home', async () => {
   await go('/no-such-page');
@@ -285,12 +323,19 @@ await step('practice: a whole session ends in a per-card summary, and its return
   expect(/The ones you skipped come back tomorrow\./.test(t), `summary does not say tomorrow: ${t.slice(0, 200)}`);
   expect(!/\bback (on )?(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day/.test(t), 'summary names a weekday the schedule did not set');
 });
-await step('heatmap: month view and a tapped cell', async () => {
+await step('you: a tapped study day, a new target and a new mark', async () => {
   await go('/me');
-  expect((await p.locator('#activity td[aria-label]').count()) === 28, 'not 7x4 cells');
-  await p.getByRole('button', { name: 'Last 4 weeks' }).click();
-  await p.locator('#activity td[aria-label^="Tuesday Night"]').click();
-  return await p.locator('#activity [aria-live]').innerText();
+  const days = p.locator('#activity .you-day[data-k="4"]:visible');
+  await days.last().click();
+  await p.locator('#activity [aria-live]').getByText(/min over/).waitFor();
+  await p.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  await p.getByLabel('CGPA target').fill('8.2');
+  await p.getByRole('button', { name: 'Save' }).click();
+  await p.getByRole('region', { name: 'Your grades' }).getByText('8.2', { exact: true }).waitFor();
+  await p.getByRole('button', { name: 'Add a Series 2 mark' }).click();
+  await p.getByLabel('Marks out of 50').fill('44');
+  await p.locator('#marks').getByRole('button', { name: 'Save' }).click();
+  await p.locator('#marks li', { hasText: 'DAA' }).getByText('Target met').waitFor();
 });
 
 // ---------- Messages ----------
@@ -309,11 +354,11 @@ await step('messages: open a classmate chat, send a normal message, get a reply'
   expect(h <= 48, `composer stayed ${h}px tall after send`);
   // Day separators and an Intl clock (no hard-coded 12-hour pattern is asserted, only that one exists per run).
   expect(await log.getByText('Today', { exact: true }).count() === 1, 'no Today separator');
-  expect(await log.getByText('Yesterday', { exact: true }).count() + (await log.locator('li .label-caps').count()) >= 2, 'no earlier-day separator');
+  expect(await log.getByText('Yesterday', { exact: true }).count() === 1, 'no earlier-day separator');
 });
 await step('messages: a half-typed message survives leaving the chat, and shows as a draft', async () => {
   await p.getByLabel(/^Message Fathima/).fill('half a question about relaxation');
-  await p.getByRole('link', { name: 'Back to messages' }).click();
+  await p.getByRole('link', { name: 'Back to People' }).click();
   await p.getByRole('link', { name: /Fathima Rasheed/ }).getByText(/Draft:/).waitFor();
   await p.getByRole('link', { name: /Fathima Rasheed/ }).click();
   const v = await p.getByLabel(/^Message Fathima/).inputValue();
@@ -330,10 +375,11 @@ await step('messages: the seeded held message says it is held', async () => {
   expect(await p.getByText(/Held for review/).count() >= 1, 'no held note');
 });
 await step('messages: report a message through the sheet', async () => {
-  // Report is on demand: tap the message, then Report.
-  expect(!(await p.getByRole('button', { name: /Report this message from Fathima/ }).first().evaluate((el) => getComputedStyle(el).opacity === '1')), 'Report shows without a tap');
-  await p.getByRole('button', { name: /^Fathima Rasheed: Because once/ }).click();
-  await p.getByRole('button', { name: /Report this message from Fathima/ }).filter({ visible: true }).first().click();
+  // As in other chat apps: nothing under the messages; Report is in the menu behind the bubble's arrow.
+  expect((await p.getByRole('log').getByText('Report', { exact: true }).count()) === 0, 'Report shows in the thread before a menu is open');
+  await p.getByRole('button', { name: /^Options for the message from Fathima Rasheed: Because once/ }).click();
+  await p.getByRole('menuitem', { name: 'Copy' }).waitFor();
+  await p.getByRole('menuitem', { name: 'Report' }).click();
   const sheet = p.getByRole('dialog');
   await sheet.getByRole('radio', { name: 'Not about studies' }).check();
   await sheet.getByRole('button', { name: 'Send report' }).click();
@@ -341,14 +387,48 @@ await step('messages: report a message through the sheet', async () => {
   await sheet.getByRole('button', { name: 'Done' }).click();
 });
 await step('messages: accept the request from another college and land in the chat', async () => {
-  await p.getByRole('link', { name: 'Back to messages' }).click();
-  await p.getByRole('tab', { name: /Requests/ }).click();
-  await p.getByRole('link', { name: /Ameen K/ }).click();
+  await p.getByRole('link', { name: 'Back to People' }).click();
+  await p.getByRole('link', { name: /Ameen K wants to chat/ }).click();
   await p.locator('article').getByText('Dijkstra, Module 3').waitFor();
   expect(/not in your class/.test(await p.locator('article').innerText()), 'no class note');
   await p.getByRole('button', { name: 'Accept' }).click();
   await p.waitForURL(/\/messages\/chat-/);
   await p.getByRole('log').getByText(/About: Dijkstra, Module 3/).waitFor();
+});
+await step('people: everyone is listed once, and someone with no chat yet can be messaged', async () => {
+  await go('/messages');
+  const list = p.getByRole('region', { name: 'People', exact: true });
+  for (const who of ['Fathima Rasheed', 'Arjun Das', 'Sneha Pillai', 'Dr. Joseph Thomas']) {
+    const n = await list.getByText(who, { exact: true }).count();
+    expect(n === 1, `${who} is listed ${n} times`);
+  }
+  await list.getByRole('button', { name: /^Sneha Pillai/ }).click();
+  await p.waitForURL(/\/messages\/chat-u-sneha/);
+  await p.getByLabel(/^Message Sneha/).waitFor();
+});
+await step('people: join a group from the invite, and it opens', async () => {
+  await p.getByRole('link', { name: 'Back to People' }).click();
+  await p.getByRole('button', { name: 'Accept: Exam week revision' }).click();
+  await p.waitForURL(/\/messages\/demo-group-1/);
+  await p.getByRole('log').getByText(/one module a night/).waitFor();
+  await p.getByRole('link', { name: 'Back to People' }).click();
+  await p.getByRole('button', { name: 'Groups', exact: true }).click();
+  await p.getByRole('link', { name: /Exam week revision/ }).waitFor();
+  expect(!(await p.getByText('Waiting for you').count()), 'the answered invite is still waiting');
+});
+await step('people: a request to another college picks its topic from the question', async () => {
+  await go('/messages');
+  await p.getByRole('button', { name: /^Devika S/ }).click();
+  const sheet = p.getByRole('dialog');
+  await sheet.getByLabel('What are you stuck on?').fill('Why does Dijkstra fail with a negative edge?');
+  await sheet.getByRole('button', { name: /Dijkstra, DAA Module 3/, pressed: true }).waitFor();
+  // Wrong guess: two taps to any other module.
+  await sheet.getByRole('button', { name: 'Something else' }).click();
+  await sheet.getByRole('button', { name: 'CN', exact: true }).click();
+  await sheet.getByRole('button', { name: /^Module 2/ }).click();
+  await sheet.getByRole('button', { name: 'CN Module 2', pressed: true }).waitFor();
+  await sheet.getByRole('button', { name: 'Send request' }).click();
+  await sheet.getByText(/Your request is/).waitFor();
 });
 // A past paper from another college: who shared it is not shown (public.files_shown), so there is nobody to message
 // from here. The contact-details filter on first messages is covered by src/chat/__tests__/moderation-rules.test.ts
@@ -408,16 +488,17 @@ await step('library lists it as only on this device', async () => {
   await go('/notes');
   expect(await p.getByText('Only on this device').count(), 'no badge in library');
   // The card asks for a look only when pages are unsure.
-  const link = p.getByRole('link', { name: /Check placements/ }).first();
+  const card = p.locator('li', { has: p.getByText('Only on this device') }).first();
+  const link = card.getByRole('link', { name: /^Check / });
   if (!(await link.count())) return 'no unsure pages, no check link';
   const text = await link.innerText();
-  expect(/unsure/.test(text), `card link does not count unsure pages: ${text}`);
+  expect(/^Check (page )?\d+/.test(text), `card link does not say which or how many pages: ${text}`);
   return text;
 });
 
 await step('notes: hide a file, the named toast takes it back, counts follow', async () => {
   await go('/notes');
-  const sub = async () => (await p.getByText(/^\d+ files? · \d+ pages?/).first().innerText()).trim();
+  const sub = async () => (await p.getByText(/^\d+ files?, \d+ pages?/).first().innerText()).trim();
   const before = await sub();
   const card = p.locator('li', { has: p.getByRole('button', { name: /More actions for/ }) }).first();
   const title = (await card.getByRole('button', { name: /More actions for/ }).getAttribute('aria-label')).replace('More actions for ', '');
@@ -433,13 +514,28 @@ await step('notes: hide a file, the named toast takes it back, counts follow', a
   expect((await sub()) === before, 'undo did not bring it back');
   return `${title}: ${before}`;
 });
+await step('notes on a phone: earlier semesters open by semester, and All goes back', async () => {
+  await go('/notes');
+  const strip = p.getByRole('group', { name: 'Browse by subject' });
+  await strip.getByRole('button', { name: /^Earlier semesters/ }).click();
+  await p.getByRole('dialog').getByRole('button', { name: /^Semester 4/ }).click();
+  await p.waitForURL(/term=4/);
+  await p.getByRole('status').filter({ hasText: /Semester 4: \d+ files?/ }).waitFor();
+  await strip.getByRole('button', { name: 'All', exact: true }).click();
+  expect(!/term=/.test(p.url()), 'All did not leave the earlier semester');
+});
 await step('notes on a phone: subject chip opens its modules, picking one narrows the list', async () => {
   await go('/notes');
-  await p.getByRole('group', { name: 'Browse by subject' }).getByRole('button').first().click();
+  await p.getByRole('group', { name: 'Browse by subject' }).getByRole('button', { name: /^DAA/ }).click();
   const sheet = p.getByRole('dialog');
   await sheet.getByRole('button', { name: /^M3 / }).click();
   await p.waitForURL(/node=/);
-  await p.getByRole('button', { name: /Show all files, not only/ }).waitFor();
+  // The list says what it is narrowed to, and All takes it back.
+  await p.getByRole('status').filter({ hasText: /M3: \d+ files?/ }).waitFor();
+  const strip = p.getByRole('group', { name: 'Browse by subject' });
+  await strip.getByRole('button', { name: 'All', exact: true }).click();
+  await strip.getByRole('button', { name: 'All', exact: true, pressed: true }).waitFor();
+  expect(!/node=/.test(p.url()), 'All did not clear the module');
   await p.getByRole('button', { name: /^Where:/ }).click();
   await p.getByRole('dialog').getByRole('radio', { name: 'Your college' }).click();
   await p.waitForURL(/in=college/);

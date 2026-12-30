@@ -132,7 +132,8 @@ export function visible(rec: RevealRecord, c: Content, now: Date, current?: TabI
     today: true,
     notes: c.files > 0 || !!rec.did.openedNotes,
     search: c.files > 0 && (!!rec.did.openedNotes || !!rec.did.searched || age >= 2),
-    classroom: c.notices + c.deadlines > 0 || !!rec.did.openedClassroom,
+    // Always: Home no longer lists the subjects, so this is the way to them from the first day.
+    classroom: true,
     // Reachable from Home's links before day 3; once visited, the tab stays so there is always a way back.
     me: practiced || age >= 3 || !!rec.did.openedNotebook,
   };

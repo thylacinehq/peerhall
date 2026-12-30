@@ -107,8 +107,22 @@ export const toMs = (t: TimeInput) => (t instanceof Date ? t.getTime() : typeof 
 // ---------- Calendar arithmetic (UTC fields on a clock shifted into the class's zone) ----------
 
 const fmtCache = new Map<string, Intl.DateTimeFormat>();
-/** Minutes the zone is ahead of UTC at that instant. */
+const dayOffset = new Map<string, number | null>();
+/** Minutes the zone is ahead of UTC at that instant. Kept per zone and UTC day; null marks a day with a clock change, read afresh each time. */
 function offsetMin(tz: string, utcMs: number): number {
+  const day = Math.floor(utcMs / DAY_MS);
+  if (!Number.isFinite(day)) return readOffset(tz, utcMs);
+  const key = `${tz}|${day}`;
+  let off = dayOffset.get(key);
+  if (off === undefined) {
+    const start = readOffset(tz, day * DAY_MS);
+    off = start === readOffset(tz, (day + 1) * DAY_MS - 1000) ? start : null;
+    if (dayOffset.size >= 2000) dayOffset.clear();
+    dayOffset.set(key, off);
+  }
+  return off ?? readOffset(tz, utcMs);
+}
+function readOffset(tz: string, utcMs: number): number {
   let f = fmtCache.get(tz);
   if (!f) {
     f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });

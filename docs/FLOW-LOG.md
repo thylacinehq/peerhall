@@ -16,6 +16,45 @@ We walk it in order, on the REAL build (production settings), one feature at a t
 
 Status: `fixed` (founder checked) · `fixed, awaiting check` · `in progress` · `open` · `later (reason)`
 
+## Where we are now: laptop redesign (2026-12-30)
+Branch `phase1/core-promise`. Everything under "Built" is in 0.19.0, on staging (founder asked, 2026-12-30). The main site has 0.17.1.
+Next: the founder checks staging, then says yes to the main site.
+
+### Built
+- [x] Home: one next step, one add bar, class calendar, Read next. Founder: go.
+- [x] Home sidebar "Now, then": class on now, the rest of the day, one question at a time. Founder picked it. No visible scroll bar, no shade difference beside the tiles.
+- [x] Same 24px space on all four sides of laptop pages, left and right cards level. Not People yet (edge to edge until it is rebuilt); Terms and Privacy keep a narrow text column.
+- [x] Add bar opens and closes as one piece; a half-typed notice is kept. Awaiting founder's check.
+- [x] Tapping the place you are in scrolls to the top and resets it, laptop and phone. Awaiting founder's check.
+- [x] Notes with Earlier semesters, People, and You with study days and targets: the earlier designs, built. New drawings of all three are below.
+- [x] Everything in 0.18.1 joined in.
+- [x] New landing page (one camera, one story), no status pills. Signed-out visitors get it on any private link, and after signing out. Awaiting founder's check on a phone.
+- [x] Speed pass over the whole app: same pixels, fewer requests, less redrawing. Awaiting founder's check.
+
+### Drawn, waiting for the founder's yes
+- [ ] Class (reminder asked for)
+- [ ] Notes (reminder asked for)
+- [ ] Subject, with the margin at full height
+- [ ] All questions, opened from Class, and one opened question
+- [ ] Search, People and You in Home's frame
+
+### To do next
+- [ ] Build each screen above once it has a yes, Class first. Notices in Manrope, not the reading serif. Notes keeps its bookmark and "..." menu. People keeps the line saying messages are checked.
+- [ ] Timetable, Settings and Help in the same frame (to decide). On wide screens Settings and Help put the switch far from its label.
+- [ ] One teal button on Home: with a notice typed and its date settled, Add and Start are both teal.
+- [ ] Moderation link on You for staff on a laptop (to decide).
+- [ ] Phone version of the redesign.
+
+### Needs a backend
+- [ ] Questions, All questions and "Asked you" (rules under Later).
+- [ ] SGPA, CGPA, marks and targets; the guide's notes; study days older than 35 days; group chats; who is studying now. Demo only until then.
+
+### Release, each step needs the founder's yes
+- [ ] Commit and push the redesign.
+- [ ] Staging: run `npm run ready`, deploy. The three migrations are applied. 20261214001350 stays held back.
+- [ ] Founder deploys the functions r2-sign and report-public; 20261214001350 comes after that.
+- [ ] Production: version bump, changelog, tag, release. Still on 0.17.1.
+
 ## Feature 1: First run (landing to first action)
 
 | # | Step (board) | What it must do | Status | Notes / defects |
@@ -36,6 +75,11 @@ Status: `fixed` (founder checked) · `fixed, awaiting check` · `in progress` ·
 (none yet)
 
 ## Later
+- **Questions, with "Asked you" on Home (founder, 2026-12-29).** Needs a backend; today the questions on Home are demo samples, "Send answer" sends nothing, and signed-in students never see the box. Build it together with the All questions page.
+  - Source: class questions, never private chats. A question lives once, on its module; Class, All questions and the Subject margin show the same one, and Home shows only those meant for you.
+  - It reaches "Asked you" when a classmate picks you by name, or when nobody has answered for a while and you are solid in that module (how long: not decided).
+  - An answer from Home goes onto the question for the whole class. It leaves your list when an answer helps.
+  - Privacy: only you see why you were picked. The asker and the class never see anyone's module strength.
 - Legal draft banner and terms version: needs founder's company facts.
 - Invite wording polish, leftover Home sidebar copy (minor).
 - Load the official college list and other semesters' syllabi.

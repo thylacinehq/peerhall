@@ -117,7 +117,7 @@ function Review({ f }: { f: LocalFile }) {
   const where = (p: PlacedPage) => (p.module ? `${subject?.code ?? ''} ${p.module}` : '');
 
   return (
-    <div className="mx-auto max-w-[78rem] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
+    <div className="px-4 pb-24 pt-5 sm:px-6 lg:p-[var(--gut)]">
       <div className="flex flex-wrap items-center gap-3">
         <button onClick={() => navigate('/notes')} className="btn btn-tertiary -ml-2">
           <Icon name="chevron" size={16} className="rotate-180" /> Notes

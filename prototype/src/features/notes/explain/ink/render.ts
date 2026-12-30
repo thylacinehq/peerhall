@@ -123,7 +123,7 @@ export class InkRenderer {
   private base = new Map<SVGGElement, number>();
   private cache = new Map<number, string>();
   private all: { s: InkStroke; t0: number; t1: number }[] = [];
-  private pens: Partial<Record<'stage' | 'sheet', { g: SVGGElement; nib: SVGGElement; shade: SVGPathElement }>> = {};
+  private pens: Partial<Record<'stage' | 'sheet', { g: SVGGElement; nib: SVGGElement; shade: SVGPathElement; shown: boolean }>> = {};
   private tl: Timeline | null = null;
   /** Marks that were drawn bright in the last scene: going faint, they fade instead of jumping. */
   private bright = new Set<string>();
@@ -149,7 +149,7 @@ export class InkRenderer {
     el('path', { d: NIB, fill: 'oklch(0.3 0.03 255)', stroke: 'oklch(0.97 0.005 90 / 0.85)', 'stroke-width': 0.9, 'stroke-linejoin': 'round' }, body);
     el('path', { d: 'M1.6 0 L9.2 0', stroke: 'oklch(0.86 0.02 255)', 'stroke-width': 0.7, 'stroke-linecap': 'round' }, body);
     el('circle', { cx: 10.4, cy: 0, r: 1.15, fill: 'oklch(0.86 0.02 255)' }, body);
-    return { g, nib, shade };
+    return { g, nib, shade, shown: false };
   }
 
   private layerEl(l: Layer, tool: 'pen' | 'marker'): SVGGElement | null {
@@ -312,9 +312,11 @@ export class InkRenderer {
       const pr = this.pens[root];
       if (!pr) continue;
       if (!at || at.root !== root) {
-        pr.g.setAttribute('opacity', '0');
+        if (pr.shown) pr.g.setAttribute('opacity', '0');
+        pr.shown = false;
         continue;
       }
+      pr.shown = true;
       pr.g.setAttribute('opacity', String(f1(at.alpha * 100) / 100));
       pr.g.setAttribute('transform', `translate(${f1(at.x)} ${f1(at.y)})`);
       pr.nib.setAttribute('transform', `translate(${f1(at.raise * 3)} ${f1(-at.raise * 6)})`);

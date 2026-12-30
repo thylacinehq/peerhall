@@ -4,6 +4,7 @@ import { marks } from '../../data/seed-student';
 import { useApp } from '../../data/store';
 import { Sheet } from '../../ui/Sheet';
 import { showToast } from '../../ui/Toast';
+import { Segmented } from '../../ui/Tile';
 import { ErrorLine } from '../../ui/Feedback';
 import { auth } from '../../data/api';
 import { isDemoAuth } from '../../data/api/demo-auth';
@@ -16,8 +17,7 @@ import { DeleteAccountSheet } from '../legal/DeleteAccount';
 import { GrievanceContact } from '../legal/LegalDoc';
 import { InviteClassmates } from '../classroom/InviteClassmates';
 import { MessagesEntry } from '../messages/MessagesEntry';
-import { useMyName } from '../auth/useMyName';
-import { GroupInvites } from './GroupInvites';
+import { keepMyName, useMyName } from '../auth/useMyName';
 import { NameRow } from './NameRow';
 import { ShowEverything } from './ShowEverything';
 import { WhatPeerhallUses } from './WhatPeerhallUses';
@@ -53,10 +53,23 @@ function PeopleScreen() {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
         {REAL && <InviteClassmates />}
         <MessagesEntry />
-        {/* A real class has no way to make a group chat yet, so there is nothing to be invited to (audit #41). */}
-        {!REAL && <GroupInvites />}
       </div>
     </MeScreenFrame>
+  );
+}
+
+/** How the guide's one-line notes read. Demo only: a real account has no guide notes yet. */
+function GuideTone() {
+  const tone = useApp((s) => s.tone);
+  const setTone = useApp((s) => s.setTone);
+  return (
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b border-rule pb-5">
+      <div className="min-w-0">
+        <h3 className="text-[14px] font-semibold">How your guide talks to you</h3>
+        <p className="mt-0.5 text-[12.5px] text-ink-2">{tone === 'gentle' ? '"15 minutes of practice?"' : '"15 minutes of practice, now."'}</p>
+      </div>
+      <Segmented value={tone} onChange={setTone} options={[{ id: 'gentle', label: 'Gentle' }, { id: 'blunt', label: 'Blunt' }]} />
+    </div>
   );
 }
 
@@ -64,6 +77,7 @@ function SettingsScreen() {
   return (
     <MeScreenFrame title="Settings">
       <div className="rounded-tile border border-rule bg-sheet p-5 lg:p-6">
+        {!REAL && <GuideTone />}
         <WhatPeerhallUses />
         <ShowEverything />
       </div>
@@ -180,7 +194,7 @@ function AccountScreen() {
       {auth && (
         <div className="mt-3.5">
         <Rows id="me-account">
-          <NameRow name={myName} onSaved={setSavedName} />
+          <NameRow name={myName} onSaved={(n) => { keepMyName(n); setSavedName(n); }} />
           <AccountRow title="Sign out" body={isDemoAuth(auth) ? 'This device forgets you. Your notebook stays in the demo.' : 'This device forgets you. Your notebook stays on your account.'}>
             <div className="flex flex-wrap justify-end gap-2">
               {!isDemoAuth(auth) && (

@@ -4,20 +4,6 @@
  * reduced-motion test checks that.
  */
 
-/* Readiness bars grow from the baseline on first view and on a scope change. */
-@keyframes bar-grow {
-  from { scale: 1 0; }
-  to { scale: 1 1; }
-}
-.anim-bar {
-  transform-origin: bottom;
-  animation: bar-grow var(--dur-slow) var(--ease-out) both;
-}
-/* Solid modules: ink at 22%, not teal (teal is the primary action only). */
-.bar-solid {
-  background-color: color-mix(in oklch, var(--ink-2) 22%, transparent);
-}
-
 /* A done row fades out, drops, and lands at the bottom of the list. */
 @keyframes settle-down {
   from { opacity: 1; translate: 0 0; }
@@ -38,6 +24,169 @@
   animation: arc-draw var(--dur-slow) var(--ease-out) both;
 }
 
+/* The one thing to do now: a step lighter than every other card, so the eye lands here first. */
+:root[data-theme='dark'] .hero {
+  background: color-mix(in oklch, var(--sunk) 78%, var(--sheet));
+  border-color: color-mix(in oklch, var(--ink) 11%, var(--rule));
+}
+
+/* The grey button's usual fill is this card's own colour. */
+.hero .btn-secondary {
+  background: var(--rule);
+}
+.home > section:first-child,
+.home > .home-me:first-child + section {
+  margin-top: 0;
+}
+
+/* The add bar: raised at rest, teal only when it is about to be used (hover, focus, a file over it) or when it is the
+   class's first step (data-primary). The borders mix in oklab: in oklch, teal into a warm grey passes through olive. */
+/* The bar and the composer are one surface: only its height, corners and light change, so nothing is swapped and any
+   change can turn back half way. HomeCalendar.tsx sets the open height. The four shadows keep the same order in every
+   state, because a list whose inset shadows do not line up snaps instead of fading. */
+.add-slot {
+  --lip: color-mix(in oklch, var(--ink) 9%, transparent);
+  --ring: 0 0 0 0 color-mix(in oklch, var(--verdigris) 0%, transparent);
+  --glow: 0 0 16px 0 color-mix(in oklch, var(--verdigris) 0%, transparent);
+  --drop: oklch(0 0 0 / 0.7);
+  position: relative;
+  height: 60px;
+  overflow: clip;
+  border: 1px solid color-mix(in oklch, var(--ink) 13%, var(--rule));
+  /* Half the height, not 999px: from 999px the corners would stay round until the last frame, then snap. */
+  border-radius: 30px;
+  background: var(--sheet);
+  box-shadow: inset 0 1px 0 var(--lip), var(--ring), var(--glow), 0 14px 30px -16px var(--drop);
+  transition: height var(--dur-step) var(--ease-settle), border-radius var(--dur-step) var(--ease-settle), scale var(--dur-release) var(--ease-settle), box-shadow var(--dur-release) linear, border-color var(--dur-release) linear, background-color var(--dur-release) linear;
+}
+:root[data-theme='dark'] .add-slot:not([data-open], [data-over]) {
+  background: color-mix(in oklch, var(--sunk) 78%, var(--sheet));
+}
+.add-slot[data-open] {
+  --lip: transparent;
+  --drop: transparent;
+  border-color: var(--rule);
+  border-radius: 22px;
+}
+.add-bar {
+  display: flex;
+  width: 100%;
+  height: 58px;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: inherit;
+  padding: 0 1.5rem 0 0.75rem;
+  color: var(--ink);
+  text-align: left;
+  font-size: 16px;
+  font-weight: 500;
+}
+.add-bar:focus-visible {
+  outline: none;
+}
+.add-slot[data-open] > .add-bar {
+  pointer-events: none;
+}
+.add-body {
+  opacity: 0;
+  transition: opacity var(--dur-fast) linear;
+}
+.add-slot[data-open] > .add-body {
+  opacity: 1;
+  transition-duration: var(--dur-base);
+}
+.add-plus {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--fill);
+}
+.add-bar > * {
+  pointer-events: none;
+}
+.add-slot[data-primary] {
+  --lip: transparent;
+  --drop: transparent;
+  --ring: 0 0 0 4px color-mix(in oklch, var(--verdigris) 12%, transparent);
+  --glow: 0 0 28px -8px color-mix(in oklch, var(--verdigris) 40%, transparent);
+  border-color: color-mix(in oklab, var(--verdigris) 55%, var(--rule));
+}
+@media (hover: hover) and (pointer: fine) {
+  .add-slot:has(> .add-bar:hover) {
+    --lip: transparent;
+    --drop: transparent;
+    --ring: 0 0 0 4px color-mix(in oklch, var(--verdigris) 8%, transparent);
+    --glow: 0 0 16px 0 color-mix(in oklch, var(--verdigris) 10%, transparent);
+    border-color: color-mix(in oklab, var(--verdigris) 45%, var(--rule));
+  }
+}
+.add-slot:has(> .add-bar:focus-visible) {
+  --lip: transparent;
+  --drop: transparent;
+  --ring: 0 0 0 6px color-mix(in oklch, var(--verdigris) 18%, transparent);
+  outline: 2px solid var(--verdigris);
+}
+:root .add-slot[data-over] {
+  --lip: transparent;
+  --drop: transparent;
+  --ring: 0 0 0 6px color-mix(in oklch, var(--verdigris) 14%, transparent);
+  border-style: dashed;
+  border-color: var(--verdigris);
+  background: var(--verdigris-soft);
+}
+.add-slot:has(> .add-bar:active) {
+  scale: 0.985;
+  transition-duration: var(--dur-fast);
+}
+
+/* A quiet pill that reads on the sidebar's own grey, where btn-secondary would vanish. */
+.answer-btn {
+  height: 2rem;
+  padding-inline: 0.875rem;
+  background: var(--fill);
+}
+@media (hover: hover) and (pointer: fine) {
+  .answer-btn:hover {
+    background: var(--rule);
+  }
+}
+
+/* A dated row. Two days or less gets a stronger left edge: ink, not red, because near is not late. */
+.cal-row {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  transition: border-color var(--dur-fast) linear;
+}
+.cal-row[data-soon] {
+  border-left: 2px solid var(--ink-2);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cal-row:hover {
+    border-color: var(--ink-3);
+  }
+}
+.cal-tick {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 8px;
+}
+.cal-tick[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+.ring-arc {
+  transition: stroke-dasharray var(--dur-slow) var(--ease-out), stroke var(--dur-slow) linear;
+}
+
 /* The strike on a done deadline draws left to right, line by line. */
 .strike {
   background: linear-gradient(currentColor, currentColor) 0 55% / 0 1px no-repeat;
@@ -52,6 +201,59 @@
 /* How far through the current class we are; it moves once a minute. */
 .now-line {
   transition: width var(--dur-slow) linear;
+}
+
+/* The laptop sidebar: no grey column, just cards on the page. The class that is on is the one bright thing in it. */
+.home-side {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 20px;
+  width: calc(316px + var(--gut));
+  height: 100%;
+  overflow-y: auto;
+  /* It still scrolls, but shows no bar (founder, 2026-12-29). */
+  scrollbar-width: none;
+  padding: var(--gut) 0 var(--gut) var(--gut);
+}
+.home-side-card {
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  background: var(--sheet);
+  padding: 16px 18px;
+}
+.home-side-ask {
+  background: var(--sunk);
+}
+.now-card {
+  border-radius: 22px;
+  background: var(--ink);
+  padding: 18px;
+  color: var(--paper);
+}
+.now-card + .home-side-card {
+  margin-top: 20px;
+}
+.now-code {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.now-track {
+  margin-top: 16px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--paper) 18%, transparent);
+}
+.now-track > .now-line {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--paper);
 }
 
 /*
@@ -166,10 +368,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cal-day {
+  .cal-day,
+  .cal-row,
+  .ring-arc {
     transition: none;
   }
-  .anim-bar,
+  .add-slot,
+  .add-body,
+  .add-slot[data-open] > .add-body {
+    transition: opacity var(--dur-fast) linear;
+  }
+  .add-slot:has(> .add-bar:active) {
+    scale: none;
+    filter: brightness(0.92);
+  }
   .anim-settle,
   .anim-arc {
     animation: fade-in var(--dur-fast) linear both;

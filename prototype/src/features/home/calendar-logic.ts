@@ -2,6 +2,7 @@ import type { NoticeCard, NoticeCtx, NoticeKind } from '../../ingest/notice';
 import { KIND_LABEL, noticeToCard, withDue } from '../../ingest/notice';
 import { offsetAt } from '../../ingest/dates';
 import { localDay } from '../../ui/intl';
+import type { SourceKind } from '../../data/types';
 
 // Home's calendar (issue #11). Every date on it is one the class posted: a notice with a date. No built-in holiday
 // list, no country, no zone and no date order live here; the device's locale draws the month, the notice's own
@@ -24,6 +25,13 @@ export interface CalItem {
   subject?: string;
   /** The notice's own words, shown when the item is opened. */
   body?: string;
+  /** Where it was forwarded from, when it was. */
+  src?: SourceKind;
+  /** The class notice behind it, and how many classmates brought it in. */
+  cardId?: string;
+  seenVia?: number;
+  /** Shared wider than the class. */
+  wide?: boolean;
   /** The date was read but nobody has confirmed which reading is meant. */
   unsure?: boolean;
 }
@@ -65,6 +73,9 @@ export function cardItem(c: NoticeCard, codeOf: (id: string) => string | undefin
     label: KIND_LABEL[c.kind],
     subject: subj ? codeOf(subj) : undefined,
     body: c.sourceText || undefined,
+    cardId: c.id,
+    seenVia: c.seenVia,
+    wide: !!c.layer && c.layer !== 'class',
     unsure: !!c.due.ambiguous && !c.dueConfirmed,
   };
 }
@@ -104,6 +115,16 @@ export function addDays(day: string, n: number): string {
 export function nextDays(items: CalItem[], today: string, n = 14): CalItem[] {
   const end = addDays(today, n - 1);
   return items.filter((i) => i.day >= today && i.day <= end).sort(byTime);
+}
+
+/**
+ * The list beside the month: the next 14 days, led by anything that was due yesterday and is not ticked, so a missed
+ * hand-in does not vanish at midnight.
+ */
+export function upcoming(items: CalItem[], today: string, isDone: (id: string) => boolean): CalItem[] {
+  const yesterday = addDays(today, -1);
+  const missed = items.filter((i) => i.kind === 'due' && i.day === yesterday && !isDone(i.id));
+  return [...missed, ...nextDays(items, today)];
 }
 
 /**
@@ -157,9 +178,11 @@ export const dateOf = (day: string) => {
 
 const KIND_WORD: Record<CalKind, [string, string]> = { exam: ['exam', 'exams'], due: ['due', 'dues'], other: ['other', 'others'] };
 
+export const dayFormat = (locale?: string) => new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
 /** "Wednesday 16 December 2026, 1 exam, 1 due" (locale date), or the date alone when nothing is on. */
-export function dayAria(day: string, items: CalItem[] | undefined, locale?: string): string {
-  const date = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(dateOf(day));
+export function dayAria(day: string, items: CalItem[] | undefined, locale?: string, format = dayFormat(locale)): string {
+  const date = format.format(dateOf(day));
   if (!items?.length) return date;
   const counts = (['exam', 'due', 'other'] as CalKind[])
     .map((k) => [k, items.filter((i) => i.kind === k).length] as const)

@@ -3,13 +3,15 @@ import { nodes, otherCourses } from '../seed';
 
 // Facts from the KTU 2024 S5 CSE scheme (college-hosted copies, 2026-12-10). The demo had these
 // wrong before 0.7.0; pinning them keeps an edit from bringing the old tree back.
+// The tree also names a few earlier-stage subjects for older notes; they carry no modules, so S5 is checked alone.
+const s5 = nodes.filter((n) => n.kind === 'subject' && n.parentId === 's5');
 const subj = (id: string) => nodes.find((n) => n.id === id && n.kind === 'subject');
 const topicsOf = (id: string) => nodes.find((n) => n.id === id)?.topics ?? [];
 
 describe('S5 CSE syllabus', () => {
   it('maps every subject to its KTU course code', () => {
     expect(
-      Object.fromEntries(nodes.filter((n) => n.kind === 'subject').map((n) => [n.id, n.course?.code])),
+      Object.fromEntries(s5.map((n) => [n.id, n.course?.code])),
     ).toEqual({ daa: 'PCCST502', cn: 'PCCST501', ml: 'PCCST503', ai: 'PECST522', mc: 'PBCST504' });
   });
 
@@ -19,7 +21,7 @@ describe('S5 CSE syllabus', () => {
   });
 
   it('gives every subject four modules, each with topics', () => {
-    for (const s of nodes.filter((n) => n.kind === 'subject')) {
+    for (const s of s5) {
       const mods = nodes.filter((n) => n.parentId === s.id);
       expect(mods.map((m) => m.code), s.id).toEqual(['M1', 'M2', 'M3', 'M4']);
       for (const m of mods) expect(m.topics?.length, m.id).toBeGreaterThan(0);

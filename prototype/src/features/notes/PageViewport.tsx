@@ -66,7 +66,7 @@ interface Props {
   className?: string;
 }
 
-export const PageViewport = forwardRef<ViewportApi, Props>(function PageViewport(props, ref) {
+export const PageViewport = memo(forwardRef<ViewportApi, Props>(function PageViewport(props, ref) {
   const { f, doc, page, total, zoom, view, quarter, present, paused } = props;
   const scroller = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -327,8 +327,10 @@ export const PageViewport = forwardRef<ViewportApi, Props>(function PageViewport
   const slots = [];
   if (!paused && box.w > 0) {
     const [a, b] = single ? [0, 0] : win;
+    const ratio = canvasPixelRatio(4);
     for (let i = a; i <= b && i < layout.tops.length; i++) {
       const pageNo = single ? page : i + 1;
+      const plan = renderPlan(layout.widths[i], layout.heights[i], ratio, budget);
       slots.push(
         <PageSlot
           key={single ? 'single' : pageNo}
@@ -341,7 +343,8 @@ export const PageViewport = forwardRef<ViewportApi, Props>(function PageViewport
           h={layout.heights[i]}
           left={Math.round((layout.contentW - layout.widths[i]) / 2)}
           top={layout.tops[i]}
-          budget={budget}
+          planW={plan.w}
+          planH={plan.h}
           draw={single || (i >= near[0] && i <= near[1])}
           previewOk={props.previewOn !== false && pageNo === firstPage.current && !isLocalId(f.id)}
           onPreview={props.onPreview}
@@ -367,7 +370,7 @@ export const PageViewport = forwardRef<ViewportApi, Props>(function PageViewport
       </div>
     </div>
   );
-});
+}));
 
 interface SlotProps {
   doc: Doc | null;
@@ -379,7 +382,9 @@ interface SlotProps {
   h: number;
   left: number;
   top: number;
-  budget: number;
+  /** The bitmap's size, in real pixels. */
+  planW: number;
+  planH: number;
   /** False for a card waiting off screen: no canvas is held for it. */
   draw: boolean;
   previewOk: boolean;
@@ -394,8 +399,7 @@ const PageSlot = memo(function PageSlot(p: SlotProps) {
   const host = useRef<HTMLDivElement>(null);
   const have = useRef({ w: 0, quarter: -1, page: -1 });
   const [drawn, setDrawn] = useState(false);
-  const plan = renderPlan(p.w, p.h, canvasPixelRatio(4), p.budget);
-  const { doc, pageNo, quarter, onDrawn, onError } = p;
+  const { doc, pageNo, quarter, planW, planH, onDrawn, onError } = p;
 
   useEffect(() => {
     if (p.draw) return;
@@ -413,7 +417,7 @@ const PageSlot = memo(function PageSlot(p: SlotProps) {
     if (!doc || !p.draw) return;
     const had = have.current;
     const samePage = had.page === pageNo && had.quarter === quarter;
-    if (samePage && !needsRedraw(had.w, plan.w)) return;
+    if (samePage && !needsRedraw(had.w, planW)) return;
     // A turned page would show the old picture sideways while it waits; clear it at once.
     if (had.page === pageNo && had.quarter !== quarter) host.current?.replaceChildren();
     let live = true;
@@ -425,7 +429,7 @@ const PageSlot = memo(function PageSlot(p: SlotProps) {
           if (!live) return;
           const rotation = (pg.rotate + quarter * 90) % 360;
           const base = pg.getViewport({ scale: 1, rotation });
-          const vp = pg.getViewport({ scale: plan.w / base.width, rotation });
+          const vp = pg.getViewport({ scale: planW / base.width, rotation });
           const c = document.createElement('canvas');
           c.width = Math.max(1, Math.round(vp.width));
           c.height = Math.max(1, Math.round(vp.height));
@@ -453,9 +457,9 @@ const PageSlot = memo(function PageSlot(p: SlotProps) {
       clearTimeout(timer);
       task?.cancel();
     };
-    // `plan.w` stands for the size; `p.title` only labels.
+    // `planW` stands for the size; `p.title` only labels.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, pageNo, quarter, plan.w, plan.h, onDrawn, onError, p.draw]);
+  }, [doc, pageNo, quarter, planW, planH, onDrawn, onError, p.draw]);
 
   // A page that scrolls away gives its bitmap back at once; some browsers keep canvas memory until collected.
   useEffect(() => {

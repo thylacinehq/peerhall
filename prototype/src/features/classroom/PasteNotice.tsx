@@ -29,17 +29,22 @@ export function PasteNotice({
   onImport,
   onLive,
   onAdded,
-  onBusy,
+  onText,
+  initial,
 }: {
   onImport: () => void;
   onLive: (live: boolean) => void;
   onAdded: (id: string, from?: DOMRect) => void;
-  /** Something typed or dropped is in the box: do not take it away. */
-  onBusy?: (busy: boolean) => void;
+  /** Every change to the text, so Home can keep a half-typed notice. */
+  onText?: (text: string) => void;
+  /** What was dropped or pasted on Home's folded add bar, read as soon as the box opens. */
+  initial?: { file?: File; text?: string };
 }) {
   const add = useApp((s) => s.addNoticeCard);
-  const [text, setText] = useState('');
-  const [focused, setFocused] = useState(false);
+  const [text, setText] = useState(initial?.text ?? '');
+  // Stays set after a blur: shrinking then would move the buttons below from under the pointer mid-click, and the click is lost.
+  // On Home the box opens at full size, so it does not grow a second time inside the opening surface.
+  const [entered, setEntered] = useState(!!initial);
   const [pickedDue, setPickedDue] = useState<ResolvedDate | undefined>();
   const [pickedSubject, setPickedSubject] = useState<string | undefined>();
   const [examples, setExamples] = useState(() => !composerUsed());
@@ -98,8 +103,7 @@ export function PasteNotice({
 
   useEffect(() => onLive(!!card), [card, onLive]);
   useEffect(() => () => onLive(false), [onLive]);
-  const busy = !!text || !!fileAdd.state;
-  useEffect(() => onBusy?.(busy), [busy, onBusy]);
+  useEffect(() => onText?.(text), [text, onText]);
 
   const reset = (t: string) => {
     setText(t);
@@ -116,6 +120,13 @@ export function PasteNotice({
     reset('');
     void fileAdd.take(f);
   };
+
+  const tookInitial = useRef(false);
+  useEffect(() => {
+    if (tookInitial.current) return;
+    tookInitial.current = true;
+    if (initial?.file) takeFile(initial.file);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The card can be added when nothing is in doubt, or the only doubt is that it has no date.
   const canAdd = !!card && card.doubts.every((d) => d.code === 'no-date');
@@ -157,7 +168,7 @@ export function PasteNotice({
     });
   };
 
-  const open = focused || !!text || over;
+  const open = entered || !!text || over;
   const calendarText = textGuess?.route === 'calendar' && !asNotice && !fileAdd.state;
   // Nothing typed, pasted or dropped: only the box, full width. The reading appears once there is something to read.
   const showPanel = !!fileAdd.state || calendarText || !!card;
@@ -196,8 +207,7 @@ export function PasteNotice({
               e.preventDefault();
               takeFile(f);
             }}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
+            onFocus={() => setEntered(true)}
             rows={open ? 5 : 1}
             placeholder={
               over

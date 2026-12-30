@@ -219,7 +219,7 @@ export const useApp = create<AppState>((set) => ({
   addBlock: (b) => set((s) => ({ studyBlocks: [...s.studyBlocks, { ...b, id: `b${Date.now()}` }] })),
   removeBlock: (id) => set((s) => ({ studyBlocks: s.studyBlocks.filter((b) => b.id !== id) })),
 
-  sessions: week.makeSessions(),
+  sessions: [...week.olderSessions(), ...week.makeSessions()],
 
   noticeCards: [],
   addNoticeCard: (card) => set((s) => ({ noticeCards: dedupeCards([card, ...s.noticeCards]) })),

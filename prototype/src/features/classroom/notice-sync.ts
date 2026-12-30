@@ -13,7 +13,7 @@ import { nodes } from '../../data/seed';
 import { useApp } from '../../data/store';
 import type { ServerNotice } from '../../data/api/types';
 import type { NoticeCard } from '../../ingest/notice';
-import { isServerId } from '../../ingest/notice-dedupe';
+import { dedupeCards, isServerId } from '../../ingest/notice-dedupe';
 import { inZone } from '../../ingest/dates';
 import { classDateCtx } from './noticeCtx';
 import { UNSENT_NOTICES_KEY } from '../../data/signout-clear';
@@ -96,29 +96,57 @@ export async function pullNotices(): Promise<void> {
   }
 }
 
+const SWAP_WAIT_MS = 100;
+let answers: { card: NoticeCard; next: NoticeCard; done: (kept: boolean) => void }[] = [];
+let swapTimer: ReturnType<typeof setTimeout> | undefined;
+/**
+ * Swaps a posted card for the server's. While other posts are still on their way it waits up to SWAP_WAIT_MS, so the
+ * answers to a whole calendar change the store together. False: the card was undone meanwhile and is not swapped in.
+ */
+function swapIn(card: NoticeCard, next: NoticeCard): Promise<boolean> {
+  return new Promise((done) => {
+    answers.push({ card, next, done });
+    if (answers.length >= posting.size) swapAll();
+    else swapTimer ??= setTimeout(swapAll, SWAP_WAIT_MS);
+  });
+}
+
+function swapAll() {
+  clearTimeout(swapTimer);
+  swapTimer = undefined;
+  const batch = answers.map((a) => ({ ...a, kept: !undone.delete(a.card.id) }));
+  answers = [];
+  const kept = batch.filter((a) => a.kept);
+  for (const a of kept) sentAs.set(a.card.id, a.next.id);
+  // Undone, but a pull brought the server's copy in while this waited: it goes too, and pushCard takes it back there.
+  const gone = new Set(batch.filter((a) => !a.kept).map((a) => a.next.id));
+  applying = true;
+  try {
+    if (batch.length)
+      useApp.setState((s) => ({
+        noticeCards: kept.reduce((list, a) => [withServer(a.card, a.next), ...list.filter((c) => c.id !== a.card.id && c.id !== a.next.id)], s.noticeCards.filter((c) => !gone.has(c.id))),
+      }));
+  } finally {
+    applying = false;
+    for (const a of batch) a.done(a.kept);
+  }
+}
+
 /** Posts one device card and swaps it for the server's answer. */
 export async function pushCard(card: NoticeCard): Promise<void> {
   if (isServerId(card.id) || posting.has(card.id)) return;
   posting.add(card.id);
+  // Added again after an undo: the old server copy is not this one.
+  sentAs.delete(card.id);
   try {
     const ids = await idMap();
     // The server wants its own subject id; a card about a subject it does not know goes without one.
     const sent = { ...card, subjectId: ids.toServer(card.subjectId) };
     const item = await api.notices.post(sent);
     if (!item) return;
-    if (undone.delete(card.id)) {
+    if (!(await swapIn(card, toCard(item, ids)))) {
       await api.notices.retract(item.id).catch(() => {});
       return;
-    }
-    sentAs.set(card.id, item.id);
-    const next = toCard(item, ids);
-    applying = true;
-    try {
-      useApp.setState((s) => ({
-        noticeCards: [withServer(card, next), ...s.noticeCards.filter((c) => c.id !== card.id && c.id !== item.id)],
-      }));
-    } finally {
-      applying = false;
     }
     failed.delete(card.id);
   } catch {
@@ -212,6 +240,35 @@ async function readBack() {
   });
 }
 
+/** What one change to the cards means for the server: new device cards are posted, removed server cards are taken back. */
+function follow(now: NoticeCard[], before: NoticeCard[]) {
+  const have = new Set(now.map((c) => c.id));
+  const had = new Set(before.map((c) => c.id));
+  const added = now.filter((c) => !isServerId(c.id) && !had.has(c.id));
+  const gone = before.filter((c) => isServerId(c.id) && !have.has(c.id));
+  // Adding a card can fold a server card into it. That is a repeat of the same notice, not taking the old one back.
+  if (added.length && gone.some((c) => c.postedByMe || c.seenByMe)) for (const c of added) repeats.add(c.id);
+  for (const c of now) if (!isServerId(c.id) && !failed.has(c.id) && !posting.has(c.id)) void pushCard(c);
+  if (!added.length) for (const c of gone) void api.notices.retract(c.id).catch(() => {});
+}
+
+/** Adds a whole calendar or chat import: the same as addNoticeCard for each card in turn, but the store changes once. */
+export function addCards(cards: NoticeCard[]): void {
+  if (!cards.length) return;
+  let list = useApp.getState().noticeCards;
+  for (const c of cards) {
+    const before = list;
+    list = dedupeCards([c, ...before]);
+    if (started) follow(list, before);
+  }
+  applying = true;
+  try {
+    useApp.setState({ noticeCards: list });
+  } finally {
+    applying = false;
+  }
+}
+
 let started = false;
 /** Watches the store: new device cards are posted, removed server cards are taken back. Safe to call again. */
 export function startNoticeSync(): void {
@@ -220,14 +277,7 @@ export function startNoticeSync(): void {
   useApp.subscribe((s, prev) => {
     if (s.noticeCards !== prev.noticeCards) saveUnsent(s.noticeCards);
     if (applying || s.noticeCards === prev.noticeCards) return;
-    const have = new Set(s.noticeCards.map((c) => c.id));
-    const had = new Set(prev.noticeCards.map((c) => c.id));
-    const added = s.noticeCards.filter((c) => !isServerId(c.id) && !had.has(c.id));
-    const gone = prev.noticeCards.filter((c) => isServerId(c.id) && !have.has(c.id));
-    // Adding a card can fold a server card into it. That is a repeat of the same notice, not taking the old one back.
-    if (added.length && gone.some((c) => c.postedByMe || c.seenByMe)) for (const c of added) repeats.add(c.id);
-    for (const c of s.noticeCards) if (!isServerId(c.id) && !failed.has(c.id)) void pushCard(c);
-    if (!added.length) for (const c of gone) void api.notices.retract(c.id).catch(() => {});
+    follow(s.noticeCards, prev.noticeCards);
   });
 }
 

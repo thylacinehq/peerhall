@@ -11,6 +11,7 @@ import { readChatFile } from '../../ingest/zip';
 import { formatWhen, type ResolvedDate } from '../../ingest/dates';
 import { KIND_LABEL, noticeToCard, withDue, withSubject, type NoticeCard } from '../../ingest/notice';
 import { classCtx, classDateCtx, dateOptions, needsSubject } from './noticeCtx';
+import { addCards } from './notice-sync';
 import { authorLabel, memberSet, redactText } from '../../ingest/redact';
 import { api } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
@@ -43,7 +44,6 @@ const ready = (c: NoticeCard | undefined) => !!c && !!c.due && c.doubts.length =
 /** Drop a WhatsApp export, tick the notices, add them to the class stream. Parsed in the browser. */
 export function ImportChatSheet({ onClose }: { onClose: () => void }) {
   const add = useApp((s) => s.addChatNotices);
-  const addCard = useApp((s) => s.addNoticeCard);
   const ctx = classCtx();
   const [picks, setPicks] = useState<Map<number, { due?: ResolvedDate; subject?: string }>>(new Map());
   const input = useRef<HTMLInputElement>(null);
@@ -114,10 +114,11 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
     const chosen = loaded.found.filter((f) => ticked.has(f.index));
     // A notice with a settled date becomes a dated card (it shows in Coming up); the rest go to the stream as they are.
     let dated = 0;
+    const cards: NoticeCard[] = [];
     for (const f of chosen) {
       const c = cardFor(f.index);
       if (!ready(c)) continue;
-      addCard({
+      cards.push({
         ...c!,
         title: clean(c!.title),
         sourceText: clean(c!.sourceText),
@@ -133,7 +134,7 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
       for (const f of rest) {
         const c = cardFor(f.index);
         if (!c) continue;
-        addCard({
+        cards.push({
           ...c,
           title: clean(c.title),
           sourceText: clean(c.sourceText),
@@ -145,9 +146,11 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
           from: { kind: 'whatsapp', author: authorLabel(f.message.author, members), group: loaded.group, sentAt: f.message.at },
         });
       }
+      addCards(cards);
       setDone({ stream: rest.length, dated });
       return;
     }
+    addCards(cards);
     const items = rest
       .map((f) => ({
         at: f.message.at,

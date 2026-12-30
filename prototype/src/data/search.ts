@@ -104,7 +104,8 @@ const whereOf = (nodeId?: ID) => {
   return s ? `${s.code ?? ''} ${s.name}` : '';
 };
 
-const PAGES = (pageText as { pages: Record<string, string[]> }).pages;
+// The demo's page text. A signed-in build has its own sources, so the bundler can leave the file out.
+const PAGES: Record<string, string[]> = REAL ? {} : (pageText as { pages: Record<string, string[]> }).pages;
 // "DAA M3 6 / 14 " is the generated page header: useful to a reader, noise to a search.
 const stripHeader = (t: string) => t.replace(/^[A-Z]{2,3} M\d+ \d+ \/ \d+ /, '').replace(/^\d+ \/ \d+ /, '');
 

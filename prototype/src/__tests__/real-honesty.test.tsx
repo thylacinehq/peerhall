@@ -92,7 +92,7 @@ describe('a real class sees no empty demo furniture', () => {
     const html = await page('../features/me/MePage', 'MePage', '/me', '/me');
     expect(html).toContain('Help and reports');
     const help = await page('../features/me/MeScreens', 'MeScreen', '/me/help', '/me/:section');
-    for (const s of ['When you study', 'Explained by you', 'Minutes you read', 'replies within 24 hours', 'within 24 hours']) {
+    for (const s of ['Your study days', 'SGPA', 'Series marks', 'Explained by you', 'Minutes you read', 'replies within 24 hours', 'within 24 hours']) {
       expect(html, s).not.toContain(s);
       expect(help, s).not.toContain(s);
     }
@@ -109,11 +109,10 @@ describe('the demo keeps all of it', () => {
     expect(html).toContain('Ask');
   }, 30_000);
 
-  it('Me has the heatmap and the This week tile', async () => {
+  it('You has the study days, the marks and the grades against their targets', async () => {
     await load(false);
     const html = await page('../features/me/MePage', 'MePage', '/me', '/me');
-    expect(html).toContain('When you study');
-    expect(html).toContain('Explained by you');
+    for (const t of ['Your study days', 'Series marks', 'SGPA', 'CGPA', 'Target met']) expect(html, t).toContain(t);
   }, 30_000);
 
   it('Search start shows past papers asked most', async () => {

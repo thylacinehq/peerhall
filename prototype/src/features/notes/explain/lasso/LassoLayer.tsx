@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getStroke } from 'perfect-freehand';
 import type { Doc } from '../../PdfPage';
@@ -106,7 +106,7 @@ function strokeD(pts: number[][], size: number, pen: boolean, done: boolean): st
   return outlineD(getStroke(pts, { size, thinning: 0.45, smoothing: 0.6, streamline: 0.3, simulatePressure: !pen, start: { cap: true, taper: size * 2 }, end: { cap: true, taper: done ? size * 2 : 0 }, last: done }));
 }
 
-export function LassoLayer({ stage, doc, page, quarter, active, onActive, onAsk, kept, touch }: LassoLayerProps) {
+export const LassoLayer = memo(function LassoLayer({ stage, doc, page, quarter, active, onActive, onAsk, kept, touch }: LassoLayerProps) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [rects, setRects] = useState<Map<number, Rect>>(new Map());
   const [hostSize, setHostSize] = useState({ w: 0, h: 0 });
@@ -654,4 +654,4 @@ export function LassoLayer({ stage, doc, page, quarter, active, onActive, onAsk,
     </>,
     host,
   );
-}
+});

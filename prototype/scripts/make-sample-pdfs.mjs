@@ -39,6 +39,24 @@ const subjectCode = (id) => {
 // ---------- Content: a few sections per topic. Pages in a range walk through them in order. ----------
 // diagram: { graph: [nodes, edges] } | { boxes: [labels] } | { table: [header, ...rows] }
 const T = {
+  // Notes from earlier stages have no page tags, so these are keyed by file id.
+  'r-dbms-norm': [
+    { h: 'Functional dependencies', l: ['X -> Y: rows that agree on X also agree on Y.', 'Closure X+ is every attribute X determines.', 'X is a key when X+ is the whole relation and no smaller set does it.'] },
+    { h: 'First and second normal form', l: ['1NF: every value is atomic, no repeating groups.', '2NF: 1NF, and no non-key attribute depends on part of a key.', 'Enrol(roll, course, name): roll -> name breaks 2NF.'] },
+    { h: 'Third normal form', l: ['For every X -> A: X is a superkey, or A is part of a key.', 'Student(roll, dept, hod): dept -> hod breaks 3NF.', 'Split into (roll, dept) and (dept, hod).'] },
+    { h: 'BCNF', l: ['For every non-trivial X -> A, X is a superkey.', 'Every BCNF relation is in 3NF. The reverse is not always true.', 'A BCNF split is lossless but can lose a dependency.'] },
+  ],
+  'r-os-sched': [
+    { h: 'First come, first served', l: ['Bursts P1 = 5, P2 = 3, P3 = 1, all arriving at 0.', 'Order P1, P2, P3. Waiting times 0, 5, 8.', 'Average waiting time 13 / 3 = 4.33.'], d: { boxes: ['P1', 'P2', 'P3'] } },
+    { h: 'Shortest job first', l: ['Order P3, P2, P1. Waiting times 0, 1, 4.', 'Average waiting time 5 / 3 = 1.67.', 'Least average waiting time when all arrive together.'], d: { boxes: ['P3', 'P2', 'P1'] } },
+    { h: 'Round robin, quantum 2', l: ['P1 0-2, P2 2-4, P3 4-5, P1 5-7, P2 7-8, P1 8-9.', 'Waiting times: P1 4, P2 5, P3 4. Average 4.33.', 'A very large quantum turns it into first come, first served.'] },
+  ],
+  'r-dsa-trees': [
+    { h: 'Tree traversals', l: ['Inorder: left, root, right. Sorted order on a search tree.', 'Preorder: root, left, right.', 'Postorder: left, right, root.'] },
+    { h: 'Inorder with a stack', l: ['Push nodes while going left.', 'Pop one, visit it, then go to its right child.', 'Every node is pushed and popped once: O(n).'] },
+    { h: 'Binary heap', l: ['Complete tree in an array. Children of i are 2i + 1 and 2i + 2.', 'Max-heap: a parent is never smaller than its children.', 'Insert and delete-max: O(log n). Building a heap: O(n).'] },
+    { h: 'Heap sort', l: ['Build a max-heap.', 'Swap the root with the last item, shrink the heap, sift down.', 'O(n log n) in every case, in place, not stable.'] },
+  ],
   'Fractional knapsack': [
     { h: 'Problem', l: ['n items, item i has value v_i and weight w_i.', 'Knapsack capacity W. We may take a fraction of an item.', 'Goal: maximise total value without crossing W.'] },
     { h: 'Greedy rule', l: ['Sort items by v_i / w_i, largest first.', 'Take whole items while they fit.', 'Take the fraction of the next item that fills the bag.', 'Sorting dominates: O(n log n).'], d: { table: [['Item', 'v', 'w', 'v/w'], ['A', '60', '10', '6'], ['B', '100', '20', '5'], ['C', '120', '30', '4']] } },
@@ -280,7 +298,7 @@ async function makePdf(f) {
     const page = doc.addPage([W, H]);
     page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: st.bg });
     const tag = tags.find((t) => p >= t.from && p <= t.to);
-    const sections = (tag?.topic && T[tag.topic]) || fallback(f);
+    const sections = (tag?.topic && T[tag.topic]) || T[f.id] || fallback(f);
     const k = tag ? p - tag.from : p - 1;
 
     if (st.ruled) {

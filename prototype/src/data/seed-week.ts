@@ -87,3 +87,24 @@ export function makeSessions(now = new Date(), weeks = 4): StudySession[] {
   }
   return out;
 }
+
+/**
+ * The half year before those four weeks, so the study-days chart has a term to show: a few light evenings a week, and a
+ * climb to the first series test. Its own fixed seed, so the recent weeks stay exactly as they were.
+ */
+export function olderSessions(now = new Date(), from = 28, to = 182, examDaysAgo = 72): StudySession[] {
+  if (REAL) return [];
+  let s = 4107;
+  const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const out: StudySession[] = [];
+  for (let d = to; d >= from; d--) {
+    const before = d - examDaysAgo; // days left to that test
+    const push = before > 0 && before <= 14 ? 1 - before / 20 : 0;
+    if (rnd() > 0.36 + push * 0.6) continue;
+    const start = new Date(now);
+    start.setDate(start.getDate() - d);
+    start.setHours(rnd() < 0.7 ? 21 : 17, Math.floor(rnd() * 50), 0, 0);
+    out.push({ start: start.toISOString(), minutes: 10 + Math.round(rnd() * 18 + push * 34), nodeId: 'daa-m2', kind: 'read' });
+  }
+  return out;
+}

@@ -274,7 +274,12 @@ export function useAuth(auth: AuthApi | null): AuthState & { refresh: () => void
       await auth.dropLocalSession({ keepMarker: true });
       if (live) setState({ status: 'expired' });
     };
+    // At start the stored session arrives twice at once, from getSession and from onChange: check it once. Later events
+    // for the same session check again, so one that hung or failed is not the last word.
+    let checked: { token?: string; at: number } | undefined;
     const settle = async (s: Session | null) => {
+      if (s?.access_token && checked?.token === s.access_token && Date.now() - checked.at < 1000) return;
+      checked = { token: s?.access_token, at: Date.now() };
       if (!s) return live && setState({ status: accountWasDeleted() ? 'deleted' : wasDropped() ? 'expired' : 'signedOut' });
       try {
         const status = await auth.userStatus();

@@ -162,12 +162,12 @@ export function FileMenu({ f, reading = false }: { f: Resource; reading?: boolea
 }
 
 const SHEET_ITEM = 'press flex min-h-[52px] w-full items-center rounded-[12px] px-3 text-left text-[14px] hoverable:bg-paper';
-const ITEM = 'flex min-h-11 w-full items-center rounded-[10px] px-3 text-left text-[13.5px] hoverable:bg-paper focus-visible:bg-paper sm:min-h-9 [@media(pointer:coarse)]:min-h-11';
+export const ITEM = 'flex min-h-11 w-full items-center rounded-[10px] px-3 text-left text-[13.5px] hoverable:bg-paper focus-visible:bg-paper sm:min-h-9 [@media(pointer:coarse)]:min-h-11';
 
 /** A menu portaled to body, placed against its button. Arrow keys move, Esc and an outside press close. */
-function Menu({ id, anchor, onClose, label, children }: { id: string; anchor: React.RefObject<HTMLElement | null>; onClose: () => void; label: string; children: ReactNode }) {
+export function Menu({ id, anchor, onClose, label, start = false, children }: { id: string; anchor: React.RefObject<HTMLElement | null>; onClose: () => void; label: string; /** Hang from the button's left edge, not its right. */ start?: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left?: number; right?: number } | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
@@ -181,8 +181,9 @@ function Menu({ id, anchor, onClose, label, children }: { id: string; anchor: Re
     const h = m.offsetHeight;
     const below = r.bottom / z + 6;
     const top = below + h > window.innerHeight / z - 8 ? Math.max(8, r.top / z - 6 - h) : below;
-    setPos({ top, right: Math.max(8, window.innerWidth / z - r.right / z) });
-  }, [anchor]);
+    const w = window.innerWidth / z;
+    setPos(start ? { top, left: Math.max(8, Math.min(r.left / z, w - m.offsetWidth - 8)) } : { top, right: Math.max(8, w - r.right / z) });
+  }, [anchor, start]);
 
   useEffect(() => {
     box.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
@@ -230,7 +231,7 @@ function Menu({ id, anchor, onClose, label, children }: { id: string; anchor: Re
       role="menu"
       aria-label={label}
       onKeyDown={move}
-      style={pos ? { top: pos.top, right: pos.right } : { top: 0, right: 0, visibility: 'hidden' }}
+      style={pos ?? { top: 0, right: 0, visibility: 'hidden' }}
       className="anim-appear fixed z-[55] min-w-[13rem] max-w-[calc(100vw-1rem)] rounded-[14px] border border-rule bg-sheet p-1.5 shadow-[0_12px_32px_oklch(0_0_0/0.55)]"
     >
       {children}

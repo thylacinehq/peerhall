@@ -19,9 +19,9 @@ describe('visible', () => {
     expect(v.tiles.subjects && v.tiles.comingUp).toBe(true);
     expect([v.tiles.ready, v.tiles.guide, v.tiles.focus, v.tiles.goal, v.tiles.statReady, v.tiles.statStudied, v.tiles.circle, v.tiles.asked]).toEqual(Array(8).fill(false));
   });
-  it('an empty class shows only Home', () => {
+  it('an empty class shows only Home and Class, the way to the subjects', () => {
     const v = visible(freshRecord(T0), empty, T0);
-    expect(Object.values(v.tabs).filter(Boolean)).toHaveLength(1);
+    expect(Object.entries(v.tabs).filter(([, on]) => on).map(([id]) => id).sort()).toEqual(['classroom', 'today']);
     expect(v.tiles.comingUp || v.tiles.today || v.tiles.statExam).toBe(false);
   });
   it('tiles follow content: asked you, timetable, exam', () => {

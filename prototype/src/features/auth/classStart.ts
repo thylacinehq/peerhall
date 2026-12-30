@@ -63,7 +63,7 @@ export interface NewClassRecord {
   classId: string;
   code: string;
   at: string;
-  /** "B.Tech CSE, Semester 3, Division A": what Home's header names until the class list loads. Older records lack it. */
+  /** "B.Tech CSE, Semester 3, Division A": the class in the student's own words. Older records lack it. */
   label?: string;
   college?: string;
 }

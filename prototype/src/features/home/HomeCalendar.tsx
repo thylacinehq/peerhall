@@ -1,15 +1,18 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 import clsx from 'clsx';
 import { deadlines } from '../../data/seed';
 import { exams as seedExams } from '../../data/seed-student';
-import { daysUntil, examPhrase, messagesById, nextExam, nodesById, subjectOf, useApp } from '../../data/store';
+import { messagesById, nodesById, subjectOf, useApp } from '../../data/store';
 import { KIND_LABEL, classifyKind } from '../../ingest/notice';
 import { classCtx } from '../classroom/noticeCtx';
 import { undoCard } from '../classroom/notice-sync';
 import { classNotices } from '../classroom/classNotices';
 import { PasteNotice } from '../classroom/PasteNotice';
+import { SeenVia } from '../classroom/SeenVia';
 import { Icon } from '../../ui/Icon';
+import { SourceTag } from '../../ui/SourceTag';
+import { differenceInCalendarDays } from '../../ui/datefmt';
 import { formatDate, localDay } from '../../ui/intl';
 import { showToast } from '../../ui/Toast';
 import {
@@ -19,17 +22,22 @@ import {
   dateOf,
   dateNotice,
   dayAria,
+  dayFormat,
   homeLead,
   markOf,
   monthGrid,
-  nextDays,
+  upcoming,
   weekStart,
   weekdayNames,
   type CalItem,
 } from './calendar-logic';
+import { arc, daysRing, sortComingUp } from './home-logic';
+import './home.css';
+import { NOTICE_DRAFT_KEY } from '../../data/signout-clear';
 
 const ImportChatSheet = lazy(() => import('../classroom/ImportChat').then((m) => ({ default: m.ImportChatSheet })));
 
+const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const codeOf = (id: string) => nodesById.get(id)?.code;
 
 /** The demo class's seeded deadlines and exam, as the calendar's items. Signed in there are none: notices are all. */
@@ -39,7 +47,7 @@ function demoItems(): CalItem[] {
       .filter((d) => d.id !== 'd4')
       .map((d): CalItem => {
         const subj = subjectOf(d.nodeId);
-        return { id: d.id, day: localDay(new Date(d.due)), at: d.due, title: d.title, kind: 'due', label: KIND_LABEL[classifyKind(d.title).kind], subject: subj?.code, body: messagesById.get(d.sourceMessageId)?.body };
+        return { id: d.id, day: localDay(new Date(d.due)), at: d.due, title: d.title, kind: 'due', label: KIND_LABEL[classifyKind(d.title).kind], subject: subj?.code, body: messagesById.get(d.sourceMessageId)?.body, src: messagesById.get(d.sourceMessageId)?.source.kind };
       }),
     ...seedExams.map((e): CalItem => ({
       id: e.id,
@@ -50,51 +58,40 @@ function demoItems(): CalItem[] {
       label: 'Exam',
       subject: e.subjectIds.length === 1 ? codeOf(e.subjectIds[0]) : undefined,
       body: messagesById.get('m1')?.body,
+      src: messagesById.get('m1')?.source.kind,
     })),
   ];
 }
 
 /**
- * Home's notices block (issue #11). A class that has posted nothing gets the composer as Home's first card, because
- * its notices are what fill the calendar. Once something is posted, the calendar and the next exam lead, and the
- * composer folds to one line above them.
+ * Home's notices block (issue #11): the add bar, then the calendar its dates land on. A class that has posted nothing
+ * has no calendar yet, so there the bar is lit and says what it is for.
  * `seed` is the demo class's own notices and deadlines; a class the student just started has none.
+ * Memo: Home re-renders while its files load, and none of that changes the calendar. `today` (YYYY-MM-DD) is not read
+ * here: a new day is what lets a re-render of Home through, so the calendar moves on after midnight.
  */
-export function HomeNotices({ seed }: { seed: boolean }) {
+export const HomeNotices = memo(function HomeNotices({ seed }: { seed: boolean; today: string }) {
   const cards = useApp((s) => s.noticeCards);
   const chat = useApp((s) => s.chatNotices);
   const count = cards.length + chat.length + (seed ? classNotices().length : 0);
   const items = useMemo(() => calendarItems(cards, seed ? demoItems() : [], codeOf), [cards, seed]);
   return <NoticesLead count={count} items={items} />;
-}
+});
 
 /** The block itself, given how many notices the class has and its dated items. */
 export function NoticesLead({ count, items }: { count: number; items: CalItem[] }) {
   const [importing, setImporting] = useState(false);
   const onImport = useCallback(() => setImporting(true), []);
-  // A classmate's first notice can arrive while this person is typing theirs: the box stays until it is empty.
-  const [busy, setBusy] = useState(false);
-  const lead = useRef(homeLead(count));
-  if (!busy) lead.current = homeLead(count);
-
+  const empty = homeLead(count) === 'paste';
   return (
     <>
-      {lead.current === 'paste' ? (
-        <section aria-labelledby="paste-first-h" className="anim-appear mt-6 rounded-tile border border-rule bg-sheet p-5 lg:p-6" data-testid="paste-first">
-          <p className="text-[13px] font-semibold text-ink-2">Your class calendar</p>
-          <h2 id="paste-first-h" className="mt-1 text-[19px] font-semibold leading-snug tracking-[-0.01em] lg:text-[22px]">
-            Paste a notice from your class group
-          </h2>
-          <p className="mb-4 mt-1 max-w-[68ch] text-[13.5px] text-ink-2">
-            Exams, deadlines and holidays in it fill the calendar here, for everyone in the class. Nothing is added until you say so.
-          </p>
-          <Composer onImport={onImport} onBusy={setBusy} />
-        </section>
+      <AddBar onImport={onImport} primary={empty} />
+      {empty ? (
+        <p className="mt-3 px-5 text-[13.5px] text-ink-2">
+          Exams, deadlines and holidays in it fill the calendar here, for everyone in the class. Nothing is added until you say so.
+        </p>
       ) : (
-        <>
-          <PasteEntry onImport={onImport} />
-          <CalendarTile items={items} />
-        </>
+        <CalendarTile items={items} />
       )}
       {importing && (
         <Suspense fallback={null}>
@@ -106,43 +103,136 @@ export function NoticesLead({ count, items }: { count: number; items: CalItem[] 
 }
 
 const noop = () => {};
-function Composer({ onImport, onBusy }: { onImport: () => void; onBusy?: (busy: boolean) => void }) {
-  return (
-    <div className="paste-host">
-      <PasteNotice onImport={onImport} onLive={noop} onAdded={noop} onBusy={onBusy} />
-    </div>
-  );
-}
-
-/** The composer folded to one line. A tap opens the real composer with its field focused. */
-function PasteEntry({ onImport }: { onImport: () => void }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (open) box.current?.querySelector<HTMLTextAreaElement>('textarea')?.focus();
-  }, [open]);
-  if (open) {
-    return (
-      <div ref={box} className="anim-appear mt-6 rounded-tile border border-rule bg-sheet p-5 lg:p-6" data-testid="paste-open">
-        <Composer onImport={onImport} />
-        <button type="button" onClick={() => setOpen(false)} className={clsx(linkCls, 'mt-3')}>
-          Done
-        </button>
-      </div>
-    );
+// Session only, and cleared on sign-out. Done, or tapping Home again, closes the box; what was typed comes back with it.
+const readNotice = () => {
+  try {
+    return sessionStorage.getItem(NOTICE_DRAFT_KEY) ?? '';
+  } catch {
+    return '';
   }
+};
+const keepNotice = (text: string) => {
+  try {
+    if (text.trim()) sessionStorage.setItem(NOTICE_DRAFT_KEY, text);
+    else sessionStorage.removeItem(NOTICE_DRAFT_KEY);
+  } catch {
+    /* private mode: the text lives only while the box is open */
+  }
+};
+/** --dur-step plus a frame: the surface has finished closing. */
+const FOLD_MS = 240;
+type Dropped = { file?: File; text?: string };
+
+/**
+ * One bar that takes anything: click it to type, or drop or paste straight onto it. It opens on a click or Enter,
+ * never on focus, so tabbing past it does not move the page. `primary` keeps it lit in a class with nothing posted.
+ * Bar and composer are one surface whose height is animated; the bar's own line stays put as the composer's title.
+ */
+function AddBar({ onImport, primary }: { onImport: () => void; primary: boolean }) {
+  const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>('closed');
+  const [over, setOver] = useState(false);
+  // `n` gives each opening its own composer, so a file dropped while the last one folds away is still read.
+  const [initial, setInitial] = useState<Dropped & { n: number }>({ n: 0 });
+  const surface = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLButtonElement>(null);
+  const open = phase === 'open';
+
+  // Open, the surface follows its content's height, so a preview card appearing slides the page instead of snapping it.
+  // Closed, it goes back to the stylesheet's 60px. Both are transitions, so a change of mind reverses from where it is.
+  useLayoutEffect(() => {
+    const el = surface.current;
+    const inner = box.current;
+    if (!open || !el || !inner) return;
+    const fit = () => {
+      el.style.height = `${inner.offsetTop + inner.offsetHeight + el.offsetHeight - el.clientHeight}px`;
+    };
+    fit();
+    inner.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true });
+    const ro = new ResizeObserver(fit);
+    ro.observe(inner);
+    return () => {
+      ro.disconnect();
+      el.style.height = '';
+    };
+  }, [open]);
+  useEffect(() => {
+    if (phase !== 'closing') return;
+    bar.current?.focus({ preventScroll: true });
+    const t = window.setTimeout(() => setPhase('closed'), reduced() ? 0 : FOLD_MS);
+    return () => window.clearTimeout(t);
+  }, [phase]);
+
+  const openWith = (d: Dropped) => {
+    setOver(false);
+    // Reopened while still closing: the same composer comes back, with what was typed in it.
+    if (phase !== 'closing' || d.file || d.text) {
+      const next = d.file || d.text ? d : { text: readNotice() };
+      setInitial((was) => ({ ...next, n: was.n + 1 }));
+    }
+    setPhase('open');
+  };
+
   return (
-    <button
-      type="button"
-      onClick={() => setOpen(true)}
-      onFocus={() => setOpen(true)}
-      className="hit press mt-6 flex w-full items-center gap-3 rounded-tile border border-rule bg-sheet px-5 py-3.5 text-left text-[14.5px] text-ink-2 hoverable:border-ink-3 hoverable:text-ink"
-      data-testid="paste-entry"
+    <div
+      ref={surface}
+      className="add-slot mt-5"
+      data-surface=""
+      data-open={open || undefined}
+      data-over={over || undefined}
+      data-primary={(primary && !open) || undefined}
+      onDragOver={(e) => {
+        // The composer's own field takes its drops itself.
+        if (e.defaultPrevented) return setOver(false);
+        if (!e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={(e) => {
+        const file = e.dataTransfer.files[0];
+        if (e.defaultPrevented || !file) return;
+        e.preventDefault();
+        openWith({ file });
+      }}
     >
-      <Icon name="clip" size={16} className="shrink-0 text-ink-3" />
-      <span className="min-w-0 flex-1 truncate">Paste a notice</span>
-      <span className="text-[12px] text-ink-3 max-sm:hidden">Its dates go on the calendar</span>
-    </button>
+      <button
+        ref={bar}
+        type="button"
+        onClick={() => openWith({})}
+        onPaste={(e) => {
+          const file = e.clipboardData.files[0];
+          const text = e.clipboardData.getData('text');
+          if (!file && !text.trim()) return;
+          e.preventDefault();
+          openWith(file ? { file } : { text });
+        }}
+        // Open, this line is only the composer's title.
+        tabIndex={open ? -1 : undefined}
+        aria-hidden={open || undefined}
+        className="add-bar"
+        data-primary={primary || undefined}
+        data-testid="paste-entry"
+      >
+        <span className="add-plus" aria-hidden="true">
+          <Icon name="plus" size={18} />
+        </span>
+        <span className="min-w-0 flex-1 truncate">{over ? 'Drop to add' : <>Paste a notice<span className="max-sm:hidden">, or drop a PDF or photo</span><span className="sm:hidden"> or add a file</span></>}</span>
+        <span className="text-[13px] font-normal text-ink-2 max-sm:hidden">Its dates go on the calendar</span>
+      </button>
+      <div className="add-body">
+        {phase !== 'closed' && (
+          <div ref={box} className="paste-host px-5 pb-5 pt-1 lg:px-6 lg:pb-6" data-testid="paste-open">
+            <PasteNotice key={initial.n} onImport={onImport} onLive={noop} onAdded={noop} onText={keepNotice} initial={initial} />
+            <button type="button" onClick={() => setPhase('closing')} className={clsx(linkCls, 'mt-3')}>
+              Done
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -152,17 +242,23 @@ const linkCls = 'hit text-[13px] font-semibold text-ink-2 hoverable:text-ink';
 export function CalendarTile({ items, now = new Date(), locale }: { items: CalItem[]; now?: Date; locale?: string }) {
   const today = localDay(now);
   const [view, setView] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  // Which way the month last moved, so the new one slides in from that side.
+  const [turn, setTurn] = useState(0);
   const [picked, setPicked] = useState<string | undefined>();
   const [adding, setAdding] = useState(false);
   const first = useMemo(() => weekStart(locale), [locale]);
   const days = useMemo(() => byDay(items), [items]);
   const weeks = monthGrid(view.y, view.m, first);
-  const names = weekdayNames(first, locale);
+  const names = useMemo(() => weekdayNames(first, locale), [first, locale]);
+  // One of each for all the day cells. Not kept between renders: a kept one would hold an old time zone.
+  const spoken = dayFormat(locale);
+  const numeral = new Intl.DateTimeFormat(locale, { day: 'numeric' });
   const grid = useRef<HTMLDivElement>(null);
-  const exam = nextExam();
-  const examIn = exam ? daysUntil(exam.starts) : undefined;
 
-  const shift = (n: number) => setView((v) => ({ y: v.y + Math.floor((v.m + n) / 12), m: (v.m + n + 12) % 12 }));
+  const shift = (n: number) => {
+    setTurn(n);
+    setView((v) => ({ y: v.y + Math.floor((v.m + n) / 12), m: (v.m + n + 12) % 12 }));
+  };
   const focusable = picked && weeks.flat().includes(picked) ? picked : weeks.flat().includes(today) ? today : weeks.flat().find(Boolean);
 
   // Arrow keys move a day or a week; the grid is one tab stop.
@@ -172,12 +268,22 @@ export function CalendarTile({ items, now = new Date(), locale }: { items: CalIt
     e.preventDefault();
     const next = addDays(day, step);
     const d = dateOf(next);
-    if (d.getMonth() !== view.m) setView({ y: d.getFullYear(), m: d.getMonth() });
+    if (d.getMonth() !== view.m) {
+      setTurn(Math.sign(step));
+      setView({ y: d.getFullYear(), m: d.getMonth() });
+    }
     setPicked(next);
     requestAnimationFrame(() => grid.current?.querySelector<HTMLButtonElement>(`[data-day="${next}"]`)?.focus());
   };
 
-  const list = picked ? days.get(picked) ?? [] : nextDays(items, today);
+  const { done, holding, settled, tick } = useTicks();
+  const list = sortComingUp(
+    (picked ? days.get(picked) ?? [] : upcoming(items, today, (id) => !!done[id] && !holding.has(id))).map((it) => ({ ...it, due: it.at })),
+    done,
+    holding,
+  );
+  const flip = useFlip(list.map((r) => r.id).join('|'));
+  const hasOther = items.some((i) => i.kind === 'other');
   const monthName = formatDate(new Date(view.y, view.m, 1), { month: 'long', year: 'numeric' }, locale);
 
   return (
@@ -186,12 +292,7 @@ export function CalendarTile({ items, now = new Date(), locale }: { items: CalIt
         <h2 id="cal-h" className="text-[17px] font-semibold tracking-[-0.01em]">
           Calendar
         </h2>
-        {exam && examIn !== undefined && (
-          <p className="text-[13px] text-ink-2" data-testid="cal-next-exam">
-            <span className="font-semibold text-ink">{examPhrase(exam, true)}</span>{' '}
-            {examIn === 0 ? 'today' : examIn === 1 ? 'tomorrow' : `in ${examIn} days`}, {formatDate(new Date(exam.starts), { weekday: 'short', day: 'numeric', month: 'short' }, locale)}
-          </p>
-        )}
+        <p className="text-[13px] text-ink-2">Tap a day to see only that day</p>
       </div>
 
       <div className="cal-wrap mt-4">
@@ -209,12 +310,15 @@ export function CalendarTile({ items, now = new Date(), locale }: { items: CalIt
               </button>
             </div>
           </div>
-          <div className="cal-grid mt-2" ref={grid}>
+          <div className="cal-grid mt-2">
             {names.map((n) => (
               <abbr key={n.long} title={n.long} className="cal-wd">
                 {n.short}
               </abbr>
             ))}
+          </div>
+          <div className="overflow-x-clip" ref={grid}>
+            <div key={`${view.y}-${view.m}`} className={clsx('cal-grid', turn > 0 && 'anim-step', turn < 0 && 'anim-step-back')}>
             {weeks.flat().map((day, i) =>
               day ? (
                 <button
@@ -222,7 +326,7 @@ export function CalendarTile({ items, now = new Date(), locale }: { items: CalIt
                   type="button"
                   data-day={day}
                   tabIndex={day === focusable ? 0 : -1}
-                  aria-label={dayAria(day, days.get(day), locale)}
+                  aria-label={dayAria(day, days.get(day), locale, spoken)}
                   aria-pressed={picked === day}
                   aria-current={day === today ? 'date' : undefined}
                   onClick={() => setPicked(picked === day ? undefined : day)}
@@ -231,18 +335,19 @@ export function CalendarTile({ items, now = new Date(), locale }: { items: CalIt
                   data-today={day === today || undefined}
                   data-past={day < today || undefined}
                 >
-                  <span>{formatDate(dateOf(day), { day: 'numeric' }, locale)}</span>
+                  <span>{numeral.format(dateOf(day))}</span>
                   <i className="cal-mark" data-k={markOf(days.get(day))} aria-hidden="true" />
                 </button>
               ) : (
                 <span key={`b${i}`} aria-hidden="true" />
               ),
             )}
+            </div>
           </div>
           <p className="cal-key mt-3 text-[12px] text-ink-3" aria-hidden="true">
             <span><i className="cal-mark" data-k="exam" /> Exam</span>
             <span><i className="cal-mark" data-k="due" /> Due</span>
-            <span><i className="cal-mark" data-k="other" /> Holiday, other</span>
+            {hasOther && <span><i className="cal-mark" data-k="other" /> Holiday, other</span>}
           </p>
         </div>
 
@@ -258,9 +363,9 @@ export function CalendarTile({ items, now = new Date(), locale }: { items: CalIt
           {list.length === 0 ? (
             <p className="mt-2 text-[13px] text-ink-3">{picked ? 'Nothing posted for this day.' : 'Nothing posted for the next two weeks.'}</p>
           ) : (
-            <ul className="mt-2 space-y-2" data-testid="cal-list">
+            <ul key={picked ?? 'next'} className="anim-fade mt-2 space-y-2" data-testid="cal-list">
               {list.map((it) => (
-                <ItemRow key={it.id} it={it} showDay={!picked} locale={locale} today={today} />
+                <ItemRow key={it.id} it={it} showDay={!picked} locale={locale} today={today} done={!!done[it.id]} settled={settled === it.id} onTick={tick} innerRef={flip(it.id)} />
               ))}
             </ul>
           )}
@@ -268,6 +373,7 @@ export function CalendarTile({ items, now = new Date(), locale }: { items: CalIt
             <AddDate day={picked && picked >= today ? picked : today} onDone={() => setAdding(false)} />
           ) : (
             <button type="button" onClick={() => setAdding(true)} className={clsx(linkCls, 'mt-3 inline-flex items-center gap-1.5')}>
+              <Icon name="plus" size={15} />
               Add a date nobody posted
             </button>
           )}
@@ -277,32 +383,180 @@ export function CalendarTile({ items, now = new Date(), locale }: { items: CalIt
   );
 }
 
-/** One dated thing. Opening it shows the notice it came from. */
-function ItemRow({ it, showDay, locale, today }: { it: CalItem; showDay: boolean; locale?: string; today: string }) {
+/** A ticked row holds its place this long, struck through, before it sinks: time to see it and to undo it. */
+const HOLD_MS = 1500;
+
+/** "Mark done" for the list: the tick, the hold, the drop to the bottom, and Undo. */
+function useTicks() {
+  const done = useApp((s) => s.done);
+  const toggleDone = useApp((s) => s.toggleDone);
+  const [holding, setHolding] = useState<ReadonlySet<string>>(new Set());
+  const [settled, setSettled] = useState<string | undefined>();
+  // One hold timer per row, so unticking during the hold cancels that row's drop.
+  const timers = useRef(new Map<string, number>());
+  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
+
+  const release = (id: string) => {
+    window.clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    setHolding((h) => {
+      if (!h.has(id)) return h;
+      const n = new Set(h);
+      n.delete(id);
+      return n;
+    });
+  };
+  const tick = (id: string, title: string) => {
+    const was = !!useApp.getState().done[id];
+    toggleDone(id);
+    release(id);
+    setSettled(undefined);
+    if (was) return;
+    setHolding((h) => new Set(h).add(id));
+    timers.current.set(
+      id,
+      window.setTimeout(() => {
+        release(id);
+        setSettled(id);
+      }, HOLD_MS),
+    );
+    showToast({
+      text: 'Marked done',
+      detail: title,
+      undo: () => {
+        release(id);
+        setSettled(undefined);
+        if (useApp.getState().done[id]) useApp.getState().toggleDone(id);
+      },
+    });
+  };
+  return { done, holding, settled, tick };
+}
+
+/**
+ * FLIP for a reordering list: when the order key changes, every row that moved starts from where it was and glides to
+ * its new place (--dur-base, --ease-out). Off under reduced motion: rows simply move.
+ */
+function useFlip(orderKey: string) {
+  const els = useRef(new Map<string, HTMLElement>());
+  const tops = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    const before = tops.current;
+    const after = new Map<string, number>();
+    // offsetTop, not the screen position: scrolling between two ticks is not a move.
+    els.current.forEach((el, id) => after.set(id, el.offsetTop));
+    if (!reduced()) {
+      els.current.forEach((el, id) => {
+        const dy = (before.get(id) ?? after.get(id)!) - after.get(id)!;
+        if (!dy) return;
+        el.style.transition = 'none';
+        el.style.translate = `0 ${dy}px`;
+        void el.offsetHeight;
+        el.style.transition = 'translate var(--dur-base) var(--ease-out)';
+        el.style.translate = '0 0';
+      });
+    }
+    tops.current = after;
+  }, [orderKey]);
+  return (id: string) => (el: HTMLElement | null) => {
+    if (el) els.current.set(id, el);
+    else els.current.delete(id);
+  };
+}
+
+/** Days left, as a ring that closes as the date gets near. Done fills it in ink with a check; late turns it red. */
+function DaysRing({ left, done }: { left: number; done: boolean }) {
+  const { pct, label, late } = daysRing(left, done);
+  const R = 16;
+  const C = 2 * Math.PI * R;
+  const a = arc(pct, C);
+  return (
+    <span className="relative grid h-10 w-10 shrink-0 place-items-center">
+      <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" aria-hidden="true">
+        <circle cx="20" cy="20" r={R} fill="none" stroke="var(--fill)" strokeWidth="3.5" />
+        {a.draw && (
+          <circle
+            cx="20"
+            cy="20"
+            r={R}
+            fill="none"
+            stroke={late ? 'var(--bad)' : done ? 'var(--ink)' : 'var(--ink-2)'}
+            strokeWidth="3.5"
+            strokeLinecap={a.cap}
+            strokeDasharray={a.dash}
+            className="ring-arc"
+          />
+        )}
+      </svg>
+      {done ? <Icon name="check" size={14} className="anim-fade" /> : <span className={clsx('font-semibold tabular-nums', label.length > 2 ? 'text-[10.5px]' : 'text-[13px]', late && 'text-bad-ink')}>{label}</span>}
+    </span>
+  );
+}
+
+/** One dated thing. Opening it shows the notice it came from; something to hand in also has a box to tick. */
+function ItemRow({
+  it,
+  showDay,
+  locale,
+  today,
+  done,
+  settled,
+  onTick,
+  innerRef,
+}: {
+  it: CalItem;
+  showDay: boolean;
+  locale?: string;
+  today: string;
+  done: boolean;
+  settled: boolean;
+  onTick: (id: string, title: string) => void;
+  innerRef: (el: HTMLElement | null) => void;
+}) {
   const [open, setOpen] = useState(false);
   const d = dateOf(it.day);
-  const when = it.day === today ? 'Today' : it.day === addDays(today, 1) ? 'Tomorrow' : formatDate(d, { weekday: 'short', day: 'numeric', month: 'short' }, locale);
+  const left = differenceInCalendarDays(d, dateOf(today));
+  const when = left === 0 ? 'Today' : left === 1 ? 'Tomorrow' : formatDate(d, { weekday: 'short', day: 'numeric', month: 'short' }, locale);
   return (
-    <li className="rounded-[16px] border border-rule">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="hit flex w-full items-center gap-3 p-3 text-left">
-        <i className="cal-mark shrink-0" data-k={it.kind} aria-hidden="true" />
-        <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 text-[14px] font-medium leading-snug">{it.title}</span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-ink-3">
-            {showDay && <span>{when}</span>}
-            <span>{it.label}</span>
-            {it.subject && <span className="font-semibold text-ink-2">{it.subject}</span>}
-            {it.unsure && <span className="text-copper-ink">Date not sure</span>}
+    <li ref={innerRef} className={clsx('cal-row', settled && 'anim-settle')} data-soon={(!done && left <= 2) || undefined}>
+      <div className="flex items-center gap-2 pr-3">
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="hit flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left">
+          <DaysRing left={left} done={done} />
+          <span className="min-w-0 flex-1">
+            <span className={clsx('line-clamp-2 text-[14px] font-semibold leading-snug transition-colors', done && 'text-ink-3')}>
+              <span className="strike" data-on={done}>
+                {it.title}
+              </span>
+            </span>
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-2">
+              <span>{showDay ? when : it.label}</span>
+              {it.src && <SourceTag kind={it.src} />}
+              {it.unsure && <span className="text-copper-ink">Date not sure</span>}
+            </span>
           </span>
-        </span>
-        <Icon name="down" size={14} className={clsx('shrink-0 text-ink-3', open && 'cal-flip')} />
-      </button>
+        </button>
+        {it.kind === 'due' && (
+          <button
+            type="button"
+            onClick={() => onTick(it.id, it.title)}
+            aria-pressed={done}
+            aria-label={done ? `Mark ${it.title} not done` : `Mark ${it.title} done`}
+            className="cal-tick hit press"
+          >
+            {done && <Icon name="check" size={15} className="anim-fade" />}
+          </button>
+        )}
+      </div>
       {open && (
-        <div className="border-t border-rule px-3 pb-3 pt-2 text-[13px] text-ink-2">
-          {it.body ? <p className="whitespace-pre-line">{it.body}</p> : <p>{it.title}</p>}
-          <Link to="/classroom" className={clsx(linkCls, 'mt-2 inline-block')}>
-            See it in From your class
-          </Link>
+        <div className="anim-fade border-t border-rule px-3 pb-3 pt-2 text-[13px] text-ink-2">
+          <p className="text-[12px] text-ink-3">{[it.label, it.subject].filter(Boolean).join(' · ')}</p>
+          <p className="mt-1 whitespace-pre-line">{it.body || it.title}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Link to="/classroom" className={linkCls}>
+              See it in From your class
+            </Link>
+            {it.cardId && <SeenVia itemId={it.cardId} count={it.seenVia ?? 0} title={it.title} wide={it.wide} />}
+          </div>
         </div>
       )}
     </li>

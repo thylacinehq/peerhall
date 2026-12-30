@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useApp } from '../../data/store';
 import { classCtx, classDateCtx } from './noticeCtx';
-import { settleWide, undoCard } from './notice-sync';
+import { addCards, settleWide, undoCard } from './notice-sync';
 import { circleLabel } from '../notes/library-text';
 import { formatWhen } from '../../ingest/dates';
 import { KIND_LABEL, type NoticeLayer } from '../../ingest/notice';
@@ -221,7 +221,6 @@ function Calendar({
   onDone: () => void;
   onClear: () => void;
 }) {
-  const add = useApp((s) => s.addNoticeCard);
   const rows = guess.extracted?.rows ?? [];
   // Dates already over start unticked: a calendar uploaded mid-term should not fill the stream with the past.
   const today = ymdText(todayIn(classDateCtx().timeZone));
@@ -246,7 +245,7 @@ function Calendar({
     const at = new Date().toISOString();
     const cards = rows.filter((_, i) => ticked.has(i)).map((r) => rowToCard(r, classDateCtx(), at, layer));
     if (!cards.length) return;
-    for (const c of cards) add(c);
+    addCards(cards);
     for (const c of cards) void settleWide(c);
     onAdded(cards[0].id);
     onDone();

@@ -69,7 +69,6 @@ export function PdfReader({
 }) {
   const [attempt, setAttempt] = useState(0);
   const { doc, phase, setPhase } = usePdfDoc(f, attempt);
-  const blankPage = usePageBlank(noText ? doc : null, page);
   const [prefs, setPrefs] = useState<ReaderPrefs>(() => loadPrefs());
   const [zoom, setZoom] = useState<ZoomPref>(prefs.zoom);
   const [quarter, setQuarter] = useState(0);
@@ -412,7 +411,7 @@ export function PdfReader({
           />
         </Suspense>
       )}
-      {note || (blankPage && noText)}
+      {note || (noText && <NoText doc={doc} page={page}>{noText}</NoText>)}
       {present &&
         createPortal(
           <Present f={f} doc={doc} page={page} total={total} onPage={go} quarter={quarter} aspect={aspect} onClose={() => setPresent(false)} onError={onError} />,
@@ -420,6 +419,11 @@ export function PdfReader({
         )}
     </div>
   );
+}
+
+/** Its own component, so the answer for each page redraws this line and not the whole reader. */
+function NoText({ doc, page, children }: { doc: Doc | null; page: number; children: ReactNode }) {
+  return usePageBlank(doc, page) ? <>{children}</> : null;
 }
 
 /** Just the slide, black, edge to edge. Browser full screen where it is allowed, a covering layer where not. */

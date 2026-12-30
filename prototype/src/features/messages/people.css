@@ -1,0 +1,77 @@
+/* People: the list and the open chat share the window, so both grow with it. */
+.people-list {
+  width: 100%;
+}
+@media (min-width: 1024px) {
+  .people-list {
+    width: clamp(20rem, 25vw, 26rem);
+  }
+}
+/* The chat fills its side of the window; only a bubble is capped, so its lines stay easy to read. */
+.people-bubble {
+  max-width: min(82%, 40rem);
+}
+/* The arrow that opens a message's menu. It fades in over the bubble's own colour, so the text under it stays clean. */
+.people-arrow {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 999px;
+  background: inherit;
+  color: var(--ink-2);
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+.people-arrow:focus-visible,
+.people-bubble[data-open] > .people-arrow {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .people-bubble:hover > .people-arrow {
+    opacity: 1;
+  }
+}
+/* On a phone a hold opens the menu, so it must not start a text selection. Copy is in the menu. */
+@media (pointer: coarse) {
+  .people-bubble {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+/* A message being checked: a short line that keeps moving, slower and shorter under reduced motion. */
+.check-line {
+  position: relative;
+  width: min(230px, 100%);
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--rule);
+}
+.check-line::after {
+  content: '';
+  position: absolute;
+  inset: 0 66% 0 0;
+  border-radius: inherit;
+  background: var(--ink-2);
+  animation: check-run 1.5s ease-in-out infinite alternate;
+}
+@keyframes check-run {
+  to {
+    transform: translateX(194%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .check-line::after {
+    animation: check-fade 2.4s ease-in-out infinite alternate !important;
+  }
+}
+@keyframes check-fade {
+  to {
+    opacity: 0.35;
+  }
+}

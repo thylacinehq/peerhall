@@ -108,11 +108,10 @@ await say('Only your copy changed. Undo puts the rep\'s version back');
 await tap(p.getByRole('button', { name: 'Undo my changes' }));
 
 await go('/me');
-await say('When you study: minutes by day and part of the day');
+await say('Your study days: one square a day, darker is less');
 await p.locator('#activity').scrollIntoViewIfNeeded();
 await pause(800);
-await tap(p.getByRole('button', { name: 'Last 4 weeks' }));
-await tap(p.locator('#activity td[aria-label^="Tuesday Night"]'));
+await tap(p.locator('#activity .you-day[data-k="4"]').last());
 await pause(1200);
 
 await go('/notes');

@@ -47,7 +47,7 @@ Source tags (`WA`, `GC`, `EM`, `LMS`, `TG`) each get a low-chroma hue pair (`--s
 
 ## Layout
 
-- **Laptop (1024px and up):** rail 68px, sidebar about 270px, then the page. Pages are bento grids, mostly `lg:grid-cols-3` with gap 14px.
+- **Laptop (1024px and up):** rail 84px (68px under 1280px wide), sidebar about 270px (Home's is 312px), then the page. Pages are bento grids, mostly `lg:grid-cols-3` with gap 14px.
 - **Tiles size to their content** (`lg:items-start`). Never stretch a tile to its row and leave a hole; that was the most repeated grading complaint. If a row is uneven, give the short tile a second job or move it.
 - **Phone (390px):** one column, bottom tabs Home / Notes / Classroom / Notebook. Phone pages stay short: Home's calendar shows only this week, file lists show one-line cards, and "Just came in" shows two arrivals.
 - **Practice** is a focus mode with no frame: a question tile plus a side tile on laptop.
@@ -77,7 +77,11 @@ Depth comes from the surface steps above and a hairline `rule` border, not shado
 
 ## Rail
 
-The active item is a white tile with a left pill marker. Inactive items have no fill and sit at 60% opacity; they fill with `rail-2` only on hover. College tiles (`PCE`) and the `KTU` tile are mono text tiles.
+Home, Class, Notes, Search, People, and You at the bottom, each an icon with its name under it (11.5px). The active item is an ink 12% chip with a 3px ink bar on the left edge, never teal. Inactive items have no fill; they fill with `rail-2` only on hover.
+
+## Home
+
+The For today card comes first, is the largest, sits one surface step lighter than the rest, and holds the only filled teal button. Then the add bar (raised at rest; teal glow on hover, focus and drag, or always while the class has posted nothing), the calendar with the next 14 days, and Read next. Today's classes and Asked you live in the sidebar; a phone shows them as tiles under the calendar.
 
 ## Motion
 

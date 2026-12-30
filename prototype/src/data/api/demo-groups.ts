@@ -32,14 +32,23 @@ export function confirmersOf(card: NoticeCard | undefined, classmates: string[] 
 export function createDemoGroups(
   classmates: Classmate[],
   initial: GroupInvite[],
+  /** Called when an invite leaves the list, with the group when it was accepted. */
+  onAnswer: (joined?: GroupInvite) => Promise<void> | void = () => {},
 ): Pick<Api, 'groups'> {
   let invites = [...initial];
   const members = new Map<string, Set<string>>();
   return {
     groups: {
       invites: () => settled([...invites]),
-      accept: async (id) => void (invites = invites.filter((i) => i.id !== id)),
-      decline: async (id) => void (invites = invites.filter((i) => i.id !== id)),
+      accept: async (id) => {
+        const joined = invites.find((i) => i.id === id);
+        invites = invites.filter((i) => i.id !== id);
+        await onAnswer(joined);
+      },
+      decline: async (id) => {
+        invites = invites.filter((i) => i.id !== id);
+        await onAnswer();
+      },
       classmates: async (conversationId) => classmates.filter((c) => !conversationId || !members.get(conversationId)?.has(c.id)),
       add: async (id, userId) => {
         if (!classmates.some((c) => c.id === userId)) throw new Error('No such person in your class.');

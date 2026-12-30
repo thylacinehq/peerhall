@@ -19,6 +19,12 @@ const extra: Resource[] = [
     source: { kind: 'telegram', label: 'CSE B notes (Telegram)' }, excerpt: 'CRC worked example and checksum (Module 3), then stop-and-wait timing, go-back-N with a window of 7 and selective repeat (Module 2).' },
   { id: 'r-daa-m1-ppt', title: 'DAA Module 1 slides', kind: 'slides', nodeId: 'daa-m1', institutionId: 'pce', uploaderId: 'u-joseph', at: ago(240), scope: 'college', pages: 22, scheme: OLD_SCHEME,
     source: { kind: 'classroom', label: 'DAA, S5 CSE B' }, excerpt: 'Big O, Omega, Theta with limits. Substitution, recursion tree and master theorem with three cases. AVL rotations.' },
+  { id: 'r-dbms-norm', title: 'DBMS normalisation notes: 1NF to BCNF', kind: 'notes', nodeId: 'dbms', institutionId: 'pce', uploaderId: 'u-sneha', at: ago(24 * 190), scope: 'college', pages: 4,
+    source: { kind: 'whatsapp', label: 'Class group (WhatsApp)' }, excerpt: 'Functional dependencies, closure of attributes, then 1NF, 2NF, 3NF and BCNF with a small example each.' },
+  { id: 'r-os-sched', title: 'OS scheduling, worked Gantt charts', kind: 'notes', nodeId: 'os', institutionId: 'pce', uploaderId: 'u-nikhil', at: ago(24 * 205), scope: 'college', pages: 3,
+    source: { kind: 'whatsapp', label: 'Class group (WhatsApp)' }, excerpt: 'First come first served, shortest job first and round robin on the same three processes, with waiting times.' },
+  { id: 'r-dsa-trees', title: 'DSA tree traversals and heaps', kind: 'notes', nodeId: 'dsa', institutionId: 'pce', uploaderId: 'u-arjun', at: ago(24 * 370), scope: 'college', pages: 4,
+    source: { kind: 'classroom', label: 'DSA' }, excerpt: 'Inorder, preorder and postorder, inorder with a stack. Building a heap, heap sort.' },
 ];
 
 export const files: Resource[] = REAL ? [] : [...resources, ...extra];

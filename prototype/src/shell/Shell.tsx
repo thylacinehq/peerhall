@@ -1,10 +1,10 @@
-import { Suspense, lazy, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { SignedInContext } from '../features/auth/signedIn';
+import { Fragment, Suspense, lazy, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useHref } from 'react-router';
+import { SignedInContext, isOpenPage } from '../features/auth/signedIn';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { OfflineBanner } from '../ui/OfflineBanner';
 import clsx from 'clsx';
-import { modulesOf, nodesById, peopleById, subjectOf, subjects, useApp } from '../data/store';
+import { modulesOf, subjects, useApp } from '../data/store';
 import { ME } from '../data/seed';
 import type { SourceKind } from '../data/types';
 import { Avatar } from '../ui/Avatar';
@@ -13,14 +13,9 @@ import { PracticeTick } from '../ui/ModuleTicks';
 import { SOURCE, SourceTag } from '../ui/SourceTag';
 import { SheetHost } from '../features/sheets/SheetHost';
 import { SearchSidebar } from '../features/search/SearchSidebar';
-import { circleName } from '../features/search/state';
-import { boardShort } from '../features/notes/library-text';
 import { classNotices } from '../features/classroom/classNotices';
-import { circle, presence } from '../data/seed-student';
-import { Dot } from '../ui/Tile';
 import { ME_SCREENS } from '../features/me/screens';
 import { HomeSkeleton } from '../features/home/HomeSkeleton';
-import { ago } from '../ui/time';
 import { useReveal, useVisible } from '../features/reveal/useReveal';
 import { NEW_NOTE, type TabId } from '../data/reveal';
 import { inChatThread, tabOf, under } from './tabs';
@@ -31,12 +26,13 @@ import { useMyName } from '../features/auth/useMyName';
 import { ErrorBox } from '../ui/QueryView';
 import { StateView } from '../ui/StateView';
 
-// The notes sidebar lives with the notes page, which loads as its own chunk.
+// These sidebars live with their pages, which load as their own chunks.
+const HomeSidebar = lazy(() => import('../features/home/HomeAside').then((m) => ({ default: m.HomeSidebar })));
 const NotesSidebar = lazy(() => import('../features/notes/NotesPage').then((m) => ({ default: m.NotesSidebar })));
 
 /**
  * Laptop: the familiar three-column chat-app frame.
- *  - rail: Today, then your class, then the whole syllabus (search across every college on it), you at the bottom
+ *  - rail: Home, Class, Notes, Search, People, you at the bottom; every icon says its name
  *  - sidebar: the tree. Today, the class stream, then every subject opening into its modules
  *  - main: the page
  * Phone: four tabs at the bottom. Practice is full screen, outside this shell.
@@ -48,109 +44,75 @@ const TABS: { id: TabId; to: string; label: string; icon: IconName }[] = [
   { id: 'classroom', to: '/classroom', label: 'Classroom', icon: 'classroom' },
   { id: 'me', to: '/me', label: 'Notebook', icon: 'me' },
 ];
+const WIDE = '(min-width: 1024px)';
+/** True once the window has been as wide as Tailwind's lg. It stays true, so a resize never closes what is open in the sidebar. */
+function useOnceWide() {
+  const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
+  useEffect(() => {
+    if (wide) return;
+    const m = window.matchMedia(WIDE);
+    const on = () => m.matches && setWide(true);
+    on();
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, [wide]);
+  return wide;
+}
+
 const GRID: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5' };
 
 
-function EdgeBar({ on }: { on: boolean }) {
+/** One place on the rail: icon, name under it, and an ink bar on the edge when you are there. */
+function RailLink({ to, on, label, title, aria, badge = 0, children }: { to: string; on: boolean; label: string; title?: string; aria?: string; badge?: number; children: ReactNode }) {
   return (
-    <span
-      aria-hidden="true"
-      className={clsx(
-        'absolute left-0 top-1/2 w-[3px] -translate-y-1/2 rounded-r-full bg-rail-ink transition-all duration-200',
-        on ? 'h-7' : 'h-0',
+    <Link
+      to={to}
+      title={title}
+      aria-label={aria}
+      aria-current={on ? 'page' : undefined}
+      className={clsx('relative flex w-full flex-col items-center gap-1 rounded-card pb-2 pt-2.5 text-[11.5px] font-semibold leading-none transition-colors', on ? 'bg-rail-ink/[0.12] text-rail-ink' : 'text-rail-dim hoverable:bg-rail-2 hoverable:text-rail-ink')}
+    >
+      {on && <span aria-hidden="true" className="absolute -left-2 bottom-3 top-3 w-[3px] rounded-r-full bg-rail-ink" />}
+      {children}
+      {label}
+      {badge > 0 && (
+        <span aria-hidden="true" className="absolute right-3 top-1 grid h-4 min-w-4 place-items-center rounded-[5px] bg-rail-ink px-1 text-[10.5px] font-bold text-rail">{badge}</span>
       )}
-    />
+    </Link>
   );
 }
 
-export function Rail({ show, inbox }: { show: Record<TabId, boolean>; inbox: { chats: number; requests: number } | null }) {
-  const { pathname, search } = useLocation();
+export function Rail({ show, inbox, onClick }: { show: Record<TabId, boolean>; inbox: { chats: number; requests: number } | null; onClick?: (e: MouseEvent) => void }) {
+  const { pathname } = useLocation();
   const myName = useMyName();
-  const tag = REAL ? realClass.college || 'Class' : 'PCE';
-  const tile = (active: boolean) =>
-    clsx(
-      'grid h-[42px] w-[42px] place-items-center transition-all duration-200',
-      active ? 'rounded-[12px] bg-rail-ink text-rail' : 'rounded-[14px] bg-transparent text-rail-ink opacity-80 group-hover:rounded-[12px] group-hover:bg-rail-2 group-hover:opacity-100',
-    );
-  const today = pathname.startsWith('/today');
-  const college = pathname.startsWith('/classroom');
-  const me = under(pathname, '/me');
-  const notes = pathname.startsWith('/notes');
-  const inWide = new URLSearchParams(search).get('in') === 'ktu';
-  const wide = pathname.startsWith('/search') && inWide;
-  const find = pathname.startsWith('/search') && !inWide;
-  const board = boardShort([...nodesById.values()]);
-  const msgs = pathname.startsWith('/messages');
-  // Messages is not a tab. On a laptop it shows in the rail once there is a chat or a request, or while you are in it.
-  const showMsgs = msgs || (!!inbox && inbox.chats + inbox.requests > 0);
+  const waiting = inbox?.requests ?? 0;
   return (
-    <nav aria-label="Places" className="flex h-full w-[68px] shrink-0 flex-col items-center gap-1 bg-rail py-3">
-      <NavLink to="/today" title="Home" aria-label="Home" className="group relative flex w-full justify-center py-1">
-        <EdgeBar on={today} />
-        <span className={tile(today)}>
-          <Icon name="home" size={20} />
-        </span>
-      </NavLink>
+    <nav aria-label="Places" onClick={onClick} className="flex h-full w-[68px] shrink-0 flex-col gap-1 bg-paper px-2 py-6 xl:w-[84px]">
+      <RailLink to="/today" on={under(pathname, '/today')} label="Home">
+        <Icon name="home" size={20} />
+      </RailLink>
+      {show.classroom && (
+        <RailLink to="/classroom" on={under(pathname, '/classroom')} label="Class" title={REAL ? realClass.college || 'Your class' : 'Periyar College of Engineering'}>
+          <Icon name="classroom" size={20} />
+        </RailLink>
+      )}
       {show.notes && (
-        <NavLink to="/notes" title="Notes" aria-label="Notes" className="group relative flex w-full justify-center py-1">
-        <EdgeBar on={notes} />
-        <span className={tile(notes)}>
+        <RailLink to="/notes" on={under(pathname, '/notes')} label="Notes">
           <Icon name="library" size={20} />
-        </span>
-      </NavLink>
+        </RailLink>
       )}
       {show.search && (
-        <NavLink to="/search" title="Search (press /)" aria-label="Search" className="group relative flex w-full justify-center py-1">
-        <EdgeBar on={find} />
-        <span className={tile(find)}>
+        <RailLink to="/search" on={under(pathname, '/search')} label="Search" title="Search (press /)">
           <Icon name="search" size={20} />
-        </span>
-      </NavLink>
+        </RailLink>
       )}
-      {showMsgs && (
-        <NavLink to="/messages" title="Messages" aria-label={inbox?.requests ? `Messages, ${inbox.requests} request${inbox.requests === 1 ? '' : 's'} waiting` : 'Messages'} className="group relative flex w-full justify-center py-1">
-          <EdgeBar on={msgs} />
-          <span className={clsx(tile(msgs), 'relative')}>
-            <Icon name="ask" size={20} />
-            {!!inbox?.requests && (
-              <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-[16px] min-w-[16px] place-items-center rounded-[5px] bg-rail-ink px-1 font-mono text-[10px] font-semibold text-rail">{inbox.requests}</span>
-            )}
-          </span>
-        </NavLink>
-      )}
-      <div className="my-1.5 h-px w-7 bg-rail-2" />
-      {show.classroom && (
-      <NavLink
-        to="/classroom"
-        title={REAL ? realClass.college || 'Your class' : 'Periyar College of Engineering'}
-        aria-label={REAL ? `${tag}, your class` : 'PCE, Periyar College of Engineering'}
-        className="group relative flex w-full justify-center py-1"
-      >
-        <EdgeBar on={college} />
-        <span className={clsx(tile(college), 'font-mono text-[12px] font-medium')}>{tag}</span>
-      </NavLink>
-      )}
-      {/* The whole syllabus: search every college on it. Real search covers them (the server's university ring), so the
-          tile opens something in both builds. Named from the syllabus data, never a literal university; no board, no tile. */}
-      {show.search && board && (
-        <NavLink
-          to="/search?in=ktu"
-          title={`${circleName('ktu')}: search every college on this syllabus`}
-          aria-label={`${circleName('ktu')}, search every college on this syllabus`}
-          className="group relative flex w-full justify-center py-1"
-        >
-          <EdgeBar on={wide} />
-          <span className={clsx(tile(wide), 'font-mono text-[12px] font-medium')}>{board.slice(0, 5)}</span>
-        </NavLink>
-      )}
+      <RailLink to="/messages" on={under(pathname, '/messages')} label="People" badge={waiting} aria={waiting ? `People, ${waiting} request${waiting === 1 ? '' : 's'} waiting` : undefined}>
+        <Icon name="ask" size={20} />
+      </RailLink>
       <div className="flex-1" />
-      <NavLink to="/me" title="Your notebook" className="group relative flex w-full justify-center py-1">
-        <span className="sr-only">Your notebook</span>
-        <EdgeBar on={me} />
-        <span className={tile(me)}>
-          <Avatar id={ME} name={myName} size={34} />
-        </span>
-      </NavLink>
+      <RailLink to="/me" on={under(pathname, '/me') || under(pathname, '/help')} label="You" title="Your notebook">
+        <Avatar id={ME} name={myName} size={28} />
+      </RailLink>
     </nav>
   );
 }
@@ -298,57 +260,6 @@ function Sidebar() {
   );
 }
 
-/** Home's sidebar: your circle, with what each person is on. The rail already says Home, so this does not. */
-function HomeSidebar() {
-  const order = { studying: 0, online: 1, away: 2, offline: 3 } as const;
-  const people = [...circle].sort((a, b) => order[presence[a.id]?.state ?? 'offline'] - order[presence[b.id]?.state ?? 'offline']);
-  const rings = [
-    { id: 'class', title: 'Your class' },
-    { id: 'beyond', title: 'Beyond your college' },
-    { id: 'teacher', title: 'Teachers' },
-  ] as const;
-  return (
-    <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
-      <header className="border-b border-rule px-4 pb-3 pt-4">
-        <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">Your circle</h2>
-        <p className="mt-0.5 text-[12px] text-ink-3">Who is around now</p>
-      </header>
-      <div className="flex-1 overflow-y-auto pb-6 pt-1">
-        {REAL && <p className="mx-4 mt-4 text-[12.5px] leading-snug text-ink-2">Classmates show up here once they join your class.</p>}
-        {(REAL ? [] : rings).map((r) => (
-          <Group key={r.id} title={r.title}>
-            {people
-              .filter((c) => c.ring === r.id)
-              .map((c) => {
-                const p = presence[c.id];
-                const line =
-                  !p ? '' : p.state === 'studying'
-                    ? `${subjectOf(p.nodeId)?.code} ${nodesById.get(p.nodeId)?.code} · ${p.minutes} min`
-                    : p.state === 'offline' ? `seen ${ago(p.seen)}` : p.note;
-                return (
-                  <div
-                    key={c.id}
-                    title={c.why}
-                    className="mx-2 flex items-center gap-2.5 px-2 py-1.5"
-                  >
-                    <span className="relative">
-                      <Avatar id={c.id} size={32} />
-                      <Dot state={p?.state ?? 'offline'} />
-                    </span>
-                    <span className="min-w-0 leading-tight">
-                      <span className="block truncate text-[13.5px] font-medium">{peopleById.get(c.id)?.name}</span>
-                      <span className={clsx('block truncate text-[12px]', p?.state === 'studying' ? 'text-ink-2' : 'text-ink-3')}>{line}</span>
-                    </span>
-                  </div>
-                );
-              })}
-          </Group>
-        ))}
-      </div>
-    </aside>
-  );
-}
-
 /** Me's sidebar: the notebook page, then one row per Me screen, in page order. Help (/help) uses it too. */
 function MeSidebar() {
   const { pathname } = useLocation();
@@ -356,15 +267,16 @@ function MeSidebar() {
   return (
     <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
       <header className="border-b border-rule px-4 pb-3 pt-4">
-        <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">Your notebook</h2>
+        <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">You</h2>
       </header>
       <div className="flex-1 space-y-px overflow-y-auto pb-6 pt-3">
         {/* The notebook page itself; its tiles are on the page, not listed here (fewer rows, 2026-12-21). */}
         <Row to="/me" active={onMe}>
           <Icon name="me" size={16} className="shrink-0 opacity-70" />
-          <span className="truncate">Notebook</span>
+          <span className="truncate">Profile</span>
         </Row>
-        {ME_SCREENS.map((it) => (
+        {/* People has its own place in the rail, so it is not listed here too. */}
+        {ME_SCREENS.filter((it) => it.id !== 'people').map((it) => (
           // Report a problem (/help) is reached from Help and reports, so that row stays lit there.
           <Row key={it.id} to={`/me/${it.id}`} active={under(pathname, `/me/${it.id}`) || (it.id === 'help' && under(pathname, '/help'))}>
             <Icon name={it.icon} size={16} className="shrink-0 opacity-70" />
@@ -376,14 +288,28 @@ function MeSidebar() {
   );
 }
 
+/**
+ * The shell stays up between pages. When its first read of the class failed, it is built again on the next page (or on
+ * "Try again"): the server may be back, or the person may have joined a class meanwhile. Built again, not only read
+ * again, because the tabs ask for the class's files themselves and that read failed too.
+ */
 export function Shell() {
+  const [n, setN] = useState(0);
+  return <ShellFrame key={n} again={() => setN((x) => x + 1)} />;
+}
+
+function ShellFrame({ again }: { again: () => void }) {
   const { pathname } = useLocation();
   const sheet = useApp((s) => s.sheet);
+  const wide = useOnceWide();
   const navigate = useNavigate();
   const v = useVisible(tabOf(pathname));
   const markDid = useReveal((r) => r.did);
   // Production: the class's subjects, notes and timetable are read once before a screen draws them (see data/real-boot.ts).
   const data = useRealData();
+  useEffect(() => {
+    if (data.status === 'error') again();
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   const ownsNoData = ['/terms', '/privacy', '/takedown'].some((p) => pathname.startsWith(p));
   const signedIn = useContext(SignedInContext);
   // Reading a file folds the Notes sidebar to a thin strip so the page gets the room (founder's pick, layout E,
@@ -405,12 +331,42 @@ export function Shell() {
     if (here) useReveal.getState().seen(`tab:${here}`);
   }, [pathname, markDid]);
 
+  // Tapping the place you are already in scrolls it back to the top, then puts the screen back as it first opens. The reset
+  // is silent (data-still turns motion off for a moment): only the scroll moves (founder, 2026-12-29).
+  const [visit, setVisit] = useState(0);
+  const [still, setStill] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  // With the base path in it, as the links have (GitHub Pages serves the app under /peerhall/).
+  const here = useHref(pathname);
+  const startOver = (e: MouseEvent) => {
+    const current = (e.target as Element).closest('a')?.getAttribute('aria-current') === 'page';
+    if (!current || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const main = mainRef.current;
+    const link = (e.target as Element).closest('a')!;
+    // From a page inside the section the link itself opens the first screen; it only has to start at the top.
+    if (!main || new URL(link.href).pathname !== here) return void main?.scrollTo(0, 0);
+    main.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const until = performance.now() + 1500;
+    const reset = () => {
+      if (main.scrollTop > 0) {
+        // Not there yet. If the student scrolls away instead, the screen is left as it is.
+        if (performance.now() < until) requestAnimationFrame(reset);
+        return;
+      }
+      setStill(true);
+      setVisit((n) => n + 1);
+      window.setTimeout(() => setStill(false), 600);
+    };
+    reset();
+  };
+
   // The inbox count for the rail. Read once the app has settled (it loads the chat code), at once inside Messages.
   const [inbox, setInbox] = useState<{ chats: number; requests: number } | null>(null);
   const inMessages = pathname.startsWith('/messages');
   useEffect(() => {
     let live = true;
-    const read = () => void api.chat.counts().then((c) => live && setInbox(c), () => undefined);
+    // Group invites wait in the same list. A signed-in class has no groups yet (audit #41), so it does not ask.
+    const read = () => void Promise.all([api.chat.counts(), REAL ? [] : api.groups.invites()]).then(([c, g]) => live && setInbox({ ...c, requests: c.requests + g.length }), () => undefined);
     const t = window.setTimeout(read, inMessages ? 0 : 4500);
     // The real backend has no push yet and the subscription polls, so outside Messages the count is read once.
     const off = api.backend === 'demo' || inMessages ? api.subscribe('chat', read) : () => undefined;
@@ -487,18 +443,22 @@ export function Shell() {
   }
 
   return (
-    <div className="flex h-full bg-paper">
-      <div className="hidden h-full lg:flex">
-        <Rail show={v.tabs} inbox={inbox} />
-        {pathname.startsWith('/messages') ? null : pathname.startsWith('/today') ? <HomeSidebar /> : under(pathname, '/me') || under(pathname, '/help') ? <MeSidebar /> : pathname.startsWith('/notes') ? (readingFile && !notesOpen ? <FoldedNotes onOpen={() => setNotesOpen(true)} /> : <><Suspense fallback={<div className="w-[272px] shrink-0 border-r border-rule bg-sunk" />}><NotesSidebar /></Suspense>{readingFile && <FoldNotes onFold={() => setNotesOpen(false)} />}</>) : pathname.startsWith('/search') ? <SearchSidebar /> : <Sidebar />}
-      </div>
+    <div className="flex h-full bg-paper" data-still={still || undefined}>
+      {/* A phone never mounts the rail and sidebar. */}
+      {wide && <div className="hidden h-full lg:flex">
+        <Rail show={v.tabs} inbox={inbox} onClick={startOver} />
+        <Fragment key={visit}>
+        {pathname.startsWith('/messages') ? null : pathname.startsWith('/today') ? (v.tiles.today || v.tiles.asked ? <Suspense fallback={<div className="shrink-0" style={{ width: 340 }} />}><HomeSidebar today={v.tiles.today} asked={v.tiles.asked} /></Suspense> : null) : under(pathname, '/me') || under(pathname, '/help') ? <MeSidebar /> : pathname.startsWith('/notes') ? (!readingFile ? null : !notesOpen ? <FoldedNotes onOpen={() => setNotesOpen(true)} /> : <><Suspense fallback={<div className="w-[272px] shrink-0 border-r border-rule bg-sunk" />}><NotesSidebar /></Suspense><FoldNotes onFold={() => setNotesOpen(false)} /></>) : pathname.startsWith('/search') ? <SearchSidebar /> : <Sidebar />}
+        </Fragment>
+      </div>}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <OfflineBanner />
-        <main className="min-h-0 flex-1 overflow-y-auto" id="main">
-          <ErrorBoundary resetKey={pathname}>
-            <Suspense fallback={<p className="p-8 text-[13px] text-ink-2">Opening…</p>}>
-              {data.status === 'ready' || ownsNoData ? <Outlet /> : data.status === 'error' ? <ErrorBox what="Your class" error={data.error!} retry={data.retry} /> : pathname.startsWith('/today') ? <HomeSkeleton /> : <StateView kind="loading" variant="page" label="Opening your class" />}
+        <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto" id="main">
+          <ErrorBoundary key={visit} resetKey={pathname}>
+            {/* Keyed: between an open page and the rest, the waiting line shows at once instead of the old page staying. */}
+            <Suspense key={isOpenPage(pathname) ? 'open' : 'in'} fallback={<p className="p-8 text-[13px] text-ink-2">Opening…</p>}>
+              {data.status === 'ready' || ownsNoData ? <Outlet /> : data.status === 'error' ? <ErrorBox what="Your class" error={data.error!} retry={again} /> : pathname.startsWith('/today') ? <HomeSkeleton /> : <StateView kind="loading" variant="page" label="Opening your class" />}
             </Suspense>
           </ErrorBoundary>
         </main>
@@ -507,6 +467,7 @@ export function Shell() {
         <p className="sr-only" role="status" aria-live="polite">{newTab ? NEW_NOTE[newTab] : ''}</p>
         <nav
           aria-label="Main"
+          onClick={startOver}
           className={clsx('shrink-0 border-t border-rule bg-sheet pb-[env(safe-area-inset-bottom)] lg:hidden', inChatThread(pathname) ? 'hidden' : 'grid', GRID[TABS.filter((t) => v.tabs[t.id]).length])}
         >
           {TABS.filter((t) => v.tabs[t.id]).map((t) => {

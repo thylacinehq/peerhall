@@ -5,6 +5,8 @@
 /* Tokens: see DESIGN.md. Warm neutrals (hue 65-80), verdigris for action, copper for kept knowledge. */
 :root {
   /* Light (default): warm cream page, near-white tiles. */
+/* The one space around every laptop page, all four sides. */
+  --gut: 1.5rem;
   --paper: oklch(0.955 0.013 88);
   --sheet: oklch(0.992 0.005 90);
   --sunk: oklch(0.938 0.014 86);
@@ -132,18 +134,19 @@ body,
   height: 100%;
 }
 
-/* Big screens (QHD+ and 4K TVs): type is in px, so without this the app is a small island. Scale the whole page. */
+/* Big screens (QHD+ and 4K TVs): type is in px, so without this the app is a small island. Scale the whole page.
+   Height counts too: a short ultrawide (2560x1080, 3440x1440) scaled by width alone would show only a slice of the page. */
 :root {
   --zoom: 1;
 }
 /* Zoom also multiplies dvh, so viewport-height sizes divide by --zoom (written as calc(100dvh/var(--zoom))). */
-@media (min-width: 2200px) {
+@media (min-width: 2200px) and (min-height: 1150px) {
   :root {
     --zoom: 1.4;
     zoom: var(--zoom);
   }
 }
-@media (min-width: 3000px) {
+@media (min-width: 3000px) and (min-height: 1600px) {
   :root {
     --zoom: 2;
     zoom: var(--zoom);
@@ -189,6 +192,12 @@ input.code-input:focus-visible {
 }
 :is(input, textarea, select)[aria-invalid='true'] {
   border-color: var(--bad);
+}
+
+/* A screen being put back as it first opens: nothing plays (Shell, startOver). */
+[data-still] * {
+  animation: none !important;
+  transition: none !important;
 }
 
 /* Thin, warm scrollbars */

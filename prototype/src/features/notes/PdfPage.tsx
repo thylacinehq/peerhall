@@ -57,7 +57,14 @@ export function usePdfDoc(f: Resource, attempt: number) {
       if (live) setPhase((p) => (p.step === 'loading' ? { ...p, ...patch } : p));
     };
     if (!parsed.has(f.id)) {
-      const o = fetchPdf(f.id, (loaded, total) => bump({ loaded, total }));
+      // Told at most every 100 ms: a fast link hands over far more pieces than there are frames.
+      let told = -Infinity;
+      const o = fetchPdf(f.id, (loaded, total) => {
+        const now = performance.now();
+        if (loaded !== total && now - told < 100) return;
+        told = now;
+        bump({ loaded, total });
+      });
       stop = o.stop;
       o.bytes.then(() => bump({ fileDone: true })).catch(() => {});
     } else bump({ fileDone: true });

@@ -20,7 +20,8 @@ export const LIKELY_AT = 3;
 export const BORDERLINE_AT = 1.5;
 
 // One lexicon for the filter and for kind rules (lexicon.ts); Unicode-aware so Malayalam script matches.
-const KEYWORDS: [RegExp, string][] = FILTER_LABELS.map(([label, names]) => [filterRe(...names), label]);
+// Built on first use: these are large patterns, and most screens never score a message.
+let keywords: [RegExp, string][] | undefined;
 
 const DOC_EXT = /\.(pdf|docx?|pptx?|xlsx?)$/i;
 const STICKERISH = /sticker|gif|audio|voice|ptt/i;
@@ -32,7 +33,8 @@ const URL = /https?:\/\/\S+|\b(forms\.gle|docs\.google|drive\.google|meet\.googl
 const hasWords = (s: string) => /[\p{L}\p{N}]/u.test(s);
 
 function keywordHits(text: string): string[] {
-  return KEYWORDS.filter(([re]) => re.test(text)).map(([, label]) => label);
+  keywords ??= FILTER_LABELS.map(([label, names]) => [filterRe(...names), label]);
+  return keywords.filter(([re]) => re.test(text)).map(([, label]) => label);
 }
 
 export function scoreMessages(messages: ChatMessage[]): Scored[] {

@@ -47,7 +47,7 @@ export function HelpPage() {
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
+    <div className="relative w-full px-4 pb-24 pt-5 lg:p-[var(--gut)]">
       <Link to="/me" className="btn btn-tertiary -ml-2 mb-1 lg:hidden">
         <Icon name="chevron" size={16} className="rotate-180" /> Notebook
       </Link>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, byDay, calendarItems, dateNotice, dayAria, dayOfIso, homeLead, markOf, monthGrid, nextDays, weekStart, weekdayNames, type CalItem } from '../calendar-logic';
+import { addDays, byDay, calendarItems, dateNotice, dayAria, dayOfIso, homeLead, markOf, monthGrid, nextDays, upcoming, weekStart, weekdayNames, type CalItem } from '../calendar-logic';
 import type { NoticeCard } from '../../../ingest/notice';
 
 const card = (id: string, kind: NoticeCard['kind'], start: string | undefined, extra: Partial<NoticeCard> = {}): NoticeCard => ({
@@ -136,5 +136,14 @@ describe('add a date nobody posted', () => {
     const ctx = { subjects: [], dates: { timeZone: 'Asia/Kolkata', dayFirst: true } };
     expect(dateNotice('College fest', '2027-02-10', ctx).id).toBe(dateNotice(' College fest ', '2027-02-10', ctx).id);
     expect(dateNotice('College fest', '2027-02-10', ctx).id).not.toBe(dateNotice('College fest', '2027-02-11', ctx).id);
+  });
+});
+
+describe('the list beside the month', () => {
+  const it0 = (id: string, day: string, kind: 'due' | 'exam' | 'other') => ({ id, day, at: `${day}T09:00:00`, title: id, kind, label: '' });
+  const items = [it0('missed', '2026-12-20', 'due'), it0('past exam', '2026-12-20', 'exam'), it0('old', '2026-12-18', 'due'), it0('next', '2026-12-22', 'due')];
+  it('leads with what was due yesterday until it is ticked, and nothing older', () => {
+    expect(upcoming(items, '2026-12-21', () => false).map((i) => i.id)).toEqual(['missed', 'next']);
+    expect(upcoming(items, '2026-12-21', (id) => id === 'missed').map((i) => i.id)).toEqual(['next']);
   });
 });

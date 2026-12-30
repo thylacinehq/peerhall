@@ -177,9 +177,9 @@ export function SearchPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[56rem] px-4 pb-24 pt-2 sm:px-6 lg:px-8 lg:pb-12 lg:pt-4">
+    <div className="px-4 pb-24 pt-2 sm:px-6 lg:p-[var(--gut)]">
       <h1 className="sr-only">Search</h1>
-      <div className="sticky top-0 z-10 -mx-4 bg-paper px-4 pb-1 pt-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+      <div className="sticky top-0 z-10 -mx-4 bg-paper px-4 pb-1 pt-3 sm:-mx-6 sm:px-6 lg:-mx-6 lg:px-6">
         <label
           className={clsx(
             'field-wrap flex items-start gap-3 border border-rule bg-sheet px-5 transition-[border-radius] duration-150',

@@ -43,8 +43,12 @@ export function buildIndex(subjects: Subjects, subjectId: string, keywords: Keyw
 }
 
 /** Raw BM25 score for every topic, in candidate order. */
-export function scoreAll(index: Bm25Index, text: string): Float64Array {
-  const q = new Set(tokens(text));
+export const scoreAll = (index: Bm25Index, text: string): Float64Array => scoreTokens(index, new Set(tokens(text)));
+
+/** The same scores for a page already split into tokens, so one page can be scored against several indexes. */
+export function scoreTokens(index: Bm25Index, page: Set<string>): Float64Array {
+  // Only words some topic uses can score, so the rest go before the topic loop.
+  const q = [...page].filter((w) => index.df.has(w));
   const s = new Float64Array(index.N);
   for (let i = 0; i < index.N; i++) {
     const d = index.docs[i];

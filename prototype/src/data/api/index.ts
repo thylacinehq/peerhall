@@ -47,7 +47,19 @@ if (client) {
   const catchUp = () => {
     void import('./catch-up').then((m) => m.catchUp()).catch(() => {});
   };
-  client.auth.onAuthStateChange((event, session) => session && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') && catchUp());
+  // At start both events arrive at once for the stored session: one catch-up answers them.
+  let caught: { userId: string; at: number } | undefined;
+  // Whose data this page holds. The class, timetable and notices are kept in memory, so when a different person signs in
+  // the page starts over: nothing of the last person is shown to them or sent as them.
+  let pageOf: string | undefined;
+  client.auth.onAuthStateChange((event, session) => {
+    if (!session || (event !== 'INITIAL_SESSION' && event !== 'SIGNED_IN')) return;
+    if (pageOf && pageOf !== session.user.id) return window.location.reload();
+    pageOf = session.user.id;
+    if (caught?.userId === session.user.id && Date.now() - caught.at < 1000) return;
+    caught = { userId: session.user.id, at: Date.now() };
+    catchUp();
+  });
   window.addEventListener('online', catchUp);
 }
 

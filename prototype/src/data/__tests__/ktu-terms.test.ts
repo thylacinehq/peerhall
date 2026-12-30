@@ -116,7 +116,7 @@ describe('KTU CSE 2024, every semester', () => {
 
   it('S5 matches what the app and production already hold, word for word', () => {
     const s5 = terms[4];
-    for (const subj of nodes.filter((n) => n.kind === 'subject')) {
+    for (const subj of nodes.filter((n) => n.kind === 'subject' && n.parentId === 's5')) {
       const c = s5.courses.find((x) => x.code === subj.course?.code);
       expect(c, subj.id).toBeDefined();
       expect(c!.short).toBe(subj.code);
@@ -125,6 +125,12 @@ describe('KTU CSE 2024, every semester', () => {
       expect(c!.modules.map((m) => [m.title, m.topics])).toEqual(mods.map((m) => [m.name, m.topics]));
     }
     expect(s5.courses.find((c) => c.short === 'AI')?.group).toBe('PE-2');
+  });
+
+  it("the demo's earlier subjects are real ones, in the right semester", () => {
+    const earlier = nodes.filter((n) => n.kind === 'subject' && n.parentId !== 's5');
+    expect(earlier.length).toBeGreaterThan(0);
+    for (const s of earlier) expect(terms[s.stage! - 1].courses.find((c) => c.short === s.code)?.name, s.id).toBe(s.name);
   });
 
   it('S6, the pilot term: the courses exactly as loaded', () => {

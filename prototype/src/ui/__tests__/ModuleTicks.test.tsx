@@ -33,7 +33,7 @@ describe('module ticks (issues #8, #9)', () => {
 
   it('the class sidebar draws its module tick through PracticeTick, and has a width floor', () => {
     const src = shellSrc;
-    const sidebar = src.slice(src.indexOf('function Sidebar()'), src.indexOf('function HomeSidebar()'));
+    const sidebar = src.slice(src.indexOf('function Sidebar()'), src.indexOf('function MeSidebar()'));
     expect(sidebar).toContain('<PracticeTick ');
     expect(sidebar).not.toMatch(/<Tick /);
     // A fixed width that never shrinks is the floor.

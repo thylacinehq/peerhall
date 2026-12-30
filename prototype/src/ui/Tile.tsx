@@ -47,7 +47,7 @@ export function Dot({ state }: { state: 'studying' | 'online' | 'away' | 'offlin
       aria-hidden="true"
       className={clsx(
         'absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--sheet)]',
-        state === 'studying' ? 'anim-halo bg-ink' : state === 'online' ? 'bg-c-3' : state === 'away' ? 'bg-sheet shadow-[inset_0_0_0_1.5px_var(--ink-3)]' : 'bg-rule',
+        state === 'studying' ? 'anim-halo bg-ink' : state === 'online' ? 'bg-ink' : state === 'away' ? 'bg-sheet shadow-[inset_0_0_0_1.5px_var(--ink-3)]' : 'bg-rule',
       )}
     />
   );

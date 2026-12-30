@@ -128,7 +128,8 @@ describe('production build shows no sample data', () => {
       const Page = ((await import(/* @vite-ignore */ mod)) as unknown as Record<string, React.ComponentType>)[name];
       const html = render(Page, path);
       for (const s of SEED) expect(html.includes(s), `${path} shows "${s}"`).toBe(false);
-      if (path !== '/me') expect(html, path).toContain('Zebra Studies');
+      // Home no longer lists the subjects; Class does, and its rail tile always shows.
+      if (path === '/classroom') expect(html, path).toContain('Zebra Studies');
     }
   });
 

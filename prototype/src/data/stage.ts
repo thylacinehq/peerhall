@@ -2,8 +2,8 @@ import type { ID, KNode } from './types';
 
 /**
  * Which stage a node's subject sits in, against the student's own subjects. A file on a subject from another stage
- * (an S6 class holding an S5 file) is kept, but out of the class's main list. Only real curricula carry stages; the
- * demo seed has none, so nothing there is ever "elsewhere".
+ * (an S6 class holding an S5 file) is kept, but out of the class's main list. A subject with no stage is
+ * never "elsewhere".
  */
 export function makeStageLookup(nodes: KNode[], mine: ID[]) {
   const byId = new Map(nodes.map((n) => [n.id, n]));

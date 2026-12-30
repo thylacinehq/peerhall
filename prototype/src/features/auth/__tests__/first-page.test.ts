@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import source from '../../../../public/first.js?raw';
-import { GONE_KEY, markSignedIn, markSignedOutByUser, rememberCode } from '../onboarding';
+import { GONE_KEY, markSignedIn, markSignedOutByUser, rememberCode, takeReturn } from '../onboarding';
+import { isOpenPage } from '../signedIn';
 
 // The unit tests run without a page: a stand-in for this tab's storage.
 const tab = new Map<string, string>();
@@ -22,9 +23,28 @@ describe('the first page (public/first.js)', () => {
     localStorage.clear();
     sessionStorage.clear();
   });
-  it('someone new gets the landing page', () => expect(go('/')).toBe('/about/'));
-  it('"Sign in", a return from Google, and every other address open the app', () => {
-    for (const a of [['/', '?start'], ['/', '?code=x'], ['/', '?error=access_denied'], ['/', '', '#access_token=x'], ['/j/ABCD1234'], ['/notes'], ['/terms']] as const) expect(go(...(a as [string]))).toBeUndefined();
+  it('someone new gets the landing page', () => {
+    expect(go('/')).toBe('/about/');
+    expect(sessionStorage.getItem('ph-front')).toBe('1');
+    expect(go('/', '', '#questions')).toBe('/about/#questions');
+  });
+  it('a page inside the app gets the landing page too, and is where signing in goes', () => {
+    for (const a of ['/notes', '/classroom', '/classroom/daa', '/me/data', '/no-such-page', '/termsx', '/takedown/other']) {
+      expect(go(a)).toBe('/about/');
+      expect(takeReturn()).toBe(a);
+    }
+    expect(go('/notes/r-1', '?page=4')).toBe('/about/');
+    expect(takeReturn()).toBe('/notes/r-1?page=4');
+    go('/');
+    expect(takeReturn()).toBeNull();
+  });
+  it('"Sign in", a return from Google, invite links and the pages anyone may read open the app', () => {
+    for (const a of [['/', '?start'], ['/', '?code=x'], ['/', '?error=access_denied'], ['/', '', '#access_token=x'], ['/notes', '?code=x'], ['/j/ABCD1234']] as const) expect(go(...(a as [string]))).toBeUndefined();
+    for (const p of ['/terms', '/privacy', '/help', '/takedown', '/takedown/log', '/dev/states']) {
+      expect(isOpenPage(p)).toBe(true);
+      expect(go(p)).toBeUndefined();
+      expect(go(`${p}/`)).toBeUndefined();
+    }
   });
   it('signed in, a dropped session, a half-finished join and a deleted account stay in the app', () => {
     localStorage.setItem('sb-abc-auth-token', '{}');

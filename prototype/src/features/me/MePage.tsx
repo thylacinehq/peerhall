@@ -1,20 +1,19 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { GradesCard, SeriesMarks } from './GradeCards';
+import { StudyDays } from './StudyDays';
+import './me.css';
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { Link, Navigate, useLocation } from 'react-router';
-import { examPhrase, institutionsById, markFor, nextExam, nextPortion, nodesById, pencilNote, peopleById, subjects, useApp } from '../../data/store';
+import { institutionsById, peopleById, useApp } from '../../data/store';
 import { ME } from '../../data/seed';
 import { ME_SCREENS, formatBytes, fromAccount, identityLine, reportsLine, screenForAnchor, settingsLine, type MeScreenId } from './me-logic';
 import { useStorageUsed } from './MeParts';
 import { useQuery } from '../../data/api/hooks';
 import { useLegal } from '../../data/legal';
 import { statusOf } from '../../data/legal-rules';
-import type { Tone } from '../../data/store';
 import type { GuideNote } from '../../data/types';
-import { PencilNote } from '../../ui/PencilNote';
 import { Icon, type IconName } from '../../ui/Icon';
-import { Segmented, Tile } from '../../ui/Tile';
-import { HatchBars } from '../../ui/Bento';
-import { ActivityHeat } from './ActivityHeat';
+import { Tile } from '../../ui/Tile';
 import { api, auth } from '../../data/api';
 import { LegalLinks } from '../legal/LegalDoc';
 import { REAL } from '../../data/mode';
@@ -61,12 +60,12 @@ function Slip({ note, onForgotten }: { note: GuideNote; onForgotten: () => void 
 
   return (
     <li
-      className={clsx('flex flex-col rounded-[16px] border border-rule bg-paper px-4 py-3.5', folding && 'anim-fold')}
+      className={clsx('py-3.5', folding && 'anim-fold')}
       onAnimationEnd={() => {
         if (folding) finish();
       }}
     >
-      <p className="label-caps text-ink-3">{KIND_LABEL[note.kind]}</p>
+      <p className="text-[12.5px] text-ink-3">{KIND_LABEL[note.kind]}</p>
       {editing ? (
         <form
           className="mt-2 flex flex-wrap items-center gap-2"
@@ -98,11 +97,11 @@ function Slip({ note, onForgotten }: { note: GuideNote; onForgotten: () => void 
           </button>
         </form>
       ) : (
-        <p className="mt-1.5 text-[15px] font-semibold leading-snug text-ink">{text}</p>
+        <p className="mt-0.5 text-[15px] font-semibold leading-snug text-ink">{text}</p>
       )}
       {why && <p className="anim-appear mt-2 text-[13.5px] text-ink-2">{note.because}</p>}
       {!editing && (
-        <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3">
+        <div className="-ml-2 flex flex-wrap items-center gap-1 pt-1">
           <button onClick={() => setWhy(!why)} aria-expanded={why} className={btn}>
             Why?
           </button>
@@ -126,226 +125,26 @@ function Slip({ note, onForgotten }: { note: GuideNote; onForgotten: () => void 
   );
 }
 
-const TONES: { id: Tone; label: string; line: string }[] = [
-  { id: 'gentle', label: 'Gentle', line: 'DAA Module 3 is still shaky. 15 minutes of practice?' },
-  { id: 'blunt', label: 'Blunt', line: 'DAA Module 3 is still shaky. 15 minutes of practice, now.' },
-];
-
-function weekSentence(progress: ReturnType<typeof useApp.getState>['progress']) {
-  const portion = nextPortion();
-  const solid = portion.filter((m) => progress[m]?.state === 'solid').length;
-  const top = Object.values(progress)
-    .map((p) => ({ p, n: p.right + p.wrong }))
-    .sort((a, b) => b.n - a.n)[0];
-  const node = top ? nodesById.get(top.p.nodeId) : undefined;
-  const subj = node?.parentId ? nodesById.get(node.parentId) : undefined;
-  const where = node && subj ? `${subj.code} Module ${node.code?.replace('M', '')}` : 'nothing yet';
-  return `${solid} of ${portion.length} modules in the ${examPhrase(nextExam())} portion are solid, and you have spent the most time on ${where}.`;
-}
-
-export function MePage() {
-  const { hash } = useLocation();
-  // An old link to a region of the long page (/me#account) opens that region's own screen now.
-  const moved = screenForAnchor(hash);
-  useEffect(() => {
-    if (hash && !moved) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [hash, moved]);
-  const progress = useApp((s) => s.progress);
-  const notes = useApp((s) => s.notes);
-  const notToday = useApp((s) => s.notToday);
-  const tone = useApp((s) => s.tone);
-  const setTone = useApp((s) => s.setTone);
-  const [forgotten, setForgotten] = useState(0);
-  const [extra, setExtra] = useState<{ subjectId: string; got: number }[]>([]);
-  const [adding, setAdding] = useState(false);
-  const [subjectId, setSubjectId] = useState(subjects()[0]?.id ?? '');
-  const myName = useMyName();
-  const [got, setGot] = useState('');
-
-  const next = pencilNote({ progress, notes, notToday, tone });
-  const subs = subjects();
-
-  const saveMark = () => {
-    const v = Number(got);
-    if (!got || Number.isNaN(v) || v < 0 || v > 50) return;
-    setExtra([...extra, { subjectId, got: v }]);
-    setGot('');
-    setAdding(false);
-  };
-
-  const series1 = subs.map((s) => ({ s, m: markFor(s.id) })).filter((x) => x.m);
-  const total = series1.reduce((a, x) => a + x.m!.got, 0);
-  const totalMax = series1.reduce((a, x) => a + x.m!.max, 0);
-  const lowest = [...series1].sort((a, b) => a.m!.got / a.m!.max - b.m!.got / b.m!.max)[0]?.s.id;
-  const bars = [
-    ...series1.map((x) => ({ key: x.s.id, code: x.s.code!, label: 'S1', got: x.m!.got, max: x.m!.max, ghost: false })),
-    ...extra.map((x, i) => ({ key: `x${i}`, code: nodesById.get(x.subjectId)?.code ?? '', label: 'S2', got: x.got, max: 50, ghost: true })),
-  ];
-
-  const meP = peopleById.get(ME);
-  const who = REAL
-    ? identityLine({ typed: myName, college: realClass.college, group: realClass.label })
-    : identityLine({ typed: myName, fallback: meP?.name, college: institutionsById.get(meP?.institutionId ?? '')?.short, group: meP?.cohort });
-
-  if (moved) return <Navigate to={`/me/${moved}`} replace />;
-
-  return (
-    <div className="relative mx-auto w-full max-w-[1180px] px-4 pb-14 pt-5 lg:px-7 lg:pt-7">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Your notebook</h1>
-          {who && <p className="mt-0.5 text-[12.5px] text-ink-3">{who}</p>}
-        </div>
-        <span className="inline-flex h-9 items-center gap-2 rounded-full border border-rule bg-sheet px-3.5 text-[13px]">
-          <Icon name="lock" size={14} className="text-verdigris" />
-          Only you can see this page
-        </span>
-      </header>
-
-      {/* 1. Notebook: what the guide holds about you, most used first. A real class has nothing behind any of it yet
-          (no guide notes, no marks, no study sessions recorded), so the whole region stays out rather than show an
-          empty grid that promises minutes will appear. */}
-      {!REAL && (
-      <section id="notebook" aria-labelledby="r-notebook" className="mt-5 scroll-mt-16">
-        <h2 id="r-notebook" className="sr-only">Notebook</h2>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5 lg:grid-cols-3 lg:items-start">
-              <Tile
-                id="noted"
-                className="lg:col-span-2"
-                title={
-                  <>
-                    What your guide has noted <span className="font-mono text-[12px] font-medium text-ink-3">{notes.length}</span>
-                  </>
-                }
-                action={<span className="text-[12px] text-ink-3">Tap "Not right" and it is forgotten</span>}
-              >
-                <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2.5 md:grid-cols-2">
-                  {notes.map((n) => (
-                    <Slip key={n.id} note={n} onForgotten={() => setForgotten((c) => c + 1)} />
-                  ))}
-                  <AddNote />
-                </ul>
-                {forgotten > 0 && (
-                  <p role="status" className="anim-appear mt-3 text-[13.5px] text-ink-2">
-                    Forgotten. The guide won't use it again, and its next note has changed.
-                  </p>
-                )}
-              </Tile>
-
-              <Tile id="next" title="Your guide's next note">
-                <div className="mt-2">
-                  <PencilNote note={next} bare size="sm" />
-                </div>
-                <div className="mt-5 rounded-[16px] border border-rule bg-paper p-3.5">
-                  <p className="mb-2 text-[12.5px] text-ink-2">How it talks to you</p>
-                  <Segmented value={tone} onChange={setTone} options={TONES.map((t) => ({ id: t.id, label: t.label }))} />
-                  <p className="mt-2 text-[12.5px] text-ink-2">Changes as soon as you correct the notebook.</p>
-                </div>
-              </Tile>
-
-              <Tile
-                id="marks"
-                className="lg:col-span-2"
-                title="Marks"
-                action={
-                  <span className="font-mono text-[12px] text-ink-3">
-                    Series 1 · {total}/{totalMax}
-                  </span>
-                }
-              >
-                <div className="mt-3">
-                  <HatchBars
-                    height={170}
-                    axis={[50, 25, 0]}
-                    bars={bars.map((b) => ({
-                      key: b.key,
-                      label: [b.code, b.label] as [string, string],
-                      value: (b.got / b.max) * 100,
-                      top: String(b.got),
-                      tone: b.ghost ? ('ghost' as const) : b.key === lowest ? ('warn' as const) : ('plain' as const),
-                    }))}
-                  />
-                </div>
-                {adding ? (
-                  <form
-                    className="anim-appear mt-4 flex flex-wrap items-center gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      saveMark();
-                    }}
-                  >
-                    <select
-                      value={subjectId}
-                      onChange={(e) => setSubjectId(e.target.value)}
-                      aria-label="Subject"
-                      className="h-9 rounded-full border border-rule bg-paper px-3 text-[13px] text-ink"
-                    >
-                      {subs.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.code}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      value={got}
-                      onChange={(e) => setGot(e.target.value)}
-                      inputMode="numeric"
-                      placeholder="/50"
-                      aria-label="Marks out of 50"
-                      className="h-9 w-20 rounded-full border border-rule bg-paper px-3 font-mono text-[13px] text-ink focus:border-verdigris focus:outline-none"
-                    />
-                    <button type="submit" className="btn btn-primary">
-                      Save
-                    </button>
-                    <button type="button" onClick={() => setAdding(false)} className={btn}>
-                      Cancel
-                    </button>
-                  </form>
-                ) : (
-                  <button onClick={() => setAdding(true)} className="btn btn-secondary mt-4 self-start">
-                    + Add a Series 2 mark
-                  </button>
-                )}
-              </Tile>
-
-          <Tile id="week" title="This week">
-            <p className="mt-2 text-[16px] font-medium leading-snug text-ink">{weekSentence(progress)}</p>
-            <div className="mt-4 rounded-[16px] border border-rule bg-paper p-3.5">
-              <p className="text-[13px] font-semibold">Explained by you</p>
-              <p className="mt-1 text-[12.5px] leading-snug text-ink-2">
-                When an answer you write gets kept, it shows here with how many students it helped.
-              </p>
-            </div>
-          </Tile>
-
-          <ActivityHeat className="lg:col-span-3" />
-        </div>
-      </section>
-      )}
-
-      {/* 2. One row per screen, phone-settings style: each opens its own page under /me, with a one-line summary. */}
-      <nav aria-label="Notebook sections" className={REAL ? 'mt-5' : 'mt-8'}>
-        <MeRows name={myName} />
-      </nav>
-
-      <footer className="mt-8 text-center">
-        <LegalLinks className="justify-center" />
-        <p className="mt-4 font-mono text-[11px] text-ink-3">{api.backend === 'demo' ? 'Peerhall demo' : 'Peerhall'} v{__APP_VERSION__}</p>
-      </footer>
-    </div>
+const WIDE = '(min-width: 1024px)';
+/** Tailwind's lg, where the shell's sidebar lists the screens and the rows below are not shown. */
+function useWide() {
+  return useSyncExternalStore(
+    (on) => {
+      const m = window.matchMedia(WIDE);
+      m.addEventListener('change', on);
+      return () => m.removeEventListener('change', on);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => false,
   );
 }
 
-/** The Me rows. Each line says what is inside, read from what is already on hand; a failed read keeps the plain line. */
-function MeRows({ name }: { name: string }) {
-  const chats = useQuery(() => api.chat.counts(), [], ['chat']);
-  const local = useLegal((s) => s.takedowns);
-  const reports = useQuery(() => api.takedowns.list(), [local]);
-  // Messages to the team are listed in My reports too, so an open one counts.
-  const sent = useQuery(() => auth.myGrievances(), []);
-  const optional = useLegal((s) => s.optional);
+/**
+ * Signing in on a new device starts with both switches off here, whatever the account says: ask it before saying so.
+ * Asked at every width, because the answer is also what puts the account's choices on this device.
+ */
+function useAccountChoices(): boolean {
   const setOptional = useLegal((s) => s.setOptional);
-  // Signing in on a new device starts with both switches off here, whatever the account says: ask it before saying so.
   const [asked, setAsked] = useState(!REAL);
   useEffect(() => {
     if (!REAL) return;
@@ -359,6 +158,90 @@ function MeRows({ name }: { name: string }) {
       live = false;
     };
   }, [setOptional]);
+  return asked;
+}
+
+export function MePage() {
+  const { hash } = useLocation();
+  // An old link to a region of the long page (/me#account) opens that region's own screen now.
+  const moved = screenForAnchor(hash);
+  useEffect(() => {
+    if (hash && !moved) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [hash, moved]);
+  const notes = useApp((s) => s.notes);
+  // The goal is the grades card's target, so it is not listed a second time.
+  const held = notes.filter((n) => n.kind !== 'goal');
+  const [forgotten, setForgotten] = useState(0);
+  const myName = useMyName();
+  const wide = useWide();
+  const asked = useAccountChoices();
+  const meP = peopleById.get(ME);
+  const name = myName?.trim() || (REAL ? 'You' : meP?.name) || 'You';
+  const who = REAL
+    ? identityLine({ college: realClass.college, group: realClass.label })
+    : identityLine({ college: institutionsById.get(meP?.institutionId ?? '')?.short, group: meP?.cohort });
+
+  if (moved) return <Navigate to={`/me/${moved}`} replace />;
+
+  return (
+    <div className="relative w-full px-4 pb-14 pt-5 lg:p-[var(--gut)]">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[clamp(26px,2.2vw,34px)] font-semibold leading-tight tracking-[-0.02em]">{name}</h1>
+          {who && <p className="mt-0.5 text-[13.5px] text-ink-2">{who}</p>}
+        </div>
+        <span className="inline-flex h-9 items-center gap-2 rounded-full border border-rule bg-sheet px-3.5 text-[13px]">
+          <Icon name="lock" size={14} className="text-ink-2" />
+          Only you can see this page
+        </span>
+      </header>
+
+      {/* 1. Profile: grades against targets, study days, marks, and what the guide holds. A real class has nothing behind
+          any of it yet (no table for grades or marks, no guide notes, no study sessions recorded), so it stays out. */}
+      {!REAL && (
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-4">
+          <GradesCard />
+          <StudyDays />
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+            <SeriesMarks />
+            <Tile id="noted" title="What your guide has noted">
+              <ul className="mt-1 divide-y divide-rule">
+                {held.map((n) => (
+                  <Slip key={n.id} note={n} onForgotten={() => setForgotten((c) => c + 1)} />
+                ))}
+              </ul>
+              {forgotten > 0 && (
+                <p role="status" className="anim-appear mb-3 text-[13px] text-ink-2">
+                  Forgotten. The guide won't use it again.
+                </p>
+              )}
+              <AddNote />
+            </Tile>
+          </div>
+        </div>
+      )}
+
+      {/* 2. One row per screen, phone-settings style: each opens its own page under /me, with a one-line summary. */}
+      <nav aria-label="Notebook sections" className={clsx('lg:hidden', REAL ? 'mt-5' : 'mt-8')}>
+        {!wide && <MeRows name={myName} asked={asked} />}
+      </nav>
+
+      <footer className="mt-8 text-center">
+        <LegalLinks className="justify-center" />
+        <p className="mt-4 font-mono text-[11px] text-ink-3">{api.backend === 'demo' ? 'Peerhall demo' : 'Peerhall'} v{__APP_VERSION__}</p>
+      </footer>
+    </div>
+  );
+}
+
+/** The Me rows. Each line says what is inside, read from what is already on hand; a failed read keeps the plain line. */
+function MeRows({ name, asked }: { name: string; asked: boolean }) {
+  const chats = useQuery(() => api.chat.counts(), [], ['chat']);
+  const local = useLegal((s) => s.takedowns);
+  const reports = useQuery(() => api.takedowns.list(), [local]);
+  // Messages to the team are listed in My reports too, so an open one counts.
+  const sent = useQuery(() => auth.myGrievances(), []);
+  const optional = useLegal((s) => s.optional);
   const used = useStorageUsed();
   const staff = useStaff();
   const c = chats.status === 'ready' ? chats.data : null;
@@ -369,7 +252,7 @@ function MeRows({ name }: { name: string }) {
   const lines: Record<MeScreenId, string> = {
     people: c && c.chats + c.requests > 0
       ? `${c.chats} ${c.chats === 1 ? 'chat' : 'chats'}${c.requests ? `, ${c.requests} ${c.requests === 1 ? 'request' : 'requests'} waiting` : ''}.`
-      : REAL ? 'Invite classmates, and your messages.' : 'Messages and group invites.',
+      : REAL ? 'Invite classmates, and your messages.' : 'Your messages.',
     settings: settingsLine(asked ? on : null, Object.keys(optional).length),
     help: reportsLine(open),
     account: `${name ? `Signed in as ${name}. ` : ''}Download your data, sign out, or delete your account.${used !== null ? ` ${formatBytes(used)} on this device.` : ''}`,
@@ -451,26 +334,23 @@ function AddNote() {
   const addNote = useApp((s) => s.addNote);
   const [text, setText] = useState('');
   return (
-    <li className="flex flex-col rounded-[16px] border border-rule px-4 py-3.5">
-      <p className="label-caps text-ink-3">Tell the guide something</p>
-      <form
-        className="mt-auto flex items-center gap-2 pt-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (text.trim().length < 3) return;
-          addNote(text.trim());
-          setText('');
-        }}
-      >
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="e.g. I freeze on numericals"
-          aria-label="A note for your guide"
-          className="h-9 min-w-0 flex-1 rounded-full border border-rule bg-paper px-3.5 text-[13px] text-ink placeholder:text-[var(--ph)] focus:border-verdigris focus:outline-none"
-        />
-        <button className="btn btn-primary">Add</button>
-      </form>
-    </li>
+    <form
+      className="mt-auto flex items-center gap-2 border-t border-rule pt-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (text.trim().length < 3) return;
+        addNote(text.trim());
+        setText('');
+      }}
+    >
+      <input
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Tell the guide something"
+        aria-label="A note for your guide"
+        className="h-10 min-w-0 flex-1 rounded-full border border-rule bg-paper px-4 text-[14px] text-ink placeholder:text-[var(--ph)]"
+      />
+      <button className="btn btn-secondary">Add</button>
+    </form>
   );
 }

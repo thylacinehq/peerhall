@@ -4,15 +4,19 @@ import { realClass } from '../../data/real-boot';
 import { IST_CTX, type DateCtx, type ResolvedDate } from '../../ingest/dates';
 import { readingsOf, subjectsFromNodes, type NoticeCard, type NoticeCtx } from '../../ingest/notice';
 
-/** A zone the runtime knows. A typo in the data must not throw inside every date read. */
+let checked: { tz: string; known: string | undefined } | undefined;
+/** A zone the runtime knows. A typo in the data must not throw inside every date read. The last answer is kept: this runs for every row drawn. */
 function knownZone(tz: string | undefined): string | undefined {
   if (!tz) return undefined;
+  if (checked?.tz === tz) return checked.known;
+  let known: string | undefined = tz;
   try {
     new Intl.DateTimeFormat('en', { timeZone: tz });
-    return tz;
   } catch {
-    return undefined;
+    known = undefined;
   }
+  checked = { tz, known };
+  return known;
 }
 
 /**

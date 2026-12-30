@@ -15,6 +15,8 @@ export { OWNER_KEY };
 export const START_DRAFT_KEY = 'peerhall-start-draft';
 /** sessionStorage: unsent answer text on Home, keyed by question id. */
 export const ANSWER_DRAFTS_KEY = 'peerhall-answer-drafts';
+/** sessionStorage: a half-typed notice in Home's add bar. */
+export const NOTICE_DRAFT_KEY = 'peerhall-notice-draft';
 /** localStorage: how this device signed in last time. Holds an email only while someone is signed in. */
 export const LAST_SIGNIN_KEY = 'peerhall-last-signin';
 /** localStorage: unsent chat text, one key per chat (`peerhall-chat-draft:<chatId>`). */

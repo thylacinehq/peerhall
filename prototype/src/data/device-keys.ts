@@ -33,6 +33,7 @@ export const DEVICE_KEYS: readonly DeviceKey[] = [
   { key: OWNER_KEY, store: 'local', scope: 'user', why: 'whose data is on this device' },
   { key: 'peerhall-start-draft', store: 'session', scope: 'user', why: 'start-a-class answers' },
   { key: 'peerhall-answer-drafts', store: 'session', scope: 'user', why: 'unsent answers on Home' },
+  { key: 'peerhall-notice-draft', store: 'session', scope: 'user', why: 'half-typed notice in the add bar on Home' },
   { key: 'peerhall-chat-draft:', prefix: true, store: 'local', scope: 'user', why: 'unsent chat text, per chat' },
   { key: 'peerhall-unsent-notices', store: 'local', scope: 'user', why: 'class notices not yet on the server' },
   { key: 'peerhall-library', store: 'local', scope: 'user', why: 'saved and hidden files, term view' },

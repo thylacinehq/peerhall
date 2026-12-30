@@ -94,7 +94,7 @@ export function TakedownPage() {
 
   if (sent) {
     return (
-      <div className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
+      <div className="w-full px-4 pb-24 pt-5 lg:p-[var(--gut)]">
         <PageHeader title="Report received" sub={`Reference ${sent}`} />
         <Tile className="mt-5 max-w-read" title="What happens next">
           <p role="status" className="mt-3 text-[15px] leading-relaxed">
@@ -117,7 +117,7 @@ export function TakedownPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
+    <div className="w-full px-4 pb-24 pt-5 lg:p-[var(--gut)]">
       <PageHeader
         title="Report content"
         sub="Tell us what should not be here. We read every report."
@@ -319,7 +319,7 @@ export function TakedownLogPage() {
   const local = useLegal((s) => s.takedowns);
   const q = useQuery(() => api.takedowns.list(), [local]);
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-5 lg:px-7 lg:pb-14 lg:pt-7">
+    <div className="w-full px-4 pb-24 pt-5 lg:p-[var(--gut)]">
       <PageHeader
         title="My reports"
         sub={`${api.backend === 'demo' ? 'Reports made on this device.' : 'Reports you have made.'} Due dates follow the ${deadlineRule()}.`}

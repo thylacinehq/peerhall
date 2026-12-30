@@ -37,8 +37,7 @@ export default function ShelfTile({ className, portionOnly }: { className?: stri
                     <span className="rounded-full border border-rule px-2 text-[11.5px] leading-5 text-ink-2">{c.role === 'notes' && c.form === 'slides' ? 'Slides' : ROLE_LABEL[c.role].replace(/^./, (x) => x.toUpperCase())}</span>
                     {p.slot === 'explore' && <span className="rounded-full border border-rule px-2 text-[12px] leading-5 text-ink-2 underline decoration-dotted underline-offset-2">Try something new</span>}
                   </span>
-                  <span className="mt-0.5 block truncate text-[13px] text-ink-3 group-hover:text-ink-2">{c.title.replace(/\.pdf$/i, '')}</span>
-                  <span className="mt-1 block text-[13.5px] leading-snug text-ink-2">{p.reasons.join(' ')}</span>
+                  <span className="mt-1 block text-[14px] leading-snug text-ink-2">{c.title.replace(/\.pdf$/i, '')}. {p.reasons.join(' ')}</span>
                 </span>
                 <Icon name="chevron" size={15} className="mt-1 shrink-0 self-center text-ink-3 opacity-0 transition-opacity group-hover:opacity-100 max-lg:hidden" />
               </Link>

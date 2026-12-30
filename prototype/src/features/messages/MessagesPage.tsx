@@ -1,33 +1,37 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import clsx from 'clsx';
 import { api } from '../../data/api';
 import { explain } from '../../data/api/errors';
 import { useQuery } from '../../data/api/hooks';
-import type { ChatMessage, ChatSummary, ChatThread, MessageRequest, ReportReasonId } from '../../data/api/types';
+import type { ChatMessage, ChatThread, ReportReasonId } from '../../data/api/types';
 import { Icon } from '../../ui/Icon';
 import { QueryView } from '../../ui/QueryView';
 import { Sheet } from '../../ui/Sheet';
-import { clock, shortAgo } from '../../ui/time';
+import { showToast } from '../../ui/Toast';
+import { localDay } from '../../ui/intl';
+import { clock } from '../../ui/time';
+import { ITEM, Menu } from '../notes/FileActions';
+import { Face, PeopleList, nowLine, withTab } from './PeopleList';
+import { tabOf } from './people-list';
 import { shapeThread } from './thread-shape';
-import { DRAFT_EVENT, readDraft, writeDraft } from './drafts';
+import { readDraft, writeDraft } from './drafts';
 import { features } from '../../data/features';
 import { HELD_NOTE, REPORT_REASONS } from '../../chat/moderation-rules';
+import './people.css';
 
 /**
- * Messages: Chats (classmates, and anyone who was accepted) and Requests (people outside your class who asked).
- * Phone shows one pane at a time; laptop shows the inbox beside the open chat.
+ * People: everyone the student can message, what is waiting for an answer, and the chats themselves.
+ * Phone shows one pane at a time; laptop shows the list beside the open chat.
  * Routes: /messages, /messages/:id (a chat), /messages/requests/:rid (a request waiting for an answer).
  */
 export function MessagesPage() {
   const { id, rid } = useParams();
-  const [params] = useSearchParams();
-  const tab = rid || params.get('tab') === 'requests' ? 'requests' : 'chats';
   const open = !!(id || rid);
   return (
     <div className="flex h-full min-h-0">
-      <section aria-label="Inbox" className={clsx('min-h-0 w-full shrink-0 flex-col border-rule bg-sunk lg:flex lg:w-[340px] lg:border-r', open ? 'hidden' : 'flex')}>
-        <Inbox tab={tab} activeId={id} activeRequest={rid} />
+      <section aria-label="People" className={clsx('people-list min-h-0 shrink-0 flex-col border-rule bg-sunk lg:flex lg:border-r', open ? 'hidden' : 'flex')}>
+        <PeopleList activeId={id} activeRequest={rid} />
       </section>
       <section aria-label={rid ? 'Request' : 'Conversation'} className={clsx('min-h-0 min-w-0 flex-1 flex-col lg:flex', open ? 'flex' : 'hidden')}>
         {id ? <Thread key={id} id={id} /> : rid ? <RequestView key={rid} rid={rid} /> : <NothingOpen />}
@@ -38,182 +42,13 @@ export function MessagesPage() {
 
 // ---------- Small pieces ----------
 
-function Initial({ name, size = 40 }: { name: string; size?: number }) {
-  const letters = name.replace(/^(Prof\.|Dr\.)\s+/, '').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return (
-    <span
-      aria-hidden="true"
-      className="inline-grid shrink-0 select-none place-items-center rounded-full font-ui text-[13px] font-semibold"
-      style={{ width: size, height: size, background: `oklch(0.3 0.04 ${30 + (h % 80)})`, color: `oklch(0.9 0.05 ${30 + (h % 80)})` }}
-    >
-      {letters}
-    </span>
-  );
-}
-
-/** "now", "3h ago": the list needs a short time, in the device's words. */
-const short = (iso: string) => shortAgo(iso);
-
-const Chip = ({ children }: { children: React.ReactNode }) => (
-  <span className="inline-flex h-[18px] items-center rounded-[5px] border border-rule px-1.5 font-mono text-[11px] text-ink-2">{children}</span>
-);
-
 function NothingOpen() {
   return (
     <div className="m-auto max-w-[34ch] px-6 text-center">
       <Icon name="ask" size={28} className="mx-auto text-ink-3" />
-      <p className="mt-3 text-[15px] font-semibold">Pick a chat</p>
-      <p className="mt-1 text-[13px] leading-snug text-ink-2">Chats here stay about studies. Messages are stored, and a moderator can read one if it is reported.</p>
+      <p className="mt-3 text-[15px] font-semibold">Pick someone to message</p>
+      <p className="mt-1 text-[13px] leading-snug text-ink-2">Chats here stay about studies. Your classmates can be messaged straight away; anyone else gets a request first.</p>
     </div>
-  );
-}
-
-// ---------- Inbox ----------
-
-function Inbox({ tab, activeId, activeRequest }: { tab: 'chats' | 'requests'; activeId?: string; activeRequest?: string }) {
-  const navigate = useNavigate();
-  const chats = useQuery(() => api.chat.list(), [], ['chat']);
-  const reqs = useQuery(() => api.chat.requests(), [], ['chat']);
-  const sent = useQuery(() => api.chat.sent(), [], ['chat']);
-  const pending = reqs.status === 'ready' ? reqs.data.length : 0;
-  const tabs = [
-    { id: 'chats', label: 'Chats', n: 0 },
-    { id: 'requests', label: 'Requests', n: pending },
-  ] as const;
-  const onKey = (e: React.KeyboardEvent) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    navigate(tab === 'chats' ? '/messages?tab=requests' : '/messages');
-  };
-  return (
-    <>
-      <header className="border-b border-rule px-4 pb-3 pt-4">
-        <h1 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">Messages</h1>
-        <p className="mt-0.5 text-[12px] text-ink-3">Studies only. Stored, and reviewable if reported.</p>
-        <div role="tablist" aria-label="Messages" onKeyDown={onKey} className="mt-3 inline-flex rounded-full bg-paper p-0.5">
-          {tabs.map((t) => (
-            <Link
-              key={t.id}
-              role="tab"
-              aria-selected={tab === t.id}
-              tabIndex={tab === t.id ? 0 : -1}
-              to={t.id === 'chats' ? '/messages' : '/messages?tab=requests'}
-              className={clsx(
-                'hit relative flex h-8 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors',
-                tab === t.id ? 'bg-sheet text-ink shadow-[0_0_0_1px_var(--rule)]' : 'text-ink-3 hoverable:text-ink',
-              )}
-            >
-              {t.label}
-              {t.n > 0 && (
-                <span aria-label={`${t.n} waiting`} className="grid h-[18px] min-w-[18px] place-items-center rounded-[5px] bg-ink px-1 font-mono text-[11px] text-sheet">
-                  {t.n}
-                </span>
-              )}
-            </Link>
-          ))}
-        </div>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto pb-6">
-        {tab === 'chats' ? (
-          <QueryView q={chats} what="Your chats">{(list) => <ChatList list={list} activeId={activeId} />}</QueryView>
-        ) : (
-          <>
-            <QueryView q={reqs} what="Your requests">{(list) => <RequestList list={list} active={activeRequest} />}</QueryView>
-            {sent.status === 'ready' && sent.data.length > 0 && (
-              <section aria-label="Requests you sent" className="mt-5 px-4">
-                <h2 className="label-caps text-ink-3">You asked</h2>
-                <ul className="mt-1 divide-y divide-rule">
-                  {sent.data.map((s) => (
-                    <li key={s.id} className="py-2.5 text-[13px]">
-                      <span className="font-medium text-ink">{s.to}</span>
-                      <span className="block truncate text-ink-3">About: {s.topicLabel}</span>
-                      <span className="text-[12px] text-ink-3">{s.status === 'accepted' ? 'Accepted' : 'Waiting'}</span>
-                      {s.status === 'accepted' && s.chatId && <Link to={`/messages/${s.chatId}`} className="ml-2 text-[12px] font-semibold text-ink underline">Open</Link>}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </>
-        )}
-      </div>
-    </>
-  );
-}
-
-function ChatList({ list, activeId }: { list: ChatSummary[]; activeId?: string }) {
-  // Drafts are typed in the thread beside this list on a laptop; redraw when one changes.
-  const [, redraw] = useState(0);
-  useEffect(() => {
-    const on = () => redraw((n) => n + 1);
-    window.addEventListener(DRAFT_EVENT, on);
-    return () => window.removeEventListener(DRAFT_EVENT, on);
-  }, []);
-  if (list.length === 0)
-    return (
-      <div className="anim-appear px-4 py-6">
-        <p className="text-[14px] font-semibold text-ink">No chats yet</p>
-        <p className="mt-1 text-[13.5px] leading-snug text-ink-2">The quickest answers usually come from your own class. Open a classmate in the Classroom and choose Message.</p>
-        <Link to="/classroom" className="btn btn-secondary mt-3">Open Classroom</Link>
-      </div>
-    );
-  return (
-    <ul className="space-y-px py-1">
-      {list.map((c) => (
-        <li key={c.id}>
-          <Link
-            to={`/messages/${c.id}`}
-            aria-current={c.id === activeId ? 'page' : undefined}
-            className={clsx('mx-2 flex items-center gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors', c.id === activeId ? 'bg-[var(--fill)]' : 'hoverable:bg-paper')}
-          >
-            <Initial name={c.title} />
-            <span className="min-w-0 flex-1 leading-tight">
-              <span className="flex items-center gap-2">
-                <span className="truncate text-[14px] font-semibold">{c.title}</span>
-                {c.college && !c.classmate && <Chip>{c.college}</Chip>}
-              </span>
-              {draftOf(c.id) ? (
-                <span className="mt-0.5 block truncate text-[12.5px] text-ink-3"><span className="font-semibold text-ink-2">Draft: </span>{draftOf(c.id)}</span>
-              ) : (
-                <span className="mt-0.5 block truncate text-[12.5px] text-ink-3">{c.last ?? 'No messages yet'}</span>
-              )}
-            </span>
-            <span className="shrink-0 self-start pt-0.5 text-[11.5px] text-ink-3">{short(c.at)}</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-const draftOf = (chatId: string) => readDraft(chatId).trim().replace(/\s+/g, ' ');
-
-function RequestList({ list, active }: { list: MessageRequest[]; active?: string }) {
-  if (list.length === 0)
-    return <p className="px-4 py-6 text-[13.5px] leading-snug text-ink-2">No requests. Someone outside your class can ask you about a topic; it shows up here first.</p>;
-  return (
-    <ul className="space-y-px py-1">
-      {list.map((r) => (
-        <li key={r.id}>
-          <Link
-            to={`/messages/requests/${r.id}`}
-            aria-current={r.id === active ? 'page' : undefined}
-            className={clsx('mx-2 flex items-start gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors', r.id === active ? 'bg-[var(--fill)]' : 'hoverable:bg-paper')}
-          >
-            <Initial name={r.from} />
-            <span className="min-w-0 flex-1 leading-tight">
-              <span className="flex items-center gap-2">
-                <span className="truncate text-[14px] font-semibold">{r.from}</span>
-                {r.college && <Chip>{r.college}</Chip>}
-              </span>
-              <span className="mt-0.5 block truncate text-[12.5px] font-medium text-ink-2">About: {r.topic.label}</span>
-              <span className="mt-0.5 line-clamp-2 text-[12.5px] text-ink-3">{r.firstMessage}</span>
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -231,7 +66,7 @@ function RequestView({ rid }: { rid: string }) {
     setError(null);
     try {
       const chat = await api.chat.respond(rid, action);
-      navigate(chat ? `/messages/${chat}` : '/messages?tab=requests', { replace: true });
+      navigate(chat ? `/messages/${chat}` : '/messages', { replace: true });
     } catch (e) {
       setError(explain(e));
       setBusy(null);
@@ -246,18 +81,18 @@ function RequestView({ rid }: { rid: string }) {
           return (
             <div className="m-auto max-w-[34ch] px-6 text-center">
               <p className="text-[15px] font-semibold">This request is not here any more</p>
-              <Link to="/messages?tab=requests" className="btn btn-secondary mt-3">Back to requests</Link>
+              <Link to="/messages" className="btn btn-secondary mt-3">Back to People</Link>
             </div>
           );
         return (
           <div className="min-h-0 flex-1 overflow-y-auto">
             <article aria-labelledby={h} className="mx-auto w-full max-w-[560px] px-5 py-6">
-              <Link to="/messages?tab=requests" className="btn btn-tertiary -ml-2 mb-2 lg:hidden"><Icon name="chevron" size={16} className="rotate-180" /> Requests</Link>
+              <Link to="/messages" className="btn btn-tertiary -ml-2 mb-2 lg:hidden"><Icon name="chevron" size={16} className="rotate-180" /> People</Link>
               <div className="flex items-center gap-3">
-                <Initial name={r.from} size={48} />
+                <Face id={r.fromId ?? r.id} name={r.from} size={48} />
                 <div className="leading-tight">
                   <h2 id={h} className="text-[18px] font-semibold tracking-[-0.01em]">{r.from}</h2>
-                  <p className="mt-0.5 flex items-center gap-2 text-[13px] text-ink-2">{r.college && <Chip>{r.college}</Chip>} not in your class</p>
+                  <p className="mt-0.5 text-[13px] text-ink-2">{r.college ? `${r.college}, not in your class` : 'Not in your class'}</p>
                 </div>
               </div>
               <p className="mt-5 rounded-[14px] border border-rule bg-paper px-3.5 py-2.5 text-[13.5px]">
@@ -294,7 +129,7 @@ function Thread({ id }: { id: string }) {
           <div className="m-auto max-w-[34ch] px-6 text-center">
             <p className="text-[15px] font-semibold">This chat is not available</p>
             <p className="mt-1 text-[13px] text-ink-2">It may have been removed, or you blocked the person.</p>
-            <Link to="/messages" className="btn btn-secondary mt-3">Back to messages</Link>
+            <Link to="/messages" className="btn btn-secondary mt-3">Back to People</Link>
           </div>
         )
       }
@@ -308,7 +143,6 @@ function ThreadBody({ t }: { t: ChatThread }) {
     setTextState(v);
     writeDraft(t.id, v);
   };
-  const [openMeta, setOpenMeta] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reporting, setReporting] = useState<ChatMessage | null>(null);
   const [blocking, setBlocking] = useState(false);
@@ -317,6 +151,12 @@ function ThreadBody({ t }: { t: ChatThread }) {
   const box = useRef<HTMLTextAreaElement>(null);
   const seen = useRef({ n: t.messages.length, states: new Map(t.messages.map((m) => [m.id, m.state])) });
   const label = useId();
+  const tab = tabOf(useSearchParams()[0].get('tab'));
+  const [menu, setMenu] = useState(false);
+  const menuAt = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const now = nowLine(t.peerId);
+  const from = t.kind === 'group' ? 'Group' : t.classmate ? 'Your class' : t.college ? `${t.college}, came in through a request` : 'Came in through a request';
 
   useEffect(() => {
     const el = box.current;
@@ -349,6 +189,17 @@ function ThreadBody({ t }: { t: ChatThread }) {
     if (notes.length) setAnnounce(notes.join(' '));
   }, [t.messages, t.title]);
 
+  const edit = useCallback((m: ChatMessage) => {
+    setTextState(m.body);
+    writeDraft(t.id, m.body);
+    const el = box.current;
+    if (el) {
+      el.value = m.body;
+      fit(el);
+      el.focus();
+    }
+  }, [t.id]);
+
   const send = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const body = text.trim();
@@ -369,55 +220,37 @@ function ThreadBody({ t }: { t: ChatThread }) {
   return (
     <>
       <header className="flex items-center gap-3 border-b border-rule px-3 py-3 lg:px-5">
-        <Link to="/messages" aria-label="Back to messages" className="hit grid h-9 w-9 place-items-center rounded-full text-ink-2 hoverable:bg-sunk lg:hidden">
+        <Link to={withTab('/messages', tab)} aria-label="Back to People" className="hit grid h-9 w-9 place-items-center rounded-full text-ink-2 hoverable:bg-sunk lg:hidden">
           <Icon name="chevron" size={18} className="rotate-180" />
         </Link>
-        <Initial name={t.title} size={38} />
+        <Face id={t.kind === 'group' ? t.id : t.peerId ?? t.id} name={t.title} />
         <div className="min-w-0 flex-1 leading-tight">
           <h2 className="truncate text-[15px] font-semibold">{t.title}</h2>
-          <p className="mt-0.5 truncate text-[12px] text-ink-3">{t.classmate ? 'Your class' : t.college ? `${t.college}, came in through a request` : 'Came in through a request'}</p>
+          <p className="mt-0.5 truncate text-[13px] text-ink-2">{now ? `${from} · ${now}` : from}</p>
         </div>
-        {t.kind === 'dm' && <button onClick={() => setBlocking(true)} className="btn btn-tertiary h-8 px-2 text-[12.5px]">Block</button>}
+        {t.kind === 'dm' && (
+          <button ref={menuAt} type="button" onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu} aria-controls={menu ? menuId : undefined} aria-label={`More for ${t.title}`} className="hit grid h-9 w-9 place-items-center rounded-full text-ink-2 transition-colors hoverable:bg-sunk">
+            <svg viewBox="0 0 24 24" width={18} height={18} fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+          </button>
+        )}
+        {menu && (
+          <Menu id={menuId} anchor={menuAt} label={`More for ${t.title}`} onClose={() => { setMenu(false); menuAt.current?.focus(); }}>
+            <button type="button" role="menuitem" className={ITEM} onClick={() => { setMenu(false); setBlocking(true); }}>Block {t.title}</button>
+          </Menu>
+        )}
       </header>
 
       <div ref={log} role="log" aria-label={`Messages with ${t.title}`} aria-live="off" tabIndex={0} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4 lg:px-6">
         {/* mt-auto anchors a short thread to the composer instead of leaving a void above it. */}
-        <ol className="mx-auto mt-auto flex w-full max-w-[640px] flex-col">
+        <ol className="mt-auto flex w-full flex-col">
           {t.messages.length === 0 && <li className="py-8 text-center text-[13.5px] text-ink-3">Say hello, and keep it about the subject.</li>}
-          {shapeThread(t.messages).map((it, i) =>
-            it.kind === 'day' ? (
-              <li key={it.key} className={clsx('flex items-center gap-3', i > 0 ? 'mb-2 mt-5' : 'mb-2')}>
-                <span aria-hidden="true" className="h-px flex-1 bg-rule" />
-                <span className="label-caps text-ink-3">{it.label}</span>
-                <span aria-hidden="true" className="h-px flex-1 bg-rule" />
-              </li>
-            ) : (
-              <Bubble
-                key={it.key}
-                m={it.m}
-                first={it.first}
-                last={it.last}
-                metaOpen={openMeta === it.m.id}
-                onToggleMeta={() => setOpenMeta((o) => (o === it.m.id ? null : it.m.id))}
-                onReport={() => setReporting(it.m)}
-                onEdit={() => {
-                  setText(it.m.body);
-                  const el = box.current;
-                  if (el) {
-                    el.value = it.m.body;
-                    fit(el);
-                    el.focus();
-                  }
-                }}
-              />
-            ),
-          )}
+          <Bubbles today={localDay(new Date())} messages={t.messages} onReport={setReporting} onEdit={edit} />
         </ol>
       </div>
       <p className="sr-only" role="status" aria-live="polite">{announce}</p>
 
       <form onSubmit={(e) => void send(e)} className="border-t border-rule bg-paper px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 lg:px-6">
-        <div className="mx-auto max-w-[640px]">
+        <div>
           {error && <p role="alert" className="mb-2 text-[13px] font-semibold text-ink">{error}</p>}
           <div className="flex items-end gap-2">
             <button
@@ -461,9 +294,7 @@ function ThreadBody({ t }: { t: ChatThread }) {
               <Icon name="send" size={17} />
             </button>
           </div>
-          <p className="mt-1.5 text-[11.5px] text-ink-3">
-            {t.mediaOpen ? 'Messages are checked before they are delivered.' : 'Pictures, files and links open once you have both replied. Messages are checked before they are delivered.'}
-          </p>
+          {!t.mediaOpen && <p className="mt-1.5 text-[12px] text-ink-2">Pictures, files and links open once you have both replied.</p>}
         </div>
       </form>
 
@@ -473,58 +304,68 @@ function ThreadBody({ t }: { t: ChatThread }) {
   );
 }
 
+/** The messages themselves. Typing in the box below does not draw them again; a new day does (`today`), for "Yesterday". */
+const Bubbles = memo(function Bubbles({ messages, onReport, onEdit }: { today: string; messages: ChatMessage[]; onReport: (m: ChatMessage) => void; onEdit: (m: ChatMessage) => void }) {
+  return shapeThread(messages).map((it, i) =>
+    it.kind === 'day' ? (
+      <li key={it.key} className={clsx('text-center text-[13px] text-ink-2', i > 0 ? 'mb-2 mt-5' : 'mb-2')}>{it.label}</li>
+    ) : (
+      <Bubble key={it.key} m={it.m} first={it.first} last={it.last} onReport={() => onReport(it.m)} onEdit={() => onEdit(it.m)} />
+    ),
+  );
+});
+
 /** One line per textarea: grow with the text up to 140px. */
 function fit(el: HTMLTextAreaElement) {
   el.style.height = 'auto';
   el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
 }
 
-function Bubble({
-  m,
-  first,
-  last,
-  metaOpen,
-  onToggleMeta,
-  onReport,
-  onEdit,
-}: {
-  m: ChatMessage;
-  first: boolean;
-  last: boolean;
-  metaOpen: boolean;
-  onToggleMeta: () => void;
-  onReport: () => void;
-  onEdit: () => void;
-}) {
+/** How long a finger rests on a message before its menu opens, as in other chat apps. */
+const HOLD_MS = 450;
+
+function Bubble({ m, first, last, onReport, onEdit }: { m: ChatMessage; first: boolean; last: boolean; onReport: () => void; onEdit: () => void }) {
   const mine = m.mine;
-  // Report is on demand: a delivered message from someone else shows it on hover or focus (laptop) or on a tap.
   const reportable = !mine && m.state === 'delivered';
   const showTime = m.state === 'delivered' && last;
-  const meta = showTime || m.state !== 'delivered' || reportable;
+  const [menu, setMenu] = useState(false);
+  const arrow = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const hold = useRef(0);
+  const letGo = () => window.clearTimeout(hold.current);
+  useEffect(() => letGo, []);
+  const close = () => {
+    setMenu(false);
+    arrow.current?.focus({ preventScroll: true });
+  };
+  const copy = async () => {
+    close();
+    try {
+      await navigator.clipboard.writeText(m.body);
+      showToast({ text: 'Message copied' });
+    } catch {
+      showToast({ text: 'Could not copy. Select the text instead.' });
+    }
+  };
   return (
-    <li className={clsx('group flex flex-col', mine ? 'items-end' : 'items-start', first ? 'mt-2.5 first:mt-0' : 'mt-1')}>
+    <li className={clsx('flex flex-col', mine ? 'items-end' : 'items-start', first ? 'mt-2.5 first:mt-0' : 'mt-1')}>
+      {/* The menu sits behind an arrow in the bubble's corner: shown on hover or focus, or press and hold on a phone.
+          Nothing is added under the message, so the thread never moves. */}
       <div
-        role={reportable ? 'button' : undefined}
-        tabIndex={reportable ? 0 : undefined}
-        aria-expanded={reportable ? metaOpen : undefined}
-        aria-label={reportable ? `${m.author}: ${m.body}` : undefined}
-        onClick={reportable ? onToggleMeta : undefined}
-        onKeyDown={
-          reportable
-            ? (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onToggleMeta();
-                }
-              }
-            : undefined
-        }
+        data-open={menu || undefined}
+        onPointerDown={(e) => {
+          letGo();
+          if (e.pointerType !== 'mouse') hold.current = window.setTimeout(() => setMenu(true), HOLD_MS);
+        }}
+        onPointerUp={letGo}
+        onPointerCancel={letGo}
+        onPointerMove={(e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 4) letGo(); }}
+        onContextMenu={(e) => { if ((e.nativeEvent as PointerEvent).pointerType === 'touch') e.preventDefault(); }}
         className={clsx(
-          'max-w-[82%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[18px] px-3.5 py-2.5 text-[14.5px] leading-snug transition-opacity',
+          'people-bubble relative whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[18px] px-3.5 py-2.5 text-[14.5px] leading-snug transition-opacity',
           // Only the last bubble of a run gets the tail corner.
           mine ? 'bg-sunk text-ink' : 'border border-rule bg-sheet text-ink',
           last && (mine ? 'rounded-br-[6px]' : 'rounded-bl-[6px]'),
-          reportable && 'cursor-pointer',
           m.state === 'sending' && 'opacity-70',
           // Held is a wait, not a "not sure": neutral ink, dashed, never copper.
           m.state === 'held' && 'border border-dashed border-ink-3',
@@ -532,18 +373,21 @@ function Bubble({
         )}
       >
         {m.body}
+        <button ref={arrow} type="button" onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu} aria-controls={menu ? menuId : undefined} aria-label={`Options for the message from ${mine ? 'you' : m.author}: ${m.body.slice(0, 60)}`} className="people-arrow">
+          <Icon name="down" size={16} />
+        </button>
       </div>
-      {meta && (
-        <div
-          className={clsx(
-            'max-w-[82%] flex-wrap items-center gap-x-2 px-1 text-[11.5px] text-ink-3',
-            // A reportable bubble in the middle of a run has no time: its row only opens on demand.
-            !showTime && reportable && !metaOpen ? 'hidden group-hover:flex group-focus-within:flex' : 'flex',
-            'mt-1',
-          )}
-        >
+      {menu && (
+        <Menu id={menuId} anchor={arrow} start={!mine} onClose={close} label="Message options">
+          <button type="button" role="menuitem" className={ITEM} onClick={() => void copy()}>Copy</button>
+          {reportable && <button type="button" role="menuitem" className={ITEM} onClick={() => { setMenu(false); onReport(); }}>Report</button>}
+        </Menu>
+      )}
+      {(showTime || m.state !== 'delivered') && (
+        <div className="people-bubble mt-1 flex flex-wrap items-center gap-x-2 px-1 text-[11.5px] text-ink-3">
           {showTime && <time dateTime={m.at}>{clock(m.at)}</time>}
-          {m.state === 'sending' && <span>{features.moderation ? 'Sending' : 'Waiting for a check that is not switched on yet. Not delivered.'}</span>}
+          {m.state === 'sending' && features.moderation && <span className="check-line" aria-hidden="true" />}
+          {m.state === 'sending' && <span>{features.moderation ? 'Being checked, then delivered' : 'Waiting for a check that is not switched on yet. Not delivered.'}</span>}
           {m.state === 'held' && <span className="font-medium text-ink-2">{HELD_NOTE}</span>}
           {m.state === 'blocked' && (
             <>
@@ -552,19 +396,6 @@ function Bubble({
               </span>
               <button type="button" onClick={onEdit} className="btn btn-tertiary h-8 px-2 text-[12.5px]">Edit and resend</button>
             </>
-          )}
-          {reportable && (
-            <button
-              type="button"
-              onClick={onReport}
-              className={clsx(
-                'btn btn-tertiary h-8 px-2 text-[12.5px] transition-opacity',
-                metaOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
-              )}
-              aria-label={`Report this message from ${m.author}`}
-            >
-              Report
-            </button>
           )}
         </div>
       )}

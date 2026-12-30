@@ -1,6 +1,5 @@
 // Home's pure rules (docs/specs/apple/home-today.md). No React here, so each rule has a test.
-import { localDay, timeOfDay } from '../../ui/intl';
-import { differenceInCalendarDays } from '../../ui/datefmt';
+import { timeOfDay } from '../../ui/intl';
 
 // ---------- A1/A2: greeting ----------
 
@@ -17,54 +16,8 @@ export function homeGreeting(hour: number, first?: string): { title: string; lat
 
 export const LATE_LINE = '15 minutes, then sleep counts as revision.';
 
-// ---------- A3: the stat strip ----------
-
-export interface Stat {
-  value: string;
-  sub: string;
-  /** The number a count-up runs to, when the value is a plain count. */
-  n?: number;
-}
-
-/** Exam countdown. The night before it says "Tomorrow", not "1 days". */
-export function examStat(days: number, examName: string, startsLabel: string): Stat {
-  if (days <= 0) return { value: 'Today', sub: `${examName} starts` };
-  if (days === 1) return { value: 'Tomorrow', sub: `${examName} starts` };
-  return { value: `${days} days`, sub: `from ${startsLabel}`, n: days };
-}
-
-/**
- * Studied this week. A zero on Monday reads as failure, so it says "New week" instead; a zero later in the week
- * says plainly that nothing is logged yet. The week starts Monday, like weekMinutes in data/week.
- */
-export function studiedStat(mins: number | undefined, status: 'loading' | 'ready' | 'error', now: Date): Stat {
-  if (status === 'error') return { value: '-', sub: 'could not load' };
-  if (mins === undefined) return { value: '', sub: 'this week' };
-  if (mins === 0) return { value: '-', sub: now.getDay() === 1 ? 'New week' : 'Nothing yet this week' };
-  return { value: `${Math.floor(mins / 60)}h ${mins % 60}m`, sub: 'this week' };
-}
-
-/** Count-ups run on the first Home visit of the local day only, never on back-navigation (00-system section 1). */
-// One key holding the day, not one key per day, so it never piles up. `peerhall-` so wipeThisDevice() removes it.
+// Home used to count its stat strip up once a day and kept the day here. Nothing writes it now; sign-out still clears it.
 export const COUNT_KEY = 'peerhall-home-counted';
-
-export function firstVisitToday(store: Pick<Storage, 'getItem' | 'setItem'> | null, now: Date): boolean {
-  if (!store) return false;
-  try {
-    const day = localDay(now);
-    if (store.getItem(COUNT_KEY) === day) return false;
-    store.setItem(COUNT_KEY, day);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** The value at time t (0..1) of a count-up to n: integer steps, ease-out, never above n. */
-export function countAt(n: number, t: number): number {
-  const c = Math.min(1, Math.max(0, t));
-  return Math.min(n, Math.round(n * (1 - (1 - c) ** 3)));
-}
 
 // ---------- C: the one next step ----------
 
@@ -143,19 +96,7 @@ export function daysRing(left: number, done: boolean): { pct: number; label: str
   return { pct: Math.max(0.08, 1 - left / 7), label: String(left), late: false };
 }
 
-// ---------- D2: coming up ----------
-
-/**
- * "Due this week": of the Coming up rows (the same list, from the class's dated notices and deadlines), the ones not
- * done that fall today or within the next 7 calendar days. One source, so the number and the list agree.
- */
-export function dueThisWeek(rows: { id: string; due: string }[], done: Record<string, boolean>, now: Date): number {
-  return rows.filter((r) => {
-    if (done[r.id]) return false;
-    const d = differenceInCalendarDays(new Date(r.due), now);
-    return d >= 0 && d <= 7;
-  }).length;
-}
+// ---------- The calendar's list ----------
 
 /**
  * Date order, with done rows sunk to the bottom (still in date order among themselves). Rows in `holding` stay where
@@ -165,34 +106,6 @@ export function sortComingUp<T extends { id: string; due: string }>(rows: T[], d
   const byDate = [...rows].sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
   const sunk = (r: T) => !!done[r.id] && !holding.has(r.id);
   return [...byDate.filter((r) => !sunk(r)), ...byDate.filter(sunk)];
-}
-
-// ---------- D: the grid ----------
-
-export type GridTile = 'shelf' | 'comingUp' | 'ready' | 'subjects' | 'today';
-
-const WIDE: ReadonlySet<GridTile> = new Set(['shelf', 'ready', 'subjects']);
-
-/**
- * The 2-column grid (1.65fr | 1fr) never leaves an empty cell. When the count is odd, the first wide tile (Read next,
- * readiness, subjects) takes a whole row at the top; the rest pair up in reading order, the wide one of each pair in
- * the wide column. Returns the laptop order, each tile with whether it spans both columns.
- */
-export function gridPlan(present: GridTile[]): { tile: GridTile; span: boolean }[] {
-  const order: GridTile[] = ['shelf', 'comingUp', 'ready', 'subjects', 'today'];
-  let list = order.filter((t) => present.includes(t));
-  const out: { tile: GridTile; span: boolean }[] = [];
-  if (list.length % 2 === 1) {
-    const lone = list.find((t) => WIDE.has(t)) ?? list[0];
-    out.push({ tile: lone, span: true });
-    list = list.filter((t) => t !== lone);
-  }
-  for (let i = 0; i < list.length; i += 2) {
-    const pair = [list[i], list[i + 1]];
-    if (!WIDE.has(pair[0]) && WIDE.has(pair[1])) pair.reverse();
-    out.push(...pair.map((tile) => ({ tile, span: false })));
-  }
-  return out;
 }
 
 // ---------- D4: today's classes ----------

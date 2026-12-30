@@ -146,39 +146,44 @@ const normCode = (s: string) => s.replace(/[\s\-]+/g, '').toUpperCase();
 
 // ---------- kind ----------
 
+/** The kind rules are large patterns: each list is built the first time a notice is read, not when the app starts. */
+const once = <T,>(make: () => T) => {
+  let made: T | undefined;
+  return () => (made ??= make());
+};
 /** Checked in this order, first match wins: these are about the class as a whole. Words come from lexicon.ts. */
-const FIRST_RULES: [NoticeKind, RegExp][] = [
+const firstRules = once((): [NoticeKind, RegExp][] => [
   ['holiday', kindRe('holiday')],
   ['timetable-change', kindRe('change', 'timetable')],
   ['fee', kindRe('fee')],
   ['registration', kindRe('registration')],
-];
+]);
 /** Academic work: whichever is named FIRST wins, so "assignment before the series test" is an assignment. */
-const ACADEMIC_RULES: [NoticeKind, RegExp][] = [
+const academicRules = once((): [NoticeKind, RegExp][] => [
   ['viva', kindRe('viva')],
   ['series-test', kindRe('series')],
   ['exam', kindRe('exam')],
   ['lab-record', uniRe(String.raw`\b(?:lab|laboratory)\s*(?:record|report|manual|observation|file)s?\b|\brecord\s*(?:book|submission|work|file)?s?\b|\bobservation\s+book\b|ലാബ്\s?റെക്കോർഡ്[\p{L}\p{M}]*`, 'i')],
   ['assignment', kindRe('assignment')],
-];
+]);
 /** Only when nothing above matched: a bare "submit" is most likely an assignment. */
-const LAST_RULES: [NoticeKind, RegExp][] = [
+const lastRules = once((): [NoticeKind, RegExp][] => [
   ['assignment', kindRe('submit')],
   ['event', kindRe('event')],
-];
+]);
 
 export function classifyKind(text: string): { kind: NoticeKind; matched?: string } {
-  for (const [kind, re] of FIRST_RULES) {
+  for (const [kind, re] of firstRules()) {
     const m = re.exec(text);
     if (m) return { kind, matched: m[0].trim().toLowerCase() };
   }
   let best: { kind: NoticeKind; matched: string; at: number } | undefined;
-  for (const [kind, re] of ACADEMIC_RULES) {
+  for (const [kind, re] of academicRules()) {
     const m = re.exec(text);
     if (m && (!best || m.index < best.at)) best = { kind, matched: m[0].trim().toLowerCase(), at: m.index };
   }
   if (best) return { kind: best.kind, matched: best.matched };
-  for (const [kind, re] of LAST_RULES) {
+  for (const [kind, re] of lastRules()) {
     const m = re.exec(text);
     if (m) return { kind, matched: m[0].trim().toLowerCase() };
   }

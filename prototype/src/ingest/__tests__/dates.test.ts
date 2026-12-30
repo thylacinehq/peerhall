@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IST_CTX, browserDateCtx, localeDayFirst, findDates as findDatesIn, formatWhen, resolvePhrase as resolvePhraseIn, type DateCtx, type ResolvedDate, type TimeInput } from '../dates.ts';
+import { IST_CTX, browserDateCtx, inZone, localeDayFirst, findDates as findDatesIn, formatWhen, resolvePhrase as resolvePhraseIn, type DateCtx, type ResolvedDate, type TimeInput } from '../dates.ts';
 
 // Existing cases are the KTU class: Asia/Kolkata, day first.
 const findDates = (text: string, received: TimeInput, ctx: DateCtx = IST_CTX) => findDatesIn(text, received, ctx);
@@ -268,6 +268,13 @@ describe('other countries', () => {
     const r = findDates('Quiz 16/12, lab 05/06', RNY, NY);
     expect(r[1].ambiguous).toBeNull();
     expect(r[1].start.slice(0, 10)).toBe('2027-06-05');
+  });
+  it('a day with a clock change has both offsets, whichever half is read first', () => {
+    // New York goes from -05:00 to -04:00 at 07:00 UTC on 14 March 2027.
+    for (let i = 0; i < 2; i++) {
+      expect(inZone('2027-03-14T06:59:00Z', 'America/New_York')).toBe('2027-03-14T01:59:00-05:00');
+      expect(inZone('2027-03-14T07:00:00Z', 'America/New_York')).toBe('2027-03-14T03:00:00-04:00');
+    }
   });
   it('uses the zone for today, tomorrow and clock times', () => {
     // 23:30 in New York on 9 Dec is 04:30 UTC on 10 Dec: still the 9th for this class.

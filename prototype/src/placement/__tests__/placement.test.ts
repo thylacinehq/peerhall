@@ -6,7 +6,7 @@ import { buildIndex, scoreAll, shortlist, tokens } from '../bm25';
 import { noProvider, placePages } from '../pipeline';
 import { cleanText, needsVision } from '../text';
 
-const subjects = syllabusFromNodes(nodes);
+const subjects = syllabusFromNodes(nodes.filter((n) => n.kind !== 'subject' || n.parentId === 's5'));
 const page = (n: number, text: string) => ({ page: n, text, needsVision: needsVision(cleanText(text)) });
 
 describe('syllabusFromNodes', () => {

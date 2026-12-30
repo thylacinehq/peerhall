@@ -25,7 +25,7 @@ export interface KNode {
   topics?: string[];
   /** For subjects: the KTU course behind it. */
   course?: Course;
-  /** For subjects: the stage the curriculum places it in, where known. The demo seed leaves it unset. */
+  /** For subjects: the stage the curriculum places it in, where known. */
   stage?: number;
 }
 

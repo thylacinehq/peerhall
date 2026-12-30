@@ -23,6 +23,8 @@ interface Chat {
   /** Not in the same class: every message goes to the AI check. */
   stranger: boolean;
   messages: ChatMessage[];
+  /** A group's own name. */
+  title?: string;
   hidden?: boolean;
 }
 
@@ -83,7 +85,7 @@ const mediaOpen = (c: Chat) => mediaAllowed(c.messages.filter((m) => m.state ===
 const lastOf = (c: Chat) => [...c.messages].reverse().find((m) => m.state === 'delivered' || (m.mine && m.state !== 'blocked'));
 const summary = (c: Chat): ChatSummary => {
   const last = lastOf(c);
-  return { id: c.id, kind: c.kind, title: nameOf(c.peerId), college: collegeOf(c.peerId), classmate: !c.stranger, last: last?.body, at: last?.at ?? iso(0) };
+  return { id: c.id, kind: c.kind, title: c.title ?? nameOf(c.peerId), ...(c.kind === 'dm' ? { college: collegeOf(c.peerId), peerId: c.peerId } : {}), classmate: !c.stranger, last: last?.body, lastMine: last?.mine, at: last?.at ?? iso(0) };
 };
 const visible = (c: Chat) => !c.hidden;
 
@@ -100,6 +102,14 @@ const demoAi = (body: string): 'delivered' | 'held' =>
   /\b(meet\s?up|come over|hang\s?out|alone|where do you live|your address)\b/i.test(body) ? 'held' : 'delivered';
 
 const find = (id: string) => chats.find((c) => c.id === id && visible(c));
+
+/** An accepted group invite opens as a chat with the person who asked. Kept for the visit, like the rest. */
+export function joinDemoGroup(id: string, title: string, byName: string) {
+  const by = [...peopleById.values()].find((p) => p.name === byName);
+  if (!by || chats.some((c) => c.id === id)) return;
+  chats.push({ id, kind: 'group', title, peerId: by.id, stranger: false, messages: [msg(false, by.id, 'Welcome. We go through one module a night until the exam.', 0)] });
+  emitChat();
+}
 
 export const demoChat: Api['chat'] = {
   async list() {
@@ -152,7 +162,7 @@ export const demoChat: Api['chat'] = {
     return c.id;
   },
   async requests() {
-    return requests.map(({ fromId: _f, ...r }) => r);
+    return [...requests];
   },
   async sent() {
     return [...sent];

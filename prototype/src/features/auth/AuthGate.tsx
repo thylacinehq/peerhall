@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router';
 import { api, auth as authApi } from '../../data/api';
 import { useLegal } from '../../data/legal';
@@ -8,7 +8,7 @@ import { LoadingBar } from '../../ui/QueryView';
 import { StateView } from '../../ui/StateView';
 import { Centered } from './Centered';
 import { rememberReturn, takeReturn } from './onboarding';
-import { SignedInContext } from './signedIn';
+import { SignedInContext, isOpenPage } from './signedIn';
 import { ConsentWhenNeeded } from '../legal/ConsentWhenNeeded';
 
 // First-run screens are their own chunks: a signed-in student never downloads them.
@@ -23,8 +23,9 @@ const AccountDeleted = lazy(() => import('./SessionEnded').then((m) => ({ defaul
 const STAGING = import.meta.env.VITE_STAGING_TOUR === '1';
 const StagingGate = STAGING ? lazy(() => import('../staging/StagingGate').then((m) => ({ default: m.StagingGate }))) : null;
 
-/** Pages anyone may open without an account: the legal pages, the takedown form (a rights holder has no account) and the states gallery. */
-const OPEN = ['/terms', '/privacy', '/help', '/takedown', '/takedown/log', '/dev/states'];
+// The site opens on the landing page for anyone signed out (public/first.js). That runs when a page loads, so a
+// sign-out made inside the app has to go there itself.
+const LANDING_FIRST = import.meta.env.VITE_LANDING_FIRST === '1';
 
 /**
  * The app opens only for a signed-in person who belongs to a class. In demo the sign-in is pretend
@@ -87,6 +88,21 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
     if (back && back !== pathname + search) navigate(back, { replace: true });
   }, [state.status, pathname, search, navigate]);
 
+  // The shell reads who is signed in once, when it mounts. If that person changes while an open page is up (a sign-in in
+  // another tab), the shell is built again, so it never carries one person's name or saved places over to the next.
+  const open = isOpenPage(pathname);
+  const person = state.status === 'loading' || state.status === 'error' ? null : (signedInId ?? '');
+  const [seat, setSeat] = useState({ person, n: 0 });
+  if (person !== null && person !== seat.person) setSeat({ person, n: open && seat.person !== null ? seat.n + 1 : seat.n });
+
+  // Signing out ends on the landing page. Open pages (terms, help) and invite links stay where they are.
+  const wasIn = useRef(false);
+  if (signedInId) wasIn.current = true;
+  const leaving = LANDING_FIRST && state.status === 'signedOut' && wasIn.current && !open && !matchPath('/j/:code', pathname);
+  useEffect(() => {
+    if (leaving) window.location.replace('/');
+  }, [leaving]);
+
   // "You're in.": a sign-in made on this screen holds the signed-out screen 400ms (250 under reduced motion) so its
   // check mark is seen. Derived during render, so the next screen never flashes in first.
   const [beat, setBeat] = useState({ from: state.status, on: false });
@@ -98,14 +114,24 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
     return () => window.clearTimeout(t);
   }, [beat.on]);
 
-  if (OPEN.includes(pathname)) return <SignedInContext.Provider value={state.status === 'ready'}>{children}</SignedInContext.Provider>;
-  return <Suspense fallback={null}>{screen()}</Suspense>;
+  // One tree for open and signed-in pages, so going between them keeps the shell instead of building it again.
+  // #main stays too, so it is put back at its top here.
+  useLayoutEffect(() => {
+    // Braces on purpose: scrollTo can return a promise, and React would take it for a cleanup function.
+    document.getElementById('main')?.scrollTo(0, 0);
+  }, [open]);
+  return (
+    <SignedInContext.Provider value={!open || state.status === 'ready'}>
+      <Suspense fallback={null}>{open ? <Fragment key={seat.n}>{children}</Fragment> : screen()}</Suspense>
+    </SignedInContext.Provider>
+  );
 
   function screen(): ReactNode {
+  if (leaving) return null;
   if (beat.on) return signedOut();
   switch (state.status) {
     case 'ready':
-      return team(<>{children}</>);
+      return team(<Fragment key={seat.n}>{children}</Fragment>);
     case 'loading':
       return <Checking onRetry={state.refresh} />;
     case 'error':

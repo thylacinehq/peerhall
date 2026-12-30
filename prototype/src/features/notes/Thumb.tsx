@@ -1,5 +1,5 @@
 import { canvasPixelRatio } from './pixel-ratio';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { warmReader } from './pdf-early';
 
 /** Width of a review thumbnail, in CSS px. */
@@ -9,7 +9,7 @@ export const THUMB_W = 96;
  * A small picture of one PDF page, drawn with pdf.js the first time it scrolls into view. The
  * document is the same one the viewer opens, so the bytes are read once.
  */
-export function Thumb({ fileId, page, label }: { fileId: string; page: number; label: string }) {
+export const Thumb = memo(function Thumb({ fileId, page, label }: { fileId: string; page: number; label: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
   const [aspect, setAspect] = useState(3 / 4);
@@ -78,4 +78,4 @@ export function Thumb({ fileId, page, label }: { fileId: string; page: number; l
       {state === 'fail' && <span className="font-mono text-[12px] text-ink-3">p {page}</span>}
     </div>
   );
-}
+});

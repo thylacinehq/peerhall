@@ -68,6 +68,12 @@ const IN_CHUNK = 100;
 const SESSION_DAYS = 35;
 /** How often a watched timetable is checked for a classmate's edit while the tab is visible. */
 export const TIMETABLE_POLL_MS = 60_000;
+/**
+ * Screens that open together ask for the same notes list, so they share one read: for this long while it runs (short,
+ * so leaving a stuck screen and coming back asks again), and this long once it has arrived.
+ */
+const LIST_RUN_MS = 1_000;
+const LIST_KEEP_MS = 2_000;
 const ORDERS = ['dmy', 'mdy', 'ymd'] as const;
 const asOrder = (x: unknown) => ORDERS.find((o) => o === x);
 const one = <T,>(x: T | T[] | null | undefined): T | undefined => (Array.isArray(x) ? x[0] : (x ?? undefined));
@@ -85,6 +91,7 @@ const chunks = <T>(xs: T[], n = IN_CHUNK) => Array.from({ length: Math.ceil(xs.l
 
 export function createSupabaseApi(client: SupabaseClient): Api {
   const listeners = new Map<Topic, Set<() => void>>();
+  let chatTimer: number | undefined;
   const notify = (t: Topic) => listeners.get(t)?.forEach((cb) => cb());
 
   // Classmates edit the timetable too, and nothing pushes their edits here. While anything watches the timetable, its
@@ -272,8 +279,38 @@ export function createSupabaseApi(client: SupabaseClient): Api {
     return byFile;
   }
 
+  // Keyed by person and class as well as circle: nobody is handed a list that was read for someone else.
+  const lists = new Map<string, { value: Promise<NotesData>; until: number; reports: Set<Report>; last?: Parameters<Report> }>();
+  /** Wraps a write that changes a file or its pages: whoever reads the list during or after it gets a new read. */
+  const thenReread = <A extends unknown[], R>(write: (...a: A) => Promise<R>) => (...a: A): Promise<R> => (lists.clear(), write(...a).finally(() => lists.clear()));
+
+  async function readList(c: Ctx, circle: Parameters<Api['notes']['list']>[0], report: Report): Promise<NotesData> {
+    // 'queued' and 'failed' rows are uploads that never finished; only the uploader's own device shows them.
+    let q = client.from(FILES).select(FILE_COLS).is('taken_down_at', null).in('status', ['uploaded', 'ready']);
+    if (circle === 'class') q = q.eq('class_id', c.classId);
+    else if (circle === 'college') q = q.eq('college_id', c.collegeId);
+    // The files do not depend on the syllabus, so the two are asked for together.
+    const [l, rows] = await Promise.all([
+      loaded().then((x) => (report(0, 4, 'Opening your files'), x)),
+      q.order('created_at', { ascending: false }).then((r) => must<FileRow[]>(r)),
+    ]);
+    report(1, 4, 'Reading where each page goes');
+    const ids = rows.map((r) => r.id);
+    const [byFile, people, colleges, schemes] = await Promise.all([
+      placements(l, ids).then((x) => (report(2, 4, 'Finding who shared them'), x)),
+      names(rows.map((r) => r.uploader_id ?? '')),
+      client.from('colleges').select('id,short').then((r) => must<{ id: string; short: string }[]>(r)),
+      schemesOf(ids),
+    ]);
+    report(3, 4, 'Putting it together');
+    const files: NoteFile[] = rows.map((r) => ({ file: withScheme(toResource(r), schemes), tags: placementsToTags(byFile.get(r.id) ?? [], l.topics) }));
+    report(4, 4, 'Done');
+    return { files, colleges: Object.fromEntries(colleges.map((x) => [x.id, x.short])), people, homeCollege: c.collegeId, arrivals: null };
+  }
+
   const subjectOf = (l: Loaded) => (id: ID) => l.subjectOfNode.get(id);
   const noticeRpc = createNoticesApi(client);
+  const filesApi = createFilesApi({ client, ctx, syllabus: async () => (await loaded()).syllabus });
 
   async function currentTimetable() {
     const c = await ctx();
@@ -313,12 +350,15 @@ export function createSupabaseApi(client: SupabaseClient): Api {
       const set = listeners.get(topic) ?? new Set();
       set.add(cb);
       listeners.set(topic, set);
-      // Chat has no push yet: while a screen is watching it, ask again every 8 seconds.
-      const poll = topic === 'chat' ? window.setInterval(() => !document.hidden && cb(), 8000) : undefined;
+      // Chat has no push yet: while any screen is watching it, one timer asks again for all of them every 8 seconds.
+      if (topic === 'chat') chatTimer ??= window.setInterval(() => !document.hidden && notify('chat'), 8000);
       if (topic === 'timetable') ttStop ??= watchTimetable();
       return () => {
         set.delete(cb);
-        if (poll) window.clearInterval(poll);
+        if (topic === 'chat' && set.size === 0) {
+          window.clearInterval(chatTimer);
+          chatTimer = undefined;
+        }
         if (topic === 'timetable' && set.size === 0) {
           ttStop?.();
           ttStop = undefined;
@@ -430,25 +470,27 @@ export function createSupabaseApi(client: SupabaseClient): Api {
     notes: {
       async list(circle, report): Promise<NotesData> {
         const c = await ctx();
-        const l = await loaded();
-        report?.(0, 4, 'Opening your files');
-        // 'queued' and 'failed' rows are uploads that never finished; only the uploader's own device shows them.
-        let q = client.from(FILES).select(FILE_COLS).is('taken_down_at', null).in('status', ['uploaded', 'ready']);
-        if (circle === 'class') q = q.eq('class_id', c.classId);
-        else if (circle === 'college') q = q.eq('college_id', c.collegeId);
-        const rows = must<FileRow[]>(await q.order('created_at', { ascending: false }));
-        report?.(1, 4, 'Reading where each page goes');
-        const byFile = await placements(l, rows.map((r) => r.id));
-        report?.(2, 4, 'Finding who shared them');
-        const [people, colleges, schemes] = await Promise.all([
-          names(rows.map((r) => r.uploader_id ?? '')),
-          client.from('colleges').select('id,short').then((r) => must<{ id: string; short: string }[]>(r)),
-          schemesOf(rows.map((r) => r.id)),
-        ]);
-        report?.(3, 4, 'Putting it together');
-        const files: NoteFile[] = rows.map((r) => ({ file: withScheme(toResource(r), schemes), tags: placementsToTags(byFile.get(r.id) ?? [], l.topics) }));
-        report?.(4, 4, 'Done');
-        return { files, colleges: Object.fromEntries(colleges.map((x) => [x.id, x.short])), people, homeCollege: c.collegeId, arrivals: null };
+        const key = `${c.userId}/${c.classId}/${circle}`;
+        const have = lists.get(key);
+        if (have && have.until > Date.now()) {
+          if (report) {
+            have.reports.add(report);
+            if (have.last) report(...have.last);
+          }
+          return have.value;
+        }
+        const reports = new Set(report ? [report] : []);
+        const value = readList(c, circle, (...step) => {
+          entry.last = step;
+          reports.forEach((tell) => tell(...step));
+        });
+        const entry: NonNullable<typeof have> = { value, until: Date.now() + LIST_RUN_MS, reports };
+        lists.set(key, entry);
+        value.then(
+          () => (entry.until = Date.now() + LIST_KEEP_MS),
+          () => (entry.until = 0),
+        );
+        return value;
       },
       async get(fileId) {
         const l = await loaded();
@@ -552,8 +594,13 @@ export function createSupabaseApi(client: SupabaseClient): Api {
     },
 
     files: {
-      ...createFilesApi({ client, ctx, syllabus: async () => (await loaded()).syllabus }),
-      async placePages(fileId, pages, place) {
+      ...filesApi,
+      publish: thenReread(filesApi.publish),
+      setPlacements: thenReread(filesApi.setPlacements),
+      setTags: thenReread(filesApi.setTags!),
+      remove: thenReread(filesApi.remove),
+      flag: thenReread(filesApi.flag),
+      placePages: thenReread(async (fileId: ID, pages: { from: number; to: number }, place: { moduleId: ID; topic: string } | null) => {
         const c = await ctx();
         const l = await loaded();
         let topicId: string | undefined;
@@ -574,7 +621,7 @@ export function createSupabaseApi(client: SupabaseClient): Api {
           // Moving a page back to where the reader first put it is a row that already exists: nothing to add.
           must(await client.from('page_placements').upsert(rows, { onConflict: 'file_id,page_no,topic_id', ignoreDuplicates: true }));
         }
-      },
+      }),
     },
 
     search: {
@@ -801,12 +848,13 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         );
         return rows.map(toTakedown);
       },
-      async file(t) {
+      // The server can hide the file as the request arrives.
+      file: thenReread(async (t: Parameters<Api['takedowns']['file']>[0]) => {
         const c = await ctx();
         const name = (await names([c.userId]))[c.userId] ?? '';
         const row = must<{ id: string }>(await client.from('takedown_requests').insert(takedownInsert(t, c.userId, name)).select('id').single());
         return row.id;
-      },
+      }),
       async filePublic(t) {
         const { data, error } = await client.functions.invoke('report-public', {
           body: { name: t.name, email: t.email, target: t.target, link: t.link, reason: t.reason, details: t.details },

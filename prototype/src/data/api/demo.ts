@@ -14,7 +14,7 @@ import { demoUploaderShown } from '../uploader';
 import type { Resource } from '../types';
 import { REPEAT_INFRINGER_LIMIT, canUpload, copyrightStrikes, isBlockedHash } from '../legal-rules';
 import { confirmersOf, createDemoGroups } from './demo-groups';
-import { onChatChange } from './chat-bus';
+import { emitChat, onChatChange } from './chat-bus';
 import { lazyChat } from './lazy-chat';
 import { lazyMod } from './lazy-mod';
 import { emptyWeek } from '../../features/classroom/week-setup';
@@ -104,6 +104,10 @@ const classmateNames = classmates.map((c) => c.name);
 const demoGroups = createDemoGroups(
   classmates,
   [{ id: 'demo-group-1', groupName: 'Exam week revision', invitedBy: 'Fathima Rasheed', at: new Date().toISOString() }],
+  async (g) => {
+    if (g) (await import('./demo-chat')).joinDemoGroup(g.id, g.groupName, g.invitedBy);
+    emitChat();
+  },
 );
 
 const chat = lazyChat(() => import('./demo-chat').then((m) => m.demoChat));
