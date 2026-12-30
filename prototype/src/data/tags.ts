@@ -39,6 +39,8 @@ export interface TagValue<T> {
   ask: boolean;
   /** Who set it: the rules, or the uploader (a person's word, always final for the uploader). */
   by: 'rule' | 'uploader';
+  /** Another value the file itself names, offered beside `value` when the two disagree. */
+  said?: T;
 }
 
 export interface FileTags {

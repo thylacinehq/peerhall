@@ -36,11 +36,11 @@ describe('after an upload', () => {
 });
 
 describe('All correct', () => {
-  it('confirms every page in one go and moves none', () => {
+  it('confirms every placed page in one go, moves none, and leaves an unread page to be checked', () => {
     const pages = [pg(3, { confidence: 'low' }), pg(4, { checked: true }), pg(5, { needsVision: true, module: null, topic: null, confidence: 'low' }), pg(6, { confidence: 'medium' })];
     const out = confirmAll(pages);
-    expect(counts(out).checked).toBe(4);
-    expect(out.filter(isUnsure)).toHaveLength(0);
+    expect(counts(out).checked).toBe(3);
+    expect(out.filter(isUnsure).map((p) => p.page)).toEqual([5]);
     expect(out.map((p) => [p.module, p.topic, p.confidence])).toEqual(pages.map((p) => [p.module, p.topic, p.confidence]));
   });
 

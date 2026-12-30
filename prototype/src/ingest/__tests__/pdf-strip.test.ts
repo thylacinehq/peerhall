@@ -47,6 +47,12 @@ async function subtypes(bytes: Uint8Array): Promise<string[]> {
   if (!list) return [];
   return list.asArray().map((_, i) => ((list.lookup(i, PDFDict).get(PDFName.of('Subtype')) as PDFName).asString()));
 }
+async function links(bytes: Uint8Array): Promise<string[]> {
+  const doc = await pdfjs(bytes);
+  const out = (await (await doc.getPage(1)).getAnnotations()).map((a: { url?: string }) => a.url).filter((u): u is string => !!u);
+  await doc.loadingTask.destroy();
+  return out;
+}
 const sha = async (b: Uint8Array) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b as BlobPart as ArrayBuffer)), (x) => x.toString(16).padStart(2, '0')).join('');
 
 /** Strips, then checks the result against both layers and that the page still reads the same. */
@@ -98,7 +104,7 @@ describe('stripPdf', () => {
     });
     const clean = await stripAndCheck(dirty);
     expect(await subtypes(clean)).toEqual(['/Link']);
-    expect(latin1(clean)).toContain('https://ktu.edu.in/');
+    expect(await links(clean)).toEqual(['https://ktu.edu.in/']);
     expect(latin1(clean)).not.toMatch(/javascript:|calc\.exe|other\.pdf|app\.alert/);
   });
   it('drops a form widget with /AA, a RichMedia annotation and the page /AA; keeps Ink and Highlight', async () => {
@@ -112,6 +118,25 @@ describe('stripPdf', () => {
     const clean = await stripAndCheck(dirty);
     expect(await subtypes(clean)).toEqual(['/Highlight', '/Ink']);
     expect(latin1(clean)).not.toContain('app.alert');
+  });
+  it('keeps a link to a page about JavaScript, and a comment that names it', async () => {
+    const url = 'https://developer.mozilla.org/en-US/docs/Web/JavaScript';
+    const clean = await stripAndCheck(await make((d, page) => {
+      annot(d, page, { Subtype: 'Link', A: { S: 'URI', URI: PDFString.of(url) } });
+      annot(d, page, { Subtype: 'Highlight', QuadPoints: [10, 60, 60, 60, 10, 10, 60, 10], Contents: PDFString.of('HTML/CSS/JS') });
+    }));
+    expect(await links(clean)).toEqual([url]);
+    expect(await subtypes(clean)).toEqual(['/Link', '/Highlight']);
+  });
+  it('refuses a form with answers typed in, which the copy would lose; an empty or unticked one is fine', async () => {
+    const form = (v: object) => make((d, page) => {
+      d.catalog.set(PDFName.of('OpenAction'), js(d));
+      annot(d, page, { Subtype: 'Widget', FT: 'Tx', ...v });
+    });
+    await expect(stripPdf(await form({ V: PDFString.of('ANSWER 42') }))).rejects.toThrow('filled form');
+    await expect(stripPdf(await form({ Parent: { V: PDFString.of('ANSWER 42') } }))).rejects.toThrow('filled form');
+    await stripAndCheck(await form({ V: PDFString.of('') }));
+    await stripAndCheck(await form({ V: PDFName.of('Off') }));
   });
   it('drops an XFA form', async () => {
     await stripAndCheck(await make((d) => d.catalog.set(PDFName.of('AcroForm'), d.context.obj({ Fields: [], XFA: [PDFString.of('template'), PDFString.of('<xdp/>')] }))));

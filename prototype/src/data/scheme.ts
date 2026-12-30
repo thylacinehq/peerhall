@@ -8,7 +8,7 @@ import { plural } from '../ui/plural';
 /** A curriculum's version label as files name it: "Revised scheme" -> "Revised", "R21" -> "R21". Empty: unknown. */
 export function schemeFromLabel(label?: string | null): string | undefined {
   const s = label?.replace(/\s+/g, ' ').trim().replace(/\s*\bscheme$/i, '').trim();
-  return s ? s.slice(0, 40) : undefined;
+  return s ? s.slice(0, 40).trim() : undefined;
 }
 
 /** A file written for a scheme other than the student's own. Unknown on either side is never "other". */

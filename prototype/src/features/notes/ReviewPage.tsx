@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { isLocalId, useLocalFiles } from '../../data/local-files';
 import type { LocalFile } from '../../data/local-db';
 import { modulesOf, nodesById } from '../../data/store';
-import { applyFix, confirmAll, confirmRange, counts, isUnsure, labelsCsv, reviewOrder, runEnd, type Fix, type PlacedPage } from '../../placement/review';
+import { applyFix, confirmAll, confirmRange, counts, isUnread, isUnsure, labelsCsv, reviewOrder, runEnd, type Fix, type PlacedPage } from '../../placement/review';
 import { PageHeader } from '../../ui/Bento';
 import { Icon } from '../../ui/Icon';
 import { StateView } from '../../ui/StateView';
@@ -105,7 +105,9 @@ function Review({ f }: { f: LocalFile }) {
     return { rows: shownRows, folded: more ? 0 : rest.length, foldMedium: rest.some((p) => p.confidence === 'medium') };
   }, [f.pages, view, more]);
   const toLook = f.pages.length - c.checked;
-  const allCorrect = () => change(confirmAll(f.pages), `Marked ${plural(toLook, 'page')} correct`);
+  // Photo pages have no placement to accept: they stay on the list until someone places them.
+  const toAccept = f.pages.filter((p) => !p.checked && !isUnread(p)).length;
+  const allCorrect = () => change(confirmAll(f.pages), `Marked ${plural(toAccept, 'page')} correct`);
   const save = () => {
     const name = `${title}-labels.csv`;
     download(name, labelsCsv(f.name, f.subjectId, f.pages));
@@ -170,12 +172,12 @@ function Review({ f }: { f: LocalFile }) {
           </span>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {/* The one way to accept every page. The toast can take it back. Once all are checked, labels are the next thing. */}
-            {toLook > 0 && (
+            {toAccept > 0 && (
               <button onClick={allCorrect} className="btn btn-primary">
                 <Icon name="check" size={16} /> All correct
               </button>
             )}
-            <button onClick={save} disabled={c.checked === 0} className={clsx('btn', toLook > 0 ? 'btn-tertiary disabled:cursor-not-allowed disabled:opacity-50' : 'btn-primary')}>
+            <button onClick={save} disabled={c.checked === 0} className={clsx('btn', toAccept > 0 ? 'btn-tertiary disabled:cursor-not-allowed disabled:opacity-50' : 'btn-primary')}>
               {c.checked === 0 ? 'Download labels (check a page first)' : 'Download labels (CSV)'}
             </button>
           </div>

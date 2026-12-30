@@ -46,13 +46,17 @@ export function useSearchState() {
   return { q, circle, kind, exact, set };
 }
 
+/** The most hits one server search returns (server.ts asks for this many). */
+export const SERVER_LIMIT = 60;
+
 /**
  * A scope count with its unit (#13). Every scope number counts matches: one page, question, answer or message. A
  * signed-in class indexes only pages, so there a match is a page and says so ("25 pages"); the demo mixes kinds, so
- * it says "matches". `more` reads "5 more pages". Tabs name their own unit in the label ("Notes pages 25").
+ * it says "matches". The server answers with at most SERVER_LIMIT hits, so from there up the number is "60+". `more` reads "5 more pages". Tabs name their own unit in the label ("Notes pages 25").
  */
 export const scopeCount = (n: number, more = false, real = REAL) => {
   const pre = more ? 'more ' : '';
+  if (real && n >= SERVER_LIMIT) return `${n}+ ${pre}pages`;
   return real ? plural(n, `${pre}page`) : plural(n, `${pre}match`, `${pre}matches`);
 };
 

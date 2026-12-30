@@ -47,6 +47,13 @@ describe('a saved explanation, read back', () => {
     expect(list()).toBe('');
   });
 
+  it('a damaged entry is skipped, and nothing saved is dropped to make room', () => {
+    localStorage.setItem(SAVED_KEY, JSON.stringify([{ id: `${FILE}#4` }]));
+    expect(row(4)).toBe('');
+    for (let p = 1; p <= 60; p++) expect(saveSheet(entry(p))).toBe(true);
+    expect(sheetFor(FILE, 1)).toBeDefined();
+  });
+
   it('is one person\'s data: sign-out clears it', () => {
     expect(isUserKey(SAVED_KEY, 'local')).toBe(true);
     saveSheet(entry(4));

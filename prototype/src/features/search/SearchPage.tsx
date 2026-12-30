@@ -339,8 +339,20 @@ function IndexingLine({ done, total, ready }: { done: number; total: number; rea
 function ScopeRow({ circle, counts, onPick }: { circle: Circle; counts: Record<Circle, number>; onPick: (c: Circle) => void }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const at = Math.max(0, CIRCLES.indexOf(circle));
+  const row = useRef<HTMLDivElement>(null);
+  // The row scrolls sideways on a phone: the chosen circle must never sit off screen. Only the row moves, not the page.
+  const count = counts[circle];
+  useEffect(() => {
+    const el = refs.current[at];
+    const box = row.current;
+    if (!el || !box) return;
+    const a = el.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    if (a.right > b.right - 16) box.scrollLeft += a.right - b.right + 16;
+    else if (a.left < b.left + 16) box.scrollLeft -= b.left + 16 - a.left;
+  }, [at, count]);
   return (
-    <div className="-mx-4 -my-1.5 mt-2.5 flex items-center gap-x-0.5 overflow-x-auto px-4 py-1.5 sm:mx-0 sm:px-0 lg:hidden" role="radiogroup" aria-label="Where to look">
+    <div ref={row} className="-mx-4 -my-1.5 mt-2.5 flex items-center gap-x-0.5 overflow-x-auto px-4 py-1.5 sm:mx-0 sm:px-0 lg:hidden" role="radiogroup" aria-label="Where to look">
       <span className="mr-1 hidden shrink-0 text-[12.5px] text-ink-2 sm:inline">Looking in</span>
       {CIRCLES.map((c, i) => {
         const on = c === circle;

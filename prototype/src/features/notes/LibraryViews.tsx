@@ -277,7 +277,7 @@ export function LibraryViews({ view, notes, card, onAdd }: { view: Exclude<Libra
         {missing > 0 && <p className="mt-3 text-[12.5px] text-ink-3">{missing} saved file{missing === 1 ? ' is' : 's are'} not in this circle. Widen the circle to see {missing === 1 ? 'it' : 'them'}.</p>}
       </Tile>
       {/* Sheets kept from "Explain this page": on this device only, each opens its page. */}
-      {view === 'saved' && <div className="lg:col-span-3"><SavedSheetsTile titleOf={(id) => notes.files.find((nf) => nf.file.id === id)?.file.title} /></div>}
+      {view === 'saved' && <div className="min-w-0 lg:col-span-3"><SavedSheetsTile titleOf={(id) => notes.files.find((nf) => nf.file.id === id)?.file.title} /></div>}
       {view === 'mine' && <div className="lg:col-span-3"><Hidden prefs={prefs} files={mine} /></div>}
       {view === 'mine' && <div className="lg:col-span-3"><Tidying prefs={prefs} archivedCount={archivedCount} /></div>}
     </div>

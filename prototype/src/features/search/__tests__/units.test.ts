@@ -7,6 +7,10 @@ describe('search counts carry their unit (#13)', () => {
     expect(scopeCount(1, false, true)).toBe('1 page');
     expect(scopeCount(5, true, true)).toBe('5 more pages');
   });
+  it('a server answer at its limit is not shown as a total', () => {
+    expect(scopeCount(59, false, true)).toBe('59 pages');
+    expect(scopeCount(60, false, true)).toBe('60+ pages');
+  });
   it('the demo mixes kinds, so it counts matches', () => {
     expect(scopeCount(25, false, false)).toBe('25 matches');
     expect(scopeCount(1, false, false)).toBe('1 match');

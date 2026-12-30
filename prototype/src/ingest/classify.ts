@@ -205,18 +205,18 @@ const SAYS_SCHEME = /\b((?:19|20)\d{2})\s*(?:scheme|regulations?|syllabus)\b/i;
 
 /**
  * The curriculum version. The syllabus the file is placed on decides it (the uploader chose that class); a scheme
- * written on the first two pages is only a hint, used when there is no syllabus, and it asks.
+ * written on the first two pages is only a hint: it is the value when there is no syllabus, and when it names another
+ * scheme than the syllabus the file keeps the syllabus's and the uploader is asked.
  */
 export function classifyScheme(input: ClassifyInput): TagValue<string> {
-  if (input.scheme) return tv<string>(input.scheme, 0.95, false);
   const head = input.pages
     .filter((p) => !p.needsVision && !p.unreadable)
     .slice(0, 2)
     .map((p) => p.text)
     .join('\n');
-  if (!head) return none();
-  const said = SAYS_SCHEME.exec(head);
-  return said ? tv<string>(said[1], 0.6, true) : none();
+  const said = SAYS_SCHEME.exec(head)?.[1];
+  if (input.scheme) return !said || input.scheme.includes(said) ? tv<string>(input.scheme, 0.95, false) : { ...tv<string>(input.scheme, 0.6, true), said };
+  return said ? tv<string>(said, 0.6, true) : none();
 }
 
 /** How much of the file can be read: text pages count 1, photo pages 0.7 (probably fine, not measured), junk text 0. */

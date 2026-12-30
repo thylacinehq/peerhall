@@ -57,6 +57,24 @@ export async function stripPdf(bytes: Uint8Array): Promise<Uint8Array> {
     return out;
   };
 
+  /** A form field with something filled in (its own value or its parent field's). */
+  const filled = (widget: PDFDictT): boolean => {
+    let d: PDFObject | undefined = widget;
+    for (let up = 0; d instanceof PDFDict && up < 8; up++) {
+      const v = look(d.get(PDFName.of('V')));
+      if (v instanceof PDFName ? nameOf(v) !== 'Off' : v instanceof PDFArray ? v.size() > 0 : v !== undefined && text(v) !== '') return true;
+      d = look(d.get(PDFName.of('Parent')));
+    }
+    return false;
+  };
+  /** Text on a kept annotation as hex, so words in it ("HTML/CSS/JS", a /JavaScript web address) do not read as PDF keys. */
+  const hexText = (d: PDFDictT) => {
+    for (const [k, o] of d.entries()) {
+      const v = look(o);
+      if (v instanceof PDFString) d.set(k, PDFHexString.of(Array.from(v.asBytes(), (b) => b.toString(16).padStart(2, '0')).join('')));
+    }
+  };
+
   const pages = src.getPages();
   if (!pages.length) throw new StripError('no pages');
   const kept: (PDFRefT | PDFDictT)[][] = [];
@@ -74,14 +92,23 @@ export async function stripPdf(bytes: Uint8Array): Promise<Uint8Array> {
         const annot = look(entry);
         if (!(annot instanceof PDFDict)) continue;
         const sub = nameOf(annot.get(PDFName.of('Subtype')));
+        // The copy has no form, so answers typed into one would vanish. The file is refused instead: printing it keeps them.
+        if (sub === 'Widget' && filled(annot)) throw new StripError('filled form');
         const uri = sub === 'Link' ? safeUri(annot.get(PDFName.of('A'))) : null;
         if (!(sub && ANNOTS.has(sub)) && !uri) continue;
         for (const k of ANNOT_CUT) annot.delete(PDFName.of(k));
         // A markup note's popup is copied with it; it must not lead back to the page or carry actions either.
         const popup = look(annot.get(PDFName.of('Popup')));
-        if (popup instanceof PDFDict && nameOf(popup.get(PDFName.of('Subtype'))) === 'Popup') for (const k of ANNOT_CUT) popup.delete(PDFName.of(k));
+        if (popup instanceof PDFDict && nameOf(popup.get(PDFName.of('Subtype'))) === 'Popup') {
+          for (const k of ANNOT_CUT) popup.delete(PDFName.of(k));
+          hexText(popup);
+        }
         else annot.delete(PDFName.of('Popup'));
-        if (uri) annot.set(PDFName.of('A'), uri);
+        hexText(annot);
+        if (uri) {
+          hexText(uri);
+          annot.set(PDFName.of('A'), uri);
+        }
         keep.push(entry instanceof PDFRef ? entry : annot);
       }
     }

@@ -116,8 +116,11 @@ export function reviewOrder(pages: PlacedPage[]): PlacedPage[] {
  */
 export const isUnsure = (p: PlacedPage) => !p.checked && (p.needsVision || p.confidence === 'low');
 
-/** Accepts every page as placed, in one go: the same "checked" as Looks right, for the whole file. */
-export const confirmAll = (pages: PlacedPage[]) => (pages.length ? confirmRange(pages, pages[0].page, pages[pages.length - 1].page) : pages);
+/** A page nothing was read on and nobody placed: there is no placement to call correct. */
+export const isUnread = (p: PlacedPage) => !p.checked && p.needsVision && !p.module;
+
+/** Accepts every placed page, in one go: the same "checked" as Looks right. Unread pages stay to be checked. */
+export const confirmAll = (pages: PlacedPage[]) => pages.map((p) => (isUnread(p) ? p : { ...p, checked: true }));
 
 export function counts(pages: PlacedPage[]) {
   const c = { total: pages.length, high: 0, medium: 0, low: 0, noText: 0, checked: 0 };

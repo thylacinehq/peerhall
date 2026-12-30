@@ -130,7 +130,9 @@ describe('language and script', () => {
 
 describe('scheme (#12)', () => {
   it('the syllabus the file is placed on decides it, whatever the text says', () => {
-    expect(classifyScheme({ pages: [page('B.Tech 2019 Scheme Semester 5')], scheme: 'R24' })).toMatchObject({ value: 'R24', ask: false, by: 'rule' });
+    expect(classifyScheme({ pages: [page('B.Tech 2024 Scheme Semester 5')], scheme: '2024' })).toMatchObject({ value: '2024', ask: false, by: 'rule' });
+    // The page names another one: the class's stays, and the uploader is asked with both to pick from.
+    expect(classifyScheme({ pages: [page('B.Tech 2019 Scheme Semester 5')], scheme: '2024' })).toMatchObject({ value: '2024', said: '2019', ask: true });
     expect(classifyScheme({ pages: [scan()], scheme: '2024' })).toMatchObject({ value: '2024', ask: false });
     expect(classify({ pages: [page()], scheme: 'Revised' }).scheme.value).toBe('Revised');
   });

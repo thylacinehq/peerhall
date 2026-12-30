@@ -70,9 +70,10 @@ export function TagChips({ fileId }: { fileId: string }) {
   const [synced, setSynced] = useState<string | null>(null);
   // Schemes come from the syllabus data: the class's own first, then any other the data names (#12).
   const syl = useSyllabus();
-  const schemes = syl.status === 'ready' ? schemeChoices(syl.data.scheme, syl.data.schemes, tags?.scheme.value) : schemeChoices(undefined, [], tags?.scheme.value);
+  const named = tags?.scheme.said ? [tags.scheme.said] : [];
+  const schemes = syl.status === 'ready' ? schemeChoices(syl.data.scheme, [...(syl.data.schemes ?? []), ...named], tags?.scheme.value) : schemeChoices(undefined, named, tags?.scheme.value);
   if (!tags) return null;
-  const unsure = tags.form.ask || tags.role.ask;
+  const unsure = tags.form.ask || tags.role.ask || (tags.scheme.ask && !!tags.scheme.said);
   const shown = open ?? unsure;
   const confirmed = tags.confirmed === true;
   const save = (next: FileTags) => {

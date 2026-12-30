@@ -115,7 +115,7 @@ function usePageCounts(b: NotesBundle) {
   const keep = new Set(inMyView(b.notes.files.map((nf) => ({ id: nf.file.id, at: nf.file.at })), prefs).map((x) => x.id));
   const counts = new Map<string, number>();
   b.notes.files
-    .filter((nf) => keep.has(nf.file.id) && !gone.has(nf.file.id))
+    .filter((nf) => keep.has(nf.file.id) && !gone.has(nf.file.id) && !isOtherScheme(nf.file, b.syl.scheme))
     .forEach((nf) => {
       nf.tags.forEach((t) => {
         const n = t.to - t.from + 1;
@@ -205,6 +205,8 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
   const all = notes.files.filter((nf) => keep.has(nf.file.id) && !gone.has(nf.file.id) && !syl.elsewhere(nf.file.nodeId) && !isOtherScheme(nf.file, syl.scheme));
   const listCount = list.filter((x) => !gone.has(x.f.id)).length;
   const empty = useEmptyAfterExit(listCount);
+  // Nothing for this scheme, but some for another: the empty box must not say there is nothing at all.
+  const folded = otherScheme.some((x) => !gone.has(x.f.id));
   const pages = all.reduce((n, nf) => n + (nf.file.pages ?? 1), 0);
   const merged = (notes.arrivals ?? []).reduce((n, a) => n + a.copies - 1, 0);
   // A real class has no intake log (arrivals is null): what came in is what classmates shared since the last visit.
@@ -311,8 +313,8 @@ function LibraryBody({ b, circle, node, topic, set }: { b: NotesBundle } & Pick<
                   <StateView
                     kind="empty"
                     compact
-                    title={node || topic ? 'No notes for this yet' : 'No notes here yet'}
-                    body={`Nothing ${circleWhere(circle, board)} covers ${node || topic ? 'this' : 'it'} yet. You can be the first.`}
+                    title={folded ? 'No notes for your scheme yet' : node || topic ? 'No notes for this yet' : 'No notes here yet'}
+                    body={folded ? 'Notes written for another scheme are listed below.' : `Nothing ${circleWhere(circle, board)} covers ${node || topic ? 'this' : 'it'} yet. You can be the first.`}
                     primary={
                       circle !== 'ktu'
                         ? { label: circle === 'class' ? 'Look in your college' : `Look across ${board ?? 'your syllabus'}`, onClick: () => set({ in: circle === 'class' ? 'college' : 'ktu' }) }

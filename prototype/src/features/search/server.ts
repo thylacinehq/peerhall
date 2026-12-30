@@ -5,6 +5,7 @@ import type { ServerHit } from '../../data/api/types';
 import { SUBJECTS } from '../../data/seed-student';
 import { subjectOf } from '../../data/store';
 import type { ID } from '../../data/types';
+import { SERVER_LIMIT } from './state';
 
 /**
  * The server's page search (search_all), for the files classmates and other colleges shared. This device's own index
@@ -98,7 +99,7 @@ export function inCurrentStage(nodeId?: ID): boolean {
   return SUBJECTS.includes(id);
 }
 
-const ask = (q: string) => api.search.pages(q, 60, { subjects: currentSubjects(), kinds: ['page'] });
+const ask = (q: string) => api.search.pages(q, SERVER_LIMIT, { subjects: currentSubjects(), kinds: ['page'] });
 
 export function useServerSearch(q: string): ServerSearch {
   const on = api.backend === 'supabase';
