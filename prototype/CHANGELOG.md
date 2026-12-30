@@ -5,7 +5,7 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq.github.io/peerhall/
 
-## Unreleased
+## 0.18.0 (2026-12-30, on staging)
 Every semester of KTU B.Tech CSE, not just the fifth.
 
 - **Fixed before this reached staging.** A full review of everything below found and fixed these:
