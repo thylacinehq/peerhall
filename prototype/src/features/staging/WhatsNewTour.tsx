@@ -28,7 +28,7 @@ export const STEPS: Step[] = [
     route: '/me',
     target: '[data-testid="me-rows"]',
     title: 'Me: one row, one screen',
-    body: 'Settings, Your data, Help and reports, and Account each open their own screen, like a phone\'s settings. Each row says what is inside, such as how many reports are open.',
+    body: 'People, Settings, Help and reports, and Account and data each open their own screen, like a phone\'s settings. Each row says what is inside, such as how many reports are open.',
   },
   {
     id: '2026-12-17-search',
@@ -56,7 +56,7 @@ export const STEPS: Step[] = [
     route: '/me',
     target: '[data-testid="me-rows"]',
     title: 'Me, regrouped',
-    body: 'Notebook, People, Settings and Account. Account holds My reports, asking for a correction, the grievance contact, download your data and sign out everywhere.',
+    body: 'Help and reports holds My reports and the grievance contact. Account and data holds asking for a correction, downloading your data and signing out everywhere.',
   },
   {
     id: '2026-12-14b-messages',

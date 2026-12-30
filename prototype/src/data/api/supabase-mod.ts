@@ -98,8 +98,9 @@ export function createSupabaseMod(client: SupabaseClient): ModApi {
           kind: 'objection', ref: o.id, severity: 2, createdAt: o.objected_at, label: o.file?.title ?? undefined, reasons: ['The uploader objected'],
           reportCount: 0, lane: o.lane, restoreFrom: restoreFrom(o.objected_at),
         })),
-        // A failed read (the migration not applied yet) leaves grievances out rather than blanking the console.
-        ...(griev.error ? [] : ((griev.data ?? []) as GrievanceRow[]).map(grievanceCase)),
+        // Only a server without the function (migration 20261217100000 not applied) leaves grievances out. Any other
+        // failed read shows as an error with a retry: they carry legal due times, so "nothing waiting" must be true.
+        ...(missingFn(griev.error) ? [] : (must<GrievanceRow[] | null>(griev) ?? []).map(grievanceCase)),
       ];
     },
     async open(kind, ref) {

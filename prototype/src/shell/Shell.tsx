@@ -444,6 +444,11 @@ export function Shell() {
     };
   }, []);
 
+  // Each row on Me opens its own screen: it starts at its top, not where the list was scrolled to.
+  useEffect(() => {
+    if (pathname.startsWith('/me/')) document.getElementById('main')?.scrollTo(0, 0);
+  }, [pathname]);
+
   // "/" or Ctrl+K searches from anywhere, unless the student is typing somewhere.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

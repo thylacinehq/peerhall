@@ -24,8 +24,9 @@ export function reportsLine(open: number | null): string {
   return `${open} ${open === 1 ? 'report' : 'reports'} open.`;
 }
 
-/** The Settings row's one line: how many of the optional uses are switched on. */
-export function settingsLine(on: number, of: number): string {
+/** The Settings row's one line: how many of the optional uses are switched on. Null until the account has answered: never guess. */
+export function settingsLine(on: number | null, of: number): string {
+  if (on === null) return 'Choose what Peerhall may use.';
   if (on === 0) return 'Optional uses of your data are off.';
   if (on === of) return `${of === 2 ? 'Both' : 'All'} optional uses of your data are on.`;
   return `${on} of ${of} optional uses of your data on.`;

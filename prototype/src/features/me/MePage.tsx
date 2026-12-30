@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { Link, Navigate, useLocation } from 'react-router';
 import { examPhrase, institutionsById, markFor, nextExam, nextPortion, nodesById, pencilNote, peopleById, subjects, useApp } from '../../data/store';
 import { ME } from '../../data/seed';
-import { ME_SCREENS, formatBytes, identityLine, reportsLine, screenForAnchor, settingsLine, type MeScreenId } from './me-logic';
+import { ME_SCREENS, formatBytes, fromAccount, identityLine, reportsLine, screenForAnchor, settingsLine, type MeScreenId } from './me-logic';
 import { useStorageUsed } from './MeParts';
 import { useQuery } from '../../data/api/hooks';
 import { useLegal } from '../../data/legal';
@@ -341,17 +341,36 @@ function MeRows({ name }: { name: string }) {
   const chats = useQuery(() => api.chat.counts(), [], ['chat']);
   const local = useLegal((s) => s.takedowns);
   const reports = useQuery(() => api.takedowns.list(), [local]);
+  // Messages to the team are listed in My reports too, so an open one counts.
+  const sent = useQuery(() => auth.myGrievances(), []);
   const optional = useLegal((s) => s.optional);
+  const setOptional = useLegal((s) => s.setOptional);
+  // Signing in on a new device starts with both switches off here, whatever the account says: ask it before saying so.
+  const [asked, setAsked] = useState(!REAL);
+  useEffect(() => {
+    if (!REAL) return;
+    let live = true;
+    void api.consent.optional().then((o) => {
+      if (!live || !o) return;
+      for (const [kind, on] of fromAccount(useLegal.getState().optional, o)) setOptional(kind, on);
+      setAsked(true);
+    }, () => {});
+    return () => {
+      live = false;
+    };
+  }, [setOptional]);
   const used = useStorageUsed();
   const staff = useStaff();
   const c = chats.status === 'ready' ? chats.data : null;
-  const open = reports.status === 'ready' ? reports.data.filter((t) => statusOf(t) !== 'resolved').length : null;
+  const open = reports.status === 'ready' && sent.status === 'ready'
+    ? reports.data.filter((t) => statusOf(t) !== 'resolved').length + sent.data.filter((g) => g.status !== 'resolved').length
+    : null;
   const on = Object.values(optional).filter(Boolean).length;
   const lines: Record<MeScreenId, string> = {
     people: c && c.chats + c.requests > 0
       ? `${c.chats} ${c.chats === 1 ? 'chat' : 'chats'}${c.requests ? `, ${c.requests} ${c.requests === 1 ? 'request' : 'requests'} waiting` : ''}.`
       : REAL ? 'Invite classmates, and your messages.' : 'Messages and group invites.',
-    settings: settingsLine(on, Object.keys(optional).length),
+    settings: settingsLine(asked ? on : null, Object.keys(optional).length),
     help: reportsLine(open),
     account: `${name ? `Signed in as ${name}. ` : ''}Download your data, sign out, or delete your account.${used !== null ? ` ${formatBytes(used)} on this device.` : ''}`,
   };

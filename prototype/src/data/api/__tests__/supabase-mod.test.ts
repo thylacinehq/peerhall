@@ -97,6 +97,11 @@ describe('grievances against Supabase (migration 20261217100000)', () => {
     });
     expect((await createSupabaseMod(client).queue()).map((c) => c.kind)).toEqual(['takedown']);
   });
+  it('says so when the grievance read fails, instead of "nothing waiting"', async () => {
+    const { client } = fakeClient({ file_removals: [] }, { rpc: (fn) => (fn === 'mod_queue' ? { data: [], error: null } : { data: null, error: { message: 'timeout', code: '57014' } }) });
+    await expect(createSupabaseMod(client).queue()).rejects.toThrow('timeout');
+  });
+
   it('opens through mod_open_grievance (the audited read) and acts through mod_grievance_act', async () => {
     const opened = { ref: 'g1', category: 'privacy', body: 'My number is on a page.', status: 'acknowledged', created_at: gRow.created_at, ack_due_at: gRow.ack_due_at, resolve_due_at: gRow.resolve_due_at, acknowledged_at: '2026-12-16T05:00:00Z', response: null, contact: null, signed_in: true };
     const { client, rpcCalls } = fakeClient({}, { rpc: () => ({ data: opened, error: null }) });
