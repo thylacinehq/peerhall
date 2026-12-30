@@ -45,6 +45,8 @@ export interface ExtractOpts {
   dayFirst: boolean;
   /** The year to assume when the document names none (normally this year). */
   refYear: number;
+  /** Today, so that a document with no year at all is read as the coming January and not the last one. */
+  today?: Ymd;
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -199,20 +201,24 @@ function labelOf(line: string, spans: { pos: number; end: number }[]): string {
 const EXAM_DOC = /\b(?:exam(?:ination)?s?\s+(?:time\s*-?\s*table|schedule))\b/i;
 const letters = (s: string) => (s.match(/\p{L}/gu) ?? []).length;
 
+// First match wins. Registration and fees come before the exam they are for: "last date for exam registration".
 const KINDS: [RegExp, NoticeKind][] = [
   [/\b(?:holiday|holidays|vacation|recess|break|closed)\b/i, 'holiday'],
+  [/\b(?:registration|enrol?ment)\b/i, 'registration'],
+  [/\bfees?\b/i, 'fee'],
   [/\b(?:series\s*test|internal\s*(?:test|exam|assessment)|sessional|mid[-\s]?(?:term|sem)|class\s*test|ca\s*test)\b/i, 'series-test'],
   [/\bviva\b/i, 'viva'],
   [/\blab\s*record/i, 'lab-record'],
   [/\b(?:exam|exams|examination|examinations)\b/i, 'exam'],
-  [/\b(?:registration|enrol?ment)\b/i, 'registration'],
-  [/\bfees?\b/i, 'fee'],
   [/\bassignment/i, 'assignment'],
 ];
 export function rowKind(label: string): NoticeKind {
   for (const [re, k] of KINDS) if (re.test(label)) return k;
   return 'event';
 }
+
+/** "2026-27", "2026-2027": an academic year, which runs over a new year. Not the start of an ISO date. */
+const YEAR_SPAN = /\b(20\d{2})\s*[-/\u2013]\s*(?:20)?(\d{2})(?![\d/-])/;
 
 /**
  * Every dated row in the text. `opts.dayFirst` is used only when no date in the text settles the order.
@@ -222,6 +228,9 @@ export function extractDatedRows(text: string, opts: ExtractOpts): Extracted {
   const order: DayOrder = docOrder ?? (opts.dayFirst ? 'dmy' : 'mdy');
   const firstYear = /\b(20\d{2})\b/.exec(text);
   let year = firstYear ? +firstYear[1] : opts.refYear;
+  const span = YEAR_SPAN.exec(text);
+  // Where the first year came from when it is not written next to a date, so the first row can still move on a year.
+  let loose: 'span' | 'today' | null = span && +span[1] === year && +span[2] === (year + 1) % 100 ? 'span' : firstYear ? null : 'today';
   let month: number | undefined;
   let prev: Ymd | undefined;
   const rows: DatedRow[] = [];
@@ -232,6 +241,11 @@ export function extractDatedRows(text: string, opts: ExtractOpts): Extracted {
   /** A day with no year written: the running year, moved on when the calendar wraps past December. */
   const place = (d: number, m: number, y: number | undefined): { at: Ymd; guessed: boolean } => {
     if (y !== undefined) return { at: { y, m, d }, guessed: false };
+    // The first date of "2026-27" in January to April is in 2027; with no year anywhere, one long past is next year's.
+    if (!prev && loose && ((loose === 'span' && m <= 4) || (loose === 'today' && opts.today && serial(opts.today) - serial({ y: year, m, d }) > 180))) {
+      year += 1;
+      loose = null;
+    }
     let at = { y: year, m, d };
     if (prev && serial(at) < serial(prev) - 60) at = { y: year + 1, m, d };
     return { at, guessed: true };
@@ -243,8 +257,10 @@ export function extractDatedRows(text: string, opts: ExtractOpts): Extracted {
     const head = MONTH_HEAD.exec(line);
     if (head) {
       month = monthNo(head[1]);
-      if (head[2]) year = +head[2];
-      else if (prev && month < prev.m - 5) year = prev.y + 1;
+      if (head[2]) {
+        year = +head[2];
+        loose = null;
+      } else if (prev && month < prev.m - 5) year = prev.y + 1;
       continue;
     }
     const toks = tokens(line);

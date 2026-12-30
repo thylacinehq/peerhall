@@ -40,6 +40,8 @@ describe('demo second-confirm gating', () => {
 
   it('the card says it is waiting', () => {
     expect(byline({ id: 'abc', waiting: true })).toBe(`Posted by you, ${WAITING_LINE}`);
+    // Signed in, one that has not left the device is waiting for nobody yet.
+    expect(byline({ id: 'abc', waiting: true }, true)).toBe('Posted by you');
     expect(byline({ id: 'abc' })).toBe('Posted by you');
   });
 

@@ -293,3 +293,16 @@ describe('other countries', () => {
     expect(localeDayFirst('en-IN')).toBe(true);
   });
 });
+
+describe('a number after "assignment" can be the day', () => {
+  const now = '2026-12-30T09:00:00+05:30';
+  const start = (t: string) => findDates(t, now)[0]?.start.slice(0, 10);
+  it('reads "ml assignment 5 jan"', () => {
+    expect(start('ml assignment 5 jan')).toBe('2027-01-05');
+    expect(start('ml assignment 5.1.2027')).toBe('2027-01-05');
+  });
+  it('still counts "assignment 2 dec 31" and "module 3 may"', () => {
+    expect(start('assignment 2 dec 31')).toBe('2026-12-31');
+    expect(start('module 3 may be hard')).toBeUndefined();
+  });
+});

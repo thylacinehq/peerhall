@@ -4,8 +4,8 @@ import clsx from 'clsx';
 import { nodesById, subjects, useApp } from '../../data/store';
 import { classCtx, classDateCtx, dateOptions, needsSubject } from './noticeCtx';
 import { tryExamples } from './try-examples';
-import { settleWide } from './notice-sync';
-import { AddFilePanel, LayerChip, layerDoneText, useFileAdd, type FileAdd } from './SmartAdd';
+import { settleWide, undoCard } from './notice-sync';
+import { AddFilePanel, LayerChip, layerDoneText, todayIn, useFileAdd, type FileAdd } from './SmartAdd';
 import { routeInput, suggestLayer } from '../../ingest/smart-add';
 import { boardShort } from '../notes/library-text';
 import type { NoticeLayer } from '../../ingest/notice';
@@ -29,13 +29,15 @@ export function PasteNotice({
   onImport,
   onLive,
   onAdded,
+  onBusy,
 }: {
   onImport: () => void;
   onLive: (live: boolean) => void;
   onAdded: (id: string, from?: DOMRect) => void;
+  /** Something typed or dropped is in the box: do not take it away. */
+  onBusy?: (busy: boolean) => void;
 }) {
   const add = useApp((s) => s.addNoticeCard);
-  const remove = useApp((s) => s.removeNoticeCard);
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const [pickedDue, setPickedDue] = useState<ResolvedDate | undefined>();
@@ -43,6 +45,8 @@ export function PasteNotice({
   const [examples, setExamples] = useState(() => !composerUsed());
   const [layerPick, setLayerPick] = useState<NoticeLayer | null>(null);
   const [over, setOver] = useState(false);
+  // "No, one notice" about text with many dates: keep it one notice until the box is emptied.
+  const [asNotice, setAsNotice] = useState(false);
   const preview = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -72,6 +76,7 @@ export function PasteNotice({
             {
               dayFirst: classDateCtx().dayFirst,
               refYear: new Date().getFullYear(),
+              today: todayIn(classDateCtx().timeZone),
               board,
             },
           )
@@ -79,7 +84,8 @@ export function PasteNotice({
     [text, ctx, board],
   );
   const suggested = useMemo(() => (text.trim() ? suggestLayer(text, board) : null), [text, board]);
-  const layer: NoticeLayer = layerPick ?? suggested?.layer ?? 'class';
+  // One notice stays with the class unless the person says wider: "all students must submit..." is usually this class.
+  const layer: NoticeLayer = layerPick ?? 'class';
 
   const base = useMemo(() => (text.trim() ? noticeToCard(text, new Date(), ctx) : undefined), [text, ctx]);
   const card = useMemo(() => {
@@ -92,12 +98,17 @@ export function PasteNotice({
 
   useEffect(() => onLive(!!card), [card, onLive]);
   useEffect(() => () => onLive(false), [onLive]);
+  const busy = !!text || !!fileAdd.state;
+  useEffect(() => onBusy?.(busy), [busy, onBusy]);
 
   const reset = (t: string) => {
     setText(t);
     setPickedDue(undefined);
     setPickedSubject(undefined);
-    if (!t) setLayerPick(null);
+    if (!t) {
+      setLayerPick(null);
+      setAsNotice(false);
+    }
   };
 
   const takeFile = (f: File | undefined) => {
@@ -115,7 +126,7 @@ export function PasteNotice({
     const added = {
       ...card,
       dueConfirmed: card.due ? true : undefined,
-      ...(layer !== 'class' ? { layer, waiting: true } : {}),
+      ...(layer !== 'class' ? { id: `${card.id}-${layer}`, layer, waiting: true } : {}),
     };
     add(added);
     void settleWide(added);
@@ -126,18 +137,19 @@ export function PasteNotice({
     showToast({
       text: layerDoneText(layer, 1),
       detail: added.title,
-      undo: () => remove(added.id),
+      undo: () => undoCard(added.id),
     });
   };
 
   // A long pasted circular is painful to lose to a mis-tap: Clear can be undone.
   const onClear = () => {
-    const was = { text, pickedDue, pickedSubject };
+    const was = { text, pickedDue, pickedSubject, asNotice };
     reset('');
     showToast({
       text: 'Cleared the notice',
       undo: () => {
         setText(was.text);
+        setAsNotice(was.asNotice);
         setPickedDue(was.pickedDue);
         setPickedSubject(was.pickedSubject);
         field.current?.focus();
@@ -146,7 +158,7 @@ export function PasteNotice({
   };
 
   const open = focused || !!text || over;
-  const calendarText = textGuess?.route === 'calendar' && !fileAdd.state;
+  const calendarText = textGuess?.route === 'calendar' && !asNotice && !fileAdd.state;
   // Nothing typed, pasted or dropped: only the box, full width. The reading appears once there is something to read.
   const showPanel = !!fileAdd.state || calendarText || !!card;
   return (
@@ -264,6 +276,7 @@ export function PasteNotice({
                   onNotice={(t) => {
                     fileAdd.clear();
                     reset(t);
+                    setAsNotice(true);
                   }}
                   onAdded={(id) => {
                     markComposerUsed();

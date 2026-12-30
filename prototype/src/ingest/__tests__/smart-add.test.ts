@@ -70,6 +70,7 @@ describe('routeInput: by what it is', () => {
 describe('suggestLayer', () => {
   it('stays with the class unless the words say wider', () => {
     expect(suggestLayer('Submit the CN assignment by Friday', 'KTU')).toBeNull();
+    expect(suggestLayer('Principal component analysis assignment', 'KTU')).toBeNull();
     // Mentioning a university exam is still a class notice.
     expect(suggestLayer('University exam for DAA on 16/12', 'KTU')).toBeNull();
   });
@@ -98,6 +99,14 @@ describe('rowToCard', () => {
     expect(c.kind).toBe('series-test');
     expect(c.layer).toBeUndefined();
     expect(c.waiting).toBeUndefined();
+  });
+  it('a range says its last day in the title, because only the first day is stored', () => {
+    const c = rowToCard(row, { timeZone: 'Asia/Kolkata', dayFirst: true }, '2026-07-01T00:00:00Z', 'class');
+    expect(c.title).toBe('Series test I, to Fri 28 Aug');
+  });
+  it('the same row for the class and for the college are two cards', () => {
+    const ctx = { timeZone: 'Asia/Kolkata', dayFirst: true };
+    expect(rowToCard(row, ctx, 'x', 'class').id).not.toBe(rowToCard(row, ctx, 'x', 'college').id);
   });
   it('never hard-codes a zone', () => {
     const c = rowToCard(row, { timeZone: 'America/New_York', dayFirst: false }, '2026-07-01T00:00:00Z', 'class');

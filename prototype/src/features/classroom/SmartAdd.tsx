@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useApp } from '../../data/store';
 import { classCtx, classDateCtx } from './noticeCtx';
-import { settleWide } from './notice-sync';
+import { settleWide, undoCard } from './notice-sync';
 import { circleLabel } from '../notes/library-text';
 import { formatWhen } from '../../ingest/dates';
 import { KIND_LABEL, type NoticeLayer } from '../../ingest/notice';
@@ -10,7 +10,7 @@ import { ymdText, type DatedRow, type Ymd } from '../../ingest/dates-extract';
 import { zonedParts } from '../../ingest/dates';
 
 /** Today's date in the class's zone. */
-const todayIn = (tz: string): Ymd => {
+export const todayIn = (tz: string): Ymd => {
   const p = zonedParts(Date.now(), tz);
   return { y: p.y, m: p.m, d: p.d };
 };
@@ -57,11 +57,15 @@ export type FileState =
 /** Reads a dropped file far enough to route it. A PDF that is one notice is handed to the text box instead. */
 export function useFileAdd(opts: { dayFirst: boolean; board: string | null; onNotice: (text: string) => void }) {
   const [state, setState] = useState<FileState | null>(null);
+  // Only the newest file counts: one that finishes late must not replace what was typed or dropped since.
+  const turn = useRef(0);
   const take = async (file: File) => {
+    const mine = ++turn.current;
     setState({ status: 'reading', file });
     try {
       const input = await readForAdd(file);
-      const guess = routeInput(input, { dayFirst: opts.dayFirst, refYear: new Date().getFullYear(), board: opts.board });
+      if (turn.current !== mine) return;
+      const guess = routeInput(input, { dayFirst: opts.dayFirst, refYear: new Date().getFullYear(), today: todayIn(classDateCtx().timeZone), board: opts.board });
       if (guess.route === 'notice' && guess.text) {
         setState(null);
         opts.onNotice(guess.text);
@@ -69,10 +73,11 @@ export function useFileAdd(opts: { dayFirst: boolean; board: string | null; onNo
       }
       setState({ status: 'ready', file, input });
     } catch (err) {
+      if (turn.current !== mine) return;
       setState({ status: 'error', file, message: err instanceof ReadProblem ? err.message : 'That file could not be read. Try another one.' });
     }
   };
-  return { state, take, clear: () => setState(null) };
+  return { state, take, clear: () => { turn.current++; setState(null); } };
 }
 export type FileAdd = ReturnType<typeof useFileAdd>;
 
@@ -164,11 +169,11 @@ function Routed({
   const [flip, setFlip] = useState(false);
   const [pick, setPick] = useState<Route | null>(null);
   const guess = useMemo(
-    () => routeInput(input, { dayFirst: flip ? !classDateCtx().dayFirst : classDateCtx().dayFirst, refYear: new Date().getFullYear(), board }),
+    () => routeInput(input, { dayFirst: flip ? !classDateCtx().dayFirst : classDateCtx().dayFirst, refYear: new Date().getFullYear(), today: todayIn(classDateCtx().timeZone), board }),
     [input, flip, ctx, board],
   );
   const route = pick ?? guess.route;
-  const choose = (r: Route) => (r === 'notice' && input.kind === 'pdf' ? onNotice(guess.text) : setPick(r));
+  const choose = (r: Route) => (r === 'notice' && input.kind !== 'image' ? onNotice(guess.text) : setPick(r));
 
   return (
     <div className={panel}>
@@ -217,7 +222,6 @@ function Calendar({
   onClear: () => void;
 }) {
   const add = useApp((s) => s.addNoticeCard);
-  const remove = useApp((s) => s.removeNoticeCard);
   const rows = guess.extracted?.rows ?? [];
   // Dates already over start unticked: a calendar uploaded mid-term should not fill the stream with the past.
   const today = ymdText(todayIn(classDateCtx().timeZone));
@@ -246,7 +250,7 @@ function Calendar({
     for (const c of cards) void settleWide(c);
     onAdded(cards[0].id);
     onDone();
-    showToast({ text: layerDoneText(layer, cards.length), detail: cards.length === 1 ? cards[0].title : undefined, undo: () => cards.forEach((c) => remove(c.id)) });
+    showToast({ text: layerDoneText(layer, cards.length), detail: cards.length === 1 ? cards[0].title : undefined, undo: () => cards.forEach((c) => undoCard(c.id)) });
   };
 
   if (!rows.length)

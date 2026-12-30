@@ -13,10 +13,12 @@ import { nodes } from '../../data/seed';
 import { useApp } from '../../data/store';
 import type { ServerNotice } from '../../data/api/types';
 import type { NoticeCard } from '../../ingest/notice';
+import { isServerId } from '../../ingest/notice-dedupe';
+import { inZone } from '../../ingest/dates';
+import { classDateCtx } from './noticeCtx';
 import { UNSENT_NOTICES_KEY } from '../../data/signout-clear';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const isServerId = (id: string) => UUID.test(id);
+export { isServerId };
 
 // REAL: the store already holds server ids. Demo with a server (tests): matched by code, never cached while `nodes` is [].
 const idMap = idMapLoader(REAL, async () => (await api.syllabus()).nodes, nodes);
@@ -30,7 +32,7 @@ export function toCard(n: ServerNotice, ids: IdMap): NoticeCard {
     title: n.title,
     subjectId,
     subjectIds: subjectId ? [subjectId] : [],
-    due: n.due ? { start: n.due.start, allDay: n.due.allDay, phrase: '', ambiguous: null, basis: 'explicit', pos: 0 } : undefined,
+    due: n.due ? { start: inZone(n.due.start, classDateCtx().timeZone), allDay: n.due.allDay, phrase: '', ambiguous: null, basis: 'explicit', pos: 0 } : undefined,
     dateCandidates: [],
     confidence: 'sure',
     reasons: [],
@@ -67,6 +69,19 @@ const withServer = (device: NoticeCard, server: NoticeCard): NoticeCard => ({
 let applying = false;
 const failed = new Set<string>();
 const posting = new Set<string>();
+/** Device id to the server's id, so Undo still finds a card that was swapped for the server's while the toast was up. */
+const sentAs = new Map<string, string>();
+/** Undone while its post was still on the way: taken back as soon as the server answers. */
+const undone = new Set<string>();
+/** Repeats of a notice this person had already posted. Undoing the repeat must not take back the first one. */
+const repeats = new Set<string>();
+
+/** Undo an add, wherever the card has got to by now: still here, on its way, or already on the server. */
+export function undoCard(id: string): void {
+  if (repeats.has(id)) return;
+  if (posting.has(id)) undone.add(id);
+  useApp.getState().removeNoticeCard(sentAs.get(id) ?? id);
+}
 
 /** Replaces the cards that came from the server with the class's current notices. Device-only cards stay. */
 export async function pullNotices(): Promise<void> {
@@ -91,6 +106,11 @@ export async function pushCard(card: NoticeCard): Promise<void> {
     const sent = { ...card, subjectId: ids.toServer(card.subjectId) };
     const item = await api.notices.post(sent);
     if (!item) return;
+    if (undone.delete(card.id)) {
+      await api.notices.retract(item.id).catch(() => {});
+      return;
+    }
+    sentAs.set(card.id, item.id);
     const next = toCard(item, ids);
     applying = true;
     try {
@@ -104,6 +124,7 @@ export async function pushCard(card: NoticeCard): Promise<void> {
   } catch {
     failed.add(card.id);
   } finally {
+    undone.delete(card.id);
     posting.delete(card.id);
   }
 }
@@ -146,7 +167,7 @@ export async function removeCard(card: NoticeCard): Promise<void> {
 // A card added here (pasted, or imported from a chat, dated or not) lives in memory until the server takes it. If the
 // tab closes first, it would be lost; so the unsent ones are kept on this device, tagged with the class, and posted
 // again at the next sign-in. Sign-out clears them (signout-clear.ts), so they are never posted as the next person.
-const UNSENT_MAX = 50;
+const UNSENT_MAX = 200; // a whole calendar added offline
 let unsentClass = '';
 // Nothing is written until the kept cards were read back: a pull before that would otherwise wipe them.
 let restored = false;
@@ -200,8 +221,13 @@ export function startNoticeSync(): void {
     if (s.noticeCards !== prev.noticeCards) saveUnsent(s.noticeCards);
     if (applying || s.noticeCards === prev.noticeCards) return;
     const have = new Set(s.noticeCards.map((c) => c.id));
+    const had = new Set(prev.noticeCards.map((c) => c.id));
+    const added = s.noticeCards.filter((c) => !isServerId(c.id) && !had.has(c.id));
+    const gone = prev.noticeCards.filter((c) => isServerId(c.id) && !have.has(c.id));
+    // Adding a card can fold a server card into it. That is a repeat of the same notice, not taking the old one back.
+    if (added.length && gone.some((c) => c.postedByMe || c.seenByMe)) for (const c of added) repeats.add(c.id);
     for (const c of s.noticeCards) if (!isServerId(c.id) && !failed.has(c.id)) void pushCard(c);
-    for (const c of prev.noticeCards) if (isServerId(c.id) && !have.has(c.id)) void api.notices.retract(c.id).catch(() => {});
+    if (!added.length) for (const c of gone) void api.notices.retract(c.id).catch(() => {});
   });
 }
 

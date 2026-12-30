@@ -6,6 +6,7 @@ import { exams as seedExams } from '../../data/seed-student';
 import { daysUntil, examPhrase, messagesById, nextExam, nodesById, subjectOf, useApp } from '../../data/store';
 import { KIND_LABEL, classifyKind } from '../../ingest/notice';
 import { classCtx } from '../classroom/noticeCtx';
+import { undoCard } from '../classroom/notice-sync';
 import { classNotices } from '../classroom/classNotices';
 import { PasteNotice } from '../classroom/PasteNotice';
 import { Icon } from '../../ui/Icon';
@@ -71,10 +72,14 @@ export function HomeNotices({ seed }: { seed: boolean }) {
 export function NoticesLead({ count, items }: { count: number; items: CalItem[] }) {
   const [importing, setImporting] = useState(false);
   const onImport = useCallback(() => setImporting(true), []);
+  // A classmate's first notice can arrive while this person is typing theirs: the box stays until it is empty.
+  const [busy, setBusy] = useState(false);
+  const lead = useRef(homeLead(count));
+  if (!busy) lead.current = homeLead(count);
 
   return (
     <>
-      {homeLead(count) === 'paste' ? (
+      {lead.current === 'paste' ? (
         <section aria-labelledby="paste-first-h" className="anim-appear mt-6 rounded-tile border border-rule bg-sheet p-5 lg:p-6" data-testid="paste-first">
           <p className="text-[13px] font-semibold text-ink-2">Your class calendar</p>
           <h2 id="paste-first-h" className="mt-1 text-[19px] font-semibold leading-snug tracking-[-0.01em] lg:text-[22px]">
@@ -83,7 +88,7 @@ export function NoticesLead({ count, items }: { count: number; items: CalItem[] 
           <p className="mb-4 mt-1 max-w-[68ch] text-[13.5px] text-ink-2">
             Exams, deadlines and holidays in it fill the calendar here, for everyone in the class. Nothing is added until you say so.
           </p>
-          <Composer onImport={onImport} />
+          <Composer onImport={onImport} onBusy={setBusy} />
         </section>
       ) : (
         <>
@@ -101,10 +106,10 @@ export function NoticesLead({ count, items }: { count: number; items: CalItem[] 
 }
 
 const noop = () => {};
-function Composer({ onImport }: { onImport: () => void }) {
+function Composer({ onImport, onBusy }: { onImport: () => void; onBusy?: (busy: boolean) => void }) {
   return (
     <div className="paste-host">
-      <PasteNotice onImport={onImport} onLive={noop} onAdded={noop} />
+      <PasteNotice onImport={onImport} onLive={noop} onAdded={noop} onBusy={onBusy} />
     </div>
   );
 }
@@ -310,7 +315,6 @@ function ItemRow({ it, showDay, locale, today }: { it: CalItem; showDay: boolean
  */
 function AddDate({ day, onDone }: { day: string; onDone: () => void }) {
   const add = useApp((s) => s.addNoticeCard);
-  const remove = useApp((s) => s.removeNoticeCard);
   const [what, setWhat] = useState('');
   const [date, setDate] = useState(day);
   const field = useRef<HTMLInputElement>(null);
@@ -321,7 +325,7 @@ function AddDate({ day, onDone }: { day: string; onDone: () => void }) {
     if (!ok) return;
     const card = dateNotice(what, date, classCtx());
     add(card);
-    showToast({ text: 'Added to the calendar', detail: card.title, undo: () => remove(card.id) });
+    showToast({ text: 'Added to the calendar', detail: card.title, undo: () => undoCard(card.id) });
     onDone();
   };
 

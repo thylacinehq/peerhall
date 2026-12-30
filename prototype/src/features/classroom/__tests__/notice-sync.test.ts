@@ -16,7 +16,7 @@ vi.mock('../../../data/api', () => ({
   },
 }));
 
-const { pushCard, toCard, pullNotices, isServerId, removeCard } = await import('../notice-sync');
+const { pushCard, toCard, pullNotices, isServerId, removeCard, startNoticeSync, undoCard } = await import('../notice-sync');
 const { useApp } = await import('../../../data/store');
 const { buildIdMap } = await import('../../../data/api/idmap');
 
@@ -33,8 +33,13 @@ describe('notice sync', () => {
   it('shows a server notice as a card with its uuid and a subject the screens know', () => {
     const c = toCard(item({ due: { start: '2026-12-16T04:00:00Z', allDay: false }, dateState: 'checked' }) as never, buildIdMap(serverNodes, nodes));
     expect(isServerId(c.id)).toBe(true);
-    expect(c).toMatchObject({ subjectId: 'daa', seenVia: 3, dueConfirmed: true, due: { start: '2026-12-16T04:00:00Z' } });
+    expect(c).toMatchObject({ subjectId: 'daa', seenVia: 3, dueConfirmed: true, due: { start: '2026-12-16T09:30:00+05:30' } });
     expect(toCard(item({ dateState: 'inferred' }) as never, buildIdMap(serverNodes, nodes)).dueConfirmed).toBeUndefined();
+  });
+
+  it('an all-day date is read in the class zone: the server sends 16 Dec in Kolkata as the evening of the 15th', () => {
+    const c = toCard(item({ due: { start: '2026-12-15T18:30:00+00:00', allDay: true } }) as never, buildIdMap(serverNodes, nodes));
+    expect(c.due?.start).toBe('2026-12-16T00:00:00+05:30');
   });
 
   it('posts a device card with the SERVER subject id and swaps in what the server answers', async () => {
@@ -89,6 +94,48 @@ describe('notice sync', () => {
     expect(useApp.getState().noticeCards).toEqual([]);
     // Taken back once, by this call, not a second time by the store watcher.
     expect(retract).toHaveBeenCalledTimes(1);
+  });
+
+  it('Undo reaches a card that is on its way, and one the server already took', async () => {
+    const { api } = await import('../../../data/api');
+    const retract = vi.fn(async () => undefined);
+    (api.notices as { retract: unknown }).retract = retract;
+    let answer: (v: unknown) => void = () => {};
+    post.mockReturnValue(new Promise((r) => (answer = r)));
+    useApp.setState({ noticeCards: [card({ id: 'slow' })] });
+    const going = pushCard(card({ id: 'slow' }));
+    undoCard('slow');
+    await vi.waitFor(() => expect(post).toHaveBeenCalled());
+    answer(item());
+    await going;
+    expect(retract).toHaveBeenCalledWith(ITEM_ID);
+    expect(useApp.getState().noticeCards).toEqual([]);
+
+    post.mockResolvedValue(item());
+    useApp.setState({ noticeCards: [card({ id: 'taken' })] });
+    await pushCard(card({ id: 'taken' }));
+    undoCard('taken');
+    expect(useApp.getState().noticeCards).toEqual([]);
+  });
+
+  it('adding a card never takes back a notice already on the server', async () => {
+    const { api } = await import('../../../data/api');
+    const retract = vi.fn(async () => undefined);
+    (api.notices as { retract: unknown }).retract = retract;
+    post.mockReturnValue(new Promise(() => {}));
+    startNoticeSync();
+    const due = { start: '2026-12-25T00:00:00+05:30', allDay: true, phrase: '', ambiguous: null, basis: 'explicit' as const, pos: 0 };
+    const mine = card({ id: ITEM_ID, kind: 'holiday', title: 'Holiday', subjectId: undefined, due, postedByMe: true });
+    useApp.setState({ noticeCards: [mine] });
+    useApp.getState().addNoticeCard(card({ id: 'college-1', kind: 'holiday', title: 'College holiday', subjectId: undefined, due, layer: 'college' }));
+    expect(useApp.getState().noticeCards.map((c) => c.id).sort()).toEqual([ITEM_ID, 'college-1'].sort());
+    useApp.getState().addNoticeCard(card({ id: 'again', kind: 'holiday', title: 'Holiday', subjectId: undefined, due, dueConfirmed: true }));
+    expect(useApp.getState().noticeCards.some((c) => c.id === ITEM_ID)).toBe(false);
+    expect(retract).not.toHaveBeenCalled();
+    // Taking a server card off on purpose still does.
+    useApp.setState({ noticeCards: [mine] });
+    useApp.getState().removeNoticeCard(ITEM_ID);
+    expect(retract).toHaveBeenCalledWith(ITEM_ID);
   });
 
   it('a device-only card is removed without asking the server', async () => {

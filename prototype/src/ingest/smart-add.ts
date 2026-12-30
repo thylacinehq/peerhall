@@ -12,7 +12,7 @@
 import { classifyRole, type ClassifyPage } from './classify';
 import { extractDatedRows, looksLikeCalendar, ymdText, type DatedRow, type Extracted, type Ymd } from './dates-extract';
 import { CALENDAR_ROW, hashText, type NoticeCard, type NoticeLayer } from './notice';
-import { offsetAt, type DateCtx, type ResolvedDate } from './dates';
+import { formatWhen, offsetAt, type DateCtx, type ResolvedDate } from './dates';
 import { ROLE_LABEL, type Role } from '../data/tags';
 
 export type Route = 'notice' | 'calendar' | 'notes' | 'photo';
@@ -44,6 +44,8 @@ export interface Guess {
 export interface RouteOpts {
   dayFirst: boolean;
   refYear: number;
+  /** Today, for a text that names no year. */
+  today?: Ymd;
   /** The board's short name from the syllabus data ("All {board}"); null when the data has none. */
   board: string | null;
 }
@@ -71,7 +73,8 @@ export function suggestLayer(text: string, board: string | null): LayerSuggestio
   const all = ALL_OF_COLLEGE.exec(text);
   if (all) return { layer: 'college', why: `It says "${all[0].replace(/\s+/g, ' ').toLowerCase()}"` };
   if (/\bacademic\s+calendar\b/i.test(text)) return { layer: 'college', why: 'An academic calendar is for the whole college' };
-  if (/\bprincipal\b/i.test(text)) return { layer: 'college', why: 'It is from the principal' };
+  // The person, not "principal component analysis".
+  if (/\bprincipal\b(?!\s+(?:component|ax[ei]s|stress|strain|value|ideal|quantum|plane|amount|diagonal|minor))/i.test(text)) return { layer: 'college', why: 'It is from the principal' };
   return null;
 }
 
@@ -138,10 +141,12 @@ export function rowDate(row: DatedRow, dates: DateCtx): ResolvedDate {
  */
 export function rowToCard(row: DatedRow, dates: DateCtx, receivedAt: string, layer: NoticeLayer): NoticeCard {
   const due = rowDate(row, dates);
+  // Only the first day is stored with a notice, so a range says its last day in the title everyone reads.
+  const until = due.end ? `, to ${formatWhen({ start: due.end, allDay: true }, row.start.y)}` : '';
   return {
-    id: hashText(`${row.label} ${ymdText(row.start)}`),
+    id: hashText(`${row.label} ${ymdText(row.start)}${layer === 'class' ? '' : ` ${layer}`}`),
     kind: row.kind,
-    title: row.label.slice(0, 200),
+    title: row.label.slice(0, 200 - until.length) + until,
     subjectIds: [],
     due,
     dateCandidates: [due],

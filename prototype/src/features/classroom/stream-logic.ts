@@ -7,6 +7,7 @@ import type { SlotInfo } from '../../data/api/types';
 import type { NoticeCard } from '../../ingest/notice';
 import { dayPlan, nextClassDay, toMin } from '../../data/week';
 import { formatClock } from '../../ui/intl';
+import { REAL } from '../../data/mode';
 
 export interface NowStrip {
   /** One line: "Now · ML, until 10:00 · Next DAA 10:00". */
@@ -156,10 +157,11 @@ export const WAITING_LINE = 'waiting for one more person to confirm';
  * post that still waits for a second person says so: nobody else sees it yet. A confirmed one names nobody, because its
  * readers are in other classes and do not know the poster.
  */
-export function byline(c: Postable): string {
+export function byline(c: Postable, real = REAL): string {
   const others = c.layer === 'college' ? 'people at your college' : c.layer === 'ktu' ? 'people on your syllabus' : c.postedBy || 'a classmate';
   const by = c.from ? c.from.author : !SERVER_ID.test(c.id) || c.postedByMe ? 'Posted by you' : `Posted by ${others}`;
-  return c.waiting ? `${by}, ${WAITING_LINE}` : by;
+  // Signed in, a card still on this device has not reached anyone who could confirm it.
+  return c.waiting && (!real || SERVER_ID.test(c.id)) ? `${by}, ${WAITING_LINE}` : by;
 }
 
 /** For more people than the class: the server takes no "Looks right" on it (posting it again confirms it) and names nobody. */

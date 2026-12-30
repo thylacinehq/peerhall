@@ -70,7 +70,9 @@ create policy class_items_read on public.class_items for select to authenticated
               and private.can_see(layer, null, college_id, university_id, null)))));
 
 -- ---------- post_or_merge: class posts never merge into a wider item ----------
--- Copied from its latest definition (20261217000700_notice_due_day_timezone.sql); the only change is `i.layer = 'class'`.
+-- Copied from its latest definition (20261217000700_notice_due_day_timezone.sql); the changes are `i.layer = 'class'`, and
+-- for a calendar's rows (p_source_kind = 'upload'): two rows are the same notice only when their titles are equal too
+-- (two papers on one day are two exams), and they have their own hourly allowance, since a calendar is many rows.
 create or replace function public.post_or_merge(
   p_class uuid, p_kind text, p_title text, p_text text default null,
   p_due timestamptz default null, p_all_day boolean default false, p_due_checked boolean default false,
@@ -90,12 +92,17 @@ begin
   if char_length(v_title) not between 1 and 200 then raise exception 'title must be 1 to 200 characters' using errcode = '22023'; end if;
   if p_text is not null and char_length(p_text) > 4000 then raise exception 'text is too long' using errcode = '22023'; end if;
   v_hash := case when char_length(v_norm) >= 12 then encode(sha256(convert_to(v_norm, 'utf8')), 'hex') end;
-  perform private.rate_limit('post', v_uid::text, 30, interval '1 hour');
+  if p_source_kind = 'upload' then
+    perform private.rate_limit('post_upload', v_uid::text, 120, interval '1 hour');
+  else
+    perform private.rate_limit('post', v_uid::text, 30, interval '1 hour');
+  end if;
   perform pg_advisory_xact_lock(hashtextextended(p_class::text, 0));  -- two simultaneous posts of one notice merge
 
   select i.id into v_item
     from public.class_items i
    where i.class_id = p_class and i.layer = 'class' and i.retracted_at is null
+     and (p_source_kind is distinct from 'upload' or lower(i.title) = lower(v_title))
      and ((v_hash is not null and exists (select 1 from public.item_sightings s where s.item_id = i.id and s.text_hash = v_hash))
           or (p_kind <> 'other' and p_due is not null and i.kind = p_kind
               and i.subject_id is not distinct from p_subject and i.due_day = v_day))

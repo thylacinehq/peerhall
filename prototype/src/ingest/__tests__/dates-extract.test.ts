@@ -103,7 +103,7 @@ describe('extractDatedRows: formats', () => {
     expect(rowsOf(MIXED_FORMATS)).toEqual([
       ['Commencement of classes', '2026-08-03', undefined, 'event'],
       ['Series test I', '2026-09-14', undefined, 'series-test'],
-      ['Registration for supplementary exams', '2026-09-21', undefined, 'exam'],
+      ['Registration for supplementary exams', '2026-09-21', undefined, 'registration'],
       ['Fee payment last date', '2026-09-30', undefined, 'fee'],
       ['Last working day', '2026-11-20', undefined, 'event'],
     ]);
@@ -119,6 +119,23 @@ describe('extractDatedRows: formats', () => {
   it('an exam timetable: rows that name only a paper are exams', () => {
     const t = 'University examination time table\n16.12.2026 FN CST301 Data Structures\n18.12.2026 AN CST303 Computer Networks';
     expect(rowsOf(t).map((r) => r[3])).toEqual(['exam', 'exam']);
+  });
+});
+
+describe('extractDatedRows: the year when a date has none', () => {
+  const at = (text: string, today?: { y: number; m: number; d: number }) => extractDatedRows(text, { dayFirst: true, refYear: 2026, today }).rows.map((r) => ymdText(r.start));
+  const DEC = { y: 2026, m: 12, d: 30 };
+  it('"2026-27" puts a first January in 2027 and a first July in 2026', () => {
+    expect(at('Academic Calendar 2026-27\nClasses begin 5 Jan\nSeries test 10 Feb\nLast working day 20 Apr', DEC)).toEqual(['2027-01-05', '2027-02-10', '2027-04-20']);
+    expect(at('Academic Calendar 2026-27\nClasses begin 1 July\nSeries test 5 Jan', DEC)).toEqual(['2026-07-01', '2027-01-05']);
+  });
+  it('no year anywhere: a date long past is the coming one, a recent one is not', () => {
+    expect(at('Classes begin 5 Jan', DEC)).toEqual(['2027-01-05']);
+    expect(at('Classes begin 5 Nov', DEC)).toEqual(['2026-11-05']);
+  });
+  it('a year that is written is kept', () => {
+    expect(at('January 2026\n5 Mon Classes begin', DEC)).toEqual(['2026-01-05']);
+    expect(at('Classes begin 5 Jan 2026', DEC)).toEqual(['2026-01-05']);
   });
 });
 

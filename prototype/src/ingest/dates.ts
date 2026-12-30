@@ -135,6 +135,12 @@ export function zonedParts(t: TimeInput, tz: string) {
   return { y: s.getUTCFullYear(), m: s.getUTCMonth() + 1, d: s.getUTCDate(), dow: s.getUTCDay(), min: s.getUTCHours() * 60 + s.getUTCMinutes() };
 }
 
+/** The same moment written in a zone's own clock. The server answers in UTC, where an all-day date in Kolkata starts the day before. */
+export function inZone(t: TimeInput, tz: string): string {
+  const p = zonedParts(t, tz);
+  return iso(p, p.min, tz);
+}
+
 export const istParts = (t: TimeInput) => zonedParts(t, IST_CTX.timeZone);
 
 const ord = (x: Ymd) => Date.UTC(x.y, x.m - 1, x.d) / DAY_MS;
@@ -317,7 +323,8 @@ function scanDates(text: string, now: Ymd, dayFirst: boolean): DateHit[] {
   // --- 12th Dec, 12 December 2026
   for (const m of text.matchAll(new RegExp(`\\b(\\d{1,2})${SUF}\\s*(?:of\\s+)?(${MON})\\b\\.?(?:,?\\s*(\\d{4})\\b)?`, 'gi'))) {
     const before = text.slice(Math.max(0, m.index! - 14), m.index!);
-    if (NUM_BEFORE.test(before)) continue;
+    // "Module 2 Dec 15" counts modules; "ml assignment 5 jan" is a date. ("may" with no year is usually the verb.)
+    if (NUM_BEFORE.test(before) && !m[3] && (/^may$/i.test(m[2]) || /^\s*\d{1,2}(?!\d)/.test(text.slice(m.index! + m[0].length)))) continue;
     const r = md(monthNo(m[2]), +m[1], m[3] ? +m[3] : undefined, now);
     if (r) push({ s: m.index!, e: m.index! + m[0].length, cands: r.cands, ambiguous: r.ambiguous, basis: 'explicit' });
   }
@@ -332,7 +339,7 @@ function scanDates(text: string, now: Ymd, dayFirst: boolean): DateHit[] {
     if (!yr && sep !== '/') continue; // 10.30 is a time, 12-14 is a range of something
     const s = m.index!;
     const e = s + raw.length;
-    if (NUM_BEFORE.test(text.slice(Math.max(0, s - 14), s)) || NUM_AFTER.test(text.slice(e))) continue;
+    if ((!yr && NUM_BEFORE.test(text.slice(Math.max(0, s - 14), s))) || NUM_AFTER.test(text.slice(e))) continue;
     const A = +a;
     const B = +b;
     const y = yearOf(yr);

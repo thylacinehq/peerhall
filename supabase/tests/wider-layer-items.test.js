@@ -172,4 +172,18 @@ describe('wider-layer items wait for a second person', () => {
     expect(cfg.length).toBe(4);
     for (const c of cfg) expect(c.proconfig).toContain('search_path=""');
   });
+
+  it("a calendar's rows for the class: two papers on one day stay two, the same row merges, and 40 rows fit in an hour", async () => {
+    const up = (user, title, due = '2027-04-10T00:00:00+05:30', src = 'upload') =>
+      as(db, user, (d) => d.query(
+        `select id from public.post_or_merge($1, 'exam', $2, $3, $4::timestamptz, true, true, null, $5)`,
+        [C(1), title, `10.04.2027 ${title}`, due, src])).then((r) => r.rows[0].id);
+    const one = await up(a1, 'FN Data Structures');
+    const two = await up(a1, 'AN Computer Networks');
+    expect(two).not.toBe(one);
+    expect(await up(a2, 'fn data structures')).toBe(one);
+    // A notice typed about that day still joins one of them, as before.
+    expect([one, two]).toContain(await up(a2, 'Exam on 10 April', undefined, 'paste'));
+    for (let i = 0; i < 40; i++) await up(a1, `Paper ${i}`, '2027-04-11T00:00:00+05:30');
+  });
 });
