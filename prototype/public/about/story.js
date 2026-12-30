@@ -147,7 +147,7 @@ let lw=innerWidth,lh=innerHeight;addEventListener('resize',()=>{if(innerWidth!==
 // keyboard: tabbing to a button brings its part of the story on screen
 SAY.forEach(({e,m},i)=>e.addEventListener('focusin',()=>{if(+e.style.opacity<.9)scrollTo({top:RM?span*i/(SAY.length-1):span*toU(m)/UE,behavior:'instant'})}));
 build();document.fonts.ready.then(build);addEventListener('load',()=>setTimeout(rest,600));
-const rt=()=>{const h=location.hash,s=h==='#invite';document.body.classList.toggle('s',s);$('#tb').textContent=s?'Back':'Sign in';$('#tb').href=s?'#':'../';if(s)$('#code').focus();if(s||!h)scrollTo({top:0,behavior:'instant'});if(!s)build()};
+const rt=()=>{const h=location.hash,s=h==='#invite';document.body.classList.toggle('s',s);$('#tb').textContent=s?'Back':'Sign in';$('#tb').href=s?'#':'../?start';if(s)$('#code').focus();if(s||!h)scrollTo({top:0,behavior:'instant'});if(!s)build()};
 $('#inv').addEventListener('submit',e=>{e.preventDefault();const c=$('#code').value.trim().replace(/[?#].*$/,'').replace(/\/+$/,'').split('/').pop().trim();if(c)location.href='../j/'+encodeURIComponent(c)});
 addEventListener('hashchange',rt);rt();
 //C each drawing plays once: when most of it, or half a screen of it, is up. Anything above the screen counts as seen, so a jump past it never leaves it unplayed

@@ -9,6 +9,9 @@ import { seoPlugin } from './vite-seo';
 // into dist-cf with _headers and _redirects; local dev stays at /.
 const CF = !!process.env.CF || process.env.DEPLOY_TARGET === 'cloudflare';
 
+/** public/first.js, before anything else loads: signed-out visitors to / see the landing page (/about/) first. */
+const landingFirst = { name: 'landing-first', transformIndexHtml: () => [{ tag: 'script', attrs: { src: '/first.js' }, injectTo: 'head-prepend' as const }] };
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const supabaseUrl = env.VITE_SUPABASE_URL;
@@ -18,7 +21,7 @@ export default defineConfig(({ mode }) => {
   return {
   base: process.env.PAGES && !CF ? '/peerhall/' : '/',
   build: CF ? { outDir: 'dist-cf' } : undefined,
-  plugins: [react(), cspPlugin(CF ? supabaseUrl || DEFAULT_SUPABASE_URL : supabaseUrl, CF ? { connect: [R2_ORIGIN] } : devProxy ? { connect: [devProxy] } : undefined), ...(CF ? [cloudflarePlugin(supabaseUrl)] : []), seoPlugin(CF)],
+  plugins: [react(), cspPlugin(CF ? supabaseUrl || DEFAULT_SUPABASE_URL : supabaseUrl, CF ? { connect: [R2_ORIGIN] } : devProxy ? { connect: [devProxy] } : undefined), ...(CF ? [cloudflarePlugin(supabaseUrl)] : []), seoPlugin(CF), ...(CF && env.VITE_LANDING_FIRST === '1' ? [landingFirst] : [])],
   // Shown on the Me page so the team can say which version they looked at.
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   // Same localStorage on every Node version the tests run on (src/test-setup/storage.ts).
