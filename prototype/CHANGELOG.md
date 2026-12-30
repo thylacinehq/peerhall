@@ -5,6 +5,10 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq.github.io/peerhall/
 
+## 0.18.1 (2026-12-30, on staging)
+- **A failed upload is sent again.** A file that could not be sent (no connection, or the server was down) goes up the next time you open Peerhall. It used to stay on your device for good.
+- My reports fits the narrowest phones, and staging's "What's new" button no longer covers Explain's Next button.
+
 ## 0.18.0 (2026-12-30, on staging)
 Every semester of KTU B.Tech CSE, not just the fifth.
 

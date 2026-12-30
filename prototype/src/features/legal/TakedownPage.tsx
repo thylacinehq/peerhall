@@ -270,7 +270,7 @@ function Row({ t }: { t: Takedown }) {
         <div className="min-w-0">
           <p className="text-[14.5px] font-semibold leading-snug">{t.target}</p>
           <p className="mt-0.5 text-[12.5px] text-ink-2">
-            <span className="font-mono">{t.id}</span> · {reason} · received {when(t.receivedAt)}
+            <span className="break-all font-mono">{t.id}</span> · {reason} · received {when(t.receivedAt)}
           </p>
         </div>
         <Steps status={status} hideFirst={hideFirst} />

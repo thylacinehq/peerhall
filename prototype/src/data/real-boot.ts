@@ -75,6 +75,8 @@ export async function loadRealData(): Promise<void> {
   if (cls.status === 'fulfilled' && cls.value) applyClass(cls.value);
   if (tt.status === 'fulfilled') applyTimetable(tt.value);
   watchTimetable();
+  // A file whose upload failed last time needs its subject's code, which is only known now.
+  void import('../features/notes/publish').then((m) => m.retryUnsent()).catch(() => {});
 }
 
 let unwatch: (() => void) | undefined;

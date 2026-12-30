@@ -348,6 +348,8 @@ function Tour() {
 
   return createPortal(
     <>
+      {/* The pill floats above everything: out of the way of a sheet, the consent screen and Explain's buttons. */}
+      <style>{'body:has([aria-modal="true"],[data-explain-transport]) [data-testid="whats-new"]{display:none}'}</style>
       {!queue && (
         <button
           type="button"

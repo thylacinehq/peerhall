@@ -58,6 +58,14 @@ describe('publishLocal', () => {
     expect(await retryUnsent()).toBe(0);
   });
 
+  it('leaves a failed file alone until its subject is known, so its real reason is kept', async () => {
+    publish.mockResolvedValue({ fileId: 'srv-1' });
+    useLocalFiles.setState({ files: [file({ subjectId: 'not-loaded-yet', syncError: 'offline' })], ready: true });
+    expect(await retryUnsent()).toBe(0);
+    expect(publish).not.toHaveBeenCalled();
+    expect(useLocalFiles.getState().files[0].syncError).toBe('offline');
+  });
+
   it('does not send a file twice, and never retries files the person did not try to share', async () => {
     publish.mockResolvedValue({ fileId: 'srv-1' });
     await publishLocal(file({ serverId: 'already' }));

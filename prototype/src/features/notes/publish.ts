@@ -45,14 +45,18 @@ export async function publishLocal(file: LocalFile, onStep?: (s: Step) => void):
   }
 }
 
-/** Tries again for files whose last send failed (offline, or the server was down). Once per call; never loops. */
+/**
+ * Tries again for files whose last send failed (offline, or the server was down). Once per call; never loops.
+ * A file whose subject is not known yet is left for later: at sign-in this can run before the class's syllabus is in,
+ * so real-boot.ts calls it again once it is.
+ */
 export async function retryUnsent(): Promise<number> {
   const { api } = await import('../../data/api');
   if (api.backend !== 'supabase') return 0;
   const store = useLocalFiles.getState();
   await store.load();
   let sent = 0;
-  for (const f of useLocalFiles.getState().files.filter((x) => x.syncError && !x.serverId && x.attestedAt)) {
+  for (const f of useLocalFiles.getState().files.filter((x) => x.syncError && !x.serverId && x.attestedAt && subjectCodeOf(x.subjectId))) {
     if ((await publishLocal(f)).serverId) sent++;
   }
   return sent;
