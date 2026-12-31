@@ -1,43 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { BusyLabel, ErrorLine, FieldHelper } from '../../ui/Feedback';
-import { field, Wordmark } from './Centered';
+import { field } from './Centered';
 import { codeFromMessage, foundInMessage, groupCode, WIZARD_STEPS } from './joinSteps';
 import { ASK_MESSAGE, isPlausibleCode, whatsappLink } from './onboarding';
-
-/**
- * The shell for the invite, join and start-class screens (join-start-class.md section a). Top-anchored, so only
- * the step body changes between steps and the wordmark, progress and Back never move. `wide` makes room for the
- * class slip beside the question on laptop.
- */
-export function Doorway({ account, wide = false, children }: { account?: { email?: string; onSignOut: () => void }; wide?: boolean; children: ReactNode }) {
-  const [out, setOut] = useState(false);
-  return (
-    <main className="min-h-[calc(100dvh/var(--zoom))] bg-paper px-4 pb-10 text-ink">
-      <div className={`mx-auto w-full ${wide ? 'max-w-[26rem] lg:max-w-[calc(26rem+48px+20rem)] min-[1600px]:max-w-[calc(28rem+48px+22rem)]' : 'max-w-[26rem] min-[1600px]:max-w-[28rem]'}`}>
-        <div className="flex min-h-11 items-center justify-between gap-3 pt-[clamp(24px,calc(6dvh/var(--zoom)),48px)] lg:pt-[clamp(40px,calc(12dvh/var(--zoom)),120px)] min-[1600px]:pt-[clamp(80px,calc(14dvh/var(--zoom)),160px)]">
-          <Wordmark />
-          {account && (
-            <p className="flex min-w-0 items-center text-[12px] text-ink-3">
-              {account.email && <span className="min-w-0 truncate max-sm:hidden">{account.email}&nbsp;·&nbsp;</span>}
-              {/* min-h-11 and no clipping parent: the old truncating <p> cut the .hit layer down to the text. */}
-              <button
-                type="button"
-                onClick={() => {
-                  setOut(true);
-                  account.onSignOut();
-                }}
-                className="hit min-h-11 shrink-0 font-semibold text-ink-2 hoverable:text-ink hoverable:underline"
-              >
-                {out ? 'Signing out' : 'Sign out'}
-              </button>
-            </p>
-          )}
-        </div>
-        <div className="mt-6">{children}</div>
-      </div>
-    </main>
-  );
-}
 
 /**
  * One step at a time, keyed by `k`. The new step slides 12px in the direction of travel; the old one fades out
@@ -214,7 +179,7 @@ export function CodeField({ initial = '', cta, onCheck, autoFocus = false }: { i
         Found the code: <span className="font-mono text-ink">{groupCode(found)}</span>
       </FieldHelper>
       <ErrorLine id={`${uid}-err`} message={error} className="mt-2" />
-      {/* Like "Email me a code": the dashed resting look until there is something to check. */}
+      {/* Like "Send the code": the dashed resting look until there is something to check. */}
       <button type="submit" disabled={busy || !code.trim()} className="btn btn-primary mt-3 h-11 w-full justify-center text-[14px]">
         <BusyLabel state={busy ? 'busy' : 'rest'} rest={cta} busy="Checking" />
       </button>

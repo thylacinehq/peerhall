@@ -2,6 +2,7 @@ import { Suspense, lazy, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../../data/api';
 import { explain } from '../../data/api/errors';
+import { features } from '../../data/features';
 import type { RequestTopic } from '../../data/api/types';
 
 // The composer carries the moderation rules and the syllabus picker; it loads only when someone needs it.
@@ -35,6 +36,7 @@ export function MessageButton({
       const reach = await api.chat.reach(personId);
       if (reach.mode === 'direct') navigate(`/messages/${await api.chat.open(personId)}`);
       else if (reach.mode === 'request') setSheet(true);
+      else if (!features.moderation) setError(`${first} is not in your class. Messages only work inside your class for now.`);
     } catch (e) {
       setError(explain(e));
     } finally {

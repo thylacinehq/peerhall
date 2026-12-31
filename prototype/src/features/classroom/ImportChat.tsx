@@ -196,7 +196,7 @@ export function ImportChatSheet({ onClose }: { onClose: () => void }) {
             </p>
             <p className="mx-auto mt-1 max-w-[34rem] text-[13px] text-ink-2">
               {done.dated > 0 && `${done.dated} with a date ${done.dated === 1 ? 'is' : 'are'} in Coming up on Today. `}
-              They are all in From your class, marked as from a chat export.
+              They are all in your class notices, marked as from a chat export.
               {loaded && done.stream + done.dated < ticked.size && ` ${ticked.size - done.stream - done.dated} were already there.`}
             </p>
           </div>

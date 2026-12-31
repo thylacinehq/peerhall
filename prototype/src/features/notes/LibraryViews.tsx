@@ -241,8 +241,8 @@ export function LibraryViews({ view, notes, card, onAdd }: { view: Exclude<Libra
   const empty = useEmptyAfterExit(count);
 
   return (
-    <div className="mt-4 grid gap-4 lg:grid-cols-3 lg:items-start">
-      <section className="min-w-0 lg:col-span-3">
+    <div className="grid gap-5 max-lg:mt-4 lg:grid-cols-3 lg:items-start">
+      <section className="note-list min-w-0 lg:col-span-3">
         <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-3">
           <h2 className="text-[17px] font-semibold tracking-[-0.01em]">{view === 'mine' ? 'Files I added' : 'Saved'} <span className="font-mono text-[12px] font-medium text-ink-3">{count}</span></h2>
           {(archivedCount > 0 || archived) && (
@@ -279,7 +279,7 @@ export function LibraryViews({ view, notes, card, onAdd }: { view: Exclude<Libra
       </section>
       {/* Sheets kept from "Explain this page": on this device only, each opens its page. */}
       {view === 'saved' && <div className="min-w-0 lg:col-span-3"><SavedSheetsTile titleOf={(id) => notes.files.find((nf) => nf.file.id === id)?.file.title} /></div>}
-      {view === 'mine' && <div className="lg:col-span-3"><Hidden prefs={prefs} files={mine} /></div>}
+      {view === 'mine' && mine.some((nf) => isHidden(prefs, nf.file.id)) && <div className="lg:col-span-3"><Hidden prefs={prefs} files={mine} /></div>}
       {view === 'mine' && <div className="lg:col-span-3"><Tidying prefs={prefs} archivedCount={archivedCount} /></div>}
     </div>
   );

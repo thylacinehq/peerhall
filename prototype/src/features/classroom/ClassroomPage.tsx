@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
 import clsx from 'clsx';
-import { channels, otherCourses } from '../../data/seed';
-import { practiceCards } from '../../data/seed-student';
-import { daysUntil, examPhrase, marginOf, markFor, modulesOf, nextExam, nextPortion, nodesById, peopleById, subjects, useApp } from '../../data/store';
+import { otherCourses } from '../../data/seed';
+import { examPhrase, marginOf, markFor, modulesOf, nextExam, nextPortion, nodesById, peopleById, subjects, useApp } from '../../data/store';
 import { notesOf } from '../../data/notes-of';
 import { api } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
 import { PageHeader } from '../../ui/Bento';
-import type { Message } from '../../data/types';
-import type { ChatNotice } from '../../data/store';
 import type { NoticeCard } from '../../ingest/notice';
 import { Tick, STATE_LABEL } from '../../ui/ModuleTicks';
 import { SourceTag } from '../../ui/SourceTag';
@@ -20,84 +17,122 @@ import { confirmCard, isServerId, pullNotices, removeCard } from './notice-sync'
 import { explain } from '../../data/api/errors';
 import { ME } from '../../data/seed';
 import { MessageButton } from '../messages/MessageButton';
+import { useWide } from '../home/HomeAside';
 import { Icon } from '../../ui/Icon';
 import { ago } from '../../ui/time';
 import { formatDate } from '../../ui/intl';
 import { showToast } from '../../ui/Toast';
 import { ImportChatSheet } from './ImportChat';
 import { StateView } from '../../ui/StateView';
-import { PasteNotice } from './PasteNotice';
 import { FlagSheet } from '../../ui/FlagSheet';
 import { InviteClassmates } from './InviteClassmates';
 import { formatWhen } from '../../ingest/dates';
 import { KIND_LABEL } from '../../ingest/notice';
-import { TEACHER, classNotices } from './classNotices';
+import { TEACHER } from './classNotices';
+import { ClassAddBar, type AddMode } from './ClassAddBar';
+import { ErrorBox } from '../../ui/QueryView';
+import { ExamCard, NewNotice, QuietLead, examLeads } from './ClassLead';
+import { ClassQuestions } from './ClassQuestions';
+import { useClassFeed, type FeedItem } from './class-feed';
 import { REAL } from '../../data/mode';
 import { realClass } from '../../data/real-boot';
-import { byline, canRemove, countNew, examStep, isWide, nowStrip, readSeen, seenLabel, writeSeen } from './stream-logic';
-
-export { TEACHER, classNotices };
+import { canRemove, isWide, nowStrip } from './stream-logic';
+import '../../ui/frame.css';
+import '../home/home.css';
+import './class.css';
 
 const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const hasDeck = (id: string) => practiceCards.some((c) => c.nodeId === id);
 
 /**
- * Classroom answers one question: what did my class say that I need to act on? So notices come first, with the
- * composer on top of them, and the subjects (with marks and notes coverage folded into each row) under them. The
- * exam and the invite sit beside them on a laptop and between them on a phone.
+ * Class answers one question: what did my class say that I need to act on? It is Home's frame with other contents: one
+ * lead card (the newest notice not read yet, then the next exam), the bar that takes a question or a notice, and the
+ * notices beside the questions. What a class needs only now and then (its exam while notices wait, the elective picks,
+ * the invite) sits under them. A laptop has the subjects in the sidebar (ClassSide); a phone has them on the page.
  */
 export function ClassroomPage() {
+  const wide = useWide();
   const subs = subjects();
+  const { all, fresh, done, since, gotIt } = useClassFeed();
   const [importing, setImporting] = useState(false);
-  // While the composer shows a card, its Add is the one teal button in view; the exam card's Practise steps down.
-  const [composerLive, setComposerLive] = useState(false);
-  const onLive = useCallback((v: boolean) => setComposerLive(v), []);
-  // A pick from an elective basket changes the subject list below; render the page again with it.
+  const onImport = useCallback(() => setImporting(true), []);
+  // While the bar is open its own button is the one teal button in view; the lead card's steps down.
+  const [mode, setMode] = useState<AddMode | null>(null);
+  // Someone else's notice that looks wrong goes to a moderator (flag_item), not to the legal Report form.
+  const [flagging, setFlagging] = useState<string | null>(null);
+  const [arrived, setArrived] = useState<Arrival | null>(null);
+  const onAdded = useCallback((id: string, from?: DOMRect) => setArrived({ id, from }), []);
+  // A pick from an elective basket changes the subject list; render the page again with it.
   const [, setPicked] = useState(0);
   const onPicked = useCallback(() => setPicked((n) => n + 1), []);
   // Opening the class reads its notices again, so a classmate's post shows without a reload. The demo has no server.
-  useEffect(() => {
-    void pullNotices().catch(() => {});
-  }, []);
+  const pull = useQuery(pullNotices, []);
+  // Until that read is back, a class with no notices here may still have some: say so, not "nothing yet".
+  const unread = REAL && all.length === 0 && pull.status !== 'ready' ? pull : undefined;
+
+  // With no syllabus there is nothing to place a notice on yet; the chat import still works.
+  const canAdd = !(REAL && subs.length === 0);
+  const top = fresh[0];
+  const quiet = mode !== null;
+  const name = REAL ? realClass.label || 'Your class' : 'S5 CSE B';
+  const got = () => {
+    const last = fresh.length === 1;
+    gotIt(top.id);
+    // The button goes with the last notice: focus moves to the card that takes its place.
+    if (last) requestAnimationFrame(() => document.getElementById('lead-h')?.focus({ preventScroll: true }));
+  };
+
   return (
     <div className="w-full px-4 pb-14 pt-5 lg:p-[var(--gut)]">
-      <PageHeader
-        title={REAL ? realClass.label || 'Your class' : 'S5 CSE B'}
-        sub={<span className="line-clamp-2">{REAL ? [realClass.college, realClass.termLabel && !realClass.label?.startsWith(realClass.termLabel) ? realClass.termLabel : ''].filter(Boolean).join(' · ') : 'Periyar College of Engineering · Computer Science, semester 5 · KTU 2024 scheme · 62 students'}</span>}
-        pill={
-          <Link to="/classroom/timetable" className="btn btn-secondary">
-            Timetable
-          </Link>
-        }
-      />
-      <NowLine />
+      {wide ? (
+        <h1 className="sr-only">{name}</h1>
+      ) : (
+        <>
+          <PageHeader
+            title={name}
+            sub={<span className="line-clamp-2">{REAL ? [realClass.college, realClass.termLabel && !realClass.label?.startsWith(realClass.termLabel) ? realClass.termLabel : ''].filter(Boolean).join(' · ') : 'Periyar College of Engineering · Computer Science, semester 5 · KTU 2024 scheme · 62 students'}</span>}
+            pill={
+              <Link to="/classroom/timetable" className="btn btn-secondary">
+                Timetable
+              </Link>
+            }
+          />
+          <NowLine />
+        </>
+      )}
+      {REAL && <div className="class-top"><StageCard onMoved={onPicked} /></div>}
 
-      {/* Laptop: notices then subjects down the wide column, the short cards (stage, exam, electives, invite) beside them.
-          The side column used to carry the subjects too and ran far below a short stream, leaving a tall empty
-          region on the left (issue #6). The second row is 1fr so the side column's height never pushes the
-          subjects away from the stream. Auto-placement does the rest: stream at row 1 left, the side column spans both rows on the right, subjects fall into row 2 left. Phone: one column in source order, so the exam still comes before subjects. */}
-      <div data-class-grid="" className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:items-start">
-        <div className="min-w-0">
-          <Stream onImport={() => setImporting(true)} onLive={onLive} composer={!(REAL && subs.length === 0)} />
-        </div>
-        <aside className="grid min-w-0 gap-4 xl:sticky xl:top-6 xl:row-span-2">
-          {REAL && <StageCard onMoved={onPicked} />}
-          <ExamCard quiet={composerLive} />
-          <ElectivePicks onChange={onPicked} />
-          {/* Wide screens: Invite sits in the side column. Phone: it comes after Subjects (below). */}
-          {REAL && <div className="hidden xl:block"><InviteClassmates /></div>}
-        </aside>
-        <div className="min-w-0">
-          <Subjects />
-        </div>
-        {REAL && <div className="min-w-0 xl:hidden"><InviteClassmates /></div>}
+      <div className={wide ? undefined : 'mt-4'}>
+        {top ? (
+          <NewNotice item={top} left={fresh.length} done={done} since={since} quiet={quiet} onGot={got} onWrong={() => setFlagging(top.id)} />
+        ) : examLeads() ? (
+          <ExamCard lead quiet={quiet} />
+        ) : unread ? (
+          unread.status === 'error' ? <ErrorBox what="The class notices" error={unread.error} retry={unread.retry} /> : <StateView kind="loading" label="Reading your class's notices" />
+        ) : (
+          <QuietLead total={all.length} quiet={quiet} cta={canAdd ? { label: 'Paste a notice', go: () => setMode('notice') } : { label: 'Import class chat', go: onImport }} />
+        )}
+      </div>
+
+      {canAdd && <ClassAddBar mode={mode} onMode={setMode} onImport={onImport} onAdded={onAdded} />}
+
+      <div className="feed mt-5 rounded-tile border border-rule bg-sheet p-5 lg:p-6" data-two={api.questions ? '' : undefined}>
+        <Notices unread={!!unread} items={top ? all.filter((i) => i.id !== top.id) : all} fresh={new Set(fresh.map((i) => i.id))} arrived={arrived} onSettled={() => setArrived(null)} onFlag={setFlagging} />
+        {api.questions && <ClassQuestions />}
+      </div>
+
+      <div className="class-more mt-5">
+        {top && <ExamCard quiet />}
+        <ElectivePicks onChange={onPicked} quiet />
+        {!wide && <Subjects />}
+        {REAL && <InviteClassmates quiet />}
       </div>
       {importing && <ImportChatSheet onClose={() => setImporting(false)} />}
+      {flagging && <FlagSheet what="notice" onSend={(r) => api.notices.flag(flagging, r)} onClose={() => setFlagging(null)} />}
     </div>
   );
 }
 
-// ---------- Now strip ----------
+// ---------- Now strip (phone; a laptop has it on the sidebar's Timetable row) ----------
 
 /** "Now · ML, until 10:00 · Next DAA 10:00": the thing checked most during the day, one line, no tap needed. */
 function NowLine() {
@@ -123,71 +158,6 @@ function NowLine() {
         </span>
       )}
     </Link>
-  );
-}
-
-// ---------- Exam ----------
-
-function ExamCard({ quiet }: { quiet: boolean }) {
-  const progress = useApp((s) => s.progress);
-  const exam = nextExam();
-  // Home's exam countdown links to /classroom#exam: land on this card, not the top of the page.
-  const { hash } = useLocation();
-  const ref = useRef<HTMLElement>(null);
-  const shown = !!exam;
-  useEffect(() => {
-    if (hash === '#exam' && shown) {
-      ref.current?.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' });
-    }
-  }, [hash, shown]);
-  if (!exam) return null;
-  // The next exam's own portion: what its notice names (the demo seeds its exam the same way).
-  const portion = nextPortion();
-  const solid = portion.filter((m) => progress[m]?.state === 'solid').length;
-  const step = examStep(REAL, portion, (m) => progress[m]?.state ?? 'untouched', hasDeck);
-  const target = step?.id;
-  const tCode = target ? `${nodesById.get(nodesById.get(target)?.parentId ?? '')?.code ?? ''} ${nodesById.get(target)?.code ?? ''}`.trim() : '';
-  return (
-    <section ref={ref} id="exam" aria-labelledby="exam-h" className="scroll-mt-6 rounded-tile border border-rule bg-sheet p-5">
-      <h2 id="exam-h" className="text-[15px] font-semibold text-ink">{exam.name || 'Next exam'}</h2>
-      <div className="mt-2 flex items-end gap-3">
-        <span className="font-mono text-[44px] font-semibold leading-none tracking-[-0.03em] tabular-nums">{daysUntil(exam.starts)}</span>
-        <span className="pb-1 text-[13px] leading-tight text-ink-2">
-          days left
-          <br />
-          <span className="text-[12px] text-ink-3">from {formatDate(new Date(exam.starts), { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-        </span>
-      </div>
-      {portion.length > 0 && (
-        <div className="mt-4 rounded-[16px] border border-rule bg-paper p-3.5">
-          <p className="flex items-baseline gap-2">
-            <span className="font-mono text-[20px] font-semibold leading-none">
-              {solid}/{portion.length}
-            </span>
-            <span className="text-[12.5px] text-ink-3">portion modules solid</span>
-          </p>
-          <div className="mt-2.5 grid gap-1.5">
-            {subjects().map((sj) => {
-              const mine = portion.filter((m) => nodesById.get(m)?.parentId === sj.id);
-              if (!mine.length) return null;
-              return (
-                <div key={sj.id} className="flex items-center gap-2">
-                  <span className="w-10 font-mono text-[12px] text-ink-2">{sj.code}</span>
-                  {mine.map((m) => (
-                    <Tick key={m} state={progress[m]?.state ?? 'untouched'} />
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-      {step && (
-        <Link to={step.to} state={{ from: '/classroom' }} className={clsx('btn mt-3 h-auto min-h-11 whitespace-normal py-2 text-left', quiet ? 'btn-secondary' : 'btn-primary')}>
-          {step.practice ? `Practise ${tCode}, your shakiest` : `Read ${tCode} notes`}
-        </Link>
-      )}
-    </section>
   );
 }
 
@@ -298,50 +268,19 @@ function Subjects() {
   );
 }
 
-// ---------- The stream ----------
+// ---------- The notices ----------
 
-type Row = { at: string; m?: Message; c?: ChatNotice };
+type Arrival = { id: string; from?: DOMRect };
+const SHOWN = 4;
 
-function Stream({ onImport, onLive, composer }: { onImport: () => void; onLive: (v: boolean) => void; composer: boolean }) {
-  const chat = useApp((s) => s.chatNotices);
-  const cards = useApp((s) => s.noticeCards);
-  const msgs = classNotices();
-  // Chat-export items sit in the same list, newest first.
-  const all: Row[] = [...msgs.map((m) => ({ at: m.at, m })), ...chat.map((c) => ({ at: c.at, c }))].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+/** Every notice but the one in the lead card, newest first. Unread ones keep a stronger edge until "Got it" reaches them. */
+function Notices({ unread, items, fresh, arrived, onSettled, onFlag }: { unread: boolean; items: FeedItem[]; fresh: ReadonlySet<string>; arrived: Arrival | null; onSettled: () => void; onFlag: (id: string) => void }) {
   const [more, setMore] = useState(false);
-  const shown = more ? all : all.slice(0, 5);
-
-  // "New since you looked": the last look is read once per visit, and only moves on after the stream was really seen.
-  const [seen] = useState(readSeen);
-  const fresh = countNew(all.map((r) => r.at), seen);
   const section = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const el = section.current;
-    if (!el) return;
-    if (!seen || typeof IntersectionObserver === 'undefined') {
-      writeSeen(new Date().toISOString());
-      return;
-    }
-    let t = 0;
-    const io = new IntersectionObserver(
-      ([e]) => {
-        window.clearTimeout(t);
-        if (e.isIntersecting) t = window.setTimeout(() => writeSeen(new Date().toISOString()), 2000);
-      },
-      { threshold: 0.5 },
-    );
-    io.observe(el);
-    return () => {
-      io.disconnect();
-      window.clearTimeout(t);
-    };
-  }, [seen]);
 
   // Removing waits out the undo window before it is real (a server card is retracted only then).
   // A refused removal brings the card back with the reason under it, instead of failing out of sight.
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  // Someone else's notice that looks wrong goes to a moderator (flag_item), not to the legal Report form.
-  const [flagging, setFlagging] = useState<NoticeCard | null>(null);
   const [refused, setRefused] = useState<Record<string, string>>({});
   const remove = (c: NoticeCard) => {
     setHidden((h) => new Set(h).add(c.id));
@@ -354,15 +293,14 @@ function Stream({ onImport, onLive, composer }: { onImport: () => void; onLive: 
       });
     showToast({ text: `Removed “${c.title}”`, undo: unhide, onCommit: () => void commit() });
   };
-  const mine = cards.filter((c) => !hidden.has(c.id));
+  const left = items.filter((i) => !hidden.has(i.id));
+  const shown = more ? left : left.slice(0, SHOWN);
 
   // A new card arrives where the preview was, then settles into its row, which holds a soft highlight for 1.2s.
-  const [arrived, setArrived] = useState<{ id: string; from?: DOMRect } | null>(null);
-  const onAdded = useCallback((id: string, from?: DOMRect) => setArrived({ id, from }), []);
   useLayoutEffect(() => {
     if (!arrived) return;
     const row = section.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(arrived.id)}"]`);
-    setArrived(null);
+    onSettled();
     if (!row) return;
     const to = row.getBoundingClientRect();
     const onScreen = to.top >= 0 && to.bottom <= window.innerHeight;
@@ -371,127 +309,99 @@ function Stream({ onImport, onLive, composer }: { onImport: () => void; onLive: 
       row.animate([{ translate: `${arrived.from.left - to.left}px ${arrived.from.top - to.top}px`, opacity: 0.6 }, { translate: '0 0', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }
     const soft = getComputedStyle(document.documentElement).getPropertyValue('--verdigris-soft').trim();
-    if (soft && row.animate) row.animate([{ backgroundColor: soft }, { backgroundColor: 'transparent' }], { duration: 1200, easing: 'linear' });
-  }, [arrived]);
+    if (soft && row.animate) row.animate([{ backgroundColor: soft }, { backgroundColor: getComputedStyle(row).backgroundColor }], { duration: 1200, easing: 'linear' });
+  }, [arrived, onSettled]);
 
-  const total = all.length + mine.length;
   return (
-    <section ref={section} aria-labelledby="stream-h" className="min-w-0 rounded-tile border border-rule bg-sheet p-5 lg:p-6">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pb-3">
-        <h2 id="stream-h" className="text-[17px] font-semibold tracking-[-0.01em] text-ink">
-          From your class
-        </h2>
-        <span className="text-[12.5px] text-ink-2">{fresh > 0 ? `${fresh} new` : `${total} notice${total === 1 ? '' : 's'}`}</span>
-        {composer && <span className="text-[12.5px] text-ink-3">Nothing you paste is added until you say so.</span>}
+    <section ref={section} aria-labelledby="stream-h">
+      <div className="mb-3.5 flex items-baseline justify-between gap-3">
+        <h2 id="stream-h" className="text-[18px] font-bold leading-tight tracking-[-0.01em]">Notices</h2>
+        {left.length > 1 && <span className="text-[13px] text-ink-2">Newest first</span>}
       </div>
-      {composer && <PasteNotice onImport={onImport} onLive={onLive} onAdded={onAdded} />}
-      {total === 0 && (
-        <StateView kind="empty" compact title="Nothing from your class yet" body="When someone pastes a notice or imports the class chat, it lands here. You can be first." primary={composer ? undefined : { label: 'Import class chat', onClick: onImport }} />
-      )}
-      <ul className="max-w-[68ch]">
-        {mine.map((c) => (
-          <li key={c.id} data-card={c.id} className="anim-appear -mx-2 rounded-[12px] border-b border-rule px-2 py-3.5">
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-3">
-              <span className="inline-flex h-5 items-center rounded-full bg-sunk px-2 text-[12px] font-semibold text-ink">{KIND_LABEL[c.kind]}</span>
-              {c.from && <SourceTag kind="whatsapp" />}
-              <span className="font-ui text-[12.5px] font-semibold text-ink">{byline(c)}</span>
-              {c.subjectId && (
-                <Link to={`/classroom/${c.subjectId}`} className="text-verdigris-ink hoverable:underline">
-                  {nodesById.get(c.subjectId)?.code}
-                </Link>
-              )}
-              <SeenVia itemId={c.id} count={c.seenVia} title={c.title} wide={isWide(c)} />
-              {isServerId(c.id) && !c.seenByMe && !isWide(c) && (
-                <button type="button" onClick={() => void confirmCard(c.id).catch(() => {})} className="hit text-[12px] font-semibold text-verdigris-ink hoverable:underline">
-                  Looks right
-                </button>
-              )}
-            </p>
-            <p className="mt-1.5 text-[14px] font-medium leading-snug text-ink">{c.title}</p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[12.5px] text-ink-2">
-              <span>{c.due ? formatWhen(c.due, new Date().getFullYear()) : 'No date'}</span>
-              {c.from && <span className="text-ink-3">from chat export{c.from.group ? `, ${c.from.group}` : ''}</span>}
-              {/* Not taken by the server yet (offline, or refused): it is kept here and sent again. */}
-              {REAL && !isServerId(c.id) && <span className="text-ink-3">Only on this device</span>}
-              {canRemove(c) ? (
-                <button onClick={() => remove(c)} className="hit text-[12px] text-ink-3 hoverable:text-ink">
-                  Remove
-                </button>
-              ) : isServerId(c.id) && (
-                <button onClick={() => setFlagging(c)} className="hit text-[12px] text-ink-3 hoverable:text-ink">
-                  Flag for review
-                </button>
-              )}
-            </p>
-            {refused[c.id] && (
-              <p role="alert" className="mt-1 text-[12.5px] text-bad-ink">
-                {refused[c.id]}
-              </p>
-            )}
-          </li>
-        ))}
-        {fresh > 0 && seen && (
-          <li aria-hidden="true" className="flex items-center gap-3 pt-3 text-[12px] text-ink-2">
-            <span className="h-px flex-1 bg-rule" />
-            New since you looked, {seenLabel(seen, new Date())}
-            <span className="h-px flex-1 bg-rule" />
-          </li>
-        )}
-        {shown.map(({ m, c }, i) => {
-          const isNew = i < fresh;
-          if (c) return <ChatItem key={c.id} c={c} isNew={isNew} i={i} />;
-          if (!m) return null;
-          const who = peopleById.get(m.authorId);
-          const ch = channels.find((x) => x.id === m.channelId);
-          const subj = ch?.nodeId ? nodesById.get(ch.nodeId) : undefined;
-          return (
-            <li key={m.id} className={clsx('anim-appear border-b border-rule py-3.5 last:border-0', isNew && '-ml-2 border-l-2 border-l-ink-2 pl-2')} style={{ animationDelay: `${Math.min(i, 5) * 30}ms` }}>
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-3">
-                {m.source.kind !== 'native' && <SourceTag kind={m.source.kind} />}
-                <span className="font-ui text-[12.5px] font-semibold text-ink">{m.source.originalSender ?? who?.name}</span>
-                <span>{ago(m.at)}</span>
-                {isNew && <span className="sr-only">, new</span>}
-                {subj?.kind === 'subject' && (
-                  <Link to={`/classroom/${subj.id}`} className="text-verdigris-ink hoverable:underline">
-                    {subj.code}
-                  </Link>
-                )}
-              </p>
-              <p className="mt-1.5 line-clamp-4 text-[14px] leading-relaxed text-ink">{m.body}</p>
-              {m.source.originalSender && who && (
-                <p className="mt-1 flex items-center gap-1 text-[12px] text-ink-3">Brought in by {who.name}{who.id !== ME && who.role !== 'faculty' && <MessageButton personId={who.id} name={who.name} />}</p>
-              )}
+      {left.length === 0 ? (
+        !unread && <p className="text-[13.5px] text-ink-2">{fresh.size ? 'No other notices yet.' : 'No notices yet.'}</p>
+      ) : (
+        <ul className="feed-list">
+          {shown.map((i, n) => (
+            <li key={i.id} data-card={i.card?.id} data-new={fresh.has(i.id) || undefined} className="feed-row anim-appear" style={{ animationDelay: `${Math.min(n, 5) * 30}ms` }}>
+              <NoticeRow i={i} isNew={fresh.has(i.id)} refused={refused[i.id]} onRemove={remove} onFlag={onFlag} />
             </li>
-          );
-        })}
-      </ul>
-      {all.length > 5 && (
+          ))}
+        </ul>
+      )}
+      {left.length > SHOWN && (
         <button
           onClick={() => setMore(!more)}
           className="press press-wide mt-2 h-11 w-full rounded-ctl text-[13px] font-semibold text-ink-2 hoverable:bg-sunk hoverable:text-ink"
         >
-          {more ? 'Show fewer' : `Show all ${all.length}`}
+          {more ? 'Show fewer' : `Show all ${left.length}`}
         </button>
       )}
-      {flagging && <FlagSheet what="notice" onSend={(r) => api.notices.flag(flagging.id, r)} onClose={() => setFlagging(null)} />}
     </section>
   );
 }
 
-function ChatItem({ c, isNew, i }: { c: ChatNotice; isNew: boolean; i: number }) {
+const act = 'hit text-[13px] font-semibold text-ink-2 hoverable:text-ink';
+
+function NoticeRow({ i, isNew, refused, onRemove, onFlag }: { i: FeedItem; isNew: boolean; refused?: string; onRemove: (c: NoticeCard) => void; onFlag: (id: string) => void }) {
+  const subject = i.subjectId ? nodesById.get(i.subjectId) : undefined;
+  const { card: c, chat, msg } = i;
+  const poster = msg?.source.originalSender ? peopleById.get(msg.authorId) : undefined;
   return (
-    <li className={clsx('anim-appear border-b border-rule py-3.5 last:border-0', isNew && '-ml-2 border-l-2 border-l-ink-2 pl-2')} style={{ animationDelay: `${Math.min(i, 5) * 30}ms` }}>
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-3">
-        <SourceTag kind="whatsapp" />
-        <span className="font-ui text-[12.5px] font-semibold text-ink">{c.author}</span>
-        <span>{ago(c.at)}</span>
+    <>
+      <p className="feed-title">{i.title}</p>
+      {i.rest && <p className="mt-0.5 line-clamp-4 whitespace-pre-line text-[13.5px] text-ink-2">{i.rest}</p>}
+      <p className="feed-meta">
+        {i.source && <SourceTag kind={i.source} />}
+        <span>
+          {i.who} · {ago(i.at)}
+        </span>
         {isNew && <span className="sr-only">, new</span>}
+        {subject?.code && (
+          <Link to={`/classroom/${subject.id}`} className="hit font-semibold text-ink hoverable:underline">
+            {subject.code}
+          </Link>
+        )}
+        {poster && <span>Brought in by {poster.name}</span>}
+        {poster && poster.id !== ME && poster.role !== 'faculty' && <MessageButton personId={poster.id} name={poster.name} className={act} />}
       </p>
-      {c.text && <p className="mt-1.5 line-clamp-4 whitespace-pre-line [overflow-wrap:anywhere] text-[14px] leading-relaxed text-ink">{c.text}</p>}
-      {c.attachments.length > 0 && <p className="mt-1 break-all font-mono text-[12px] text-ink-2">{c.attachments.join(', ')}</p>}
-      <p className="mt-1 text-[12px] text-ink-3">
-        From chat export{c.group ? `, ${c.group}` : ''} · sent {formatDate(new Date(c.at), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
-      </p>
-    </li>
+      {chat && (
+        <p className="feed-meta">
+          From chat export{chat.group ? `, ${chat.group}` : ''} · sent {formatDate(new Date(chat.at), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+          {chat.text && chat.attachments.length > 0 && <span className="break-all font-mono text-[12px]">{chat.attachments.join(', ')}</span>}
+        </p>
+      )}
+      {c && (
+        <p className="feed-meta">
+          <span className="font-semibold text-ink">{KIND_LABEL[c.kind]}</span>
+          <span>{c.due ? formatWhen(c.due, new Date().getFullYear()) : 'No date'}</span>
+          {c.from && <span>from chat export{c.from.group ? `, ${c.from.group}` : ''}</span>}
+          {/* Not taken by the server yet (offline, or refused): it is kept here and sent again. */}
+          {REAL && !isServerId(c.id) && <span>Only on this device</span>}
+          <SeenVia itemId={c.id} count={c.seenVia} title={c.title} wide={isWide(c)} />
+          {isServerId(c.id) && !c.seenByMe && !isWide(c) && (
+            <button type="button" onClick={() => void confirmCard(c.id).catch((e) => showToast({ text: explain(e) }))} className={act}>
+              Looks right
+            </button>
+          )}
+          {canRemove(c) ? (
+            <button type="button" onClick={() => onRemove(c)} className={act}>
+              Remove
+            </button>
+          ) : (
+            isServerId(c.id) && (
+              <button type="button" onClick={() => onFlag(c.id)} className={act}>
+                Not right?
+              </button>
+            )
+          )}
+        </p>
+      )}
+      {refused && (
+        <p role="alert" className="mt-1 text-[12.5px] text-bad-ink">
+          {refused}
+        </p>
+      )}
+    </>
   );
 }

@@ -47,6 +47,16 @@ function inPage() {
   const fmt = (r) => `[${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.right)},${Math.round(r.bottom)}] in ${iw}x${ih}`;
   const inside = (r) => r.left >= -TOL && r.top >= -TOL && r.right <= iw + TOL && r.bottom <= ih + TOL;
   const covers = (r) => r.left <= TOL && r.top <= TOL && r.right >= iw - TOL && r.bottom >= ih - TOL;
+  // At sign-in the slip covers the form's side and the paper stays in view beside it (above it on a phone). The two
+  // must meet, so together they are the backdrop. A gap between them still fails.
+  const withPage = (r) => {
+    const page = document.documentElement.dataset.paper !== undefined && document.getElementById('ph-paper');
+    if (!page) return r;
+    const q = page.getBoundingClientRect();
+    if (r.left <= TOL && r.top <= TOL && r.bottom >= ih - TOL && q.left - r.right <= 2 + TOL) return { left: 0, top: 0, right: iw, bottom: ih };
+    if (r.left <= TOL && r.right >= iw - TOL && r.bottom >= ih - TOL && r.top - q.bottom <= 2 + TOL) return { left: 0, top: 0, right: iw, bottom: ih };
+    return r;
+  };
   // sr-only style hiding: a 1px clipped box is not content.
   // On big screens html { zoom } scales that 1px box to 1.4px or 2px (the sr-only "Your guide" label in /me failed
   // at 2560 and 3840 only), so the limit grows with the zoom.
@@ -66,7 +76,7 @@ function inPage() {
       const cs = getComputedStyle(c);
       if (!visible(c)) continue;
       const isCover = (cs.position === 'fixed' || cs.position === 'absolute') && c.className.toString().split(/\s+/).includes('inset-0');
-      if (isCover && !covers(c.getBoundingClientRect())) add('backdrop-not-full-screen', c, fmt(c.getBoundingClientRect()));
+      if (isCover && !covers(withPage(c.getBoundingClientRect()))) add('backdrop-not-full-screen', c, fmt(c.getBoundingClientRect()));
       else if (!isCover && c.parentElement === d && !inside(c.getBoundingClientRect())) add('dialog-panel-off-screen', c, fmt(c.getBoundingClientRect()));
     }
   }
@@ -256,7 +266,7 @@ async function signIn(p) {
     await p.getByRole('button', { name: 'Accept and continue' }).click();
   }
   await p.locator('#ec-email').fill('student@example.com');
-  await p.getByRole('button', { name: 'Email me a code' }).click();
+  await p.getByRole('button', { name: 'Send the code' }).click();
   await p.getByLabel('6-digit code').fill('123456');
   await p.locator('#nm').fill('Test Student');
   await p.getByRole('button', { name: 'Continue' }).click();

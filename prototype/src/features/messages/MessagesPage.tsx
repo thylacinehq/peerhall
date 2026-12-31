@@ -13,28 +13,37 @@ import { localDay } from '../../ui/intl';
 import { clock } from '../../ui/time';
 import { ITEM, Menu } from '../notes/FileActions';
 import { Face, PeopleList, nowLine, withTab } from './PeopleList';
-import { tabOf } from './people-list';
-import { shapeThread } from './thread-shape';
+import { besideChat, tabOf } from './people-list';
+import { usePeopleWide } from './people-wide';
+import { shapeThread, THREAD_MAX } from './thread-shape';
 import { readDraft, writeDraft } from './drafts';
 import { features } from '../../data/features';
+import { REAL } from '../../data/mode';
 import { HELD_NOTE, REPORT_REASONS } from '../../chat/moderation-rules';
+import '../../ui/frame.css';
 import './people.css';
 
 /**
  * People: everyone the student can message, what is waiting for an answer, and the chats themselves.
- * Phone shows one pane at a time; laptop shows the list beside the open chat.
+ * Phone shows one pane at a time. A laptop shows the list beside a chat, in the frame every page shares; when none was
+ * picked it is the last one written in.
  * Routes: /messages, /messages/:id (a chat), /messages/requests/:rid (a request waiting for an answer).
  */
 export function MessagesPage() {
   const { id, rid } = useParams();
-  const open = !!(id || rid);
+  const wide = usePeopleWide();
+  const chats = useQuery(() => api.chat.list(), [], ['chat']);
+  const beside = useRef<string | undefined>(undefined);
+  if (chats.status === 'ready') beside.current = besideChat(chats.data, beside.current);
+  const shown = id ?? (wide && !rid ? beside.current : undefined);
   return (
-    <div className="flex h-full min-h-0">
-      <section aria-label="People" className={clsx('people-list min-h-0 shrink-0 flex-col border-rule bg-sunk lg:flex lg:border-r', open ? 'hidden' : 'flex')}>
-        <PeopleList activeId={id} activeRequest={rid} />
+    <div className="people-frame" data-open={id || rid ? '' : undefined}>
+      <section aria-label="People" className="home-side people-side">
+        <PeopleList activeId={shown} activeRequest={rid} />
       </section>
-      <section aria-label={rid ? 'Request' : 'Conversation'} className={clsx('min-h-0 min-w-0 flex-1 flex-col lg:flex', open ? 'flex' : 'hidden')}>
-        {id ? <Thread key={id} id={id} /> : rid ? <RequestView key={rid} rid={rid} /> : <NothingOpen />}
+      <section aria-label={rid ? 'Request' : 'Conversation'} className="people-main">
+        {/* Only a chat the student opened takes the cursor. */}
+        {shown ? <Thread key={shown} id={shown} focus={!!id} /> : <div className="people-card">{rid ? <RequestView key={rid} rid={rid} /> : chats.status === 'loading' ? null : <NothingOpen />}</div>}
       </section>
     </div>
   );
@@ -118,26 +127,25 @@ function RequestView({ rid }: { rid: string }) {
 
 // ---------- A conversation ----------
 
-function Thread({ id }: { id: string }) {
+function Thread({ id, focus }: { id: string; focus: boolean }) {
   const q = useQuery(() => api.chat.thread(id), [id], ['chat']);
+  if (q.status === 'ready' && q.data) return <ThreadBody t={q.data} focus={focus} />;
   return (
-    <QueryView q={q} what="This chat">
-      {(t) =>
-        t ? (
-          <ThreadBody t={t} />
-        ) : (
+    <div className="people-card">
+      <QueryView q={q} what="This chat">
+        {() => (
           <div className="m-auto max-w-[34ch] px-6 text-center">
             <p className="text-[15px] font-semibold">This chat is not available</p>
             <p className="mt-1 text-[13px] text-ink-2">It may have been removed, or you blocked the person.</p>
             <Link to="/messages" className="btn btn-secondary mt-3">Back to People</Link>
           </div>
-        )
-      }
-    </QueryView>
+        )}
+      </QueryView>
+    </div>
   );
 }
 
-function ThreadBody({ t }: { t: ChatThread }) {
+function ThreadBody({ t, focus }: { t: ChatThread; focus: boolean }) {
   const [text, setTextState] = useState(() => readDraft(t.id));
   const setText = (v: string) => {
     setTextState(v);
@@ -149,7 +157,7 @@ function ThreadBody({ t }: { t: ChatThread }) {
   const [announce, setAnnounce] = useState('');
   const log = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const seen = useRef({ n: t.messages.length, states: new Map(t.messages.map((m) => [m.id, m.state])) });
+  const seen = useRef({ states: new Map(t.messages.map((m) => [m.id, m.state])) });
   const label = useId();
   const tab = tabOf(useSearchParams()[0].get('tab'));
   const [menu, setMenu] = useState(false);
@@ -161,13 +169,13 @@ function ThreadBody({ t }: { t: ChatThread }) {
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    el.focus({ preventScroll: true });
+    if (focus) el.focus({ preventScroll: true });
     // A restored draft: size the box to it and put the caret at the end.
     if (el.value) {
       fit(el);
       el.setSelectionRange(el.value.length, el.value.length);
     }
-  }, []);
+  }, [focus]);
 
   // Keep the newest message in view, and tell screen readers what changed (not what was already there).
   useLayoutEffect(() => {
@@ -175,16 +183,14 @@ function ThreadBody({ t }: { t: ChatThread }) {
     if (el) el.scrollTop = el.scrollHeight;
     const s = seen.current;
     const notes: string[] = [];
-    if (t.messages.length > s.n) {
-      const fresh = t.messages.slice(s.n).filter((m) => !m.mine);
-      if (fresh.length) notes.push(`New message from ${t.title}: ${fresh[fresh.length - 1].body}`);
-    }
+    // Told apart by id, not by count: a long chat is read THREAD_MAX at a time, so its count stops growing.
+    const fresh = t.messages.filter((m) => !m.mine && !s.states.has(m.id));
+    if (fresh.length) notes.push(`New message from ${t.title}: ${fresh[fresh.length - 1].body}`);
     for (const m of t.messages) {
       const was = s.states.get(m.id);
       if (m.mine && was === 'sending' && m.state === 'delivered') notes.push('Your message was delivered.');
       if (m.mine && was === 'sending' && m.state === 'held') notes.push('Your message is held for review.');
     }
-    s.n = t.messages.length;
     s.states = new Map(t.messages.map((m) => [m.id, m.state]));
     if (notes.length) setAnnounce(notes.join(' '));
   }, [t.messages, t.title]);
@@ -219,13 +225,14 @@ function ThreadBody({ t }: { t: ChatThread }) {
 
   return (
     <>
-      <header className="flex items-center gap-3 border-b border-rule px-3 py-3 lg:px-5">
+      <div className="people-card">
+      <header className="people-head">
         <Link to={withTab('/messages', tab)} aria-label="Back to People" className="hit grid h-9 w-9 place-items-center rounded-full text-ink-2 hoverable:bg-sunk lg:hidden">
           <Icon name="chevron" size={18} className="rotate-180" />
         </Link>
         <Face id={t.kind === 'group' ? t.id : t.peerId ?? t.id} name={t.title} />
         <div className="min-w-0 flex-1 leading-tight">
-          <h2 className="truncate text-[15px] font-semibold">{t.title}</h2>
+          <h2 className="truncate text-[18px] font-bold leading-tight">{t.title}</h2>
           <p className="mt-0.5 truncate text-[13px] text-ink-2">{now ? `${from} · ${now}` : from}</p>
         </div>
         {t.kind === 'dm' && (
@@ -240,61 +247,56 @@ function ThreadBody({ t }: { t: ChatThread }) {
         )}
       </header>
 
-      <div ref={log} role="log" aria-label={`Messages with ${t.title}`} aria-live="off" tabIndex={0} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4 lg:px-6">
+      <div ref={log} role="log" aria-label={`Messages with ${t.title}`} aria-live="off" tabIndex={0} className="people-log">
         {/* mt-auto anchors a short thread to the composer instead of leaving a void above it. */}
         <ol className="mt-auto flex w-full flex-col">
+          {t.messages.length >= THREAD_MAX && <li className="pb-4 text-center text-[13px] text-ink-2">The newest {THREAD_MAX} messages. Older ones are kept but not shown here.</li>}
           {t.messages.length === 0 && <li className="py-8 text-center text-[13.5px] text-ink-3">Say hello, and keep it about the subject.</li>}
           <Bubbles today={localDay(new Date())} messages={t.messages} onReport={setReporting} onEdit={edit} />
         </ol>
       </div>
+      </div>
       <p className="sr-only" role="status" aria-live="polite">{announce}</p>
 
-      <form onSubmit={(e) => void send(e)} className="border-t border-rule bg-paper px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 lg:px-6">
-        <div>
-          {error && <p role="alert" className="mb-2 text-[13px] font-semibold text-ink">{error}</p>}
-          <div className="flex items-end gap-2">
+      <form onSubmit={(e) => void send(e)} className="people-foot">
+        {error && <p role="alert" className="mb-2 px-3 text-[13px] font-semibold text-ink">{error}</p>}
+        {!t.mediaOpen && <p className="mb-2 px-3 text-[13px] text-ink-2">{REAL ? 'Links open once you have both replied.' : 'Pictures, files and links open once you have both replied.'}</p>}
+        <div className="field-wrap people-write">
+          {/* No picture or file can be sent on a real account yet, so there the button is not shown at all. */}
+          {!REAL && (
             <button
               type="button"
               disabled
               aria-label={t.mediaOpen ? 'Pictures and files are not available in this version' : 'Pictures and files open once you have both replied'}
               title={t.mediaOpen ? 'Pictures and files are coming' : 'Pictures and files open once you have both replied'}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-rule text-ink-3 opacity-60"
+              className="people-round"
             >
-              <Icon name={t.mediaOpen ? 'clip' : 'lock'} size={17} />
+              <Icon name={t.mediaOpen ? 'plus' : 'lock'} size={17} />
             </button>
-            <div className="min-w-0 flex-1">
-              <label htmlFor={label} className="sr-only">Message {t.title}</label>
-              <textarea
-                id={label}
-                ref={box}
-                value={text}
-                rows={1}
-                maxLength={4000}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  fit(e.target);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    void send();
-                  }
-                }}
-                placeholder="Write about your studies"
-                className="block max-h-[140px] min-h-11 w-full resize-none rounded-[20px] border border-rule bg-sheet px-4 py-2.5 text-[14.5px] leading-snug"
-              />
-            </div>
-            {/* Disabled is a quiet solid circle: the dashed "not yet" outline read as broken on a round button. */}
-            <button
-              type="submit"
-              disabled={!text.trim()}
-              aria-label="Send"
-              className={clsx('btn h-11 w-11 shrink-0 !px-0', text.trim() ? 'btn-primary' : 'cursor-not-allowed rounded-full bg-sunk text-ink-3')}
-            >
-              <Icon name="send" size={17} />
-            </button>
-          </div>
-          {!t.mediaOpen && <p className="mt-1.5 text-[12px] text-ink-2">Pictures, files and links open once you have both replied.</p>}
+          )}
+          <label htmlFor={label} className="sr-only">Message {t.title}</label>
+          <textarea
+            id={label}
+            ref={box}
+            value={text}
+            rows={1}
+            maxLength={4000}
+            onChange={(e) => {
+              setText(e.target.value);
+              fit(e.target);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void send();
+              }
+            }}
+            placeholder="Write about your studies"
+          />
+          {/* Disabled is a quiet solid circle: the dashed "not yet" outline read as broken on a round button. */}
+          <button type="submit" disabled={!text.trim()} aria-label="Send" className={text.trim() ? 'btn btn-primary people-round !px-0' : 'people-round cursor-not-allowed'}>
+            <Icon name="send" size={17} />
+          </button>
         </div>
       </form>
 
@@ -349,7 +351,7 @@ function Bubble({ m, first, last, onReport, onEdit }: { m: ChatMessage; first: b
   };
   return (
     <li className={clsx('flex flex-col', mine ? 'items-end' : 'items-start', first ? 'mt-2.5 first:mt-0' : 'mt-1')}>
-      {/* The menu sits behind an arrow in the bubble's corner: shown on hover or focus, or press and hold on a phone.
+      {/* The menu sits behind an arrow beside the bubble: shown on hover or focus, or press and hold on a phone.
           Nothing is added under the message, so the thread never moves. */}
       <div
         data-open={menu || undefined}
@@ -362,9 +364,9 @@ function Bubble({ m, first, last, onReport, onEdit }: { m: ChatMessage; first: b
         onPointerMove={(e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 4) letGo(); }}
         onContextMenu={(e) => { if ((e.nativeEvent as PointerEvent).pointerType === 'touch') e.preventDefault(); }}
         className={clsx(
-          'people-bubble relative whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[18px] px-3.5 py-2.5 text-[14.5px] leading-snug transition-opacity',
+          'people-bubble relative whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[18px] transition-opacity',
           // Only the last bubble of a run gets the tail corner.
-          mine ? 'bg-sunk text-ink' : 'border border-rule bg-sheet text-ink',
+          mine ? 'people-mine text-ink' : 'border border-rule people-theirs text-ink',
           last && (mine ? 'rounded-br-[6px]' : 'rounded-bl-[6px]'),
           m.state === 'sending' && 'opacity-70',
           // Held is a wait, not a "not sure": neutral ink, dashed, never copper.
@@ -373,7 +375,7 @@ function Bubble({ m, first, last, onReport, onEdit }: { m: ChatMessage; first: b
         )}
       >
         {m.body}
-        <button ref={arrow} type="button" onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu} aria-controls={menu ? menuId : undefined} aria-label={`Options for the message from ${mine ? 'you' : m.author}: ${m.body.slice(0, 60)}`} className="people-arrow">
+        <button ref={arrow} type="button" onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu} aria-controls={menu ? menuId : undefined} aria-label={`Options for the message from ${mine ? 'you' : m.author}: ${m.body.slice(0, 60)}`} data-mine={mine || undefined} className="people-arrow">
           <Icon name="down" size={16} />
         </button>
       </div>
@@ -384,7 +386,7 @@ function Bubble({ m, first, last, onReport, onEdit }: { m: ChatMessage; first: b
         </Menu>
       )}
       {(showTime || m.state !== 'delivered') && (
-        <div className="people-bubble mt-1 flex flex-wrap items-center gap-x-2 px-1 text-[11.5px] text-ink-3">
+        <div className="people-status mt-1 flex flex-wrap items-center gap-x-2 px-1 text-[13px] text-ink-2">
           {showTime && <time dateTime={m.at}>{clock(m.at)}</time>}
           {m.state === 'sending' && features.moderation && <span className="check-line" aria-hidden="true" />}
           {m.state === 'sending' && <span>{features.moderation ? 'Being checked, then delivered' : 'Waiting for a check that is not switched on yet. Not delivered.'}</span>}

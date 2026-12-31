@@ -22,7 +22,7 @@ const LAYERS: NoticeLayer[] = ['class', 'college', 'ktu'];
 
 /** The toast after adding: a wider post says plainly that nobody else sees it yet. */
 export function layerDoneText(layer: NoticeLayer, n: number): string {
-  if (layer === 'class') return n === 1 ? 'Added to From your class' : `Added ${n} dates to From your class`;
+  if (layer === 'class') return n === 1 ? 'Added to your class notices' : `Added ${n} dates to your class notices`;
   return n === 1 ? 'Added, waiting for a second person' : `Added ${n} dates, waiting for a second person`;
 }
 

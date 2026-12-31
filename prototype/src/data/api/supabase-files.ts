@@ -77,7 +77,11 @@ interface Deps {
   fetch?: typeof fetch;
 }
 
+/** How long the class's numbers are kept: several parts of one page ask for them, and so does the next page. */
+const REACH_MS = 60_000;
+
 export function createFilesApi({ client, ctx, syllabus, fetch: doFetch = (...a) => fetch(...a) }: Deps): Api['files'] {
+  let reached: { classId: string; at: number; answer: ReturnType<Api['files']['reach']> } | undefined;
   async function sign(action: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
     const { data, error } = await client.functions.invoke('r2-sign', { body: { action, ...body } });
     if (error) {
@@ -215,10 +219,17 @@ export function createFilesApi({ client, ctx, syllabus, fetch: doFetch = (...a) 
 
     async reach() {
       const { classId } = await ctx();
-      const { data, error } = await client.rpc('share_reach', { p_class: classId });
-      if (error) throw new FileError(error.message);
-      const d = (data ?? {}) as { class_members?: number | null; syllabus_students?: number | null; label?: string | null };
-      return { classMembers: d.class_members ?? null, syllabusStudents: d.syllabus_students ?? null, label: d.label ?? '' };
+      if (reached?.classId === classId && Date.now() - reached.at < REACH_MS) return reached.answer;
+      const answer = (async () => {
+        const { data, error } = await client.rpc('share_reach', { p_class: classId });
+        if (error) throw new FileError(error.message);
+        const d = (data ?? {}) as { class_members?: number | null; syllabus_students?: number | null; label?: string | null };
+        return { classMembers: d.class_members ?? null, syllabusStudents: d.syllabus_students ?? null, label: d.label ?? '' };
+      })();
+      const mine = { classId, at: Date.now(), answer };
+      reached = mine;
+      answer.catch(() => void (reached === mine && (reached = undefined)));
+      return answer;
     },
 
     async countable() {

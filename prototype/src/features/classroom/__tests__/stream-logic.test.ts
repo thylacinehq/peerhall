@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClassTimetable } from '../../../data/types';
-import { byline, canRemove, countNew, dueLine, examStep, missingLine, nowStrip, seenLabel, shakiestWithDeck } from '../stream-logic';
+import { byline, canRemove, dueLine, examStep, missingLine, nowStrip, seenLabel, shakiestWithDeck } from '../stream-logic';
 
 const TT: ClassTimetable = {
   classLabel: 'X',
@@ -50,11 +50,6 @@ describe('nowStrip', () => {
 });
 
 describe('new since you looked', () => {
-  it('counts only items after the last look, and nothing on a first visit', () => {
-    const ats = ['2026-12-14T10:00:00Z', '2026-12-13T10:00:00Z', '2026-12-12T10:00:00Z'];
-    expect(countNew(ats, '2026-12-13T12:00:00Z')).toBe(1);
-    expect(countNew(ats, undefined)).toBe(0);
-  });
   it('labels the last look with a time today, a weekday before', () => {
     expect(seenLabel(new Date(2026, 11, 14, 21, 40).toISOString(), at(14, 23), 'en-GB')).toBe('21:40');
     expect(seenLabel(new Date(2026, 11, 13, 21, 40).toISOString(), at(14, 23), 'en-GB')).toBe('Sun 21:40');

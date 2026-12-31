@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import shellSrc from '../../shell/Shell.tsx?raw';
+import classSide from '../../features/classroom/ClassSide.tsx?raw';
+
+// Vitest gives a stylesheet imported with ?raw as an empty string, so it is read from disk. A variable module name keeps
+// tsc from needing Node's types.
+const fsName = 'node:fs';
+const { readFileSync } = (await import(/* @vite-ignore */ fsName)) as { readFileSync: (u: URL, e: string) => string };
+const frame = readFileSync(new URL('../frame.css', import.meta.url), 'utf8');
 
 async function load(real: boolean) {
   vi.resetModules();
@@ -31,12 +37,9 @@ describe('module ticks (issues #8, #9)', () => {
     expect(renderToStaticMarkup(<PracticeTick state="solid" size="sm" />)).toBe('');
   });
 
-  it('the class sidebar draws its module tick through PracticeTick, and has a width floor', () => {
-    const src = shellSrc;
-    const sidebar = src.slice(src.indexOf('function Sidebar()'), src.indexOf('function MeSidebar()'));
-    expect(sidebar).toContain('<PracticeTick ');
-    expect(sidebar).not.toMatch(/<Tick /);
-    // A fixed width that never shrinks is the floor.
-    expect(sidebar).toContain('w-[272px] shrink-0');
+  it('the class sidebar draws module squares in the demo only, in a frame that never shrinks', () => {
+    expect(classSide).toMatch(/\{REAL \? [\s\S]*?<ModuleSquares /);
+    expect(classSide.match(/<ModuleSquares /g)).toHaveLength(1);
+    expect(frame).toMatch(/\.home-side \{[^}]*flex-shrink: 0/);
   });
 });

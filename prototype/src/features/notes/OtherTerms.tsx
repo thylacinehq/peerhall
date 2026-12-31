@@ -3,7 +3,7 @@ import { plural } from '../../ui/plural';
 import type { SyllabusIndex } from '../../data/api/syllabus';
 
 /** The library's card grid: as many columns as fit, so a wider screen shows more files, not wider cards. */
-export const CARD_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4';
+export const CARD_GRID = 'note-grid';
 
 /** The folded row's words: "2 files from other terms". Neutral, because the scheme's own word for a term is not in the data here. */
 export const otherTermsLabel = (n: number) => `${plural(n, 'file')} from other terms`;

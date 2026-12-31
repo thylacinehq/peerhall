@@ -1,0 +1,47 @@
+/*
+ * The frame every laptop page shares (founder, 2026-12-29: each page is an extension of the one before it). A column of
+ * cards beside the rail (.home-side: .now-card first, then .home-side-card), and on the page one lead card (.hero) with
+ * the page's single teal button. Loaded with the pages, not with the first download.
+ */
+
+/* The one thing to do now: a step lighter than every other card, so the eye lands here first. */
+:root[data-theme='dark'] .hero {
+  background: color-mix(in oklch, var(--sunk) 78%, var(--sheet));
+  border-color: color-mix(in oklch, var(--ink) 11%, var(--rule));
+}
+
+/* The grey button's usual fill is this card's own colour. */
+.hero .btn-secondary {
+  background: var(--rule);
+}
+
+.home-side {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 20px;
+  width: calc(316px + var(--gut));
+  height: 100%;
+  overflow-y: auto;
+  /* It still scrolls, but shows no bar (founder, 2026-12-29). */
+  scrollbar-width: none;
+  padding: var(--gut) 0 var(--gut) var(--gut);
+}
+.home-side-card {
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  background: var(--sheet);
+  padding: 16px 18px;
+}
+.home-side-ask {
+  background: var(--sunk);
+}
+.now-card {
+  border-radius: 22px;
+  background: var(--ink);
+  padding: 18px;
+  color: var(--paper);
+}
+.now-card + .home-side-card {
+  margin-top: 20px;
+}

@@ -4,11 +4,11 @@ import { api, auth as authApi } from '../../data/api';
 import { useLegal } from '../../data/legal';
 import { syncConsent } from './consent-sync';
 import { useAuth, type AuthApi } from '../../data/api/auth';
-import { LoadingBar } from '../../ui/QueryView';
 import { StateView } from '../../ui/StateView';
 import { Centered } from './Centered';
-import { rememberReturn, takeReturn } from './onboarding';
-import { SignedInContext, isOpenPage } from './signedIn';
+import { rememberReturn, takeReturn, wasDropped } from './onboarding';
+import { SignedInContext, clearPaper, goesHome, isOpenPage } from './signedIn';
+import { HomeSkeleton } from '../home/HomeSkeleton';
 import { ConsentWhenNeeded } from '../legal/ConsentWhenNeeded';
 
 // First-run screens are their own chunks: a signed-in student never downloads them.
@@ -35,21 +35,33 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return authApi ? <Gate auth={authApi}>{children}</Gate> : <>{children}</>;
 }
 
-/** The sign-in check is one round trip to the server. If it does not come back, say so and offer a retry. */
-function Checking({ onRetry }: { onRetry: () => void }) {
+/** Back from Google's own page: a sign-in is being finished. Read now, before the client library cleans the address. */
+const BACK = typeof location !== 'undefined' && /[?&#](code|access_token)=/.test(location.search + location.hash);
+
+/**
+ * The sign-in check is one round trip to the server. Someone who was signed in sees the app they left, still empty:
+ * the rail's and the sidebar's room and the page's own skeleton. If the answer does not come, say so and offer a retry.
+ */
+function Checking({ pathname, onRetry }: { pathname: string; onRetry: () => void }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const t = window.setTimeout(() => setSlow(true), 15_000);
     return () => window.clearTimeout(t);
   }, []);
-  return (
-    <Centered>
-      {slow ? (
+  if (slow)
+    return (
+      <Centered>
         <StateView kind="offline" title="Peerhall is taking too long" body="We could not check your sign-in yet. Your connection may be slow or down. Nothing you saved is lost." onRetry={onRetry} />
-      ) : (
-        <LoadingBar done={0} total={0} label="Checking your sign-in" what="Checking your sign-in" />
-      )}
-    </Centered>
+      </Centered>
+    );
+  // Nobody was signed in here: the answer is on this device and comes at once.
+  if (!wasDropped()) return null;
+  const home = goesHome(pathname);
+  return (
+    <div className="flex h-full bg-paper">
+      <div className={`hidden shrink-0 lg:block ${home ? 'w-[408px] xl:w-[424px]' : 'w-[68px] xl:w-[84px]'}`} />
+      <main className="min-w-0 flex-1 overflow-hidden">{home ? <HomeSkeleton /> : <StateView kind="loading" variant="page" label="Checking your sign-in" />}</main>
+    </div>
   );
 }
 
@@ -103,16 +115,30 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
     if (leaving) window.location.replace('/');
   }, [leaving]);
 
-  // "You're in.": a sign-in made on this screen holds the signed-out screen 400ms (250 under reduced motion) so its
-  // check mark is seen. Derived during render, so the next screen never flashes in first.
-  const [beat, setBeat] = useState({ from: state.status, on: false });
-  const signedIn = state.status === 'needsClass' || state.status === 'ready';
-  if (beat.from !== state.status) setBeat({ from: state.status, on: beat.from === 'signedOut' && signedIn });
-  useEffect(() => {
-    if (!beat.on) return;
-    const t = window.setTimeout(() => setBeat((b) => ({ ...b, on: false })), matchMedia('(prefers-reduced-motion: reduce)').matches ? 250 : 400);
-    return () => window.clearTimeout(t);
-  }, [beat.on]);
+  // `door`: this visit has been at the sign-in screens, so being let in is an arrival: the notebook page waits for the
+  // class (`wait`), the app is drawn unseen under it (`open`), then the page becomes Home's first card. Someone who was
+  // signed in already never sees it. Worked out during render, so no other screen flashes in first.
+  const { status } = state;
+  const invite = !!matchPath('/j/:code', pathname);
+  const [door, setDoor] = useState(BACK);
+  const [arrive, setArrive] = useState<'no' | 'wait' | 'open'>('no');
+  if (!door && (status === 'signedOut' || status === 'expired' || status === 'needsClass')) setDoor(true);
+  if (door && status === 'ready') {
+    setDoor(false);
+    if (!open) setArrive('wait');
+  }
+  if (arrive !== 'no' && (open || status !== 'ready')) setArrive('no');
+  const phase =
+    open || leaving ? undefined
+    : arrive !== 'no' ? 'arrive'
+    : door && (status === 'loading' || (status === 'needsClass' && !serverChecked)) ? 'check'
+    : status === 'signedOut' && !invite ? 'sign'
+    : undefined;
+  const app = open || (arrive === 'no' && (status === 'ready' || (status === 'loading' && !door)));
+  useLayoutEffect(() => {
+    // Not while first.js's picture waits for the answer to "is anyone signed in here?".
+    if (app && (open || status === 'ready' || wasDropped())) clearPaper();
+  }, [app, open, status]);
 
   // One tree for open and signed-in pages, so going between them keeps the shell instead of building it again.
   // #main stays too, so it is put back at its top here.
@@ -122,18 +148,22 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
   }, [open]);
   return (
     <SignedInContext.Provider value={!open || state.status === 'ready'}>
+      <Suspense fallback={null}>
+        {phase && (
+          <Landing auth={auth} phase={phase} note={STAGING ? 'This test site is for the Peerhall team.' : undefined} home={goesHome(pathname)} onOpen={() => setArrive('open')} onDone={() => setArrive('no')} onRetry={state.refresh} />
+        )}
+      </Suspense>
       <Suspense fallback={null}>{open ? <Fragment key={seat.n}>{children}</Fragment> : screen()}</Suspense>
     </SignedInContext.Provider>
   );
 
   function screen(): ReactNode {
-  if (leaving) return null;
-  if (beat.on) return signedOut();
+  if (leaving || phase === 'sign' || phase === 'check' || arrive === 'wait') return null;
   switch (state.status) {
     case 'ready':
       return team(<Fragment key={seat.n}>{children}</Fragment>);
     case 'loading':
-      return <Checking onRetry={state.refresh} />;
+      return <Checking pathname={pathname} onRetry={state.refresh} />;
     case 'error':
       return (
         <Centered>
@@ -145,8 +175,7 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
         </Centered>
       );
     case 'needsClass':
-      // join_class and create_class refuse without the server's consent rows: wait until they are read or written.
-      if (!serverChecked) return <Checking onRetry={state.refresh} />;
+      // join_class and create_class refuse without the server's consent rows: `phase` waits until they are read or written.
       return team(
         <>
           <JoinFlow auth={auth} userId={state.userId} email={state.email} needsName={state.needsName} suggestedName={state.suggestedName} onDone={state.refresh} />
@@ -159,11 +188,8 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
     case 'deleted':
       return <AccountDeleted />;
     default:
-      return signedOut();
+      return <InvitePreview auth={auth} home="/" />;
   }
-  }
-  function signedOut(): ReactNode {
-    return matchPath('/j/:code', pathname) ? <InvitePreview auth={auth} home="/" /> : <Landing auth={auth} note={STAGING ? 'This test site is for the Peerhall team.' : undefined} />;
   }
   /** Signed in on staging: only the team gets past this. Elsewhere it returns the screen untouched. */
   function team(node: ReactNode): ReactNode {

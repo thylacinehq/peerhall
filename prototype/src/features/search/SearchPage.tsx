@@ -1,7 +1,7 @@
 import { REAL } from '../../data/mode';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { CIRCLES, circleName, kindChips, pagesMatch, publishCounts, radioKey, scopeCount, useSearchState } from './state';
+import { CIRCLES, circleName, kindChips, pagesMatch, publishCounts, radioKey, scopeCount, useSearchState, widerThan } from './state';
 import { inCurrentStage, useServerSearch, type ServerSearch } from './server';
 import { SchemeToggle, groupScheme } from './scheme-filter';
 import { useSyllabus } from '../../data/api/syllabus';
@@ -14,16 +14,20 @@ import { ME, channels, knowledge, messages } from '../../data/seed';
 import { demoUploaderShown } from '../../data/uploader';
 import { asResource, useLocalFiles } from '../../data/local-files';
 import { institutionsById, nodesById, peopleById, subjectOf, subjects, useApp } from '../../data/store';
-import { dropMissingLocalFiles, nearDuplicate, search, snippet, syncLocalFileSteps, RANK, type Group, type Kind, type Piece } from '../../data/search';
+import { circleOf, dropMissingLocalFiles, nearDuplicate, search, snippet, syncLocalFileSteps, type Group, type Kind, type Piece } from '../../data/search';
 import type { ID } from '../../data/types';
 import { Icon } from '../../ui/Icon';
 import { plural } from '../../ui/plural';
 import { StateView } from '../../ui/StateView';
 import { SourceTag } from '../../ui/SourceTag';
+import '../../ui/frame.css';
+import './search.css';
 
 /**
  * Search. It starts in your class and says so; it never widens on its own. Every query shows how
  * many results each wider circle holds, and one tap widens. Page hits open on the page.
+ * Before a search the box is the page (the lead card). With one it is a pill at the top and the results share one card:
+ * note pages on the left, then kept answers, past questions and messages on the right, each cut short with a way to the rest.
  * A pasted exam question is read as a question: it names the syllabus topic first, and when the student is shaky
  * on it, the next tap practises it (search finds the gap, practice closes it).
  */
@@ -53,13 +57,37 @@ function useFrom() {
 const LINE = 24;
 const MAX_LINES = 4;
 
+/** Example searches name sample subjects; they are only for the demo. */
+const TRIES = REAL ? [] : ['congestion window', 'Why does Dijkstra fail with negative edge weights?'];
+
+/**
+ * The box moves from the lead card to the top of the page on the first letter. It slides there, so the student sees it
+ * is the same box. Still under reduced motion.
+ */
+function useSlide(start: boolean) {
+  const box = useRef<HTMLLabelElement>(null);
+  const was = useRef<{ start: boolean; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    const from = was.current;
+    was.current = { start, top };
+    if (!from || from.start === start || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // The page may have been scrolled since the last measure, so the slide is never longer than the card is tall.
+    const zoom = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zoom')) || 1;
+    const by = Math.max(-240, Math.min(240, (from.top - top) / zoom));
+    el.animate?.([{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: 240, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+  });
+  return box;
+}
+
 export function SearchPage() {
   const { q, circle, kind, exact, set } = useSearchState();
   const [text, setText] = useState(q);
   const input = useRef<HTMLTextAreaElement>(null);
-  const list = useRef<HTMLOListElement>(null);
+  const results = useRef<HTMLDivElement>(null);
   const remember = useApp((s) => s.remember);
-  const [lines, setLines] = useState(1);
 
   // Keep the box and the URL in step when the URL changes from outside (back button, a chip).
   useEffect(() => {
@@ -99,9 +127,8 @@ export function SearchPage() {
     const el = input.current;
     if (!el) return;
     el.style.height = 'auto';
-    const h = Math.min(el.scrollHeight, LINE * MAX_LINES + 28);
-    el.style.height = `${h}px`;
-    setLines(Math.max(1, Math.round((h - 28) / LINE)));
+    const pad = 2 * Number.parseFloat(getComputedStyle(el).paddingTop);
+    el.style.height = `${Math.min(el.scrollHeight, LINE * MAX_LINES + pad)}px`;
   }, [text]);
 
   // Files added on this device join the index once they are read from storage.
@@ -176,17 +203,27 @@ export function SearchPage() {
     set({ q: v, kind: null, exact: null });
   };
 
+  const start = !res.query;
+  const box = useSlide(start);
+  const topic = res.question ? res.topic : undefined;
+
   return (
     <div className="px-4 pb-24 pt-2 sm:px-6 lg:p-[var(--gut)]">
-      <h1 className="sr-only">Search</h1>
-      <div className="sticky top-0 z-10 -mx-4 bg-paper px-4 pb-1 pt-3 sm:-mx-6 sm:px-6 lg:-mx-6 lg:px-6">
-        <label
-          className={clsx(
-            'field-wrap flex items-start gap-3 border border-rule bg-sheet px-5 transition-[border-radius] duration-150',
-            lines > 1 ? 'rounded-[18px]' : 'rounded-[26px]',
-          )}
-        >
-          <Icon name="search" size={19} className="mt-[16px] shrink-0 text-ink-2" />
+      {/* One element in both states, so the box keeps its focus and caret when the first letter turns one into the other. */}
+      <section aria-label="Search box" className={start ? 'hero search-lead' : 'search-top'}>
+        {start ? (
+          <>
+            <p className="flex justify-between gap-3 text-[14px] text-ink-2">
+              <span>Search / {circleName(circle)}</span>
+              <span className="hidden lg:inline">Press <kbd className="search-key">/</kbd> on any page</span>
+            </p>
+            <h1>{REAL ? 'Every page of every file shared with you' : 'Every page, past question and answer'}</h1>
+          </>
+        ) : (
+          <h1 className="sr-only">Search</h1>
+        )}
+        <label ref={box} className="field-wrap search-box">
+          <Icon name="search" size={20} />
           <textarea
             ref={input}
             rows={1}
@@ -202,7 +239,7 @@ export function SearchPage() {
                 if (text) type('');
                 else e.currentTarget.blur();
               } else if (e.key === 'ArrowDown' && e.currentTarget.selectionStart === text.length) {
-                const first = list.current?.querySelector<HTMLElement>('a[href],button');
+                const first = results.current?.querySelector<HTMLElement>('.search-list a[href], .search-list button');
                 if (first) {
                   e.preventDefault();
                   first.focus();
@@ -211,26 +248,60 @@ export function SearchPage() {
             }}
             enterKeyHint="search"
             aria-label={REAL ? 'Search shared notes and past questions' : 'Search notes, past questions, kept answers and messages'}
-            placeholder="Search, or paste an exam question"
-            className="block min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-[14px] text-[15.5px] leading-6 outline-none placeholder:text-[var(--ph)] focus-visible:shadow-none focus-visible:outline-none"
+            placeholder="A few words, or a whole question"
           />
-          {text && (
-            <button onClick={() => (type(''), input.current?.focus())} aria-label="Clear search" className="hit anim-fade mt-[10px] grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-2 hoverable:bg-paper hoverable:text-ink">
-              <Icon name="close" size={16} />
+          {text ? (
+            <button type="button" onClick={() => (type(''), input.current?.focus())} aria-label="Clear search" className="hit anim-fade grid h-8 w-8 place-items-center rounded-full text-ink-2 hoverable:text-ink">
+              <Icon name="close" size={18} />
             </button>
+          ) : (
+            <kbd aria-hidden="true" className="search-key hidden lg:block">/</kbd>
           )}
         </label>
-      </div>
+        {start && (
+          <>
+            {TRIES.length > 0 && (
+              <p className="mt-5 flex flex-wrap items-center gap-2.5 text-[14px] text-ink-2">
+                Try
+                {TRIES.map((t) => (
+                  <button key={t} type="button" onClick={() => type(t)} className="press search-pill">{t}</button>
+                ))}
+              </p>
+            )}
+            <p className="mt-5 border-t border-rule pt-4 text-[14px] text-ink-2 lg:pb-5">
+              {REAL ? 'Messages and notices are not searched yet.' : 'Private groups and direct messages never show up in search.'}
+            </p>
+          </>
+        )}
+      </section>
 
       {indexing && <IndexingLine {...indexing} />}
       {res.query && <ServerLine server={server} asking={asking} />}
 
-      {!res.query ? (
+      {start ? (
         <Start onPick={type} />
       ) : (
         <>
           <ScopeRow circle={circle} counts={res.counts} onPick={(c) => set({ in: c })} />
-          <Widen circle={circle} counts={res.counts} onPick={(c) => set({ in: c })} />
+          <div className="flex flex-wrap items-center justify-between gap-x-4">
+            {res.groups.length > 0 || kind ? (
+              <div className="-mx-4 mt-2.5 flex min-w-0 gap-2 overflow-x-auto px-4 py-1.5 [mask-image:linear-gradient(to_left,transparent,black_24px)] sm:mx-0 sm:px-0 sm:[mask-image:none]" role="group" aria-label="Show">
+                {KINDS.filter((k) => k.id === 'all' || res.byKind[k.id as Kind] > 0 || k.id === kind).map((k) => (
+                  <button
+                    key={k.id}
+                    type="button"
+                    onClick={() => set({ kind: k.id === 'all' ? null : (k.id as Kind) })}
+                    aria-pressed={(kind ?? 'all') === k.id}
+                    className="hit search-pill"
+                  >
+                    {k.label}
+                    <span className="tabular-nums">{k.id === 'all' ? Object.values(res.byKind).reduce((a, b) => a + b, 0) : res.byKind[k.id as Kind]}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <Widen circle={circle} counts={res.counts} onPick={(c) => set({ in: c })} />
+          </div>
           {res.corrected && (
             <p className="anim-appear mt-2.5 text-[13px] text-ink-2">
               Showing results for <b className="font-semibold text-ink">{res.corrected}</b>.{' '}
@@ -240,57 +311,107 @@ export function SearchPage() {
             </p>
           )}
 
-          {res.groups.length > 0 || kind ? (
-            <div className="-mx-4 mt-2.5 flex gap-1.5 overflow-x-auto px-4 py-1.5 [mask-image:linear-gradient(to_left,transparent,black_24px)] sm:mx-0 sm:px-0 sm:[mask-image:none]" role="group" aria-label="Show">
-              {KINDS.filter((k) => k.id === 'all' || res.byKind[k.id as Kind] > 0 || k.id === kind).map((k) => {
-                const on = (kind ?? 'all') === k.id;
-                const n = k.id === 'all' ? Object.values(res.byKind).reduce((a, b) => a + b, 0) : res.byKind[k.id as Kind];
-                return (
-                  <button
-                    key={k.id}
-                    onClick={() => set({ kind: k.id === 'all' ? null : (k.id as Kind) })}
-                    aria-pressed={on}
-                    className={clsx(
-                      'hit inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-semibold',
-                      on ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hoverable:border-ink-3 hoverable:text-ink',
-                    )}
-                  >
-                    {k.label}
-                    <span className={clsx('font-mono text-[12px]', on ? 'text-paper/70' : 'text-ink-3')}>{n}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-
-          {res.question && res.topic && <TopicCard nodeId={res.topic.nodeId} topic={res.topic.topic} query={res.query} />}
+          {topic && <TopicCard nodeId={topic.nodeId} topic={topic.topic} query={res.query} />}
 
           {res.groups.length === 0 ? (
             // Not "nothing" yet while the server may still have it.
-            asking ? null : <Nothing query={res.query} circle={circle} total={res.counts.ktu} suggestion={res.suggestion} onPick={type} nodeId={res.topic?.nodeId} />
+            asking ? null : <Nothing query={res.query} circle={circle} total={res.counts.ktu} suggestion={res.suggestion} onPick={type} nodeId={res.topic?.nodeId} quiet={!!topic} />
           ) : (
-            <>
-              <ol ref={list} className="mt-4 space-y-3">
-                {bySchemes.mine.map((g, i) => (
-                  // Keys stay stable, so a result already on screen never re-animates on a keystroke; only new ones rise in.
-                  <li key={g.key} className="anim-appear" style={{ animationDelay: `${Math.min(i, 5) * 30}ms` }}>
-                    <Result g={g} />
-                  </li>
-                ))}
-              </ol>
-              <SchemeToggle n={bySchemes.other.length} schemes={bySchemes.schemes} open={allSchemes} onToggle={() => setAllSchemes(!allSchemes)} />
-              {allSchemes && bySchemes.other.length > 0 && (
-                <ol className="anim-appear mt-3 space-y-3">
-                  {bySchemes.other.map((g) => (
-                    <li key={g.key}>
-                      <Result g={g} scheme={groupScheme(g, locals, files)} />
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </>
+            <div ref={results} className="search-fit mt-4">
+              <Found
+                mine={bySchemes.mine}
+                kind={kind}
+                circle={circle}
+                tight={!!topic}
+                onAll={(k) => {
+                  set({ kind: k });
+                  document.getElementById('main')?.scrollTo(0, 0);
+                }}
+                others={
+                  <>
+                    <SchemeToggle n={bySchemes.other.length} schemes={bySchemes.schemes} open={allSchemes} onToggle={() => setAllSchemes(!allSchemes)} />
+                    {allSchemes && bySchemes.other.length > 0 && (
+                      <ol className="search-list anim-appear mt-3">
+                        {bySchemes.other.map((g) => (
+                          <li key={g.key}>
+                            <Result g={g} scheme={groupScheme(g, locals, files)} />
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </>
+                }
+                held={bySchemes.other.length > 0}
+              />
+            </div>
           )}
         </>
+      )}
+    </div>
+  );
+}
+
+// ---------- The results card ----------
+
+const ORDER: Kind[] = ['page', 'kept', 'pyq', 'message'];
+/** Cards shown of each kind before "Show all": the page stays short, and the best of every kind is on it. */
+const FEW: Record<Kind, number> = { page: 3, kept: 1, pyq: 2, message: 3 };
+/** Under the topic card there is less room, and the topic card is the answer. */
+const FEWER: Record<Kind, number> = { page: 2, kept: 1, pyq: 1, message: 1 };
+/** When only one kind matched it has the whole card. */
+const ALONE = 6;
+const HEAD: Record<Kind, { one: string; many: string }> = {
+  page: { one: 'file', many: 'files' },
+  kept: { one: 'Kept answer', many: 'Kept answers' },
+  pyq: { one: 'Past question', many: 'Past questions' },
+  message: { one: 'Message', many: 'Messages' },
+};
+
+/**
+ * Every kind of result in its own list, best match first. All kinds together are cut short; a kind picked in the row
+ * above shows all of its own. `others` is the row for files of another scheme, under the notes pages it belongs to.
+ */
+function Found({ mine, kind, circle, tight, onAll, others, held }: { mine: Group[]; kind?: Kind; circle: Circle; tight: boolean; onAll: (k: Kind) => void; others: ReactNode; held: boolean }) {
+  const lists = ORDER.map((k) => ({ k, all: mine.filter((g) => g.kind === k) })).filter((l) => l.all.length > 0 || (l.k === 'page' && held));
+  const two = !kind && lists.length > 1;
+  const left = two ? lists.slice(0, 1) : lists;
+  const right = two ? lists.slice(1) : [];
+  const list = ({ k, all }: (typeof lists)[number]) => {
+    const shown = kind ? all : all.slice(0, two ? (tight ? FEWER : FEW)[k] : ALONE);
+    const used = k === 'kept' && all.length === 1 ? knowledge.find((x) => x.id === all[0].hits[0].doc.ref)?.usedBy : undefined;
+    return (
+      <section key={k} aria-labelledby={`found-${k}`}>
+        <header>
+          <h2 id={`found-${k}`}>{k === 'page' ? (circle === 'class' ? 'In your notes' : 'In shared notes') : all.length === 1 ? HEAD[k].one : HEAD[k].many}</h2>
+          <span className="text-[13px] tabular-nums text-ink-2">{k === 'page' ? 'Best match first' : used !== undefined ? `Used by ${used}` : all.length > 1 ? all.length : ''}</span>
+        </header>
+        <ol className="search-list">
+          {shown.map((g, i) => (
+            // Keys stay stable, so a result already on screen never re-animates on a keystroke; only new ones rise in.
+            <li key={g.key} className="anim-appear" style={{ animationDelay: `${Math.min(i, 5) * 30}ms` }}>
+              {/* Beside other kinds, the best file shows three of its pages and the next ones their best page. */}
+              <Result g={g} pages={!two ? 3 : i > 0 ? 1 : tight ? 2 : 3} usedShown={used !== undefined} />
+            </li>
+          ))}
+        </ol>
+        {shown.length < all.length && (
+          <button type="button" onClick={() => onAll(k)} className="btn btn-tertiary mt-2">
+            Show all {all.length} {HEAD[k].many.toLowerCase()}
+          </button>
+        )}
+        {k === 'page' && others}
+      </section>
+    );
+  };
+  return (
+    <div className="search-card" data-two={two ? (left[0].k === 'page' ? 'pages' : 'even') : undefined} data-one={two ? undefined : ''}>
+      {two ? (
+        <>
+          {left.map(list)}
+          <div className="grid gap-6">{right.map(list)}</div>
+        </>
+      ) : (
+        left.map(list)
       )}
     </div>
   );
@@ -392,16 +513,13 @@ function ScopeRow({ circle, counts, onPick }: { circle: Circle; counts: Record<C
  * current circle has nothing, because then it is the main message.
  */
 function Widen({ circle, counts, onPick }: { circle: Circle; counts: Record<Circle, number>; onPick: (c: Circle) => void }) {
-  if (circle === 'ktu') return null;
-  const wider = (['college', 'ktu'] as Circle[]).filter((c) => RANK[c] > RANK[circle] && counts[c] > counts[circle]);
-  const next = wider[wider.length - 1];
-  if (!next) return null;
-  const more = counts[next] - counts[circle];
-  const where = next === 'ktu' ? 'other colleges' : 'your college';
+  const wider = widerThan(circle, counts);
+  if (!wider) return null;
+  const { next, more, where } = wider;
   if (counts[circle] > 0) {
     return (
-      <p className="anim-appear mt-2 text-[13.5px] text-ink-2">
-        {scopeCount(more, true)} in {where} ·{' '}
+      <p className="anim-appear mt-2.5 text-[14px] text-ink-2">
+        {scopeCount(more, true)} in {where}.{' '}
         <button type="button" onClick={() => onPick(next)} className="hit font-semibold text-ink underline-offset-4 hoverable:underline">
           Look there
         </button>
@@ -441,7 +559,7 @@ function TopicCard({ nodeId, topic, query }: { nodeId: ID; topic: string; query:
   const practise = `/practice/${nodeId}`;
   const ask = () => openSheet({ kind: 'ask', nodeId, draft: query });
   return (
-    <section className="anim-appear mt-4 rounded-tile border border-rule bg-sheet p-5">
+    <section className="hero anim-appear mt-4 rounded-tile border border-rule bg-sheet p-5">
       <p className="text-[12.5px] text-ink-2">This looks like a question on</p>
       <h2 className="mt-1 text-[19px] font-semibold leading-snug tracking-[-0.01em]">
         <span className="mr-2 font-mono text-[14px] font-medium text-ink-2">{code(nodeId)}</span>
@@ -513,21 +631,7 @@ function From({ circle, institutionId }: { circle: Circle; institutionId?: ID })
   return <span className="text-ink-3"> · {circle === 'ktu' ? inst?.short ?? 'Other college' : 'Your college'}</span>;
 }
 
-const CARD = 'block rounded-tile border border-rule bg-sheet p-4 hoverable:border-ink-3 sm:p-5';
-
-function Card({ to, onClick, children }: { to?: string; onClick?: () => void; children: ReactNode }) {
-  return to ? (
-    <Link to={to} className={clsx(CARD, 'press press-wide')}>
-      {children}
-    </Link>
-  ) : (
-    <button onClick={onClick} className={clsx(CARD, 'press press-wide w-full text-left')}>
-      {children}
-    </button>
-  );
-}
-
-function Result({ g, scheme }: { g: Group; /** Set only on a hit from another scheme: shown as a small label. */ scheme?: string }) {
+function Result({ g, scheme, pages = 3, usedShown = false }: { g: Group; /** Set only on a hit from another scheme: shown as a small label. */ scheme?: string; /** How many of a file's matching pages its card lists. */ pages?: number; /** The list's heading already says how many used it. */ usedShown?: boolean }) {
   const locals = useLocalFiles((s) => s.files);
   const openSheet = useApp((s) => s.openSheet);
   const navigate = useNavigate();
@@ -545,7 +649,7 @@ function Result({ g, scheme }: { g: Group; /** Set only on a hit from another sc
     // real build the server already left the name out; the demo asks the same rule.
     const sharer = peopleById.get(f.uploaderId);
     const by = sharer && (REAL || demoUploaderShown(f, sharer, peopleById.get(ME))) ? sharer.name : undefined;
-    // Stop at the third distinct hit: a file can match on hundreds of pages and each snippet runs a regex. A snippet
+    // Stop at the last page the card lists: a file can match on hundreds of pages and each snippet runs a regex. A snippet
     // that says nearly the same thing as one already shown is dropped.
     const shown: { hit: typeof h; text: string; pieces: Piece[] }[] = [];
     for (const x of g.hits) {
@@ -553,15 +657,15 @@ function Result({ g, scheme }: { g: Group; /** Set only on a hit from another sc
       const text = `${x.doc.topic} ${pieces.map((p) => p.t).join('')}`;
       if (shown.some((s) => nearDuplicate(s.text, text))) continue;
       shown.push({ hit: x, text, pieces });
-      if (shown.length === 3) break;
+      if (shown.length === pages) break;
     }
     const rest = g.hits.filter((x) => !shown.some((s) => s.hit === x));
     return (
-      <article className="rounded-tile border border-rule bg-sheet p-4 sm:p-5">
-        <header className="flex items-start gap-2.5">
-          <SourceTag kind={f.source.kind} className="mt-0.5" />
+      <article className="search-hit">
+        <div className="flex items-start gap-2.5">
+          <SourceTag kind={f.source.kind} className="shrink-0" />
           <div className="min-w-0 flex-1">
-            <Link to={`/notes/${f.id}?page=${d.page}`} className="line-clamp-2 text-[15px] font-semibold leading-snug hoverable:underline">
+            <Link to={`/notes/${f.id}?page=${d.page}`} className="line-clamp-2 text-[15px] font-bold leading-snug hoverable:underline">
               {f.title}
             </Link>
             <p className="mt-0.5 truncate text-[12.5px] text-ink-2">
@@ -572,18 +676,15 @@ function Result({ g, scheme }: { g: Group; /** Set only on a hit from another sc
               {scheme && <span className="ml-2 rounded-full border border-rule px-2 py-0.5 text-[12px] text-ink-2">{schemeLabel(scheme)}</span>}
             </p>
           </div>
-        </header>
-        <ul className="mt-3 divide-y divide-rule border-t border-rule">
+        </div>
+        <ul className="mt-2.5 divide-y divide-rule border-t border-rule">
           {shown.map(({ hit: x, pieces }) => (
             <li key={x.doc.id}>
-              <button
-                onClick={() => navigate(`/notes/${f.id}?page=${x.doc.page}`)}
-                className="press press-wide -mx-2 flex w-[calc(100%+1rem)] gap-3 rounded-[12px] px-2 py-2.5 text-left hoverable:bg-paper"
-              >
-                <span className="w-10 shrink-0 pt-0.5 font-mono text-[12px] text-ink-2 sm:w-12">p {x.doc.page}</span>
-                <span className="min-w-0 flex-1">
-                  {x.doc.topic && <span className="block text-[13px] font-medium">{x.doc.topic}</span>}
-                  <span className="mt-0.5 line-clamp-2 block text-[13px] leading-relaxed text-ink-2">
+              <button type="button" onClick={() => navigate(`/notes/${f.id}?page=${x.doc.page}`)} className="press press-wide search-page">
+                <span className="pt-0.5 font-mono text-[12px] text-ink-2">p {x.doc.page}</span>
+                <span className="min-w-0">
+                  {x.doc.topic && <span className="block text-[15px] font-semibold leading-snug">{x.doc.topic}</span>}
+                  <span className="mt-0.5 line-clamp-2 text-[14px] leading-normal text-ink-2">
                     <Mark pieces={pieces} />
                   </span>
                 </span>
@@ -592,7 +693,7 @@ function Result({ g, scheme }: { g: Group; /** Set only on a hit from another sc
           ))}
         </ul>
         {rest.length > 0 && (
-          <Link to={`/notes/${f.id}?page=${rest[0].doc.page}`} className="hit mt-1 inline-block pl-[3.25rem] text-[12.5px] text-ink-2 underline-offset-4 hoverable:text-ink hoverable:underline sm:pl-[3.75rem]">
+          <Link to={`/notes/${f.id}?page=${rest[0].doc.page}`} className="hit inline-block text-[13px] font-semibold text-ink-2 hoverable:text-ink">
             {plural(rest.length, 'more matching page')} in this file
           </Link>
         )}
@@ -606,30 +707,25 @@ function Result({ g, scheme }: { g: Group; /** Set only on a hit from another sc
     const to = pq.paperId ? `/notes/${pq.paperId}?page=${pq.page}` : `/notes?in=ktu&node=${pq.nodeId}&topic=${encodeURIComponent(pq.topic)}`;
     const cards = deckSize(pq.nodeId);
     return (
-      <article className="rounded-tile border border-rule bg-sheet hoverable:border-ink-3">
-        <Link to={to} className="press press-wide block rounded-tile p-4 sm:p-5">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-2">
-            <span className="rounded-full border border-rule px-2 py-0.5 text-[12px] font-semibold text-ink">Past question</span>
-            <span>
-              {pq.year} {pq.exam === 'University' ? 'university exam' : 'series exam'}{marksPart(pq.marks)}
-            </span>
+      <article className="search-hit">
+        <Link to={to} className="press press-wide block hoverable:underline">
+          <p className="text-[13px] text-ink-2">
+            {pq.year} {pq.exam === 'University' ? 'university exam' : 'series exam'}{marksPart(pq.marks)}
             <From circle={d.circle} institutionId={pq.institutionId} />
           </p>
-          <p className="mt-2 text-[14.5px] leading-relaxed">
+          <p className="mt-1">
             <Mark pieces={snippet(d.text, h.terms, 400)} />
           </p>
-          <p className="mt-2 text-[12.5px] text-ink-2">
+          <p className="mt-1 text-[13px] text-ink-2">
             <span className="font-mono text-[12px]">{code(pq.nodeId)}</span> · {pq.topic}
             {n > 1 && <span className="font-semibold text-ink"> · came {n} times</span>}
             {pq.paperId && <span className="text-ink"> · open the paper</span>}
           </p>
         </Link>
         {cards > 0 && (
-          <div className="-mt-2 px-4 pb-3 sm:px-5">
-            <Link to={`/practice/${pq.nodeId}`} state={from} className="btn btn-tertiary px-0">
-              Practise {code(pq.nodeId)}
-            </Link>
-          </div>
+          <Link to={`/practice/${pq.nodeId}`} state={from} className="hit mt-1.5 inline-block text-[13px] font-semibold text-ink-2 hoverable:text-ink">
+            Practise {code(pq.nodeId)}
+          </Link>
         )}
       </article>
     );
@@ -638,19 +734,15 @@ function Result({ g, scheme }: { g: Group; /** Set only on a hit from another sc
   if (g.kind === 'kept') {
     const k = knowledge.find((x) => x.id === d.ref)!;
     return (
-      <Card onClick={() => openSheet({ kind: 'kept', id: k.id })}>
-        <p className="flex flex-wrap items-center gap-x-2 text-[12.5px] text-ink-2">
-          <span className="rounded-full border border-rule bg-sunk px-2 py-0.5 text-[12px] font-semibold text-ink">Kept answer</span>
-          <span className="font-mono text-[12px]">{code(k.nodeId)}</span>
-          <span>· {peopleById.get(k.authorId)?.name}</span>
-          <span>· used by {k.usedBy}</span>
-          <From circle={d.circle} institutionId={k.institutionId} />
-        </p>
-        <p className="mt-2 text-[15px] font-semibold leading-snug">{k.title}</p>
-        <p className="mt-1 line-clamp-2 text-[13.5px] leading-relaxed text-ink-2">
+      <button type="button" onClick={() => openSheet({ kind: 'kept', id: k.id })} className="press press-wide search-hit">
+        <span className="block font-bold leading-snug">{k.title}</span>
+        <span className="search-kept line-clamp-4">
           <Mark pieces={snippet(d.text, h.terms, 220)} />
-        </p>
-      </Card>
+        </span>
+        <KeptBy k={k} used={!usedShown}>
+          <From circle={d.circle} institutionId={k.institutionId} />
+        </KeptBy>
+      </button>
     );
   }
 
@@ -658,16 +750,27 @@ function Result({ g, scheme }: { g: Group; /** Set only on a hit from another sc
   const c = channels.find((x) => x.id === m.channelId);
   const subj = c?.nodeId && nodesById.get(c.nodeId)?.kind === 'subject' ? c.nodeId : undefined;
   return (
-    <Card to={subj ? `/classroom/${subj}` : '/classroom'}>
-      <p className="flex flex-wrap items-center gap-x-2 text-[12.5px] text-ink-2">
-        <span className="font-mono text-[12px]">#{c?.name}</span>
-        <span>· {peopleById.get(m.authorId)?.name}</span>
-        <From circle={d.circle} institutionId={peopleById.get(m.authorId)?.institutionId} />
-      </p>
-      <p className="mt-1.5 line-clamp-3 text-[14px] leading-relaxed">
+    <Link to={subj ? `/classroom/${subj}` : '/classroom'} className="press press-wide search-hit">
+      <span className="line-clamp-3">
         <Mark pieces={snippet(d.text, h.terms, 260)} />
-      </p>
-    </Card>
+      </span>
+      <span className="mt-1 block text-[13px] text-ink-2">
+        {peopleById.get(m.authorId)?.name} in #{c?.name}
+        <From circle={d.circle} institutionId={peopleById.get(m.authorId)?.institutionId} />
+      </span>
+    </Link>
+  );
+}
+
+/** Whose kept answer it is, how many students used it, and whether a teacher checked it. */
+function KeptBy({ k, used = true, children }: { k: (typeof knowledge)[number]; used?: boolean; children?: ReactNode }) {
+  return (
+    <span className="block text-[13px] text-ink-2">
+      <span className="font-mono text-[12px]">{code(k.nodeId)}</span> · {peopleById.get(k.authorId)?.name}
+      {used && ` · used by ${k.usedBy}`}
+      {children}
+      {k.checkedBy && <span className="font-bold text-ink"> · checked by a teacher</span>}
+    </span>
   );
 }
 
@@ -680,6 +783,7 @@ function Nothing({
   suggestion,
   onPick,
   nodeId,
+  quiet,
 }: {
   query: string;
   circle: Circle;
@@ -687,6 +791,8 @@ function Nothing({
   suggestion?: string;
   onPick: (q: string) => void;
   nodeId?: ID;
+  /** The topic card above already has the page's one teal button. */
+  quiet?: boolean;
 }) {
   const openSheet = useApp((s) => s.openSheet);
   // When a wider circle has results, the Widen tile above already says so.
@@ -699,23 +805,26 @@ function Nothing({
     : askNode
       ? { label: 'Ask your class instead', onClick: () => openSheet({ kind: 'ask', nodeId: askNode, draft: query }) }
       : undefined;
+  const first = suggestion ? { label: `Search “${suggestion}”`, onClick: () => onPick(suggestion) } : ask;
   return (
     <section className="anim-appear mt-4 rounded-tile border border-rule bg-sheet">
       <StateView
         kind="empty"
         title={`Nothing matches “${query}” yet`}
         body={suggestion ? 'It may be spelled differently.' : 'Try fewer words, or the topic name from the syllabus. Someone in your class may have it on paper.'}
-        primary={suggestion ? { label: `Search “${suggestion}”`, onClick: () => onPick(suggestion) } : ask}
-        secondary={suggestion ? ask : undefined}
+        primary={quiet ? undefined : first}
+        secondary={quiet ? first : suggestion ? ask : undefined}
       />
     </section>
   );
 }
 
-/** Before typing: what you searched (phone and tablet; the laptop sidebar holds it), what to try, and what past papers ask most. */
+/**
+ * Before typing, under the lead card: what past papers ask most and the answers students used most. A signed-in class
+ * has no kept answers yet (#42), and no past papers until someone shares one, so for them either half can be absent.
+ */
 function Start({ onPick }: { onPick: (q: string) => void }) {
-  const recent = useApp((s) => s.recent);
-  const forget = useApp((s) => s.forgetRecent);
+  const openSheet = useApp((s) => s.openSheet);
   const top = useMemo(() => {
     const m = new Map<string, { nodeId: ID; topic: string; n: number }>();
     pastQuestions.forEach((p) => {
@@ -726,83 +835,91 @@ function Start({ onPick }: { onPick: (q: string) => void }) {
     });
     return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 6);
   }, []);
-  // Example searches name sample subjects; they are only for the demo.
-  const tries = REAL ? [] : [
-    { q: 'congestion window', why: 'A few words' },
-    { q: 'Why does Dijkstra fail with negative edge weights?', why: 'A whole question, pasted' },
-  ];
+  const kept = useMemo(
+    () => (REAL ? [] : knowledge.filter((k) => circleOf(k, k.authorId)).sort((a, b) => b.usedBy - a.usedBy).slice(0, 5)),
+    [],
+  );
   return (
-    <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)]">
-      <section className="rounded-tile border border-rule bg-sheet p-5 lg:hidden">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-[15px] font-semibold">Recent</h2>
-          {recent.length > 0 && (
-            <button type="button" onClick={() => forget()} className="hit text-[12.5px] text-ink-2 hoverable:text-ink">
-              Forget all
-            </button>
-          )}
-        </div>
-        {recent.length ? (
-          <ul className="mt-2">
-            {recent.map((r) => (
-              <li key={r} className="-mx-2 flex items-center rounded-[12px] hoverable:bg-paper">
-                <button onClick={() => onPick(r)} className="press flex min-h-10 min-w-0 flex-1 items-center gap-2.5 px-2 text-left text-[14px]">
-                  <Icon name="search" size={15} className="shrink-0 text-ink-3" />
-                  <span className="truncate">{r}</span>
-                </button>
-                <button type="button" onClick={() => forget(r)} aria-label={`Forget "${r}"`} className="hit grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-3 hoverable:text-ink">
-                  <Icon name="close" size={13} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-2 text-[13px] text-ink-2">Searches you run show up here.</p>
-        )}
-        {tries.length > 0 && <Tries tries={tries} onPick={onPick} />}
-      </section>
-
-      {!(REAL && top.length === 0) && (
-      <section className="rounded-tile border border-rule bg-sheet p-5">
-        <h2 className="text-[15px] font-semibold">Asked most in past papers</h2>
-        <p className="mt-0.5 text-[12.5px] text-ink-2">Across the papers your college and others have shared</p>
-        {top.length === 0 && <p className="mt-3 text-[13px] text-ink-2">Nothing yet. When someone shares an old question paper, the topics it asks most show up here.</p>}
-        <ol className="mt-3 space-y-1">
-          {top.map((t, i) => (
-            <li key={t.nodeId + t.topic} className="anim-appear" style={{ animationDelay: `${Math.min(i, 5) * 30}ms` }}>
-              <button onClick={() => onPick(t.topic)} className="press press-wide -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-[12px] px-2 text-left hoverable:bg-paper">
-                <span className="w-14 shrink-0 font-mono text-[12px] text-ink-2">{code(t.nodeId)}</span>
-                <span className="min-w-0 flex-1 truncate text-[14px]">{t.topic}</span>
-                <span className="shrink-0 font-mono text-[12px] text-ink-2">{t.n}×</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-        {tries.length > 0 && (
-          <div className="hidden lg:block">
-            <Tries tries={tries} onPick={onPick} />
+    <>
+      <Recent onPick={onPick} />
+      {top.length + kept.length > 0 && (
+        <div className="search-fit mt-5">
+          <div className="search-card" data-two={top.length > 0 && kept.length > 0 ? 'even' : undefined} data-one={top.length > 0 && kept.length > 0 ? undefined : ''}>
+            {top.length > 0 && (
+              <section aria-labelledby="asked-most">
+                <header>
+                  <h2 id="asked-most">Asked most in past papers</h2>
+                  <span aria-hidden="true" className="shrink-0 text-[13px] text-ink-2">Times asked</span>
+                </header>
+                <ol className="search-list">
+                  {top.map((t, i) => (
+                    <li key={t.nodeId + t.topic} className="anim-appear" style={{ animationDelay: `${Math.min(i, 5) * 30}ms` }}>
+                      <button type="button" onClick={() => onPick(t.topic)} className="press press-wide search-hit">
+                        <span className="flex items-center gap-3">
+                          <span className="search-times"><span><span className="sr-only">Asked </span>{t.n}<span className="sr-only"> {t.n === 1 ? 'time' : 'times'}: </span></span></span>
+                          <span className="min-w-0 flex-1 truncate font-semibold">{t.topic}</span>
+                          <span className="shrink-0 font-mono text-[12px] text-ink-2">{code(t.nodeId)}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+            {kept.length > 0 && (
+              <section aria-labelledby="used-most">
+                <header>
+                  <h2 id="used-most">Answers students used most</h2>
+                </header>
+                <ol className="search-list">
+                  {kept.map((k, i) => (
+                    <li key={k.id} className="anim-appear" style={{ animationDelay: `${Math.min(i, 5) * 30}ms` }}>
+                      <button type="button" onClick={() => openSheet({ kind: 'kept', id: k.id })} className="press press-wide search-hit">
+                        <span className="mb-1 block font-semibold leading-snug">{k.title}</span>
+                        <KeptBy k={k} />
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
           </div>
-        )}
-      </section>
+        </div>
       )}
-    </div>
+    </>
   );
 }
 
-function Tries({ tries, onPick }: { tries: { q: string; why: string }[]; onPick: (q: string) => void }) {
+/** Phone and tablet only: on a laptop the sidebar holds the recent searches. */
+function Recent({ onPick }: { onPick: (q: string) => void }) {
+  const recent = useApp((s) => s.recent);
+  const forget = useApp((s) => s.forgetRecent);
   return (
-    <>
-      <h2 className="mt-5 text-[15px] font-semibold">Try</h2>
-      <ul className="mt-2 space-y-1.5">
-        {tries.map((t) => (
-          <li key={t.q}>
-            <button onClick={() => onPick(t.q)} className="press press-wide w-full rounded-[14px] border border-rule px-3 py-2 text-left hoverable:border-ink-3">
-              <span className="block text-[13.5px]">{t.q}</span>
-              <span className="block text-[12px] text-ink-3">{t.why}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </>
+    <section aria-labelledby="recent-here" className="mt-5 rounded-tile border border-rule bg-sheet p-5 lg:hidden">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 id="recent-here" className="text-[18px] font-bold leading-tight">Recent</h2>
+        {recent.length > 0 && (
+          <button type="button" onClick={() => forget()} className="hit text-[13px] text-ink-2 hoverable:text-ink">
+            Forget all
+          </button>
+        )}
+      </div>
+      {recent.length ? (
+        <ul className="mt-2">
+          {recent.map((r) => (
+            <li key={r} className="-mx-2 flex items-center rounded-[12px] hoverable:bg-paper">
+              <button type="button" onClick={() => onPick(r)} className="press flex min-h-10 min-w-0 flex-1 items-center px-2 text-left text-[14px]">
+                <span className="truncate">{r}</span>
+              </button>
+              <button type="button" onClick={() => forget(r)} aria-label={`Forget "${r}"`} className="hit grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-3 hoverable:text-ink">
+                <Icon name="close" size={13} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-[13px] text-ink-2">Searches you run show up here. Only on this device.</p>
+      )}
+    </section>
   );
 }

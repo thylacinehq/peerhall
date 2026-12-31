@@ -1,7 +1,6 @@
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import clsx from 'clsx';
-import { formatDistanceToNowStrict } from '../../ui/datefmt';
 import { api } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
 import { ElectiveRow } from '../classroom/ElectivePicks';
@@ -13,19 +12,17 @@ import { QueryView } from '../../ui/QueryView';
 import { StateView } from '../../ui/StateView';
 import { Sheet } from '../../ui/Sheet';
 import { Skel } from '../../ui/Skeleton';
-import { SuccessCheck } from '../../ui/Feedback';
 import { Icon } from '../../ui/Icon';
 import { MessageButton } from '../messages/MessageButton';
 import { SourceTag } from '../../ui/SourceTag';
-import { PracticeTick } from '../../ui/ModuleTicks';
 import { Segmented, Tile } from '../../ui/Tile';
 import { PdfReader } from './PdfReader';
+import { IconBtn } from './ReaderToolbar';
 import { SavedSheetRow } from './explain/SavedSheets';
 import { RIcon } from './reader-icons';
 import { warmReader } from './pdf-early';
-import { isUnsure } from '../../placement/review';
 import { isLocalId, useLocalFiles } from '../../data/local-files';
-import { ExitBox, FileMenu, ITEM, Menu, useEmptyAfterExit, usePendingIds } from './FileActions';
+import { FileMenu, useEmptyAfterExit, usePendingIds } from './FileActions';
 import { plural } from '../../ui/plural';
 import { LibraryViews, type LibraryView } from './LibraryViews';
 import { useLibrary } from '../../data/library-store';
@@ -33,39 +30,31 @@ import { REAL } from '../../data/mode';
 import { realClass } from '../../data/real-boot';
 import { marksPart, pastQuestions } from '../../data/seed-pyq';
 import { inMyView } from '../../data/library';
-import { byEarlierStage, byStage, earlierStage, matching, pagesText, placeChips, stageWordOf, useNotesBundle, whereTag, type Circle, type NotesBundle, type PageTag } from './data';
+import { byEarlierStage, byStage, earlierStage, matching, pagesText, stageWordOf, useNotesBundle, whereTag, type Circle, type NotesBundle, type PageTag } from './data';
 import { CARD_GRID, OtherTerms } from './OtherTerms';
-import { isOtherScheme, otherSchemesLabel, schemeLabel, splitByScheme } from '../../data/scheme';
-import { boardShort, circleLabel, circleWhere, isNewSince, moduleChip, namedList, shownName, unplacedLine, uploaderName } from './library-text';
+import { isOtherScheme, otherSchemesLabel, splitByScheme } from '../../data/scheme';
+import { boardShort, circleLabel, circleWhere, isNewSince, namedList, shownName, unplacedLine } from './library-text';
 import { showToast } from '../../ui/Toast';
 import { fixToast, shareFix } from './wrong-topic';
-import { pageRuns, runAt, runPagesText } from './page-runs';
+import { pageRuns, runAt } from './page-runs';
+import { useNotesFilter, type SetFilter } from './filter';
+import { FileCard, ageOf, arrivalOf, readSoFar } from './FileCard';
+import { LibrarySide, WhereSheet } from './LibrarySide';
+import { LookCard } from './LookCard';
+import { fileCounts, lookAt, type Fixes, type Look } from './look';
+import { readFixes, writeFixes } from './fixes';
+import { ReaderBelow, ReaderSide, type ReaderSideProps } from './ReaderSide';
+import { NoSide, SideSlot, useMinWidth } from './SideSlot';
+import { useMyId } from './my-id';
+import '../../ui/frame.css';
+import '../home/home.css';
+import './notes.css';
 
 /**
  * Notes: one place for every file the class gets. Each file is read on arrival and its pages are
  * placed on the syllabus tree, so a topic opens at the right page. The circle switch widens the
  * search: your class, your college, then everyone on the syllabus (student notes and papers only).
  */
-
-export const CIRCLE_IDS: Circle[] = ['class', 'college', 'ktu'];
-
-export function useNotesFilter() {
-  const [params, setParams] = useSearchParams();
-  const circle = (params.get('in') as Circle) || 'class';
-  const node = params.get('node') ?? undefined;
-  const topic = params.get('topic') ?? undefined;
-  /** An earlier stage picked under "Earlier semesters". */
-  const term = Number(params.get('term')) || undefined;
-  const set = (next: { in?: Circle; node?: string | null; topic?: string | null; term?: string | null }) => {
-    const p = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(next)) {
-      if (v === null || v === undefined) p.delete(k);
-      else p.set(k, v);
-    }
-    setParams(p, { replace: true });
-  };
-  return { circle, node, topic, term, set };
-}
 
 export function NotesPage() {
   const { fileId } = useParams();
@@ -142,6 +131,7 @@ function Library() {
   if (q.status !== 'ready') {
     return (
       <div className={LIBRARY_BOX}>
+        <NoSide />
         <h1 className={H1}>Notes</h1>
         <QueryView q={q} what="Your notes" loading="Opening your class's files">
           {() => null}
@@ -152,27 +142,40 @@ function Library() {
   return <LibraryBody b={q.data} circle={circle} node={node} topic={topic} term={term} set={set} />;
 }
 
-/** The real layout's boxes while the files load: the title line, the filters and the cards. */
+/** The column's boxes while its page loads. */
+const SideSkeleton = () => (
+  <>
+    {[127, 200, 338].map((h) => (
+      <div key={h} aria-hidden="true" className="home-side-card" style={{ height: h }}>
+        <Skel w="45%" h={16} />
+        <Skel w="80%" h={14} className="mt-4" />
+        <Skel w="60%" h={14} className="mt-3" />
+      </div>
+    ))}
+  </>
+);
+
+/** The real layout's boxes while the files load: the column, the title line and the files. */
 function LibrarySkeleton() {
+  const wide = useMinWidth(1024);
   return (
     <div className={LIBRARY_BOX} aria-busy="true">
       <span className="sr-only" role="status">
         Opening your class's files
       </span>
-      <h1 className={H1}>Notes</h1>
-      <Skel w="22ch" h={14} className="mt-1.5" />
-      <Skel w={320} h={38} r={999} className="mt-5" />
-      <ul className={clsx('mt-5', CARD_GRID)} aria-hidden="true">
-        {Array.from({ length: 8 }, (_, i) => (
-          <li key={i} className="min-h-[226px] rounded-tile border border-rule bg-sheet p-5">
-            <Skel w="40%" h={20} />
-            <Skel w="90%" h={18} className="mt-3" />
-            <Skel w="60%" h={18} className="mt-1.5" />
-            <Skel w="50%" h={13} className="mt-2" />
-            <Skel w="35%" h={28} r={999} className="mt-3" />
-          </li>
-        ))}
-      </ul>
+      {wide && <SideSlot label="Notes"><SideSkeleton /></SideSlot>}
+      <h1 className={wide ? 'sr-only' : H1}>Notes</h1>
+      {wide ? <Skel h={60} r={30} /> : <Skel w="22ch" h={14} className="mt-1.5" />}
+      <div className="note-list mt-5">
+        <ul className={CARD_GRID} aria-hidden="true">
+          {Array.from({ length: 8 }, (_, i) => (
+            <li key={i} className="note-file">
+              <Skel w="70%" h={18} className="my-1.5" />
+              <Skel w="50%" h={14} className="my-0.5" />
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -216,21 +219,21 @@ function useDropToAdd(add: (file: File) => void): boolean {
   return over;
 }
 
-function LibraryBody({ b, circle, node, topic, term, set }: { b: NotesBundle } & Pick<ReturnType<typeof useNotesFilter>, 'circle' | 'node' | 'topic' | 'term' | 'set'>) {
+/** Files put off with "Later". Kept until the app is opened again, so the same file does not come straight back. */
+const later = new Set<string>();
+
+function LibraryBody({ b, circle, node, topic, term, set }: { b: NotesBundle; set: SetFilter } & Pick<ReturnType<typeof useNotesFilter>, 'circle' | 'node' | 'topic' | 'term'>) {
   const { syl, notes } = b;
   const navigate = useNavigate();
   const openSheet = useApp((s) => s.openSheet);
   const prefs = useLibrary((s) => s.prefs);
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const wide = useMinWidth(1024);
+  const me = useMyId();
   const [seen] = useState(readLastVisit);
   const board = boardShort(syl.nodes);
   const view: LibraryView = params.get('v') === 'mine' ? 'mine' : params.get('v') === 'saved' ? 'saved' : 'class';
-  const setView = (v: LibraryView) => {
-    const n = new URLSearchParams(params);
-    if (v === 'class') n.delete('v');
-    else n.set('v', v);
-    setParams(n, { replace: true });
-  };
+  const setView = (v: LibraryView) => set({ v: v === 'class' ? null : v });
   const gone = usePendingIds();
   // What this student sees: hidden and archived files are out of the list and out of the header's counts.
   const keep = useMemo(() => new Set(inMyView(notes.files.map((nf) => ({ id: nf.file.id, at: nf.file.at })), prefs).map((x) => x.id)), [notes.files, prefs]);
@@ -239,7 +242,7 @@ function LibraryBody({ b, circle, node, topic, term, set }: { b: NotesBundle } &
   const { here, other } = useMemo(() => byStage(found.filter((x) => keep.has(x.f.id)).sort((a, b) => (b.f.at ?? '').localeCompare(a.f.at ?? '')), syl), [found, syl, keep]);
   // Earlier stages have their own chip, so only later ones (a senior's file) stay in the folded row.
   const earlier = useMemo(() => byEarlierStage(matching(notes.files, syl).filter((x) => keep.has(x.f.id) && !gone.has(x.f.id)).sort((a, b) => (b.f.at ?? '').localeCompare(a.f.at ?? '')), syl), [notes.files, syl, keep, gone]);
-  const later = other.filter((x) => !earlierStage(x.f.nodeId, syl));
+  const ahead = other.filter((x) => !earlierStage(x.f.nodeId, syl));
   const past = earlier.find((e) => e.stage === term);
   const word = stageWordOf(REAL ? realClass.termLabel : syl.path(syl.subjects()[0]?.id).find((n) => n.kind === 'semester')?.name ?? '');
   // Files written for another scheme (#12) fold into one quiet row too. A file with no scheme is shown: unknown is not other.
@@ -255,81 +258,150 @@ function LibraryBody({ b, circle, node, topic, term, set }: { b: NotesBundle } &
   const unknown = !!node && !syl.node(node);
   const add = () => openSheet({ kind: 'share' });
   const over = useDropToAdd((file) => openSheet({ kind: 'share', file }));
-  // The empty state carries the teal Add a file, so the one up here steps back to grey.
-  const quiet = view === 'class' && !unknown && !past && empty;
+
+  // Files with pages nobody is sure about, newest first. The one still being read joins once its card has read it.
+  const localFiles = useLocalFiles((s) => s.files);
+  const [readDone, onRead] = useState<string>();
+  const looks = useMemo(
+    () =>
+      list.flatMap((x): { x: (typeof list)[number]; look: Look }[] => {
+        if (gone.has(x.f.id) || (readSoFar(b, x.f) < (x.f.pages ?? 1) && readDone !== x.f.id)) return [];
+        const look = lookAt({ file: x.f, tags: x.all }, { local: localFiles.find((l) => l.id === x.f.id), asks: !!arrivalOf(b, x.f.id) || isNewSince(x.f.at, seen), fixes: readFixes(x.f.id) });
+        return look ? [{ x, look }] : [];
+      }),
+    [list, b, localFiles, readDone, seen, gone.size], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  // The card keeps its file while others join the queue, so it never changes under the pointer.
+  const [, putOff] = useState(0);
+  const held = useRef<string | undefined>(undefined);
+  const waiting = looks.filter((l) => !later.has(l.x.f.id));
+  const lead = view === 'class' && !label && !past ? (waiting.find((l) => l.x.f.id === held.current) ?? waiting[0]) : undefined;
+  if (lead) held.current = lead.x.f.id;
+  // A file is on the page once: in the card it is not in the list too.
+  const rest = lead ? list.filter((x) => x !== lead.x) : list;
+
+  const mineCount = notes.files.filter((nf) => keep.has(nf.file.id) && !gone.has(nf.file.id) && (isLocalId(nf.file.id) || nf.file.uploaderId === me)).length;
+  const savedCount = notes.files.filter((nf) => keep.has(nf.file.id) && !gone.has(nf.file.id) && nf.file.id in prefs.saved).length;
+  const counts = useMemo(() => fileCounts(all, (id) => syl.node(id)?.parentId ?? undefined), [notes.files, keep, syl, gone.size]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The empty state and the lead card carry the teal button, so the one up here steps back to grey.
+  const none = view === 'class' && !unknown && !past && empty;
   const card = ({ f, tags, all: placed }: (typeof list)[number], narrowed: boolean, order?: number) => (
-    <FileCard key={f.id} b={b} f={f} age={ageOf(f)} tags={tags.length ? tags : placed} narrowed={narrowed} fresh={isNewSince(f.at, seen)} order={order} />
+    <FileCard key={f.id} b={b} f={f} age={ageOf(f)} tags={tags.length ? tags : placed} narrowed={narrowed} fresh={isNewSince(f.at, seen)} order={order} onRead={onRead} />
+  );
+  const head = (name: string, n: number) => (
+    <p className="anim-digit text-[13.5px] text-ink-2 max-lg:mt-4 lg:mb-4" role="status">
+      <b className="font-semibold text-ink lg:text-[18px]">{name}</b>: {plural(n, 'file')}{n > 1 && ', newest first'}
+    </p>
   );
 
   return (
     <div className={clsx(LIBRARY_BOX, 'min-h-full rounded-tile', over && 'outline-dashed outline-2 -outline-offset-8 outline-verdigris')}>
-      <header className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className={H1}>Notes</h1>
-          <p className="mt-1 text-[14px] text-ink-2">
-            {plural(all.length, 'file')}, {plural(pages, 'page')}
-            <span className="max-lg:hidden">. {over ? 'Drop it to add it.' : 'Drop a file anywhere on this page to add it.'}</span>
-          </p>
+      {wide ? (
+        <>
+          <SideSlot label="Notes">
+            <LibrarySide b={b} circle={circle} board={board} node={node} topic={topic} term={past?.stage} view={view} set={set} files={all.length} pages={pages} mine={mineCount} saved={savedCount} counts={counts} earlier={earlier} word={word} />
+          </SideSlot>
+          <h1 className="sr-only">Notes</h1>
+        </>
+      ) : (
+        <>
+          <header className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className={H1}>Notes</h1>
+              <p className="mt-1 text-[14px] text-ink-2">
+                {plural(all.length, 'file')}, {plural(pages, 'page')}
+              </p>
+            </div>
+            {/* Phone: icon only, so it stays on the title row. */}
+            <button onClick={add} aria-label="Add a file" className={clsx('btn max-sm:w-11 max-sm:px-0 sm:px-5 sm:text-[14px]', none || lead ? 'btn-secondary' : 'btn-primary')}>
+              <Icon name="plus" size={16} /> <span className="max-sm:hidden">Add a file</span>
+            </button>
+          </header>
+
+          {/* Phone and tablet only: on a laptop Search is on the rail, and "/" opens it. */}
+          <label className="field-wrap mt-5 flex h-11 items-center gap-2.5 rounded-full border border-rule bg-sheet px-4">
+            <Icon name="search" size={17} className="text-ink-2" />
+            {/* Typing hands off to Search, which looks inside every page, not just titles. */}
+            <input
+              value=""
+              onChange={(e) => navigate(`/search?in=${circle}&q=${encodeURIComponent(e.target.value)}`)}
+              aria-label="Search every page"
+              placeholder="Search every page, or paste a question"
+              className="h-full min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-[var(--ph)]"
+            />
+          </label>
+
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Segmented
+              value={view}
+              onChange={setView}
+              options={[
+                { id: 'class', label: 'Class' },
+                { id: 'mine', label: 'Mine' },
+                { id: 'saved', label: 'Saved' },
+              ]}
+            />
+            {view === 'class' && <SubjectStrip b={b} node={node} topic={topic} onPick={(n) => set({ ...n, term: null })} earlier={earlier} word={word} term={past?.stage} onTerm={(n) => set({ node: null, topic: null, term: String(n) })} />}
+            <WhereButton circle={circle} board={board} onPick={(c) => set({ in: c })} />
+          </div>
+        </>
+      )}
+
+      {lead && (
+        <div className="mb-5 max-lg:mt-4">
+          <LookCard
+            b={b}
+            f={lead.x.f}
+            tags={lead.x.all}
+            look={lead.look}
+            at={looks.length - waiting.length + 1}
+            of={looks.length}
+            wide={wide}
+            onLater={() => {
+              later.add(lead.x.f.id);
+              putOff((n) => n + 1);
+            }}
+          />
         </div>
-        {/* Phone: icon only, so it stays on the title row. */}
-        <button onClick={add} aria-label="Add a file" className={clsx('btn max-sm:w-11 max-sm:px-0 sm:px-5 sm:text-[14px]', quiet ? 'btn-secondary' : 'btn-primary')}>
-          <Icon name="plus" size={16} /> <span className="max-sm:hidden">Add a file</span>
-        </button>
-      </header>
-
-      {/* Phone and tablet only: on a laptop Search is on the rail, and "/" opens it. */}
-      <label className="field-wrap mt-5 flex h-11 items-center gap-2.5 rounded-full border border-rule bg-sheet px-4 lg:hidden">
-        <Icon name="search" size={17} className="text-ink-2" />
-        {/* Typing hands off to Search, which looks inside every page, not just titles. */}
-        <input
-          value=""
-          onChange={(e) => navigate(`/search?in=${circle}&q=${encodeURIComponent(e.target.value)}`)}
-          aria-label="Search every page"
-          placeholder="Search every page, or paste a question"
-          className="h-full min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-[var(--ph)]"
-        />
-      </label>
-
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 lg:mt-5 lg:flex-nowrap lg:items-start">
-        <Segmented
-          value={view}
-          onChange={setView}
-          options={[
-            { id: 'class', label: 'Class' },
-            { id: 'mine', label: 'Mine' },
-            { id: 'saved', label: 'Saved' },
-          ]}
-        />
-        {view === 'class' && <SubjectStrip b={b} node={node} topic={topic} onPick={(n) => set({ ...n, term: null })} earlier={earlier} word={word} term={past?.stage} onTerm={(n) => set({ node: null, topic: null, term: String(n) })} />}
-        <span className="flex shrink-0 items-center gap-4 lg:ml-auto">
-          <WhereButton circle={circle} board={board} onPick={(c) => set({ in: c })} />
-          {view === 'class' && !label && !past && <span className="hidden text-[13px] text-ink-2 xl:inline">Newest first</span>}
-        </span>
-      </div>
+      )}
+      {/* The same bar as Home's. A file dropped anywhere on the page lands here too. */}
+      {wide && !none && (
+        <div className="add-slot mb-5" data-over={over || undefined}>
+          <button type="button" onClick={add} className="add-bar">
+            <span className="add-plus" aria-hidden="true">
+              <Icon name="plus" size={18} />
+            </span>
+            <span className="min-w-0 flex-1 truncate">{over ? 'Drop to add' : 'Add a file, or drop it anywhere'}</span>
+            <span className="text-[13px] font-normal text-ink-2">PDF</span>
+          </button>
+        </div>
+      )}
 
       {view !== 'class' && (
         <LibraryViews view={view} notes={notes} onAdd={add} card={(nf) => <FileCard b={b} f={nf.file} age={ageOf(nf.file)} tags={nf.tags} narrowed={false} fresh={isNewSince(nf.file.at, seen)} />} />
       )}
       {view === 'class' && past && (
-        <>
-          <p className="anim-digit mt-4 text-[13.5px] text-ink-2" role="status">
-            <b className="font-semibold text-ink">{`${word} ${past.stage}`}</b>: {plural(past.list.length, 'file')}{past.list.length > 1 && ', newest first'}
-          </p>
-          <ul key={past.stage} className={`anim-appear mt-4 ${CARD_GRID}`}>{past.list.map((x, i) => card(x, false, i))}</ul>
-        </>
+        <section className="note-list">
+          {head(`${word} ${past.stage}`, past.list.length)}
+          <ul key={past.stage} className={`anim-appear max-lg:mt-4 ${CARD_GRID}`}>{past.list.map((x, i) => card(x, false, i))}</ul>
+        </section>
       )}
       {view === 'class' && !past && (
         <>
-          {label && !unknown && (
-            <p className="anim-digit mt-4 text-[13.5px] text-ink-2" role="status">
-              <b className="font-semibold text-ink">{label}</b>: {plural(listCount, 'file')}{listCount > 1 && ', newest first'}
-            </p>
-          )}
-          <div className="mt-4 grid gap-4 lg:mt-5">
+          <div className="grid gap-5 max-lg:mt-4">
             {topic && node && !(REAL && pastQuestions.length === 0) && <PastQuestionsTile colleges={notes.colleges} nodeId={node} topic={topic} board={board} />}
-            <section aria-label={label ?? 'All files'} className="min-w-0">
+            <section aria-label={label ?? 'All files'} className="note-list min-w-0">
+              {label && !unknown ? head(label, listCount) : (
+                wide && !unknown && !empty && (
+                  <div className="mb-4 flex items-baseline justify-between gap-3">
+                    <h2 className="text-[18px] font-bold leading-tight tracking-[-0.01em]">{lead ? 'Other files' : 'All files'}</h2>
+                    {rest.length > 1 && <p className="text-[13px] text-ink-2">Newest first</p>}
+                  </div>
+                )
+              )}
               {unknown ? (
-                <div className="anim-appear rounded-tile border border-rule bg-sheet">
+                <div className="anim-appear rounded-tile border border-rule bg-paper">
                   <StateView
                     kind="empty"
                     compact
@@ -339,7 +411,7 @@ function LibraryBody({ b, circle, node, topic, term, set }: { b: NotesBundle } &
                   />
                 </div>
               ) : empty ? (
-                <div className="anim-appear rounded-tile border border-rule bg-sheet">
+                <div className="anim-appear rounded-tile border border-rule bg-paper">
                   <StateView
                     kind="empty"
                     compact
@@ -354,7 +426,7 @@ function LibraryBody({ b, circle, node, topic, term, set }: { b: NotesBundle } &
                   />
                 </div>
               ) : (
-                <ul className={CARD_GRID}>{list.map((x, i) => card(x, !!(node || topic), i))}</ul>
+                <ul className={clsx(CARD_GRID, label && 'max-lg:mt-4')}>{rest.map((x, i) => card(x, !!(node || topic), i))}</ul>
               )}
               {!unknown && <OtherTerms list={otherScheme.filter((x) => !gone.has(x.f.id))} label={(n) => otherSchemesLabel(n, schemes)} card={(x) => card(x, !!(node || topic))} />}
               {/* Phone: the chip can sit past the edge of the subject row, so the list ends by saying it too. */}
@@ -368,7 +440,7 @@ function LibraryBody({ b, circle, node, topic, term, set }: { b: NotesBundle } &
                   ))}
                 </p>
               )}
-              {!unknown && <OtherTerms list={later.filter((x) => !gone.has(x.f.id))} syl={syl} card={(x) => card(x, false)} />}
+              {!unknown && <OtherTerms list={ahead.filter((x) => !gone.has(x.f.id))} syl={syl} card={(x) => card(x, false)} />}
             </section>
             <ExamGap b={b} circle={circle} board={board} />
           </div>
@@ -387,29 +459,7 @@ function WhereButton({ circle, board, onPick }: { circle: Circle; board: string 
         <span className="font-normal text-ink-2">Where:</span> {circleLabel(circle, board)}
         <Icon name="down" size={14} className="text-ink-2" />
       </button>
-      {open && (
-        <Sheet title="Where to look" onClose={() => setOpen(false)}>
-          <div className="grid gap-1 px-3 py-3" role="radiogroup" aria-label="Where to look">
-            {CIRCLE_IDS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={circle === c}
-                data-autofocus={circle === c ? '' : undefined}
-                onClick={() => {
-                  onPick(c);
-                  setOpen(false);
-                }}
-                className={clsx('press flex min-h-[52px] items-center justify-between rounded-[12px] px-3 text-left text-[14px] hoverable:bg-paper', circle === c ? 'font-semibold text-ink' : 'text-ink-2')}
-              >
-                {circleLabel(c, board)}
-                {circle === c && <Icon name="check" size={16} />}
-              </button>
-            ))}
-          </div>
-        </Sheet>
-      )}
+      {open && <WhereSheet circle={circle} board={board} onPick={onPick} onClose={() => setOpen(false)} />}
     </>
   );
 }
@@ -418,14 +468,12 @@ type BrowseRow = { id: string; label: string; n?: number; on: boolean; topic: st
 const CHIP = 'hit inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold transition-colors';
 
 /**
- * The subjects as chips. A chip opens its modules (and the picked module's topics): a menu under the chip on a laptop,
- * a sheet on a phone or tablet. The picked chip says where the list is narrowed to; All takes it back.
+ * Phone and tablet: the subjects as chips (a laptop has them in the column). A chip opens its modules, and the picked
+ * module's topics, in a sheet. The picked chip says where the list is narrowed to; All takes it back.
  */
 function SubjectStrip({ b, node, topic, onPick, earlier, word, term, onTerm }: { b: NotesBundle; node?: string; topic?: string; onPick: (n: { node: string | null; topic: string | null }) => void } & EarlierProps) {
   const { syl } = b;
-  const [open, setOpen] = useState<{ id: string; menu: boolean } | null>(null);
-  const chip = useRef<HTMLButtonElement | null>(null);
-  const menuId = useId();
+  const [open, setOpen] = useState<{ id: string } | null>(null);
   const counts = usePageCounts(b);
   // How often a topic came in past papers shows only under the picked module, so ask for that one.
   const asked = useQuery(() => (node ? api.pastQuestions.list({ nodeId: node }) : Promise.resolve([])), [node]);
@@ -442,21 +490,19 @@ function SubjectStrip({ b, node, topic, onPick, earlier, word, term, onTerm }: {
         ]),
       ]
     : [];
-  const list = (inMenu: boolean) =>
+  const list = () =>
     rows.map((r) => (
       <button
         key={`${r.id}|${r.topic ?? ''}`}
         type="button"
-        role={inMenu ? 'menuitem' : undefined}
         aria-current={r.on || undefined}
         data-autofocus={r.on ? '' : undefined}
         onClick={() => {
           onPick({ node: r.id, topic: r.topic });
           setOpen(null);
-          if (inMenu) chip.current?.focus();
         }}
         className={clsx(
-          inMenu ? `${ITEM} gap-2` : 'press flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[12px] pr-3 text-left text-[14px] hoverable:bg-paper',
+          'press flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[12px] pr-3 text-left text-[14px] hoverable:bg-paper',
           r.indent ? '!pl-8' : 'pl-3',
           r.on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2',
         )}
@@ -477,8 +523,8 @@ function SubjectStrip({ b, node, topic, onPick, earlier, word, term, onTerm }: {
       </button>
     ));
   return (
-    <div className="order-last min-w-0 max-lg:basis-full lg:order-none lg:flex-1 lg:border-l lg:border-rule lg:pl-5">
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:-mx-6 sm:px-6 lg:m-0 lg:flex-wrap lg:overflow-visible lg:p-0" role="group" aria-label="Browse by subject">
+    <div className="order-last min-w-0 max-lg:basis-full">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:-mx-6 sm:px-6" role="group" aria-label="Browse by subject">
         <button type="button" onClick={() => onPick({ node: null, topic: null })} aria-pressed={!node && !topic && !term} className={clsx(CHIP, !node && !topic && !term ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hoverable:border-ink-3 hoverable:text-ink')}>
           All
         </button>
@@ -490,11 +536,8 @@ function SubjectStrip({ b, node, topic, onPick, earlier, word, term, onTerm }: {
             <button
               key={s.id}
               type="button"
-              onClick={(e) => {
-                chip.current = e.currentTarget;
-                setOpen(open?.id === s.id ? null : { id: s.id, menu: window.matchMedia('(min-width: 1024px)').matches });
-              }}
-              aria-haspopup={open?.id === s.id && !open.menu ? 'dialog' : 'menu'}
+              onClick={() => setOpen({ id: s.id })}
+              aria-haspopup="dialog"
               aria-expanded={open?.id === s.id}
               aria-pressed={on}
               aria-label={`${shown}, ${s.name}: modules and topics`}
@@ -507,18 +550,10 @@ function SubjectStrip({ b, node, topic, onPick, earlier, word, term, onTerm }: {
         })}
         <EarlierChip syl={syl} earlier={earlier} word={word} term={term} onTerm={onTerm} />
       </div>
-      {sj && open?.menu && (
-        <Menu key={open.id} id={menuId} anchor={chip} start onClose={() => { setOpen(null); chip.current?.focus(); }} label={`${sj.name}: modules`}>
-          <div className="max-h-[calc(70dvh/var(--zoom))] w-[22rem] overflow-y-auto">
-            <p className="truncate px-3 pb-1.5 pt-2 text-[12.5px] text-ink-2">{sj.name}</p>
-            {list(true)}
-          </div>
-        </Menu>
-      )}
-      {sj && open && !open.menu && (
+      {sj && open && (
         <Sheet title={sj.name} kicker={<span className="font-mono text-[12px] text-ink-2">{sj.code}</span>} onClose={() => setOpen(null)}>
           <nav className="grid gap-0.5 px-3 py-3" aria-label={`${sj.code} modules`}>
-            {list(false)}
+            {list()}
           </nav>
         </Sheet>
       )}
@@ -534,25 +569,20 @@ type EarlierProps = { earlier: { stage: number; list: { f: Resource }[] }[]; wor
  * none. The word is the scheme's own (Semester, Year), never assumed.
  */
 function EarlierChip({ syl, earlier, word, term, onTerm }: EarlierProps & { syl: SyllabusIndex }) {
-  const [open, setOpen] = useState<'menu' | 'sheet' | null>(null);
-  const chip = useRef<HTMLButtonElement>(null);
-  const id = useId();
+  const [open, setOpen] = useState(false);
   if (earlier.length === 0) return null;
   const title = `Earlier ${word.toLowerCase()}s`;
   const total = earlier.reduce((n, e) => n + e.list.length, 0);
-  const close = () => setOpen(null);
   const rows = earlier.map((e) => (
     <button
       key={e.stage}
       type="button"
-      role={open === 'menu' ? 'menuitem' : undefined}
       aria-current={term === e.stage || undefined}
       onClick={() => {
         onTerm(e.stage);
-        close();
-        chip.current?.focus();
+        setOpen(false);
       }}
-      className={clsx(open === 'menu' ? `${ITEM} gap-2` : 'press flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[12px] pl-3 pr-3 text-left text-[14px] hoverable:bg-paper', term === e.stage ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2')}
+      className={clsx('press flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[12px] pl-3 pr-3 text-left text-[14px] hoverable:bg-paper', term === e.stage ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2')}
     >
       <span className="shrink-0 font-semibold text-ink">{word} {e.stage}</span>
       <span className="min-w-0 flex-1 truncate">{[...new Set(e.list.map((x) => syl.subjectOf(x.f.nodeId)?.code).filter(Boolean))].join(', ')}</span>
@@ -562,24 +592,18 @@ function EarlierChip({ syl, earlier, word, term, onTerm }: EarlierProps & { syl:
   return (
     <>
       <button
-        ref={chip}
         type="button"
-        onClick={() => setOpen(open ? null : window.matchMedia('(min-width: 1024px)').matches ? 'menu' : 'sheet')}
-        aria-haspopup={open === 'sheet' ? 'dialog' : 'menu'}
-        aria-expanded={!!open}
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
         aria-pressed={!!term}
         className={clsx(CHIP, term ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hoverable:border-ink-3 hoverable:text-ink')}
       >
         {term ? `${word} ${term}` : <>{title} <span className="text-[12px]">{plural(total, 'file')}</span></>}
         <Icon name="down" size={14} />
       </button>
-      {open === 'menu' && (
-        <Menu id={id} anchor={chip} start onClose={() => { close(); chip.current?.focus(); }} label={title}>
-          <div className="w-[22rem]">{rows}</div>
-        </Menu>
-      )}
-      {open === 'sheet' && (
-        <Sheet title={title} onClose={close}>
+      {open && (
+        <Sheet title={title} onClose={() => setOpen(false)}>
           <div className="grid gap-0.5 px-3 py-3">{rows}</div>
         </Sheet>
       )}
@@ -672,115 +696,10 @@ function PastQuestionsList({ list, colleges, topic, board }: { list: import('../
   );
 }
 
-/** The card's live line while a file that just came in is being read: how far, and the page it is on. */
-function Reading({ read, total }: { read: number; total: number }) {
-  return (
-    <span className="flex min-w-0 flex-1 items-center gap-2.5" role="img" aria-label={`Reading page ${read + 1} of ${total}`}>
-      <span className="h-[5px] min-w-0 flex-1 overflow-hidden rounded-full bg-rule">
-        <span className="block h-full rounded-full bg-ink-2 transition-[width] duration-300" style={{ width: `${(read / total) * 100}%` }} />
-      </span>
-      <span className="shrink-0 font-mono text-[12px]">
-        page {read + 1} of {total}
-      </span>
-    </span>
-  );
-}
-
-/** "3 hours ago". Worked out by the list and passed down, so every card's age moves on together. */
-const ageOf = (f: Resource) => (f.at ? formatDistanceToNowStrict(new Date(f.at), { addSuffix: true }) : '');
-
-/** Memoised, so a Save draws the one card it is about and not the whole list. */
-const FileCard = memo(function FileCard({ b, f, age, tags, narrowed, fresh = false, order = 9 }: { b: NotesBundle; f: Resource; age: string; tags: PageTag[]; narrowed: boolean; fresh?: boolean; order?: number }) {
-  const other = f.institutionId !== b.notes.homeCollege ? b.notes.colleges[f.institutionId] : undefined;
-  const local = useLocalFiles((s) => (isLocalId(f.id) ? s.files.find((x) => x.id === f.id) : undefined));
-  const saved = useLibrary((s) => f.id in s.prefs.saved);
-  const toggleSaved = useLibrary((s) => s.toggleSaved);
-  const gone = usePendingIds().has(f.id);
-  const readTo = useApp((s) => Object.values(s.lastRead).find((r) => r.fileId === f.id)?.page);
-  const total = f.pages ?? 1;
-
-  // The newest arrival reads live. A real class has no intake log, so there every file is already read.
-  const arrival = b.notes.arrivals?.find((a) => a.fileId === f.id);
-  const [read, setRead] = useState(arrival && arrival === b.notes.arrivals?.[0] ? (arrival.read ?? total) : total);
-  const reading = read < total;
-  useEffect(() => {
-    if (!reading) return;
-    const t = window.setTimeout(() => setRead((n) => n + 1), 900);
-    return () => window.clearTimeout(t);
-  }, [read, reading]);
-
-  // The card asks for a look only when some pages are unsure: your own copy, or a file that just came in.
-  const mine = local ? local.pages.map((x, i) => (isUnsure(x) ? i + 1 : 0)).filter(Boolean) : [];
-  const theirs = !local && (arrival || fresh) && !reading ? tags.find((t) => t.conf < 0.7) : undefined;
-  const check = mine.length
-    ? { to: `/notes/${f.id}/review`, text: mine.length === 1 ? `Check page ${mine[0]}` : `Check ${mine.length} pages` }
-    : theirs
-      ? { to: `/notes/${f.id}?page=${theirs.from}`, text: theirs.from === theirs.to ? `Check page ${theirs.from}` : `Check pages ${theirs.from}-${theirs.to}` }
-      : undefined;
-
-  const first = tags[0];
-  // Narrowed, a chip says which pages match; in the whole list it says where the file sits.
-  const chips = narrowed && tags.length ? tags.map((t) => `${pagesText(t)} · ${t.topic ?? whereTag(b.syl, t)}`) : placeChips(b.syl, tags, f.nodeId);
-  const max = narrowed ? 4 : 2;
-  const by = local ? 'Added by you' : uploaderName(b.notes.people, f.uploaderId);
-  const pill = 'inline-flex h-7 max-w-full items-center rounded-full border border-rule px-3 text-[12.5px] text-ink-2';
-  return (
-    <ExitBox as="li" gone={gone} className="min-w-0">
-      {/* One bordered card: the link and the action row both live inside it. The link is not stretched over the row, so
-          no interactive element nests in another. The first nine cards rise in, 20ms apart, on first paint only. */}
-      <div
-        className={clsx('flex h-full min-h-[226px] flex-col rounded-tile border border-rule bg-sheet transition-colors hoverable:border-ink-3', order < 9 && 'anim-appear')}
-        style={order < 9 ? { animationDelay: `${order * 20}ms` } : undefined}
-      >
-        <Link to={`/notes/${f.id}${first ? `?page=${first.from}` : ''}`} className="flex flex-1 flex-col rounded-t-tile px-5 pb-3 pt-5">
-          <span className="flex min-h-5 items-center gap-2">
-            <SourceTag kind={f.source.kind} />
-            <span className="font-mono text-[12.5px] text-ink-2">{total}p</span>
-            {(fresh || reading) && <span className="ml-auto text-[12.5px] font-bold">New</span>}
-          </span>
-          <span className="mt-3 line-clamp-3 text-[16px] font-semibold leading-snug [overflow-wrap:anywhere]">{f.title}</span>
-          <span className="mt-1.5 text-[13px] leading-snug text-ink-2">
-            {[by, age, arrival && arrival.copies > 1 && `${arrival.copies} copies merged`].filter(Boolean).join(' · ')}
-          </span>
-          <span className="mt-3 flex flex-wrap items-center gap-1.5">
-            {chips.slice(0, max).map((t) => (
-              <span key={t} className={pill}>
-                <span className="truncate">{t}</span>
-              </span>
-            ))}
-            {chips.length > max && <span className="text-[12.5px] text-ink-2">+{chips.length - max}</span>}
-            {local && <span className={pill}>Only on this device</span>}
-            {isOtherScheme(f, b.syl.scheme) && <span className={pill}>{schemeLabel(f.scheme as string)}</span>}
-            {other && <span className={pill}>from {other}</span>}
-          </span>
-        </Link>
-        <span className="flex min-h-12 items-center gap-2 pb-3 pl-5 pr-3">
-          {reading ? (
-            <Reading read={read} total={total} />
-          ) : check ? (
-            <Link to={check.to} title="Peerhall was not sure where these pages belong" className="btn btn-secondary h-8 px-3.5 text-[12.5px]">
-              {check.text}
-            </Link>
-          ) : (
-            readTo && <span className="min-w-0 truncate text-[13px] text-ink-2">You read to page {readTo}</span>
-          )}
-          <span className="ml-auto flex shrink-0 items-center">
-            {!reading && (
-              <button onClick={() => toggleSaved(f.id)} aria-pressed={saved} aria-label={`Save ${f.title}`} title={saved ? 'Saved' : 'Save'} className={clsx('btn hit h-8 w-8 !px-0 hoverable:text-ink', saved ? 'text-ink' : 'text-ink-2')}>
-                {/* Saving fills the bookmark with a small stamp; unsaving just empties it. */}
-                <Icon key={saved ? 'on' : 'off'} name="bookmark" size={18} fill={saved ? 'currentColor' : 'none'} className={saved ? 'anim-digit' : undefined} />
-              </button>
-            )}
-            <FileMenu f={f} />
-          </span>
-        </span>
-      </div>
-    </ExitBox>
-  );
-});
-
 // ---------- Viewer ----------
 
+/** The open file keeps its column from this width up: under it the page needs all the room there is. */
+const SIDE_AT = 1280;
 const VIEWER_BOX = 'px-4 pb-24 pt-5 sm:px-6 lg:p-[var(--gut)]';
 
 function Viewer({ fileId }: { fileId: string }) {
@@ -791,6 +710,7 @@ function Viewer({ fileId }: { fileId: string }) {
   if (q.status !== 'ready' || syl.status !== 'ready') {
     return (
       <div className={VIEWER_BOX}>
+        <NoSide />
         <button onClick={() => navigate(-1)} className="btn btn-tertiary -ml-2">
           <Icon name="chevron" size={16} className="rotate-180" /> Notes
         </button>
@@ -837,50 +757,27 @@ function Missing({ fileId }: { fileId: string }) {
 
 /** The reader's own boxes while the file's record loads: header, toolbar, stage, and the "This page" card. */
 function ViewerSkeleton() {
+  const wide = useMinWidth(SIDE_AT);
   return (
     <div className={VIEWER_BOX} aria-busy="true">
       <span className="sr-only" role="status">
         Opening the file
       </span>
-      <div className="flex items-center gap-3">
-        <Skel w={72} h={20} />
-        <Skel w="40%" h={22} />
-      </div>
-      <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_20rem] xl:items-start">
-        <section className="rounded-tile border border-rule bg-sheet p-4 sm:p-5">
-          <Skel w="100%" h={36} r={999} />
-          <Skel h={12} className="mt-4" />
-          <Skel h={420} r={18} className="mt-3" />
-        </section>
-        <section className="rounded-tile border border-rule bg-sheet p-5">
-          <Skel w="30%" h={12} />
-          <Skel w="80%" h={16} className="mt-3" />
-          <Skel w="50%" h={13} className="mt-2" />
-          <Skel w={170} h={44} r={999} className="mt-4" />
-        </section>
-      </div>
+      {wide && <SideSlot label="This file"><SideSkeleton /></SideSlot>}
+      {!wide && (
+        <div className="mb-4 flex items-center gap-3">
+          <Skel w={72} h={20} />
+          <Skel w="40%" h={22} />
+        </div>
+      )}
+      <section className="rounded-tile border border-rule bg-sheet p-4 sm:p-5">
+        {wide && <Skel w="40%" h={36} r={999} className="mb-4" />}
+        <Skel w="100%" h={36} r={999} />
+        <Skel h={12} className="mt-4" />
+        <Skel h={wide ? 640 : 420} r={18} className="mt-3" />
+      </section>
     </div>
   );
-}
-
-/** Starts with `peerhall-`, so "delete my account" clears it. Fixes to a shared file's placement, kept on this device. */
-const FIXES_KEY = 'peerhall-reader-fixes';
-type Fixes = Record<number, string>;
-function readFixes(fileId: string): Fixes {
-  try {
-    const all = JSON.parse(localStorage.getItem(FIXES_KEY) ?? '{}') as Record<string, Fixes>;
-    return all && typeof all === 'object' && all[fileId] && typeof all[fileId] === 'object' ? all[fileId] : {};
-  } catch {
-    return {};
-  }
-}
-function writeFixes(fileId: string, f: Fixes) {
-  try {
-    const all = JSON.parse(localStorage.getItem(FIXES_KEY) ?? '{}') as Record<string, Fixes>;
-    localStorage.setItem(FIXES_KEY, JSON.stringify({ ...all, [fileId]: f }));
-  } catch {
-    /* full or private: the fix still shows this visit */
-  }
 }
 
 function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: NoteFile; uploader?: string } | undefined; syl: SyllabusIndex }) {
@@ -906,14 +803,16 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
     n.set('page', String(Math.min(total, Math.max(1, p))));
     setParams(n, { replace: true });
   };
-  const progress = useApp((s) => s.progress);
   const openSheet = useApp((s) => s.openSheet);
+  const wide = useMinWidth(SIDE_AT);
   const [fixed, setFixedState] = useState<Fixes>(() => readFixes(fileId));
   const setFixed = (next: Fixes) => {
     setFixedState(next);
     writeFixes(fileId, next);
   };
-  const [fixing, setFixing] = useState<number | null>(null);
+  // "Check pages 11 and 12" on the Notes page opens the file with the place picker already out.
+  const { state } = useLocation();
+  const [fixing, setFixing] = useState<number | null>(() => (!local && (state as { fix?: boolean } | null)?.fix ? (tags.find((t) => page >= t.from && page <= t.to)?.from ?? null) : null));
   // Fixes the server has taken this visit, by the first page of the range.
   const [shared, setShared] = useState<Record<number, boolean>>({});
   // "Explain this page" open: its own Ask box is the only one shown, and beside the page (>= 1024 px) this side
@@ -960,7 +859,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
     if (typeof ol.scrollTo === 'function') ol.scrollTo({ top, left, behavior: still ? 'auto' : 'smooth' });
   }, [hereRun]);
 
-  if (!f) return <Missing fileId={fileId} />;
+  if (!f) return <><NoSide /><Missing fileId={fileId} /></>;
 
   const here = tags.find((t) => page >= t.from && page <= t.to);
   const by = shownName(found?.uploader);
@@ -997,40 +896,66 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
     });
   };
   const current = here ? topicOf(here) : undefined;
-  const mod = here ? syl.node(here.nodeId) : undefined;
-
-  return (
-    <div className={VIEWER_BOX}>
-      <div className="flex flex-wrap items-center gap-3">
+  const side: ReaderSideProps = {
+    fileId, syl, page, total, here, topic: current, runs, hereRun, runList, fixed, shared, local,
+    fixing: !!here && fixing === here.from,
+    unplaced: tags.length === 0 ? unplacedLine(syl.subjectOf(f.nodeId)?.code) : undefined,
+    onFix: (open) => setFixing(open && here ? here.from : null),
+    onMove: move,
+    onPage: go,
+    onAsk: here && !explain.open && !REAL ? () => openSheet({ kind: 'ask', nodeId: here.nodeId, draft: `On page ${page} of "${f.title}": ` }) : undefined,
+  };
+  const from = local ? 'Only on this device' : `Shared by ${by}`;
+  const canWrite = !local && !!f.uploaderId && !!found?.uploader;
+  const header = (
+    <div className={clsx('flex items-center gap-3', wide ? 'mb-4' : 'flex-wrap')}>
+      {wide ? (
+        <IconBtn icon="chevron" label="Back" tip="Back" flip onClick={() => navigate(-1)} />
+      ) : (
         <button onClick={() => navigate(-1)} className="btn btn-tertiary -ml-2">
           <Icon name="chevron" size={16} className="rotate-180" /> Notes
         </button>
-        <span className="order-last flex min-w-0 basis-full items-center gap-2 sm:order-none sm:basis-auto sm:flex-1">
-          <SourceTag kind={f.source.kind} />
-          <h1 title={f.title} className="anim-fade line-clamp-2 [overflow-wrap:anywhere] text-[18px] font-semibold tracking-[-0.015em] sm:truncate sm:text-[20px]">
-            {f.title}
-          </h1>
-        </span>
-        <span className="order-last basis-full text-[12.5px] text-ink-2 sm:order-none sm:ml-0 sm:basis-auto">
-          {local ? 'Only on this device' : [`Shared by ${by}`, f.source.label].filter(Boolean).join(' · ')}
-        </span>
-        {local && (
-          // The whole file's check screen, not a fix sheet for this page: Wrong topic? below opens that one.
-          <Link to={`/notes/${f.id}/review`} className="btn btn-secondary h-9 px-3 text-[12.5px]">
-            Check placements
-          </Link>
-        )}
-        {/* Messaging the person who shared it, named so it never reads like "Ask about this page" (the class AI). */}
-        {!local && f.uploaderId && found?.uploader && (
-          <MessageButton personId={f.uploaderId} name={found.uploader} label={`Message ${by}`} topic={{ kind: 'file', ref: f.id, label: f.title.slice(0, 120) }} />
-        )}
-        <FileMenu f={f} reading />
-      </div>
+      )}
+      <span className="order-last flex min-w-0 basis-full items-center gap-2 sm:order-none sm:basis-auto sm:flex-1">
+        <SourceTag kind={f.source.kind} />
+        <h1 title={f.title} className="anim-fade line-clamp-2 [overflow-wrap:anywhere] text-[18px] font-semibold tracking-[-0.015em] sm:truncate">
+          {f.title}
+        </h1>
+      </span>
+      <span title={f.source.label || undefined} className={wide ? 'shrink-0 text-[13px] text-ink-2' : 'order-last basis-full text-[12.5px] text-ink-2 sm:order-none sm:ml-0 sm:basis-auto'}>
+        {wide ? `${from}${canWrite ? '.' : ''}` : [from, !local && f.source.label].filter(Boolean).join(' · ')}
+      </span>
+      {local && (
+        // The whole file's check screen, not a fix sheet for this page: Wrong topic? opens that one.
+        <Link to={`/notes/${f.id}/review`} className="btn btn-secondary h-9 px-3 text-[12.5px]">
+          Check placements
+        </Link>
+      )}
+      {/* Messaging the person who shared it, beside their name so it never reads like "Ask about this page" (the class AI). */}
+      {canWrite && (
+        <MessageButton
+          personId={f.uploaderId!}
+          name={found!.uploader!}
+          label={wide ? 'Message' : `Message ${by}`}
+          className={wide ? 'hit -ml-2 shrink-0 text-[13px] font-semibold hoverable:underline' : undefined}
+          topic={{ kind: 'file', ref: f.id, label: f.title.slice(0, 120) }}
+        />
+      )}
+      <FileMenu f={f} reading />
+    </div>
+  );
 
-      {/* items-start: the reader card is as tall as the reader, never stretched to the height of the placements list
-          (founder 2026-12-13: big empty space under the slide). The list scrolls on its own beside it. */}
-      <div className={clsx('mt-4 grid gap-4', !fold && 'xl:grid-cols-[1fr_20rem] xl:items-start')}>
+  return (
+    <div className={VIEWER_BOX}>
+      {wide && (
+        <SideSlot label="This file" rail folded={fold}>
+          <ReaderSide {...side} />
+        </SideSlot>
+      )}
+      {!wide && header}
+      <div className={clsx('grid gap-4', !wide && 'mt-4')}>
         <section className="flex min-w-0 flex-col rounded-tile border border-rule bg-sheet p-4 sm:p-5">
+          {wide && header}
           <PdfReader
             key={f.id}
             f={f}
@@ -1103,279 +1028,8 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
           <SavedSheetRow fileId={f.id} page={page} />
         </section>
 
-        {!fold && (
-        <aside data-reader-rail="" className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh/var(--zoom)-2rem)] xl:overflow-y-auto">
-          {/* "This page" first: it is about what you are looking at, and its primary sits level with the toolbar. */}
-          {here && (
-            <section className="flex flex-col rounded-tile border border-rule bg-sheet p-5">
-              <p className="label-caps text-ink-3">This page</p>
-              <p key={`${here.from}-${current}`} className="anim-appear mt-2 text-[15px] font-semibold leading-snug">
-                {where(here)} · {current}
-              </p>
-              {progress[here.nodeId]?.state === 'shaky' && (
-                <p className="mt-1.5 text-[13px] text-ink">
-                  You marked {where(here)} as <b className="font-semibold text-copper-ink">shaky</b>. These pages are the ones to read.
-                </p>
-              )}
-              <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-ink-3">
-                {fixed[here.from] ? (
-                  <>
-                    <SuccessCheck className="text-ink-2" /> {shared[here.from] ? 'Fixed by you. Your class sees it too.' : 'Fixed by you, saved on this device'}
-                  </>
-                ) : (
-                  `${Math.round(here.conf * 100)}% sure`
-                )}
-              </p>
-              {fixing === here.from && !local && (
-                <div className="anim-appear mt-3 rounded-card border border-rule bg-paper p-3">
-                  <p className="text-[13px] font-semibold">Move {pagesText(here)} to:</p>
-                  <p className="mt-2.5 text-[12px] text-ink-2">Topics in {where(here)}</p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {(mod?.topics ?? []).map((tp) => (
-                      <button
-                        key={tp}
-                        type="button"
-                        disabled={tp === current}
-                        aria-pressed={tp === current}
-                        onClick={() => move(here, tp)}
-                        className={clsx(
-                          'hit inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12.5px]',
-                          tp === current ? 'cursor-default border-ink bg-sunk text-ink' : 'border-rule hoverable:border-ink-3',
-                        )}
-                      >
-                        {tp === current && <Icon name="check" size={14} />}
-                        {tp}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-3 text-[12px] text-ink-2">Another module</p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {syl
-                      .modulesOf(syl.subjectOf(here.nodeId)?.id ?? '')
-                      .filter((m) => m.id !== here.nodeId)
-                      .map((m) => (
-                        <button
-                          key={m.id}
-                          type="button"
-                          title={m.name}
-                          onClick={() => move(here, moduleChip(m.code, m.name, 40), 'module')}
-                          className="hit inline-flex h-9 items-center rounded-full border border-dashed border-rule px-3 text-[12.5px] text-ink-2 hoverable:border-ink-3"
-                        >
-                          {moduleChip(m.code, m.name)}
-                        </button>
-                      ))}
-                  </div>
-                </div>
-              )}
-              <div className="mt-4 flex flex-wrap gap-2">
-                {!explain.open && !REAL && (
-                  <button onClick={() => openSheet({ kind: 'ask', nodeId: here.nodeId, draft: `On page ${page} of "${f.title}": ` })} className="btn btn-primary">
-                    Ask about this page
-                  </button>
-                )}
-                {local ? (
-                  <Link to={`/notes/${f.id}/review?page=${page}`} className="btn btn-tertiary">
-                    Wrong topic?
-                  </Link>
-                ) : (
-                  <button onClick={() => setFixing(fixing === here.from ? null : here.from)} aria-expanded={fixing === here.from} className="btn btn-tertiary">
-                    {fixing === here.from ? 'Cancel' : 'Wrong topic?'}
-                  </button>
-                )}
-              </div>
-            </section>
-          )}
-
-          {/* Never shrinks inside the rail: a shrunk card with overflow-hidden is what cut the list off (issues #4, #5). */}
-          <section className="min-w-0 shrink-0 overflow-hidden rounded-tile border border-rule bg-sheet p-5">
-            <p className="label-caps text-ink-3">Where these pages go</p>
-            {/* Narrow screens: a strip you swipe sideways under the slide. Wide screens: the list beside it, with its own
-                scroll once it is taller than the screen leaves room for under "This page". */}
-            <ol
-              ref={runList}
-              data-page-runs=""
-              className="-mx-5 mt-3 flex snap-x gap-2 overflow-x-auto px-5 pb-1 xl:mx-0 xl:block xl:max-h-[max(14rem,calc(100dvh/var(--zoom)-24rem))] xl:space-y-1.5 xl:overflow-y-auto xl:overscroll-contain xl:px-0 xl:pb-0"
-            >
-              {runs.map((run, i) => {
-                const t = run.tags[0];
-                const on = i === hereRun;
-                const st = progress[run.nodeId]?.state ?? 'untouched';
-                const unsure = run.tags.some((x) => x.conf < 0.7 && !fixed[x.from]);
-                return (
-                  <li key={t.from} className="w-[15rem] shrink-0 snap-start xl:w-auto">
-                    <button
-                      onClick={() => go(t.from)}
-                      aria-current={on || undefined}
-                      className={clsx('press flex min-h-14 w-full items-center gap-2.5 rounded-[14px] border px-3 py-2 text-left', on ? 'border-ink-2 bg-paper' : 'border-rule hoverable:border-ink-3 hoverable:bg-paper')}
-                    >
-                      <PracticeTick state={st} size="sm" />
-                      <span className="min-w-0 flex-1">
-                        <span key={run.topic} className="anim-fade block truncate text-[13px] font-medium">
-                          {run.topic}
-                        </span>
-                        <span className="block truncate font-mono text-[12px] text-ink-2">
-                          {runPagesText(run)} · {where(t)}
-                        </span>
-                      </span>
-                      {unsure && (
-                        <span title="The reader is not sure about these pages" className="rounded-full border border-dashed border-copper px-2 py-0.5 text-[12px] text-copper-ink">
-                          check
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-            {tags.length === 0 && <p className="mt-2 text-[13px] text-ink-2">{unplacedLine(syl.subjectOf(f?.nodeId)?.code)}</p>}
-          </section>
-        </aside>
-        )}
+        {!wide && !fold && <ReaderBelow {...side} />}
       </div>
     </div>
-  );
-}
-
-// ---------- The reader's sidebar: the syllabus tree, down to topics, with page counts ----------
-
-export function NotesSidebar() {
-  const { circle } = useNotesFilter();
-  const q = useNotesBundle(circle);
-  return (
-    <SidebarFrame>
-      <QueryView q={q} what="The syllabus" loading="Reading your syllabus">
-        {(b) => <SidebarTree b={b} />}
-      </QueryView>
-    </SidebarFrame>
-  );
-}
-
-/** The sidebar's header and the circle switch; the tree below it waits for the syllabus and the files. */
-function SidebarFrame({ children }: { children: React.ReactNode }) {
-  const { circle, set } = useNotesFilter();
-  // The board's name comes from the syllabus data (ready on the first render in the demo); never a literal.
-  const sy = useSyllabus();
-  const board = sy.status === 'ready' ? boardShort(sy.data.nodes) : null;
-  return (
-    <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
-      <header className="border-b border-rule px-4 pb-3 pt-4">
-        <p className="text-[15px] font-semibold">Notes</p>
-        <p className="text-[12px] text-ink-3">Every page placed on {board ? `the ${board} syllabus` : 'your syllabus'}</p>
-        <div className="-mx-2 mt-2 grid gap-0.5" role="radiogroup" aria-label="Where to look">
-          {CIRCLE_IDS.map((c) => (
-            <button
-              key={c}
-              role="radio"
-              aria-checked={circle === c}
-              onClick={() => set({ in: c })}
-              className={clsx('press mx-2 flex h-8 w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pl-2 pr-2 text-left text-[13.5px]', circle === c ? 'font-semibold text-ink' : 'text-ink-2 hoverable:bg-paper hoverable:text-ink')}
-            >
-              <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', circle === c ? 'bg-ink' : 'bg-rule')} aria-hidden="true" />
-              {circleLabel(c, board)}
-            </button>
-          ))}
-        </div>
-      </header>
-      {children}
-    </aside>
-  );
-}
-
-function SidebarTree({ b }: { b: NotesBundle }) {
-  const { syl } = b;
-  const { circle, node, topic, set } = useNotesFilter();
-  const navigate = useNavigate();
-  const { fileId } = useParams();
-  // Which subjects start unfolded. The demo opens its seed subject; a real class opens the subject being looked at,
-  // else its first subject, else nothing (audit #45: 'daa' is a demo id and matches nothing real).
-  const [open, setOpen] = useState<Record<string, boolean>>(() => {
-    if (!REAL) return { daa: true };
-    const first = syl.subjectOf(node) ?? syl.subjects()[0];
-    return first ? { [first.id]: true } : {};
-  });
-  // How often a topic came in past papers is shown only for the opened module, so ask for that one.
-  const asked = useQuery(() => (node ? api.pastQuestions.list({ nodeId: node }) : Promise.resolve([])), [node]);
-  const timesAsked = (m: string, tp: string) => (asked.status === 'ready' ? asked.data.filter((p) => p.nodeId === m && p.topic === tp).length : 0);
-  // A file waiting out its undo window is already out of the counts (the header and the grid agree).
-  const counts = usePageCounts(b);
-  const portion = new Set(syl.examPortion);
-  const pick = (next: { node?: string | null; topic?: string | null }) => {
-    if (fileId) navigate(`/notes?in=${circle}${next.node ? `&node=${next.node}` : ''}${next.topic ? `&topic=${encodeURIComponent(next.topic)}` : ''}`);
-    else set(next);
-  };
-  const rowCls = (on: boolean) =>
-    clsx('press mx-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-ctl pr-2 text-left', on ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hoverable:bg-paper hoverable:text-ink');
-  const Count = ({ n }: { n?: number }) => <span className="ml-auto shrink-0 font-mono text-[12px] text-ink-3">{n ? `${n}p` : '-'}</span>;
-
-  return (
-      <nav className="min-h-0 flex-1 overflow-y-auto py-2" aria-label="Syllabus">
-        <button onClick={() => pick({ node: null, topic: null })} className={clsx(rowCls(!node && !topic && !fileId), 'h-8 pl-2 text-[14px]')}>
-          <Icon name="library" size={16} className="shrink-0 opacity-70" />
-          All files
-        </button>
-        {syl.subjects().map((s) => {
-          const ex = open[s.id];
-          return (
-            <div key={s.id} className="mt-1">
-              <div className="relative">
-                <button onClick={() => pick({ node: s.id, topic: null })} className={clsx(rowCls(node === s.id && !topic), 'h-8 pl-2 text-[14px]')}>
-                  <span className="w-9 shrink-0 font-mono text-[12px] font-medium">{s.code}</span>
-                  <span className="truncate">{s.name}</span>
-                  <span className="mr-6 ml-auto shrink-0 font-mono text-[12px] text-ink-3">{counts.get(s.id) ? `${counts.get(s.id)}p` : '-'}</span>
-                </button>
-                <button
-                  onClick={() => setOpen({ ...open, [s.id]: !ex })}
-                  aria-expanded={!!ex}
-                  aria-label={`${ex ? 'Hide' : 'Show'} ${s.code} modules`}
-                  className="hit absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-ink-3 hoverable:bg-sheet hoverable:text-ink"
-                >
-                  <Icon name="down" size={13} className={clsx('transition-transform duration-150', !ex && '-rotate-90')} />
-                </button>
-              </div>
-              {ex &&
-                syl.modulesOf(s.id).map((m) => (
-                  <div key={m.id}>
-                    <button onClick={() => pick({ node: m.id, topic: null })} className={clsx(rowCls(node === m.id && !topic), 'h-7 pl-5 text-[13px]')}>
-                      <span className="w-6 shrink-0 font-mono text-[12px]">{m.code}</span>
-                      <span className="truncate">{m.name}</span>
-                      {/* In the exam portion: a small ink ring, and a hatched count when the module has no pages yet. */}
-                      {portion.has(m.id) && <span aria-hidden="true" title="In the exam portion" className="h-1.5 w-1.5 shrink-0 rounded-full border border-ink-3" />}
-                      {portion.has(m.id) && !counts.get(m.id) ? (
-                        <span title="In the exam portion, no pages yet" className="hatch ml-auto shrink-0 rounded px-1 font-mono text-[12px] text-ink-2">
-                          0p<span className="sr-only">, in the exam portion</span>
-                        </span>
-                      ) : (
-                        <Count n={counts.get(m.id)} />
-                      )}
-                    </button>
-                    {node === m.id &&
-                      (m.topics ?? []).map((tp) => {
-                        const n = counts.get(`${m.id}|${tp}`);
-                        return (
-                          <button
-                            key={tp}
-                            onClick={() => pick({ node: m.id, topic: tp })}
-                            className={clsx(rowCls(topic === tp), 'h-7 pl-12 text-[12.5px]', !n && 'opacity-70')}
-                          >
-                            <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', n ? 'bg-ink-2' : 'border border-ink-3')} />
-                            <span className="truncate">{tp}</span>
-                            {timesAsked(m.id, tp) > 1 && (
-                              <span title={`Asked ${timesAsked(m.id, tp)} times in past papers`} className="anim-appear shrink-0 font-mono text-[12px] text-ink-2">
-                                {timesAsked(m.id, tp)}×
-                              </span>
-                            )}
-                            <Count n={n} />
-                          </button>
-                        );
-                      })}
-                  </div>
-                ))}
-            </div>
-          );
-        })}
-        <div className="mx-2 mt-1">
-          <ElectiveRow />
-        </div>
-      </nav>
   );
 }

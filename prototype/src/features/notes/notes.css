@@ -1,0 +1,168 @@
+/*
+ * Notes and the open file (approved drawings, 2026-12-30). Loaded with the Notes pages, so the first download carries
+ * none of it. The frame itself is ui/frame.css; the add bar and the bright card's type are Home's (home/home.css).
+ */
+
+/* The column spaces its own cards. */
+#notes-side .now-card + .home-side-card {
+  margin-top: 0;
+}
+
+/* A row in the column beside the page: a name on the left, a count on the right. */
+.note-row {
+  display: flex;
+  width: calc(100% + 16px);
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
+  margin-inline: -8px;
+  border-radius: 10px;
+  padding-inline: 8px;
+  color: var(--ink);
+  text-align: left;
+  font-size: 14.5px;
+}
+.note-row[data-sub] {
+  min-height: 30px;
+  padding-left: 50px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+.note-row[data-topic] {
+  padding-left: 64px;
+}
+.note-row > :last-child {
+  flex: none;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.note-row[data-on] {
+  background: var(--fill);
+  color: var(--ink);
+  font-weight: 600;
+}
+@media (hover: hover) and (pointer: fine) {
+  .note-row:hover {
+    background: var(--fill);
+  }
+}
+.note-fold {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  margin-right: -6px;
+  border-radius: 8px;
+  color: var(--ink-2);
+}
+.note-fold[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+
+/* Files: two lines each, as many columns as fit. */
+.note-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: 8px 16px;
+}
+.note-file {
+  position: relative;
+  display: grid;
+  height: 100%;
+  align-content: center;
+  gap: 2px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  padding: 7px 8px 7px 16px;
+}
+.note-file:hover {
+  border-color: var(--ink-3);
+}
+/* The title's link covers the card; the buttons sit above it, so no control is inside another. */
+.note-open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 13px;
+  content: '';
+}
+.note-open:focus-visible {
+  outline: none;
+}
+.note-open:focus-visible::after {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.note-over {
+  position: relative;
+  z-index: 1;
+}
+
+/* How many of the file's pages have a place. */
+.placed-ring {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: 12px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.placed-ring > :first-child {
+  position: relative;
+  display: grid;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 700;
+}
+.placed-ring svg {
+  position: absolute;
+  inset: 0;
+  rotate: -90deg;
+}
+
+/* The open file's column. The page list gives way first, so the card under it stays in sight; it scrolls on its own. */
+.read-list {
+  display: flex;
+  min-height: 9rem;
+  flex: 0 1 auto;
+  flex-direction: column;
+}
+.read-list > ol {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.home-side > :not(.read-list) {
+  flex-shrink: 0;
+}
+.read-track {
+  height: 5px;
+  margin-top: 16px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--paper) 22%, transparent);
+}
+.read-track > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--paper);
+  transform-origin: left;
+}
+.now-code[data-long] {
+  font-size: 24px;
+}
+
+@media (min-width: 1024px) {
+  .note-list {
+    border: 1px solid var(--rule);
+    border-radius: 22px;
+    background: var(--sheet);
+    padding: 24px;
+  }
+}

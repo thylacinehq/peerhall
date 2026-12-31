@@ -39,8 +39,10 @@ const rotateOnce = (classId: string) => {
 /**
  * "Invite classmates": the class link with copy, the phone's share sheet where there is one, and WhatsApp. Any member
  * sees it on any device, because the code comes from the server, not from the browser that started the class.
+ * `quiet`: the page already has its one teal button.
  */
-export function InviteClassmates({ className = '' }: { className?: string }) {
+export function InviteClassmates({ className = '', quiet = false }: { className?: string; quiet?: boolean }) {
+  const primary = quiet ? 'btn btn-secondary' : 'btn btn-primary';
   const { status, cls, error, retry } = useMyClass();
   const [copied, setCopied] = useState(false);
   // A link that has ended is replaced as the card opens, so what gets copied works. One that ends within two days
@@ -91,7 +93,7 @@ export function InviteClassmates({ className = '' }: { className?: string }) {
   return (
     <section aria-labelledby="invite-h" className={`rounded-tile border border-rule bg-sheet p-5 lg:p-6 ${className}`} data-testid="invite-classmates">
       <h2 id="invite-h" className="text-[17px] font-semibold tracking-[-0.01em]">Invite classmates</h2>
-      <p className="mt-1 max-w-read text-[13.5px] text-ink-2">Anyone with this link can ask to join your class. Send it to your class group.</p>
+      <p className="mt-1 max-w-read text-[13.5px] text-ink-2">Anyone with this link can join your class. Send it only to your class group.</p>
       {freshness === 'expired' ? (
         <p className="mt-3 text-[13px] font-semibold text-ink" data-testid="invite-expiry">
           {renew.busy ? 'This link has stopped working. Making a new one.' : 'This link has stopped working.'}
@@ -111,13 +113,13 @@ export function InviteClassmates({ className = '' }: { className?: string }) {
       )}
       {stale && !renew.busy ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button onClick={() => void makeNew()} className={freshness === 'expired' ? 'btn btn-primary' : 'btn btn-secondary'}>
+          <button onClick={() => void makeNew()} className={freshness === 'expired' ? primary : 'btn btn-secondary'}>
             Make a new link
           </button>
         </div>
       ) : null}
       {freshness !== 'expired' && <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button onClick={() => void copy()} className="btn btn-primary">
+        <button onClick={() => void copy()} className={primary}>
           {copied ? <><Icon name="check" size={14} /> Copied</> : 'Copy link'}
         </button>
         {canShare && <button onClick={share} className="btn btn-secondary">Share</button>}

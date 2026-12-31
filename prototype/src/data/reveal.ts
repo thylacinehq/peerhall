@@ -202,7 +202,7 @@ export const NEW_NOTE: Record<ItemId, string> = {
   'tab:notes': 'New: Notes. Your class\'s PDFs, by subject and module.',
   'tab:search': 'New: Search. It looks inside your notes, not just their names.',
   'tab:classroom': 'New: Classroom. Notices and every subject, in one place.',
-  'tab:me': 'New: Notebook. Your marks, your guide and your data. Only you see it.',
+  'tab:me': 'New: Notebook. Your page and your data. Only you see it.',
   'tile:subjects': 'New: Your subjects.',
   'tile:comingUp': 'New: Coming up. Deadlines and notices from your class.',
   'tile:today': 'New: Today. Your class has set the timetable, so your classes show here.',

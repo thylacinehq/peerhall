@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { auth } from '../../data/api';
 import { explain } from '../../data/api/errors';
 import { ErrorLine } from '../../ui/Feedback';
-import { field } from '../auth/Centered';
 import { NAME_MAX, nameProblem } from './me-logic';
 
 /**
@@ -40,16 +39,11 @@ export function NameRow({ name, onSaved }: { name: string; onSaved: (name: strin
 
   if (!editing) {
     return (
-      <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 py-4">
-        <div className="min-w-0 max-w-read flex-1 basis-[16rem]">
-          <p className="text-[14px] font-semibold">Your name</p>
-          <p className="text-[12.5px] leading-snug text-ink-2">{name ? `Your class sees "${name}".` : 'You have not set a name yet.'}</p>
-          {saved && (
-            <p role="status" className="anim-appear text-[12.5px] font-semibold text-ink">
-              Saved.
-            </p>
-          )}
-        </div>
+      <>
+        <p className="me-name">{name || <span className="text-ink-2">No name yet</span>}</p>
+        <p role="status" className="mt-2.5 text-[13.5px] text-ink-2">
+          {saved ? <span className="anim-appear font-semibold text-ink">Saved.</span> : name ? 'This is what your class sees.' : 'Your class sees no name for you yet.'}
+        </p>
         <button
           onClick={() => {
             setDraft(name);
@@ -58,49 +52,46 @@ export function NameRow({ name, onSaved }: { name: string; onSaved: (name: strin
             setSaved(false);
             setEditing(true);
           }}
-          className="btn btn-secondary"
+          className="btn btn-secondary mt-4"
         >
-          Change name
+          {name ? 'Change name' : 'Add your name'}
         </button>
-      </li>
+      </>
     );
   }
   return (
-    <li className="py-4">
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <input
+        id="me-name"
+        aria-label="Your name"
+        value={draft}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          setError(null);
         }}
-      >
-        <label htmlFor="me-name" className="text-[14px] font-semibold">
-          Your name
-        </label>
-        <input
-          id="me-name"
-          value={draft}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            setError(null);
-          }}
-          autoFocus
-          autoComplete="name"
-          maxLength={NAME_MAX}
-          aria-invalid={!!shown || undefined}
-          aria-describedby="me-name-err"
-          className={`${field} mt-2 ${shown ? 'border-bad' : ''}`}
-        />
-        <ErrorLine id="me-name-err" message={shown || null} className="mt-2" />
-        <div className="mt-2 flex flex-wrap justify-end gap-2">
-          <button type="button" disabled={busy} onClick={() => setEditing(false)} className="btn btn-tertiary">
-            Cancel
-          </button>
-          <button type="submit" disabled={busy} className="btn btn-primary">
-            {busy ? 'Saving' : 'Save'}
-          </button>
-        </div>
-      </form>
-    </li>
+        autoFocus
+        autoComplete="name"
+        maxLength={NAME_MAX}
+        aria-invalid={!!shown || undefined}
+        aria-describedby="me-name-err"
+        className="me-name"
+      />
+      <ErrorLine id="me-name-err" message={shown || null} className="mt-2.5" />
+      {!shown && <p className="mt-2.5 text-[13.5px] text-ink-2">This is what your class sees.</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="submit" disabled={busy} className="btn btn-secondary">
+          {busy ? 'Saving' : 'Save'}
+        </button>
+        <button type="button" disabled={busy} onClick={() => setEditing(false)} className="btn btn-tertiary">
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }

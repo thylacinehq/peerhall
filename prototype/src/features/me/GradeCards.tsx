@@ -2,12 +2,14 @@ import { useState, type FormEvent } from 'react';
 import { examPhrase, markFor, nextExam, nodesById, subjects } from '../../data/store';
 import { useSyllabus } from '../../data/api/syllabus';
 import { showToast } from '../../ui/Toast';
-import { Tile } from '../../ui/Tile';
+import { HERO, HeroLine, Part } from './MeParts';
 import { stageWordOf } from '../notes/data';
 import { gradeAfter, readNumber } from './study-days';
 import { useTargets, type Grades } from './targets';
 
 const FIELD = 'h-10 rounded-field border border-rule bg-paper px-3 text-[14px] text-ink';
+/** Where the grades come from: nothing sends or reads them (targets.ts holds them in this page's memory). */
+const TYPED = 'You type these in. They never leave this device, and nothing comes from a college portal.';
 const pct = (v: number, max: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
 
 /** Where you are as a bar, where you are going as a line. The words beside it always say both. */
@@ -31,11 +33,15 @@ export function GradesCard() {
   const after = gradeAfter(g.overall, first?.stage ? first.stage - 1 : undefined, g.target);
   if (editing) return <GradesForm grades={g} term={term} onDone={(next) => { if (next) setGrades(next); setEditing(false); }} />;
   return (
-    <section aria-label="Your grades" className="rounded-tile border border-rule bg-sheet p-5 lg:p-6">
-      <div className="flex flex-wrap items-start gap-x-12 gap-y-7">
+    <section aria-label="Your grades" className={HERO}>
+      <HeroLine left="Where you are" then="where you want to be" right="Only you can see this page" className="me-wide" />
+      <div className="me-grades">
         <Grade name="SGPA" now={g.last} when={`last ${term}`} target={g.target} by={`this ${term}`} scale={g.scale} note={g.last >= g.target ? 'You are at your target.' : `Your target is ${(g.target - g.last).toFixed(1)} higher than last ${term}.`} />
         <Grade name="CGPA" now={g.overall} when="so far" target={g.overallTarget} by="by the end" scale={g.scale} note={after === undefined ? '' : `${g.target} this ${term} takes it to about ${after}.`} />
-        <button type="button" onClick={() => setEditing(true)} className="btn btn-secondary max-sm:w-full">Edit</button>
+      </div>
+      <div className="me-under">
+        <button type="button" onClick={() => setEditing(true)} className="btn btn-secondary max-sm:w-full">Change the numbers</button>
+        <p className="text-[13.5px] text-ink-2">{TYPED}</p>
       </div>
     </section>
   );
@@ -43,10 +49,10 @@ export function GradesCard() {
 
 function Grade({ name, now, when, target, by, scale, note }: { name: string; now: number; when: string; target: number; by: string; scale: number; note: string }) {
   return (
-    <div className="min-w-0 flex-1 basis-[17rem]">
+    <div className="min-w-0">
       <p className="text-[14px] text-ink-2">{name}</p>
       <div className="mb-3.5 mt-1 flex items-baseline gap-2.5">
-        <span className="font-read text-[44px] leading-none text-ink">{now.toFixed(1)}</span>
+        <span className="me-grade font-read text-ink">{now.toFixed(1)}</span>
         <span className="text-[13.5px] text-ink-2">{when}</span>
         <span className="ml-auto text-right text-[13.5px] text-ink-2">Target <span className="text-[16px] font-semibold text-ink">{target.toFixed(1)}</span> {by}</span>
       </div>
@@ -69,8 +75,9 @@ function GradesForm({ grades, term, onDone }: { grades: Grades; term: string; on
     onDone({ last, target, overall, overallTarget, scale });
   };
   return (
-    <form onSubmit={save} aria-label="Your grades" className="anim-appear rounded-tile border border-rule bg-sheet p-5 lg:p-6">
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
+    <form onSubmit={save} aria-label="Your grades" className={`${HERO} anim-appear`}>
+      <HeroLine left="Where you are" then="where you want to be" right="Only you can see this page" className="me-wide" />
+      <div className="me-grade-fields">
         {rows.map(([k, label], i) => (
           <label key={k} className="flex min-w-0 flex-col justify-end gap-1.5 text-[13px] text-ink-2">
             {label}
@@ -79,16 +86,16 @@ function GradesForm({ grades, term, onDone }: { grades: Grades; term: string; on
         ))}
       </div>
       {bad && <p role="alert" className="mt-3 text-[13px] font-semibold text-ink">Each one needs a number from 0 to {readNumber(v.scale, 100) || 'the "Out of" number'}.</p>}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="me-under">
         <button type="submit" className="btn btn-primary">Save</button>
         <button type="button" onClick={() => onDone()} className="btn btn-tertiary">Cancel</button>
-        <span className="text-[13px] text-ink-3">You type these in. Peerhall never reads your college portal.</span>
+        <span className="text-[13px] text-ink-2">{TYPED}</span>
       </div>
     </form>
   );
 }
 
-export function SeriesMarks({ className }: { className?: string }) {
+export function SeriesMarks() {
   const targets = useTargets((s) => s.marks);
   const setMarks = useTargets((s) => s.setMarks);
   const added = useTargets((s) => s.added);
@@ -125,8 +132,8 @@ export function SeriesMarks({ className }: { className?: string }) {
   };
 
   return (
-    <Tile id="marks" className={className} title="Series marks" action={<span className="text-[13px] text-ink-2">{base}, out of {max}. The line is your target.</span>}>
-      <form onSubmit={mode === 'add' ? saveMark : saveTargets} className="mt-2 flex flex-1 flex-col">
+    <Part id="marks" title="Series marks" action={<span className="text-[13px] text-ink-2">{base}, out of {max}. The line is your target.</span>}>
+      <form aria-label="Series marks" onSubmit={mode === 'add' ? saveMark : saveTargets} className="me-marks flex flex-1 flex-col">
         <ul className="flex flex-1 flex-col justify-between">
           {rows.map((r) => {
             const left = r.target === undefined ? undefined : r.target - r.got;
@@ -164,7 +171,7 @@ export function SeriesMarks({ className }: { className?: string }) {
           )}
           {mode !== 'view' ? (
             <>
-              <button type="submit" className="btn btn-primary">Save</button>
+              <button type="submit" className="btn btn-secondary">Save</button>
               <button type="button" onClick={close} className="btn btn-tertiary">Cancel</button>
             </>
           ) : (
@@ -175,6 +182,6 @@ export function SeriesMarks({ className }: { className?: string }) {
           )}
         </div>
       </form>
-    </Tile>
+    </Part>
   );
 }

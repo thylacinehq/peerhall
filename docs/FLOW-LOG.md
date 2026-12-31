@@ -123,3 +123,20 @@ Branch `feat/batch4-me-messages` (not merged to proto/web). Status: built, await
 - Awaiting check: Help with no placeholder (officer from one constant, "being appointed" until named), `?about=` preselects, reference number on send, Notebook sidebar and back row.
 - Awaiting check: download toast names the file and size (demo too), switch says "Not saved. Try again." when refused, demo shows the typed name, empty inbox points to Classroom, "This device" storage row.
 - Later: storage row is read-only (no offline cache exists to clear, and clearing would delete the only copy of uploads); unread dots need server data; context line under the name waits for the single "time until exam" source; "Add a Series 2 mark" literal (Batch 5 curriculum pass); arrow nudge on Send; Terms/Privacy/Takedown read FACTS in LegalDoc, now pointed at data/grievance.ts (done in the integration merge).
+
+## 0.20.0: every laptop screen, and signing in (2026-12-30)
+Status: built, on localhost, awaiting check on staging.
+- Built from the drawings: Search, results, People, You, Settings, Account, Help, Subject, All questions, one question, Class, Timetable, Notes, the reader, page review (it had no drawing), and signing in as the last page of the landing story.
+- Founder's changes on the way: the name is handwritten on a sharper page, and it sits in the middle of that page. Starting a class writes the class under the name, in the format the black box had, with the "-" kept (2026-12-31).
+- Class questions have a backend (migration 20261230000100, applied and logged).
+- Hidden until its server part is on: message requests to and from people outside the class (founder, 2026-12-31).
+- Later: a teacher badge approved after proof (issue #7), a shorter way to Messages on a phone, saving typed grades and marks, module strength for real classes.
+
+## Next: semester clock (founder, 2026-12-31)
+Status: not started. Planned for 0.21.0, after 0.20.0 is on staging.
+Why: "New term?" on Class counts 6 months (12 where a stage is a year) from the day the class was made, not from when the semester began, so it can ask months late.
+- [ ] Starting a class asks when this semester ends (This month, In 2-3 months, Not sure). It can be skipped.
+- [ ] The last exam date in a posted timetable replaces that guess.
+- [ ] About a week after that date, Class asks if the semester is over: move on, or Not yet. A class never moves by itself.
+- [ ] A "Move to next semester" button that is always there.
+- No fixed length for every college; use the college's own word for a stage. Needs a migration, tested and logged.

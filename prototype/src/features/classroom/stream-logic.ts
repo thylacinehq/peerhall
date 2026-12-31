@@ -46,34 +46,18 @@ export function nowStrip(tt: ClassTimetable, slots: Record<ID, SlotInfo>, now: D
   return { text: `No more classes today${tomorrow()}` };
 }
 
+/** The same, short enough for one sidebar row: "CN until 12:15 pm", "ML at 2:00 pm". Undefined when no class is left today. */
+export function nowShort(tt: ClassTimetable, info: (id: ID) => { code: string; lab: boolean } | undefined, now: Date, locale?: string): string | undefined {
+  const rows = dayPlan(tt, now.getDay() as ClassTimetable['days'][number], now, (id) => !!info(id)?.lab);
+  const r = rows.find((x) => x.slot && x.state === 'now') ?? rows.find((x) => x.slot && x.state === 'later');
+  const code = r?.slot ? info(r.slot)?.code : undefined;
+  if (!r || !code) return undefined;
+  return r.state === 'now' ? `${code} until ${formatClock(r.end, locale)}` : `${code} at ${formatClock(r.start, locale)}`;
+}
+
 // ---------- New since you looked ----------
 
 export const STREAM_SEEN_KEY = 'peerhall-stream-seen';
-
-/** When the student last looked at the stream (ISO), or undefined on a first visit. */
-export function readSeen(): string | undefined {
-  try {
-    const v = localStorage.getItem(STREAM_SEEN_KEY);
-    return v && Number.isFinite(Date.parse(v)) ? v : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-export function writeSeen(iso: string): void {
-  try {
-    localStorage.setItem(STREAM_SEEN_KEY, iso);
-  } catch {
-    /* storage full or blocked: the divider just shows again next time */
-  }
-}
-
-/** How many items (newest first) arrived after the last look. Zero on a first visit: nothing is "new" to someone who never looked. */
-export function countNew(ats: string[], seen: string | undefined): number {
-  if (!seen) return 0;
-  const s = Date.parse(seen);
-  return ats.filter((a) => Date.parse(a) > s).length;
-}
 
 /** "9:40 pm" today, else "Mon 9:40 pm" (or the locale's own words and clock). */
 export function seenLabel(seen: string, now: Date, locale?: string): string {

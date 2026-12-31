@@ -1,0 +1,445 @@
+/*
+ * The class pages: the rows of the sidebar, the notice and question cards, and the week grid. Loaded with those pages,
+ * so the first download carries none of it. Nothing here moves: what does move uses Home's and the app's own classes.
+ * Colours are the app's tokens; ink marks "now" and "new", never a colour.
+ */
+
+/* ---------- sidebar rows ---------- */
+.side-row {
+  display: flex;
+  width: calc(100% + 16px);
+  height: 36px;
+  align-items: center;
+  margin-inline: -8px;
+  border-radius: 10px;
+  padding-inline: 8px;
+  text-align: left;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.side-row[aria-current='page'] {
+  font-weight: 700;
+}
+.side-row[aria-current='page'][data-fill] {
+  background: var(--fill);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(a, button).side-row:hover {
+    background: var(--fill);
+  }
+}
+.side-fact {
+  flex: none;
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.side-code {
+  min-width: 42px;
+  flex: none;
+  padding-right: 8px;
+  font-weight: 700;
+}
+.side-squares {
+  display: flex;
+  gap: 4px;
+}
+.side-squares > i {
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--ink-2);
+  border-radius: 3px;
+}
+.side-squares > [data-k='full'] {
+  background: var(--ink-2);
+}
+.side-squares > [data-k='half'] {
+  border-color: var(--copper);
+  background: linear-gradient(90deg, var(--copper) 50%, transparent 50%);
+}
+.side-squares > [data-k='none'] {
+  border-style: dashed;
+  opacity: 0.55;
+}
+.side-more {
+  margin-top: 8px;
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+  font-size: 13px;
+}
+.side-more > summary {
+  cursor: pointer;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.side-more > ul {
+  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+}
+
+/* ---------- the lead card ---------- */
+/* On a laptop it keeps the height of Home's, so the bar under it does not move between the two pages. */
+.class-lead {
+  display: flex;
+  flex-direction: column;
+}
+@media (min-width: 1024px) {
+  .class-lead {
+    min-height: 345px;
+  }
+}
+.class-lead-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+.class-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: auto;
+  border-top: 1px solid var(--rule);
+  padding-top: 18px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.class-foot-gap {
+  height: 24px;
+}
+
+/* ---------- the ask bar ---------- */
+/* The second way in, on the bar's right. The bar under it stays one big button. */
+.ask-alt {
+  position: absolute;
+  right: 12px;
+  top: 0;
+  height: 58px;
+  padding-inline: 12px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.ask-alt:focus-visible {
+  outline-offset: -8px;
+}
+.ask-field {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  padding: 10px 16px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  resize: none;
+}
+select.ask-field {
+  width: auto;
+  max-width: 100%;
+  padding-block: 9px;
+  font-size: 13.5px;
+}
+.ask-field::placeholder {
+  color: var(--ph);
+}
+
+/* ---------- notices and questions ---------- */
+.feed {
+  display: grid;
+  gap: 32px;
+}
+.feed > * {
+  min-width: 0;
+}
+@media (min-width: 1200px) {
+  .feed[data-two] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.feed-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.feed-row {
+  display: block;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  padding: 13px 16px;
+  overflow-wrap: anywhere;
+}
+.feed-row[data-new] {
+  border-left: 2px solid var(--ink);
+}
+.feed-q {
+  display: flex;
+  gap: 14px;
+}
+@media (hover: hover) and (pointer: fine) {
+  a.feed-row:hover {
+    border-color: var(--ink-3);
+  }
+}
+.feed-title {
+  font-weight: 600;
+  line-height: 1.4;
+}
+.feed-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.feed-count {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 3px solid var(--ink-2);
+  border-radius: 999px;
+  font-weight: 700;
+}
+.feed-count[data-zero] {
+  border: 2px dashed var(--ink-3);
+}
+.class-more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+@media (min-width: 1200px) {
+  .class-more {
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    align-items: start;
+  }
+}
+
+/* ---------- the week ---------- */
+/* On a laptop the week fills the window: --rows is how many rows share the height left by the headings. */
+.week {
+  --cell: clamp(54px, calc((100dvh / var(--zoom) - var(--week-rest, 420px)) / var(--rows)), 112px);
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 6px;
+  margin-inline: -6px;
+  width: calc(100% + 12px);
+}
+.week-time {
+  width: 58px;
+}
+.week th {
+  font-size: 14.5px;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: middle;
+  color: var(--ink-2);
+}
+.week thead th {
+  height: 32px;
+  padding-left: 4px;
+  white-space: nowrap;
+}
+.week tbody th {
+  padding-top: 12px;
+  font-size: 13px;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.week td {
+  height: var(--cell);
+  padding: 0;
+}
+.week .week-line {
+  height: 24px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.week-today {
+  margin-left: 6px;
+  border-radius: 999px;
+  background: var(--ink);
+  padding: 1px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--paper);
+}
+.week-cell {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  padding: 6px 13px;
+  text-align: left;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.week-cell > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15.5px;
+  font-weight: 700;
+}
+.week-cell > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.week-cell[data-k='lab'] {
+  background: var(--sunk);
+}
+.week-cell[data-k='free'],
+.week-cell[data-k='add'] {
+  border-style: dashed;
+  background: none;
+}
+.week-cell[data-k='add'] {
+  align-items: center;
+  color: var(--ink-2);
+}
+.week-cell[data-k='mine'] {
+  position: relative;
+  border-color: transparent;
+  background: color-mix(in oklch, var(--verdigris-soft) 82%, var(--sheet));
+}
+.week-cell[data-now] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+.week-cell[data-now] > span {
+  color: inherit;
+  opacity: 0.8;
+}
+.week-cell[data-on] {
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+}
+.week-cell[data-on][data-k='free'] > span {
+  font-weight: 600;
+  color: var(--ink);
+}
+.week-cell[data-on][data-now] {
+  outline-color: var(--ink-3);
+  outline-offset: 1px;
+}
+.week-cell:focus-visible {
+  outline: 2px solid var(--verdigris);
+  outline-offset: 1px;
+}
+@media (hover: hover) and (pointer: fine) {
+  button.week-cell:hover {
+    border-color: var(--ink-3);
+  }
+}
+.week-off {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: color-mix(in oklch, var(--paper) 45%, var(--sheet));
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.week-own > td {
+  height: 38px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.week-mine {
+  display: grid;
+  height: 100%;
+  gap: 4px;
+}
+.week-cell[data-k='mine'] {
+  padding-right: 28px;
+}
+.week-drop {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  color: var(--ink-2);
+}
+.week-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 12px;
+  border-top: 1px solid var(--rule);
+  padding-top: 18px;
+}
+.week-form {
+  scroll-margin-bottom: 48px;
+  max-width: 560px;
+  margin-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.class-top > * {
+  margin-bottom: 20px;
+}
+
+/* A narrow laptop: a column is about 70px, room for the code and no more. The full name is in the label and the title. */
+@media (max-width: 1279px) {
+  .week-cell,
+  .week-cell[data-k='mine'] {
+    padding: 5px 8px;
+  }
+  .week-cell > b {
+    font-size: 14px;
+  }
+  .week-cell > .week-name,
+  .week-len {
+    display: none;
+  }
+  .week-cell[data-k='lab'] > span {
+    white-space: normal;
+  }
+  .week-own + tr > td {
+    height: 78px;
+  }
+  .week-cell[data-k='mine'] {
+    justify-content: flex-start;
+  }
+  .week-drop {
+    top: auto;
+    right: 2px;
+    bottom: 2px;
+  }
+  /* "Today" does not fit beside the date: a dot, still read out as the word. */
+  .week-today {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    overflow: hidden;
+    padding: 0;
+    font-size: 0;
+  }
+}

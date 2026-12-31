@@ -6,6 +6,9 @@ import { ME_SCREENS, type MeScreenId } from '../me-logic';
 // Demo mode (no Supabase env): the screens render against the demo api and demo auth.
 const { MePage, MeRowList } = await import('../MePage');
 const { MeScreen } = await import('../MeScreens');
+const { MeSideView } = await import('../MeSide');
+const { HelpPage } = await import('../../legal/HelpPage');
+const { SignedInContext } = await import('../../auth/signedIn');
 
 const at = (path: string, pattern: string, el: React.ReactElement) =>
   renderToStaticMarkup(
@@ -58,10 +61,13 @@ describe('Me: one row per screen', () => {
     expect(screen('data')).toBe('');
     const data = screen('account');
     expect(data).toContain('>Download</button>');
-    expect(data).toContain('Ask for a correction');
+    expect(data).toContain('Something about me is wrong');
     expect(data.indexOf('>Download</button>')).toBeLessThan(data.indexOf('Sign out'));
     const help = screen('help');
-    expect(help).toContain('href="/help?about=account"');
+    // The form is on the page: no second page to open.
+    expect(help).toContain('What went wrong, or what worries you?');
+    expect(help).toContain('aria-label="What happened?"');
+    expect(help).not.toContain('href="/help?about=account"');
     expect(help).toContain('href="/takedown/log"');
     expect(help).toContain('data-testid="grievance-contact"');
     const account = screen('account');
@@ -72,9 +78,53 @@ describe('Me: one row per screen', () => {
     expect(screen('people')).toContain('Open messages');
   });
 
+  it('each switch says what on and off do, and the strong line is the one that is true', () => {
+    const html = screen('settings');
+    expect(html).toMatch(/<dt>On<\/dt><dd>Picks fit your weak modules[^<]*<\/dd><dt>Off<\/dt><dd data-now="true">/);
+    expect(html).toMatch(/Shows only when \d+ or more people are in it and \d+ or more in your class have said yes/);
+    expect(html).toContain('Your marks, attendance and college portal are never used.');
+    expect(html.match(/name="tone"/g)).toHaveLength(2);
+  });
+
+  it('/help and /me/help are the same screen; ?about= picks the topic; signed out there are no reports to show', () => {
+    const inside = at('/help?about=account', '/help', <HelpPage />);
+    expect(inside).toContain('data-testid="me-help"');
+    expect(inside).toMatch(/checked=""[^>]*\/><span>My account or sign-in/);
+    expect(inside).toContain('My reports');
+    expect(inside).not.toContain('Cannot sign in at all');
+    const out = at('/help', '/help', <SignedInContext.Provider value={false}><HelpPage /></SignedInContext.Provider>);
+    expect(out).not.toContain('My reports');
+    expect(out).toContain('Cannot sign in at all');
+    expect(out).not.toContain('href="/me"');
+  });
+
+  it('at most one teal button on each screen', () => {
+    for (const s of ME_SCREENS) expect((screen(s.id).match(/btn-primary/g) ?? []).length, s.id).toBeLessThanOrEqual(1);
+  });
+
   it('an unknown screen goes back to Me', () => {
     expect(screen('nope')).toBe('');
     expect(screen('help')).not.toBe('');
+  });
+});
+
+describe('the column beside the You pages', () => {
+  const who = { name: 'Asha', college: 'Test College', short: 'TC', group: 'Class A' };
+  const side = (path: string, staff: { alert: string | null } | null = null) => renderToStaticMarkup(<MemoryRouter><MeSideView path={path} who={who} staff={staff} /></MemoryRouter>);
+  const lit = (html: string) => [...html.matchAll(/<a [^>]*>/g)].filter((m) => m[0].includes('aria-current="page"')).map((m) => /href="([^"]+)"/.exec(m[0])?.[1]);
+  it('lights the page you are on, /help included, and holds the terms, the privacy notice and the version', () => {
+    expect(lit(side('/me'))).toEqual(['/me']);
+    expect(lit(side('/me/account'))).toEqual(['/me/account']);
+    expect(lit(side('/help'))).toEqual(['/me/help']);
+    for (const s of ['href="/terms"', 'href="/privacy"', __APP_VERSION__, 'Asha', 'Test College', 'Class A']) expect(side('/me')).toContain(s);
+  });
+  it('Moderation is there for a moderator only, with the late count', () => {
+    expect(side('/me')).not.toContain('Moderation');
+    expect(side('/me', { alert: '2 late' })).toMatch(/href="\/mod"[^>]*>Moderation<span[^>]*>2 late/);
+  });
+  it('the guide notes stand beside Profile only', () => {
+    expect(side('/me')).toContain('What your guide has noted');
+    expect(side('/me/settings')).not.toContain('What your guide has noted');
   });
 });
 

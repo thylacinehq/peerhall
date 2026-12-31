@@ -10,9 +10,9 @@ import { Icon } from '../../ui/Icon';
 /**
  * The pick-one baskets of the class's current stage (a programme elective, or a slot the scheme fills with one course
  * of two). Nobody is given every option: a subject appears once its student picks it. Names come from the curriculum.
- * Renders nothing where there is no basket, which is the demo class.
+ * Renders nothing where there is no basket, which is the demo class. `quiet`: the page already has its one teal button.
  */
-export function ElectivePicks({ onChange }: { onChange: () => void }) {
+export function ElectivePicks({ onChange, quiet }: { onChange: () => void; quiet?: boolean }) {
   const [rev, setRev] = useState(0);
   // Read again after a pick here or elsewhere (the Notes tree, the upload picker) and after the class moves stage.
   const q = useQuery(() => api.syllabus(), [rev], ['syllabus']);
@@ -35,7 +35,7 @@ export function ElectivePicks({ onChange }: { onChange: () => void }) {
       <p className="text-[12.5px] leading-snug text-ink-3">A course shows up in your subjects once you choose it. You can change it later.</p>
       <div className="mt-3 grid gap-3">
         {groups.map((g) => (
-          <Basket key={g.id} group={g} onSaved={saved} />
+          <Basket key={g.id} group={g} onSaved={saved} quiet={quiet} />
         ))}
       </div>
     </section>
@@ -80,7 +80,7 @@ export function ElectiveRow({ onPicked }: { onPicked?: (ids: string[]) => void }
   );
 }
 
-function Basket({ group, onSaved }: { group: ElectiveGroup; onSaved: (ids: string[]) => Promise<void> }) {
+function Basket({ group, onSaved, quiet }: { group: ElectiveGroup; onSaved: (ids: string[]) => Promise<void>; quiet?: boolean }) {
   const [editing, setEditing] = useState(group.chosen.length === 0);
   const [sel, setSel] = useState<string[]>(group.chosen);
   const [busy, setBusy] = useState(false);
@@ -140,7 +140,7 @@ function Basket({ group, onSaved }: { group: ElectiveGroup; onSaved: (ids: strin
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary" disabled={busy || sel.length === 0} onClick={() => void save()}>
+        <button type="button" className={clsx('btn', quiet ? 'btn-secondary' : 'btn-primary')} disabled={busy || sel.length === 0} onClick={() => void save()}>
           {busy ? 'Saving' : 'Save'}
         </button>
         {group.chosen.length > 0 && (

@@ -4,17 +4,11 @@ import { SignedInContext, isOpenPage } from '../features/auth/signedIn';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { OfflineBanner } from '../ui/OfflineBanner';
 import clsx from 'clsx';
-import { modulesOf, subjects, useApp } from '../data/store';
+import { useApp } from '../data/store';
 import { ME } from '../data/seed';
-import type { SourceKind } from '../data/types';
 import { Avatar } from '../ui/Avatar';
 import { Icon, type IconName } from '../ui/Icon';
-import { PracticeTick } from '../ui/ModuleTicks';
-import { SOURCE, SourceTag } from '../ui/SourceTag';
 import { SheetHost } from '../features/sheets/SheetHost';
-import { SearchSidebar } from '../features/search/SearchSidebar';
-import { classNotices } from '../features/classroom/classNotices';
-import { ME_SCREENS } from '../features/me/screens';
 import { HomeSkeleton } from '../features/home/HomeSkeleton';
 import { useReveal, useVisible } from '../features/reveal/useReveal';
 import { NEW_NOTE, type TabId } from '../data/reveal';
@@ -28,12 +22,15 @@ import { StateView } from '../ui/StateView';
 
 // These sidebars live with their pages, which load as their own chunks.
 const HomeSidebar = lazy(() => import('../features/home/HomeAside').then((m) => ({ default: m.HomeSidebar })));
-const NotesSidebar = lazy(() => import('../features/notes/NotesPage').then((m) => ({ default: m.NotesSidebar })));
+const SearchSidebar = lazy(() => import('../features/search/SearchSidebar').then((m) => ({ default: m.SearchSidebar })));
+const ClassSide = lazy(() => import('../features/classroom/ClassSide').then((m) => ({ default: m.ClassSide })));
+const MeSide = lazy(() => import('../features/me/MeSide').then((m) => ({ default: m.MeSide })));
+
 
 /**
  * Laptop: the familiar three-column chat-app frame.
  *  - rail: Home, Class, Notes, Search, People, you at the bottom; every icon says its name
- *  - sidebar: the tree. Today, the class stream, then every subject opening into its modules
+ *  - sidebar: each place brings its own, loaded with its page; the legal pages have none
  *  - main: the page
  * Phone: four tabs at the bottom. Practice is full screen, outside this shell.
  */
@@ -44,6 +41,8 @@ const TABS: { id: TabId; to: string; label: string; icon: IconName }[] = [
   { id: 'classroom', to: '/classroom', label: 'Classroom', icon: 'classroom' },
   { id: 'me', to: '/me', label: 'Notebook', icon: 'me' },
 ];
+/** Holds a sidebar's width while its chunk loads, so the page does not jump. */
+const SideGap = () => <div className="shrink-0" style={{ width: 340 }} />;
 const WIDE = '(min-width: 1024px)';
 /** True once the window has been as wide as Tailwind's lg. It stays true, so a resize never closes what is open in the sidebar. */
 function useOnceWide() {
@@ -117,177 +116,6 @@ export function Rail({ show, inbox, onClick }: { show: Record<TabId, boolean>; i
   );
 }
 
-function Row({
-  to,
-  active,
-  children,
-  depth = 0,
-}: {
-  to: string;
-  active: boolean;
-  children: ReactNode;
-  depth?: 0 | 1;
-}) {
-  return (
-    <NavLink
-      to={to}
-      aria-current={active ? 'page' : undefined}
-      className={clsx(
-        'mx-2 flex items-center gap-2 rounded-ctl pr-2 transition-colors',
-        depth === 0 ? 'h-8 pl-2 text-[14px]' : 'h-7 pl-7 text-[13px]',
-        active ? 'bg-[var(--fill)] font-semibold text-ink' : 'text-ink-2 hoverable:bg-paper hoverable:text-ink',
-      )}
-    >
-      {children}
-    </NavLink>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(true);
-  return (
-    <section className="mt-4">
-      <button
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        className="label-caps flex w-full items-center gap-1 px-3 py-1 text-ink-3 hoverable:text-ink-2"
-      >
-        <Icon name="down" size={13} className={clsx('transition-transform duration-150', !open && '-rotate-90')} />
-        {title}
-      </button>
-      {open && <div className="mt-0.5 space-y-px">{children}</div>}
-    </section>
-  );
-}
-
-const SOURCE_ORDER: Exclude<SourceKind, 'native'>[] = ['whatsapp', 'classroom', 'email', 'lms', 'telegram'];
-
-function Sidebar() {
-  const { pathname, hash } = useLocation();
-  const myName = useMyName();
-  const progress = useApp((s) => s.progress);
-  const current = pathname.match(/^\/classroom\/([^/]+)/)?.[1];
-  const [open, setOpen] = useState<Record<string, boolean>>({});
-  const isOpen = (id: string) => open[id] ?? (id === current || (!current && id === 'daa'));
-
-  const notices = classNotices();
-  const counts = SOURCE_ORDER.map((k) => ({ k, n: notices.filter((m) => m.source.kind === k).length })).filter((x) => x.n);
-
-  // Fixed width with a floor: the code, tick and name columns are sized for 272 px and never get squeezed (issue #9).
-  return (
-    <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
-      <header className="border-b border-rule px-4 pb-3 pt-4">
-        <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">{REAL ? realClass.label || 'Your class' : 'S5 CSE B'}</h2>
-        <p className="mt-0.5 text-[12px] text-ink-3">{REAL ? realClass.college : 'Periyar College · Semester 5'}</p>
-      </header>
-
-      <div className="flex-1 overflow-y-auto pb-6 pt-3">
-        <div className="space-y-px">
-          <Row to="/classroom" active={pathname === '/classroom'}>
-            <Icon name="hash" size={15} className="shrink-0 opacity-70" />
-            <span className="truncate">class-stream</span>
-            <span className="ml-auto grid h-[18px] min-w-[18px] place-items-center rounded-[5px] bg-ink px-1 font-mono text-[11px] text-sheet">
-              {notices.length}
-            </span>
-          </Row>
-        </div>
-
-        <Group title="Subjects">
-          {subjects().map((s) => {
-            const mods = modulesOf(s.id);
-            const expanded = isOpen(s.id);
-            return (
-              <div key={s.id}>
-                <div className="group/subj relative">
-                  <Row to={`/classroom/${s.id}`} active={current === s.id && !hash}>
-                    {/* min-w, not w: a code longer than the column pushes the name over instead of running into it (issue #9). */}
-                    <span className="min-w-9 shrink-0 font-mono text-[12px] font-medium">{s.code}</span>
-                    <span className="mr-6 min-w-0 truncate">{s.name}</span>
-                  </Row>
-                  <button
-                    onClick={() => setOpen({ ...open, [s.id]: !expanded })}
-                    aria-expanded={expanded}
-                    aria-label={`${expanded ? 'Hide' : 'Show'} ${s.code} modules`}
-                    className="hit absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-ink-3 hoverable:bg-sheet hoverable:text-ink"
-                  >
-                    <Icon name="down" size={13} className={clsx('transition-transform duration-150', !expanded && '-rotate-90')} />
-                  </button>
-                </div>
-                {expanded && (
-                  <div className="relative space-y-px pb-1">
-                    <span aria-hidden="true" className="absolute bottom-2 left-[22px] top-0 w-px bg-rule" />
-                    {mods.map((m) => (
-                      <Row key={m.id} depth={1} to={`/classroom/${s.id}#${m.id}`} active={current === s.id && hash === `#${m.id}`}>
-                        <PracticeTick state={progress[m.id]?.state ?? 'untouched'} size="sm" />
-                        <span className="min-w-6 shrink-0 font-mono text-[11px]">{m.code}</span>
-                        <span className="min-w-0 truncate">{m.name}</span>
-                      </Row>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </Group>
-
-        {counts.length > 0 && (
-          <Group title="Brought in from">
-            {counts.map(({ k, n }) => (
-              <Row key={k} to="/classroom" active={false}>
-                <SourceTag kind={k} className="w-9 justify-center" />
-                <span className="truncate">{SOURCE[k].name}</span>
-                <span className="ml-auto font-mono text-[11px] text-ink-3">{n}</span>
-              </Row>
-            ))}
-          </Group>
-        )}
-      </div>
-
-      <NavLink
-        to="/me"
-        className={clsx(
-          'hidden items-center gap-2.5 border-t border-rule px-4 py-2.5 transition-colors',
-          'hoverable:bg-paper',
-        )}
-      >
-        <Avatar id={ME} name={myName} size={30} />
-        <span className="min-w-0 leading-tight">
-          <span className="block truncate text-[13px] font-semibold">{REAL ? myName : 'Aditi Nair'}</span>
-          <span className="block text-[12px] text-ink-3">Your notebook</span>
-        </span>
-      </NavLink>
-    </aside>
-  );
-}
-
-/** Me's sidebar: the notebook page, then one row per Me screen, in page order. Help (/help) uses it too. */
-function MeSidebar() {
-  const { pathname } = useLocation();
-  const onMe = pathname === '/me' || pathname === '/me/';
-  return (
-    <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-rule bg-sunk">
-      <header className="border-b border-rule px-4 pb-3 pt-4">
-        <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em]">You</h2>
-      </header>
-      <div className="flex-1 space-y-px overflow-y-auto pb-6 pt-3">
-        {/* The notebook page itself; its tiles are on the page, not listed here (fewer rows, 2026-12-21). */}
-        <Row to="/me" active={onMe}>
-          <Icon name="me" size={16} className="shrink-0 opacity-70" />
-          <span className="truncate">Profile</span>
-        </Row>
-        {/* People has its own place in the rail, so it is not listed here too. */}
-        {ME_SCREENS.filter((it) => it.id !== 'people').map((it) => (
-          // Report a problem (/help) is reached from Help and reports, so that row stays lit there.
-          <Row key={it.id} to={`/me/${it.id}`} active={under(pathname, `/me/${it.id}`) || (it.id === 'help' && under(pathname, '/help'))}>
-            <Icon name={it.icon} size={16} className="shrink-0 opacity-70" />
-            <span className="truncate">{it.label}</span>
-          </Row>
-        ))}
-      </div>
-    </aside>
-  );
-}
-
 /**
  * The shell stays up between pages. When its first read of the class failed, it is built again on the next page (or on
  * "Try again"): the server may be back, or the person may have joined a class meanwhile. Built again, not only read
@@ -312,12 +140,8 @@ function ShellFrame({ again }: { again: () => void }) {
   }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   const ownsNoData = ['/terms', '/privacy', '/takedown'].some((p) => pathname.startsWith(p));
   const signedIn = useContext(SignedInContext);
-  // Reading a file folds the Notes sidebar to a thin strip so the page gets the room (founder's pick, layout E,
-  // 2026-12-13). Each newly opened file starts folded; leaving the reader brings the full sidebar back.
-  // The reader and its review page share the folded Notes strip, so going between them does not shift the layout.
-  const readingFile = /^\/notes\/[^/]+(\/review)?$/.test(pathname) ? pathname : null;
-  const [notesOpen, setNotesOpen] = useState(false);
-  useEffect(() => setNotesOpen(false), [readingFile]);
+  // The open file keeps the column from 1280px up: under that the page needs the room.
+  const readingFile = /^\/notes\/[^/]+/.test(pathname);
 
   // Going somewhere counts as doing it: it settles that day's suggestion and opens what follows.
   useEffect(() => {
@@ -389,6 +213,7 @@ function ShellFrame({ again }: { again: () => void }) {
     const go = () => {
       t = window.setTimeout(() => {
         void import('../features/search/SearchPage');
+        void import('../features/search/SearchSidebar');
         void import('../features/notes/NotesPage');
       }, 4000);
     };
@@ -427,7 +252,7 @@ function ShellFrame({ again }: { again: () => void }) {
     return (
       <div className="flex h-full flex-col bg-paper">
         <header className="flex shrink-0 items-center justify-between border-b border-rule px-4 py-3 lg:px-7">
-          <Link to="/" className="hit font-mono text-[13px] font-medium tracking-[0.04em] text-ink-2 hoverable:text-ink">PEERHALL</Link>
+          <Link to="/" className="hit text-[17px] font-bold tracking-[-0.03em]">peerhall</Link>
           <Link to="/" className="btn btn-secondary h-9">Open Peerhall</Link>
         </header>
         <OfflineBanner />
@@ -448,7 +273,13 @@ function ShellFrame({ again }: { again: () => void }) {
       {wide && <div className="hidden h-full lg:flex">
         <Rail show={v.tabs} inbox={inbox} onClick={startOver} />
         <Fragment key={visit}>
-        {pathname.startsWith('/messages') ? null : pathname.startsWith('/today') ? (v.tiles.today || v.tiles.asked ? <Suspense fallback={<div className="shrink-0" style={{ width: 340 }} />}><HomeSidebar today={v.tiles.today} asked={v.tiles.asked} /></Suspense> : null) : under(pathname, '/me') || under(pathname, '/help') ? <MeSidebar /> : pathname.startsWith('/notes') ? (!readingFile ? null : !notesOpen ? <FoldedNotes onOpen={() => setNotesOpen(true)} /> : <><Suspense fallback={<div className="w-[272px] shrink-0 border-r border-rule bg-sunk" />}><NotesSidebar /></Suspense><FoldNotes onFold={() => setNotesOpen(false)} /></>) : pathname.startsWith('/search') ? <SearchSidebar /> : <Sidebar />}
+        {pathname.startsWith('/messages') ? null
+          : pathname.startsWith('/today') ? (v.tiles.today || v.tiles.asked ? <Suspense fallback={<SideGap />}><HomeSidebar today={v.tiles.today} asked={v.tiles.asked} /></Suspense> : null)
+          : under(pathname, '/me') || under(pathname, '/help') ? <Suspense fallback={<SideGap />}><MeSide /></Suspense>
+          : pathname.startsWith('/notes') ? <div id="notes-side" className={clsx('shrink-0', readingFile && 'hidden xl:block')} style={{ minWidth: 340 }} />
+          : pathname.startsWith('/search') ? <Suspense fallback={<SideGap />}><SearchSidebar /></Suspense>
+          : under(pathname, '/classroom') ? <Suspense fallback={<SideGap />}><ClassSide /></Suspense>
+          : null}
         </Fragment>
       </div>}
 
@@ -494,29 +325,6 @@ function ShellFrame({ again }: { again: () => void }) {
       </div>
 
       {sheet && <SheetHost />}
-    </div>
-  );
-}
-
-/** The Notes sidebar folded while a file is open: one strip, one button that brings the list back. */
-function FoldedNotes({ onOpen }: { onOpen: () => void }) {
-  return (
-    <aside className="flex h-full w-12 shrink-0 flex-col items-center border-r border-rule bg-sunk pt-4">
-      <button onClick={onOpen} aria-label="Show the Notes list" title="Show the Notes list" className="hit grid h-9 w-9 place-items-center rounded-[10px] text-ink-2 transition-colors hoverable:bg-paper hoverable:text-ink">
-        <Icon name="chevron" size={16} />
-      </button>
-      <span aria-hidden className="mt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3 [writing-mode:vertical-rl]">Notes</span>
-    </aside>
-  );
-}
-
-/** While reading with the list open: a small button on the list's edge that folds it away again. */
-function FoldNotes({ onFold }: { onFold: () => void }) {
-  return (
-    <div className="relative w-0">
-      <button onClick={onFold} aria-label="Hide the Notes list" title="Hide the Notes list" className="hit absolute -left-11 top-4 z-10 grid h-8 w-8 place-items-center rounded-[10px] text-ink-2 transition-colors hoverable:bg-paper hoverable:text-ink">
-        <Icon name="chevron" size={16} className="rotate-180" />
-      </button>
     </div>
   );
 }

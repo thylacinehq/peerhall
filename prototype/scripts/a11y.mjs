@@ -87,7 +87,7 @@ for (const w of WIDTHS) {
       await p.getByRole('button', { name: 'Accept and continue' }).click();
     }
     await p.locator('#ec-email').fill('student@example.com');
-    await p.getByRole('button', { name: 'Email me a code' }).click();
+    await p.getByRole('button', { name: 'Send the code' }).click();
     await p.getByLabel('6-digit code').fill('123456');
     await p.locator('#nm').fill('Test Student');
     await p.getByRole('button', { name: 'Continue' }).click();

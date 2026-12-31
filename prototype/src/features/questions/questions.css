@@ -1,0 +1,430 @@
+/*
+ * Class questions and the Subject page, on top of the shared frame (ui/frame.css) and Home's add bar (home.css). Loaded
+ * with these pages, so the first download does not pay for it. Nothing here moves.
+ */
+
+.q-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.q-page > .add-slot {
+  margin-top: 0;
+}
+
+/* The lead card is as tall on every page of the class, so going from one to the next moves nothing below it. */
+.q-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.q-hero-title {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.q-hero-read {
+  margin-top: 12px;
+  max-width: 36em;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  font-family: Newsreader, Georgia, serif;
+  font-size: 17px;
+  line-height: 1.5;
+}
+.q-hero-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  padding-top: 24px;
+  margin-top: auto;
+}
+.q-hero-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 58px;
+  margin-top: 24px;
+  margin-bottom: -20px;
+  border-top: 1px solid var(--rule);
+  padding-block: 12px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.q-hero-who {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.q-hero-ring {
+  flex: none;
+  text-align: center;
+}
+@media (min-width: 1024px) {
+  .q-hero {
+    min-height: 345px;
+  }
+  .q-hero-title {
+    font-size: 36px;
+  }
+  .q-hero-title[data-long] {
+    font-size: 29px;
+    line-height: 1.25;
+  }
+  .q-hero-read {
+    font-size: 19px;
+  }
+  .q-hero-foot {
+    margin-bottom: -32px;
+  }
+}
+
+.q-card {
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  background: var(--sheet);
+  padding: 20px;
+}
+@media (min-width: 1024px) {
+  .q-card {
+    padding: 24px;
+  }
+}
+.q-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.q-head > h2 {
+  margin-right: 8px;
+}
+.q-head-end {
+  margin-left: auto;
+}
+.q-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.q-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding-inline: 11px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.q-chip[aria-pressed='true'],
+.q-chip[data-on] {
+  background: var(--fill);
+  font-weight: 600;
+  color: var(--ink);
+}
+select.q-chip {
+  max-width: 14rem;
+  background: var(--sheet);
+}
+select.q-chip[data-on] {
+  background: var(--sunk);
+}
+.q-chip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+/* Between the two halves of a card's first line. */
+.q-slash {
+  margin-inline: 5px;
+  color: var(--ink-3);
+}
+
+/* The small cards inside a big one. */
+.q-row,
+.q-note-card,
+.q-answer {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.q-row {
+  display: flex;
+  gap: 14px;
+  padding: 13px 16px;
+}
+.q-row > * {
+  overflow-wrap: anywhere;
+}
+.q-row[data-narrow] {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 12px;
+}
+.q-note-card {
+  display: block;
+  padding: 13px 16px;
+}
+.q-answer {
+  padding: 18px;
+}
+.q-answer-body {
+  margin-block: 12px 14px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  font-family: Newsreader, Georgia, serif;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.q-count {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--ink-2);
+  border-radius: 999px;
+  font-weight: 700;
+}
+.q-count[data-none] {
+  border: 2px dashed var(--ink-3);
+}
+.q-note {
+  align-self: center;
+  flex: none;
+  max-width: 40%;
+  text-align: right;
+}
+.q-row[data-narrow] > .q-note {
+  max-width: none;
+  width: 100%;
+  padding-left: 48px;
+  text-align: left;
+}
+@media (max-width: 639px) {
+  .q-row {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .q-row > .q-note {
+    max-width: none;
+    width: 100%;
+    padding-left: 48px;
+    text-align: left;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  a.q-row:hover,
+  a.q-note-card:hover,
+  .subj-mod:hover {
+    border-color: var(--ink-3);
+  }
+}
+
+.q-field {
+  display: block;
+  width: 100%;
+  resize: none;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  padding: 11px 14px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+select.q-field {
+  height: 44px;
+  padding-block: 0;
+  font-size: 14px;
+}
+.q-field::placeholder {
+  color: var(--ph);
+}
+.q-field:focus {
+  outline: none;
+  border-color: var(--verdigris);
+  box-shadow: 0 0 0 4px var(--verdigris-soft);
+}
+.q-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.q-pair {
+  display: grid;
+  gap: 10px;
+}
+/* The asker's own look at an answer: filled once it is the one that helped you. */
+.q-helped {
+  height: 32px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding-inline: 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.q-helped[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+@media (min-width: 640px) {
+  .q-pair {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}
+@media (min-width: 1280px) {
+  .q-two {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    gap: 32px;
+  }
+}
+@media (max-width: 1279px) {
+  .q-two > * + * {
+    margin-top: 28px;
+  }
+}
+
+/* ---------- Subject ---------- */
+
+/* On a laptop the class sidebar names the subject; the heading stays for screen readers. */
+@media (min-width: 1024px) {
+  .subj-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.subj {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.subj-margin {
+  display: flex;
+  flex-direction: column;
+  scroll-margin-top: 20px;
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  background: var(--sunk);
+  padding: 20px 18px;
+}
+@media (min-width: 1280px) {
+  .subj {
+    grid-template-columns: minmax(0, 1fr) 316px;
+    gap: var(--gut);
+  }
+  .subj-margin {
+    position: sticky;
+    top: var(--gut);
+    height: calc(100dvh / var(--zoom) - 2 * var(--gut));
+  }
+}
+.subj-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.subj-tabs {
+  display: flex;
+  margin-block: 14px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  padding: 3px;
+}
+.subj-tabs > button {
+  flex: 1;
+  border-radius: 999px;
+  padding-block: 5px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.subj-tabs > button[aria-selected='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.subj-mod {
+  scroll-margin-top: 20px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.subj-mod[data-on] {
+  border-left: 2px solid var(--ink);
+}
+.subj-mod > button {
+  display: block;
+  width: 100%;
+  border-radius: inherit;
+  padding: 13px 16px 14px;
+  text-align: left;
+}
+.subj-more {
+  padding: 0 16px 16px;
+}
+.subj-bar {
+  display: block;
+  height: 6px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--fill);
+}
+.subj-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink-2);
+}
+.subj-bar[data-s='shaky'] > span {
+  background: var(--copper);
+}
+/* How a module stands: full, half (shaky), empty (due), dashed (not started). The word is beside it for screen readers. */
+.subj-sq {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--ink-2);
+  border-radius: 3px;
+}
+.subj-sq[data-s='solid'] {
+  background: var(--ink-2);
+}
+.subj-sq[data-s='shaky'] {
+  border-color: var(--copper);
+  background: linear-gradient(90deg, var(--copper) 50%, transparent 50%);
+}
+.subj-sq[data-s='untouched'] {
+  border-style: dashed;
+  opacity: 0.55;
+}
+.subj-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-top: 20px;
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.subj-facts b {
+  font-weight: 600;
+  color: var(--ink);
+}

@@ -15,6 +15,8 @@ const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 // skeleton, so the page does not jump when the chunk lands.
 const HomePage = page(() => import('./features/home/HomePage'), 'HomePage');
 const ClassroomPage = page(() => import('./features/classroom/ClassroomPage'), 'ClassroomPage');
+const QuestionsPage = page(() => import('./features/questions/QuestionsPage'), 'QuestionsPage');
+const QuestionPage = page(() => import('./features/questions/QuestionPage'), 'QuestionPage');
 const SubjectPage = page(() => import('./features/classroom/SubjectPage'), 'SubjectPage');
 const TimetablePage = page(() => import('./features/classroom/TimetablePage'), 'TimetablePage');
 const MePage = page(() => import('./features/me/MePage'), 'MePage');
@@ -64,6 +66,8 @@ export default function App() {
         <Route path="/today" element={<Suspense fallback={<HomeSkeleton />}><HomePage /></Suspense>} />
         <Route path="/classroom" element={<ClassroomPage />} />
         <Route path="/classroom/timetable" element={<TimetablePage />} />
+        <Route path="/classroom/questions" element={<QuestionsPage />} />
+        <Route path="/classroom/questions/:qid" element={<QuestionPage />} />
         <Route path="/classroom/:subjectId" element={<SubjectPage />} />
         <Route path="/me" element={<MePage />} />
         <Route path="/me/:section" element={<MeScreen />} />

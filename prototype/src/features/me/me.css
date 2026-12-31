@@ -50,6 +50,10 @@
     display: none;
   }
 }
+/* The countdown ends at the chart's edge and runs out to the left; it must not widen its column. */
+.you-soon {
+  contain: inline-size;
+}
 .you-day {
   aspect-ratio: 1;
   border-radius: 24%;
@@ -78,5 +82,484 @@
 @media (prefers-reduced-motion: reduce) {
   .you-meter > i {
     animation: none;
+  }
+}
+
+/* ---------- The You pages in Home's frame. Written here, not as utilities, so the first download does not pay for it. ---------- */
+.me-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+}
+.me-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+}
+.me-wide {
+  display: none;
+}
+.me-part > .btn {
+  align-self: flex-start;
+}
+/* The frame's gap is enough here: the two cards are not in one section as on Home. */
+.home-side > .now-card + .me-pages {
+  margin-top: 0;
+}
+.me-title {
+  margin-top: 12px;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.me-legend {
+  margin: 0;
+}
+.me-card,
+.me-part {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  background: var(--sheet);
+  padding: 20px;
+}
+/* A fieldset draws its legend on the border unless the legend floats. */
+fieldset.me-card {
+  display: block;
+}
+.me-legend {
+  float: left;
+  width: 100%;
+}
+.me-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.me-part-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 14px;
+}
+.me-part-top > h2 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Grades */
+.me-grades {
+  display: grid;
+  gap: 28px;
+}
+.me-grade-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.me-grade {
+  font-size: 44px;
+  line-height: 1;
+}
+.hero .you-meter > b {
+  box-shadow: 0 0 0 2px var(--sunk);
+}
+.me-under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+/* Tell the guide something: the shape of Home's add bar. */
+.me-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  margin-top: 16px;
+  border: 1px solid color-mix(in oklch, var(--ink) 13%, var(--rule));
+  border-radius: 999px;
+  background: var(--paper);
+  padding: 0 4px 0 18px;
+}
+.me-bar:focus-within {
+  border-color: var(--verdigris);
+}
+.me-bar > input {
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  background: none;
+  color: var(--ink);
+  font-size: 15px;
+}
+.me-bar > input:focus {
+  outline: none;
+}
+.me-bar > input::placeholder {
+  color: var(--ink-2);
+}
+.me-plus,
+.me-bar-hint {
+  display: none;
+}
+
+/* Study days and marks */
+.me-days {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.me-sum {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+.me-marks > ul {
+  margin-top: -8px;
+}
+
+/* A choice drawn as a card, with its radio inside. */
+.me-pick {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  padding: 13px 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.me-pick[data-on] {
+  border-color: var(--ink);
+}
+.me-tones,
+.me-kinds {
+  display: grid;
+  clear: both;
+  gap: 10px;
+  padding-top: 18px;
+}
+.me-tones > .me-pick {
+  display: block;
+  padding: 18px 20px;
+}
+.me-tones > .me-pick[data-on] {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.me-says {
+  display: block;
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.me-pick[data-on] > .me-says {
+  color: var(--ink);
+}
+
+/* A switch beside its label; what on and off do sits under it, or to the right where there is room. */
+.me-switch {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 10px 18px;
+  border-top: 1px solid var(--rule);
+  padding: 18px 0;
+}
+.me-effect {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-content: start;
+  gap: 4px 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.me-effect > dt {
+  font-size: 13px;
+}
+.me-effect > dd[data-now] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Account */
+.me-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  margin-top: 24px;
+}
+.me-go {
+  height: 46px;
+  padding-inline: 28px;
+  font-size: 15px;
+}
+.me-device {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+  border-top: 1px solid var(--rule);
+  padding-top: 18px;
+}
+.me-name {
+  width: 100%;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  padding: 12px 16px;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 26px;
+}
+.me-name[aria-invalid] {
+  border-color: var(--bad);
+}
+.me-leave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  border-top: 1px solid var(--rule);
+  padding: 16px 0;
+}
+.me-leave > div {
+  flex: 1 1 180px;
+}
+.me-leave:last-child {
+  padding-bottom: 0;
+}
+
+/* Help */
+.me-field {
+  width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  padding: 10px 16px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.me-field::placeholder {
+  color: var(--ink-3);
+}
+.me-field:focus,
+input.me-name:focus {
+  outline: none;
+  border-color: var(--verdigris);
+  box-shadow: 0 0 0 4px var(--verdigris-soft);
+}
+.me-area {
+  display: block;
+  min-height: 130px;
+  margin-top: 14px;
+}
+.me-send {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 14px;
+  margin-top: 14px;
+}
+.me-notes {
+  display: grid;
+  gap: 8px;
+}
+.me-note {
+  display: block;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  padding: 13px 16px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .me-note-link:hover {
+    border-color: var(--ink-3);
+  }
+}
+
+/* The column beside the page */
+.me-name-big {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.me-pages > h2 {
+  margin-bottom: 4px;
+}
+.me-page-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 36px;
+  margin-inline: -8px;
+  border-radius: 10px;
+  padding-inline: 8px;
+  font-size: 14.5px;
+}
+.me-page-link[aria-current] {
+  background: var(--fill);
+}
+@media (hover: hover) and (pointer: fine) {
+  .me-page-link:hover {
+    background: var(--fill);
+  }
+}
+.me-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: auto;
+  padding-inline: 18px;
+}
+
+@media (min-width: 640px) {
+  .me-tones,
+  .me-kinds {
+    grid-template-columns: 1fr 1fr;
+  }
+  .me-tones {
+    gap: 16px;
+  }
+  .me-send {
+    flex-direction: row;
+  }
+  .me-sum {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 20px;
+    border-top: 1px solid var(--rule);
+    padding-top: 18px;
+  }
+}
+@media (min-width: 1024px) {
+  /* The sidebar names the page, so the title is for screen readers only. */
+  .me-h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .me-stack {
+    gap: 20px;
+    margin-top: 0;
+  }
+  .me-wide {
+    display: flex;
+  }
+  /* Ends level with Your pages beside it, as Home's lead card does with its column. */
+  .me-hero {
+    display: flex;
+    min-height: 345px;
+    flex-direction: column;
+  }
+  .me-hero > .btn {
+    align-self: flex-start;
+  }
+  .me-hero > .me-under,
+  .me-hero > .me-device {
+    margin-top: auto;
+  }
+  .me-title {
+    font-size: 36px;
+  }
+  .me-title.me-legend,
+  form > .me-title {
+    font-size: 30px;
+  }
+  .me-card,
+  .me-two {
+    padding: 24px;
+  }
+  .me-two {
+    gap: 32px;
+    border: 1px solid var(--rule);
+    border-radius: 22px;
+    background: var(--sheet);
+  }
+  .me-part {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    padding: 0;
+  }
+  .me-bar {
+    height: 60px;
+    margin-top: 0;
+    background: var(--sheet);
+    padding: 0 8px 0 12px;
+  }
+  .me-bar > input {
+    font-size: 16px;
+    font-weight: 500;
+  }
+  .me-plus {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border-radius: 999px;
+    background: var(--fill);
+  }
+  .me-bar-hint:not([hidden]) {
+    display: block;
+    padding-right: 16px;
+  }
+  .me-bar > .btn[data-empty] {
+    display: none;
+  }
+  .me-grades,
+  .me-grade-fields {
+    margin-top: 30px;
+  }
+  .me-grade-fields {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .me-grade {
+    font-size: 52px;
+  }
+  .me-under {
+    border-top: 1px solid var(--rule);
+    padding-top: 20px;
+  }
+}
+:root[data-theme='dark'] .me-stack > .me-bar {
+  background: color-mix(in oklch, var(--sunk) 78%, var(--sheet));
+}
+@media (min-width: 1280px) {
+  .me-two:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .me-grades {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 56px;
+  }
+  .me-switch {
+    grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .me-effect {
+    grid-column: 3;
   }
 }

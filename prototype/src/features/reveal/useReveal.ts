@@ -1,12 +1,13 @@
 import { create } from 'zustand';
 import { useEffect, useMemo } from 'react';
 import { deadlines } from '../../data/seed';
-import { askedYou, circle, presence } from '../../data/seed-student';
+import { circle, presence } from '../../data/seed-student';
 import { daysUntil, nextExam, nextPortion, nodesById, subjectOf, useApp } from '../../data/store';
 import { useLegal } from '../../data/legal';
 import { api, auth } from '../../data/api';
 import { useQuery } from '../../data/api/hooks';
 import { classNotices } from '../classroom/classNotices';
+import { useForMeCount } from './for-me';
 import { useShelfStore } from './useShelf';
 import { REAL } from '../../data/mode';
 import { bindDeviceMemory, bindPracticeDue } from '../../data/device-memory';
@@ -94,7 +95,7 @@ const moduleLabel = (id: string) => {
 };
 
 /** What the class and this account already hold, read from the app. */
-export function useRevealContent(): Content {
+export function useRevealContent(onHome = false): Content {
   const rec = useReveal((s) => s.rec);
   const chat = useApp((s) => s.chatNotices.length);
   const cards = useApp((s) => s.noticeCards);
@@ -102,6 +103,7 @@ export function useRevealContent(): Content {
   const files = useQuery((report) => api.notes.list('class', report), [], ['files']);
   const fileCount = files.status === 'ready' ? files.data.files.length : 0;
   const picks = useShelfStore((s) => s.picks);
+  const asked = useForMeCount(useReveal((s) => (s.rec ? s.userId : null)), onHome);
   const age = rec ? ageDays(rec, new Date()) : 0;
   return useMemo(() => {
     // The next exam's own portion, the same list Home and the shelf read.
@@ -109,42 +111,42 @@ export function useRevealContent(): Content {
     const due = deadlines.filter((d) => d.id !== 'd4' && daysUntil(d.due) >= -1).length + cards.filter((c) => c.due && daysUntil(c.due.start) >= -1).length;
     return {
       files: fileCount,
-      noAsk: REAL,
+      noAsk: REAL && !api.questions,
       notices: classNotices().length + chat + cards.length,
       deadlines: due,
       exam: !!nextExam(),
       timetable: tt.days.length > 0 && Object.values(tt.grid).some((row) => row?.some(Boolean)),
-      // The seed stands in for classmates. Nobody knows a new student on day one, so these arrive from day two.
-      askedYou: age >= 1 ? askedYou.length : 0,
+      // In the demo the seed stands in for classmates. Nobody knows a new student on day one, so these arrive from day two.
+      askedYou: REAL || age >= 1 ? asked : 0,
       circleLive: age >= 1 ? circle.filter((c) => presence[c.id]?.state === 'studying').length : 0,
       ...suggestionModules(REAL, portion, moduleLabel),
       shelf: picks?.length ?? 0,
       // The shelf's best pick names the pages and the reason for today's "open notes" suggestion.
       shelfTop: picks?.[0] ? { fileId: picks[0].candidate.fileId, label: picks[0].candidate.moduleLabel, from: picks[0].candidate.from, to: picks[0].candidate.to, reason: picks[0].reasons[0] ?? '' } : undefined,
     };
-  }, [fileCount, chat, cards, tt, age, picks]);
+  }, [fileCount, chat, cards, tt, asked, age, picks]);
 }
 
 /**
  * Production: only the Home tiles that read the student's own class (coming up, today, the shelf, the
  * exam countdown once the class posts an exam notice with a date, and "Due this week", which counts the same dated
- * rows as Coming up). The rest (readiness, the guide, the focus module,
+ * rows as Coming up), and "Asked you" once somebody has (`asked`: how many the server returned). The rest (readiness, the guide, the focus module,
  * the circle, the goal, the other figures above) have no real source yet and stay out, whatever the account's
  * history, so nothing on Home is a stand-in.
  */
-export function realTiles(v: Visible): Visible {
+export function realTiles(v: Visible, asked = 0): Visible {
   const t = v.tiles;
-  return { ...v, tiles: { subjects: false, comingUp: t.comingUp, today: t.today, shelf: t.shelf, statExam: t.statExam, statDue: t.statDue, statReady: false, statStudied: false, ready: false, guide: false, focus: false, goal: false, circle: false, asked: false } };
+  return { ...v, tiles: { subjects: false, comingUp: t.comingUp, today: t.today, shelf: t.shelf, statExam: t.statExam, statDue: t.statDue, statReady: false, statStudied: false, ready: false, guide: false, focus: false, goal: false, circle: false, asked: asked > 0 } };
 }
 
 /** Which tabs and tiles show now. Until the record loads, everything calm-safe (Home only) shows. */
 export function useVisible(current?: TabId): Visible & { newIds: ItemId[]; ready: boolean } {
   const rec = useReveal((s) => s.rec);
-  const content = useRevealContent();
+  const content = useRevealContent(current === 'today');
   const now = new Date();
   const v = useMemo(() => {
     const raw = rec ? visible(rec, content, now, current) : visible({ ...restart(now), seen: {} }, content, now, current);
-    return REAL ? realTiles(raw) : raw;
+    return REAL ? realTiles(raw, content.askedYou) : raw;
   }, [rec, content, current]); // eslint-disable-line react-hooks/exhaustive-deps
   const ids = useMemo(() => visibleIds(v), [v]);
   useEffect(() => {

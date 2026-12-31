@@ -8,7 +8,10 @@ import { SkeletonSwap } from '../../ui/Skeleton';
 import { ClassCard, ClassCardSkeleton } from './ClassCard';
 import { field } from './Centered';
 import { loadDraft } from './joinSteps';
-import { AskButton, CodeField, Doorway, StepSwap } from './Doorway';
+import { Door } from './Door';
+import { AskButton, CodeField, StepSwap } from './Doorway';
+import { writeName } from './paper';
+import { loadMyName } from './useMyName';
 import { usePeek } from './InvitePreview';
 import { clearCode, forgetConfirmed, normalizeCode, pendingCode, rememberCode, wasConfirmed } from './onboarding';
 
@@ -62,6 +65,12 @@ export function JoinFlow({ auth, userId, email, needsName, suggestedName, onDone
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The page says whose it is. Someone new sees their name appear on it as they type it (NameStep).
+  useEffect(() => {
+    void import('./Landing'); // the next screen, after joining
+    if (!needsName) loadMyName(() => undefined).then((n) => n && writeName(n), () => undefined);
+  }, [needsName]);
+
   const afterName = () => {
     setNamed(true);
     setStep(code ? 'confirm' : 'code');
@@ -74,7 +83,7 @@ export function JoinFlow({ auth, userId, email, needsName, suggestedName, onDone
   };
 
   return (
-    <Doorway account={{ email, onSignOut: signOut }} wide={step === 'start'}>
+    <Door account={{ email, onSignOut: signOut }}>
       <StepSwap k={step} back={back}>
         {step === 'name' && !named && <NameStep auth={auth} userId={userId} initial={suggestedName} onSaved={afterName} />}
         {step === 'code' && <CodeStep initial={code} onCheck={toCode} onNoCode={() => setStep('nocode')} />}
@@ -104,7 +113,7 @@ export function JoinFlow({ auth, userId, email, needsName, suggestedName, onDone
           </Suspense>
         )}
       </StepSwap>
-    </Doorway>
+    </Door>
   );
 }
 
@@ -117,6 +126,7 @@ function NameStep({ auth, userId, initial, onSaved }: { auth: AuthApi; userId: s
   const [error, setError] = useState('');
   const [seen, setSeen] = useState({ blurred: false, submitted: false });
   const clean = name.trim();
+  useEffect(() => writeName(clean), [clean]);
   const short = visibleError(clean.length < 2 ? 'Use at least 2 letters.' : null, seen);
   const shown = short ?? (error || null);
   const save = async () => {

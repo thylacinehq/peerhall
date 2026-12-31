@@ -1,12 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import clsx from 'clsx';
-import { format } from '../../ui/datefmt';
+import { formatDate } from '../../ui/intl';
 import { api } from '../../data/api';
 import { useAction, useQuery } from '../../data/api/hooks';
 import { useSyllabus, type SyllabusIndex } from '../../data/api/syllabus';
 import type { SlotInfo, TimetableData } from '../../data/api/types';
-import { examPhrase, nextExam, nextPortion, useApp } from '../../data/store';
 import type { ID, Weekday } from '../../data/types';
 import { DAY_NAMES, DAY_SHORT, blocksOn, endOf, fmtTime, timetableStamp, toMin } from '../../data/week';
 import { Crumbs } from '../../ui/Crumbs';
@@ -15,27 +14,19 @@ import { QueryView } from '../../ui/QueryView';
 import { Segmented, Tile } from '../../ui/Tile';
 import { Sheet } from '../../ui/Sheet';
 import { SuccessCheck } from '../../ui/Feedback';
-import { showToast } from '../../ui/Toast';
+import { useWide } from '../home/HomeAside';
 import { SetUpWeek } from './SetUpWeek';
-import { slotChangeLine } from './week-setup';
-
-/** True from the laptop breakpoint up: there the period detail sits in the page; below it, it is a bottom sheet. */
-const WIDE = '(min-width: 1024px)';
-function useWide() {
-  return useSyncExternalStore(
-    (f) => {
-      const m = window.matchMedia(WIDE);
-      m.addEventListener('change', f);
-      return () => m.removeEventListener('change', f);
-    },
-    () => window.matchMedia(WIDE).matches,
-    () => true,
-  );
-}
+import { WideWeek } from './WideWeek';
+import { BlockForm, Brushes, CopyDay, freeAdvice, useSetSlot, type Run } from './week-parts';
+import '../../ui/frame.css';
+import '../home/home.css';
+import './class.css';
 
 /**
  * The class week. Anyone in the class can set it for everyone; anyone can also change their own copy
- * (the class's stays as it was). Personal study blocks sit underneath and are never shared.
+ * (the class's stays as it was). Personal study blocks sit underneath and are never shared. A laptop draws it as one
+ * card that fills the window (WideWeek), with who set it and the edit button in the sidebar; a phone keeps it all here.
+ * ?edit opens it ready to change, because that button is outside this page.
  */
 export function TimetablePage() {
   const q = useQuery(() => api.timetable.get(), [], ['timetable']);
@@ -56,20 +47,26 @@ export function TimetablePage() {
 
 function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex; box: string }) {
   const { tt, edited } = td;
-  const [mode, setMode] = useState<'view' | 'edit'>('view');
+  const wide = useWide();
+  const [params, setParams] = useSearchParams();
+  const mode = params.has('edit') && td.editableBy !== 'none' ? 'edit' : 'view';
+  const setMode = (m: 'view' | 'edit') => setParams(m === 'edit' ? { edit: '' } : {}, { replace: true });
   const { run, error } = useAction();
   const setBy = td.setByName;
   // With a server there is one shared week: an edit changes it for everyone, and the labels say so.
   const shared = td.editableBy === 'member';
+  const set = tt.periods.length > 0 && tt.days.length > 0;
 
   return (
     <div className={box}>
+      {!(wide && set) && (
+      <>
       <Crumbs items={[{ label: td.collegeShort }, { label: tt.classLabel, to: '/classroom' }, { label: 'Timetable' }]} />
       <header className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Timetable</h1>
           <p className="mt-0.5 text-[13px] text-ink-2">
-            {timetableStamp(tt, setBy, (iso) => format(new Date(iso), 'd MMM'))}
+            {timetableStamp(tt, setBy, (iso) => formatDate(new Date(iso), { day: 'numeric', month: 'short' }))}
           </p>
         </div>
         {td.editableBy !== 'none' && (
@@ -83,6 +80,8 @@ function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex
           />
         )}
       </header>
+      </>
+      )}
       {error && (
         <p role="alert" className="mt-3 rounded-[14px] border border-rule bg-sheet px-4 py-2.5 text-[13px] text-bad-ink">
           {error}
@@ -99,33 +98,27 @@ function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex
         </p>
       )}
 
-      <div className="mt-4 grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-        <WeekGrid td={td} syl={syl} mode={mode} run={run} onSetUp={() => setMode('edit')} />
-        <MyBlocks syl={syl} />
-      </div>
+      {wide && set ? (
+        <WideWeek td={td} syl={syl} editing={mode === 'edit'} run={run} onDone={() => setMode('view')} />
+      ) : (
+        <div className="mt-4 grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+          <WeekGrid td={td} syl={syl} mode={mode} run={run} onSetUp={() => setMode('edit')} />
+          <MyBlocks syl={syl} />
+        </div>
+      )}
     </div>
   );
 }
 
 // ---------- The grid ----------
 
-type Run = ReturnType<typeof useAction>['run'];
-
+/** The phone's week, and on any screen the way to set one up when the class has none. */
 function WeekGrid({ td, syl, mode, run, onSetUp }: { td: TimetableData; syl: SyllabusIndex; mode: 'view' | 'edit'; run: Run; onSetUp: () => void }) {
   const { tt } = td;
   const slotInfo = (id: ID | null | undefined): SlotInfo | undefined => (id ? td.slots[id] : undefined);
   const isLab = (id: ID) => !!td.slots[id]?.lab;
   const shared = td.editableBy === 'member';
-  // A change to the shared week is live for everyone at once, so it gets an Undo right there.
-  const setSlot = (d: Weekday, p: number, slot: ID | null) => {
-    const was = tt.grid[d]?.[p] ?? null;
-    void run(async () => {
-      await api.timetable.setSlot(d, p, slot);
-      if (shared && was !== slot) {
-        showToast({ text: slotChangeLine(DAY_SHORT[d], fmtTime(tt.periods[p].start), slotInfo(slot)?.code), undo: () => void run(() => api.timetable.setSlot(d, p, was)) });
-      }
-    });
-  };
+  const setSlot = useSetSlot(td, run);
   const [brush, setBrush] = useState<ID | null>(td.slotOrder[0] ?? null);
   const [picked, setPicked] = useState<{ day: Weekday; period: number } | undefined>();
   const now = new Date();
@@ -133,7 +126,6 @@ function WeekGrid({ td, syl, mode, run, onSetUp }: { td: TimetableData; syl: Syl
   const mins = now.getHours() * 60 + now.getMinutes();
   const days = tt.days;
   const editing = mode === 'edit';
-  const wide = useWide();
   // A cell picked while viewing must not carry into editing, where an inverted cell reads as a placed one.
   useEffect(() => setPicked(undefined), [mode]);
 
@@ -167,33 +159,7 @@ function WeekGrid({ td, syl, mode, run, onSetUp }: { td: TimetableData; syl: Syl
 
   return (
     <Tile title={editing ? (shared ? 'Edit for the class' : 'Edit your copy') : 'This week'} className="max-sm:px-3" action={!editing && <span className="text-[12px] text-ink-3">Tap a period</span>}>
-      {editing && (
-        <div className="mt-2">
-          <p className="text-[13px] text-ink-2">
-            {shared ? 'Pick a subject, then tap the periods it goes in. Each tap changes the week for your whole class.' : 'Pick a subject, then tap the periods it goes in.'}
-          </p>
-          <div className="-mx-1 mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Subject to place">
-            {[...td.slotOrder, null].map((id) => {
-              const info = slotInfo(id);
-              const on = brush === id;
-              return (
-                <button
-                  key={id ?? 'free'}
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => setBrush(id)}
-                  className={clsx(
-                    'hit h-8 rounded-full border px-3 font-mono text-[12px] font-semibold transition-colors',
-                    on ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hoverable:text-ink',
-                  )}
-                >
-                  {info?.code ?? 'Free'}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {editing && <Brushes td={td} brush={brush} onBrush={setBrush} />}
 
       <div className="mt-3 min-w-0">
         <table className="w-full table-fixed border-separate border-spacing-[3px] text-center">
@@ -283,13 +249,11 @@ function WeekGrid({ td, syl, mode, run, onSetUp }: { td: TimetableData; syl: Syl
 
       {editing ? (
         <CopyDay td={td} run={run} />
-      ) : pick && wide ? (
-        <PeriodDetail td={td} syl={syl} day={pick.day} period={pick.period} slot={pick.slot} onClose={() => setPicked(undefined)} />
       ) : pick ? (
         // On a phone the detail would open under the grid, half behind the tab bar: it rises as a sheet instead.
         <Sheet title={`${DAY_SHORT[pick.day]} · ${fmtTime(tt.periods[pick.period].start)} to ${fmtTime(tt.periods[pick.period].end)}`} onClose={() => setPicked(undefined)}>
           <div className="px-5 pb-6 pt-2">
-            <PeriodDetail td={td} syl={syl} day={pick.day} period={pick.period} slot={pick.slot} onClose={() => setPicked(undefined)} bare />
+            <PeriodDetail td={td} syl={syl} day={pick.day} period={pick.period} slot={pick.slot} />
           </div>
         </Sheet>
       ) : null}
@@ -297,33 +261,16 @@ function WeekGrid({ td, syl, mode, run, onSetUp }: { td: TimetableData; syl: Syl
   );
 }
 
-function PeriodDetail({ td, syl, day, period, slot, onClose, bare = false }: { td: TimetableData; syl: SyllabusIndex; day: Weekday; period: number; slot: ID | null; onClose: () => void; bare?: boolean }) {
-  const progress = useApp((s) => s.progress);
+function PeriodDetail({ td, syl, day, period, slot }: { td: TimetableData; syl: SyllabusIndex; day: Weekday; period: number; slot: ID | null }) {
   const { run, error } = useAction();
   const [added, setAdded] = useState(false);
   const info = slot ? td.slots[slot] : undefined;
   const p = td.tt.periods[period];
-  // A free period suggests the weakest module in the next exam's portion, when there is one.
-  const exam = nextExam();
-  const portion = nextPortion();
-  const weakest: ID | undefined = portion.find((m) => progress[m]?.state === 'shaky') ?? portion[0];
-  const wCode = weakest ? syl.where(weakest) : '';
+  const advice = freeAdvice(syl);
 
   return (
-    <div className={bare ? '' : 'anim-appear mt-4 rounded-[16px] border border-rule bg-paper p-4'} aria-live="polite">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className={clsx('font-mono text-[12px] text-ink-3', bare && 'hidden')}>
-            {DAY_NAMES[day]} · {fmtTime(p.start)} to {fmtTime(p.end)}
-          </p>
-          <p className="mt-1 text-[15px] font-semibold leading-snug">{info ? info.name : 'Free period'}</p>
-        </div>
-        {!bare && (
-          <button onClick={onClose} aria-label="Close" className="hit grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-3 hoverable:text-ink">
-            <Icon name="close" size={15} />
-          </button>
-        )}
-      </div>
+    <div aria-live="polite">
+      <p className="mt-1 text-[15px] font-semibold leading-snug">{info ? info.name : 'Free period'}</p>
       {info?.subjectId ? (
         <div className="mt-3 flex flex-wrap gap-2">
           <Link to={`/classroom/${info.subjectId}`} className="btn btn-secondary">
@@ -341,87 +288,24 @@ function PeriodDetail({ td, syl, day, period, slot, onClose, bare = false }: { t
         ) : (
           <div className="mt-2">
             <p className="text-[13px] text-ink-2">
-              {weakest ? `${wCode} is your shakiest module in the ${examPhrase(exam)} portion. 15 minutes here would help.` : '15 minutes of study here would help.'}
+              {advice.text}
             </p>
             <button
               onClick={() =>
                 void run(async () => {
-                  await api.studyBlocks.add({ day, start: p.start, minutes: 15, nodeId: weakest });
+                  await api.studyBlocks.add({ day, start: p.start, minutes: 15, nodeId: advice.nodeId });
                   setAdded(true);
                 })
               }
               className="btn btn-primary mt-3"
             >
-              {weakest ? `Plan ${wCode} here` : 'Plan a study block here'}
+              {advice.button}
             </button>
             {error && <p role="alert" className="mt-2 text-[12.5px] text-bad-ink">{error}</p>}
           </div>
         )
       ) : (
         <p className="mt-2 text-[13px] text-ink-2">{info.lab ? 'Lab block. Bring the record book.' : 'Not a module subject, so there is nothing to revise here.'}</p>
-      )}
-    </div>
-  );
-}
-
-function CopyDay({ td, run }: { td: TimetableData; run: Run }) {
-  const { tt } = td;
-  const copyDay = (from: Weekday, to: Weekday[]) => void run(() => api.timetable.copyDay(from, to));
-  const [from, setFrom] = useState<Weekday>(tt.days[0]);
-  const [to, setTo] = useState<Weekday[]>([]);
-  const [done, setDone] = useState('');
-  const all: Weekday[] = [1, 2, 3, 4, 5, 6];
-  return (
-    <div className="mt-4 rounded-[16px] border border-rule bg-paper p-4">
-      <p className="text-[13px] font-semibold">Same as another day</p>
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
-        Copy
-        <select
-          value={from}
-          onChange={(e) => setFrom(Number(e.target.value) as Weekday)}
-          aria-label="Day to copy"
-          className="h-9 rounded-full border border-rule bg-sheet px-3 text-[13px] text-ink"
-        >
-          {tt.days.map((d) => (
-            <option key={d} value={d}>
-              {DAY_NAMES[d]}
-            </option>
-          ))}
-        </select>
-        to
-      </div>
-      <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Days to copy to">
-        {all
-          .filter((d) => d !== from)
-          .map((d) => {
-            const on = to.includes(d);
-            return (
-              <button
-                key={d}
-                aria-pressed={on}
-                onClick={() => setTo(on ? to.filter((x) => x !== d) : [...to, d])}
-                className={clsx('hit h-8 rounded-full border px-3 text-[12.5px] font-semibold', on ? 'border-ink bg-ink text-paper' : 'border-rule text-ink-2 hoverable:text-ink')}
-              >
-                {DAY_SHORT[d]}
-              </button>
-            );
-          })}
-        <button
-          disabled={!to.length}
-          onClick={() => {
-            copyDay(from, to);
-            setDone(`Copied ${DAY_NAMES[from]} to ${to.map((d) => DAY_SHORT[d]).join(', ')}.`);
-            setTo([]);
-          }}
-          className="btn btn-primary ml-auto"
-        >
-          Copy
-        </button>
-      </div>
-      {done && (
-        <p role="status" className="anim-appear mt-2 text-[12.5px] text-verdigris-ink">
-          {done}
-        </p>
       )}
     </div>
   );
@@ -442,13 +326,7 @@ function MyBlocksBody({ blocks, syl }: { blocks: import('../../data/types').Stud
   const { run, error } = useAction();
   const addBlock = (b: Omit<import('../../data/types').StudyBlock, 'id'>) => void run(() => api.studyBlocks.add(b));
   const removeBlock = (id: ID) => void run(() => api.studyBlocks.remove(id));
-  // Modules a block can point at: the exam portion when there is one, else every module of the student's subjects.
-  const portion = syl.examPortion.length ? syl.examPortion : syl.subjects().flatMap((s) => syl.modulesOf(s.id).map((m) => m.id));
   const [adding, setAdding] = useState(false);
-  const [day, setDay] = useState<Weekday>(1);
-  const [start, setStart] = useState('21:00');
-  const [minutes, setMinutes] = useState(30);
-  const [nodeId, setNodeId] = useState<ID>(portion[0]);
   const order: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 
   return (
@@ -498,45 +376,7 @@ function MyBlocksBody({ blocks, syl }: { blocks: import('../../data/types').Stud
       )}
 
       {adding ? (
-        <form
-          className="anim-appear mt-3 grid grid-cols-2 gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            addBlock({ day, start, minutes, nodeId });
-            setAdding(false);
-          }}
-        >
-          <select value={day} onChange={(e) => setDay(Number(e.target.value) as Weekday)} aria-label="Day" className="h-10 rounded-full border border-rule bg-paper px-3 text-[13px] text-ink">
-            {order.map((d) => (
-              <option key={d} value={d}>
-                {DAY_NAMES[d]}
-              </option>
-            ))}
-          </select>
-          <input type="time" value={start} onChange={(e) => setStart(e.target.value)} aria-label="Start time" className="h-10 rounded-full border border-rule bg-paper px-3 font-mono text-[13px] text-ink" />
-          <select value={nodeId} onChange={(e) => setNodeId(e.target.value)} aria-label="Module" className="col-span-2 h-10 rounded-full border border-rule bg-paper px-3 text-[13px] text-ink">
-            {portion.map((m) => (
-              <option key={m} value={m}>
-                {syl.where(m)} · {syl.node(m)?.name}
-              </option>
-            ))}
-          </select>
-          <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} aria-label="How long" className="h-10 rounded-full border border-rule bg-paper px-3 text-[13px] text-ink">
-            {[15, 20, 30, 45, 60].map((m) => (
-              <option key={m} value={m}>
-                {m} min
-              </option>
-            ))}
-          </select>
-          <div className="flex gap-2">
-            <button type="submit" className="btn btn-primary flex-1 justify-center">
-              Add
-            </button>
-            <button type="button" onClick={() => setAdding(false)} className="btn btn-tertiary">
-              Cancel
-            </button>
-          </div>
-        </form>
+        <BlockForm syl={syl} onAdd={addBlock} onClose={() => setAdding(false)} />
       ) : (
         <button onClick={() => setAdding(true)} className="btn btn-secondary mt-3 self-start">
           + Add a block

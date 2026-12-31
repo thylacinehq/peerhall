@@ -52,6 +52,7 @@ export const DEVICE_KEYS: readonly DeviceKey[] = [
   { key: 'peerhall-home-counted', store: 'local', scope: 'user', why: 'first Home visit today' },
   { key: 'peerhall-pending-delete', store: 'local', scope: 'user', why: 'deletes in their undo window; never run as the next person' },
   { key: 'peerhall-whatsnew-run', store: 'session', scope: 'user', why: 'tour in progress' },
+  { key: 'peerhall-questions', store: 'local', scope: 'user', why: 'demo class questions and answers' },
   { key: 'peerhall-return-to', store: 'session', scope: 'user', why: 'page to land on after signing back in' },
   { key: 'peerhall-invite-confirmed', store: 'session', scope: 'user', why: '"Join this class" already said; would auto-join the next person' },
   // Consent (the 18+ answer is one person's), optional consents, shares and takedown reports. Cleared through the
@@ -75,12 +76,13 @@ export const DEVICE_KEYS: readonly DeviceKey[] = [
   // ---------- auth: owned by the auth layer ----------
   { key: 'sb-', prefix: true, store: 'local', scope: 'auth', why: 'Supabase session; its signOut removes it' },
   { key: 'peerhall-demo-session', store: 'local', scope: 'auth', why: 'demo session; demo signOut removes it' },
+  { key: 'ph-front', store: 'session', scope: 'auth', why: 'the landing page shows / as its address (public/first.js)' },
   { key: 'peerhall-was-signed-in', store: 'local', scope: 'auth', why: 'tells a dropped session from a sign-out (onboarding.ts)' },
   { key: 'ph-account-deleted', store: 'local', scope: 'auth', why: 'shows the goodbye page after a delete (onboarding.ts)' },
 ];
 
 /** Strings that look like keys but are not stored: an event name, a download file name. */
-export const NOT_KEYS: readonly string[] = ['peerhall-draft', 'peerhall-my-data.json'];
+export const NOT_KEYS: readonly string[] = ['peerhall-draft', 'peerhall-my-data.json', 'ph-paper', 'ph-first'];
 
 /** The registry entry for a stored key, or undefined when nothing names it. */
 export function entryFor(key: string, store?: KeyStore): DeviceKey | undefined {

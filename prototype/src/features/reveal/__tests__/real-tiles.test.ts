@@ -19,4 +19,10 @@ describe('Home tiles signed in', () => {
     const t = realTiles(v).tiles;
     expect([t.statReady, t.statStudied, t.ready, t.guide, t.focus, t.goal, t.circle, t.asked]).toEqual([false, false, false, false, false, false, false, false]);
   });
+
+  it('shows "Asked you" only when the server returned a question', () => {
+    const v = { calm: false, day: 30, tabs: { today: true, notes: true, search: true, classroom: true, me: true }, tiles: all(true) } as Visible;
+    expect(realTiles(v, 0).tiles.asked).toBe(false);
+    expect(realTiles({ ...v, tiles: all(false) }, 2).tiles.asked).toBe(true);
+  });
 });

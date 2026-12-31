@@ -6,7 +6,8 @@ import { explain } from '../../data/api/errors';
 import type { ClassPreview } from '../../data/api/types';
 import { SkeletonSwap } from '../../ui/Skeleton';
 import { ClassCard, ClassCardSkeleton } from './ClassCard';
-import { AskButton, CodeField, Doorway, StepSwap } from './Doorway';
+import { Door } from './Door';
+import { AskButton, CodeField, StepSwap } from './Doorway';
 import { SignInPanel } from './SignInPanel';
 import { clearCode, isPlausibleCode, normalizeCode, rememberCode, rememberConfirmed } from './onboarding';
 
@@ -60,7 +61,7 @@ export function InvitePreview({ auth, home }: { auth: AuthApi | null; home: stri
 
   const bad = view.s === 'bad';
   return (
-    <Doorway>
+    <Door>
       <StepSwap k={bad ? 'bad' : view.s === 'error' ? 'error' : 'card'}>
         {bad && (
           <div>
@@ -94,8 +95,8 @@ export function InvitePreview({ auth, home }: { auth: AuthApi | null; home: stri
             </SkeletonSwap>
             {view.s === 'ready' &&
               (joining && auth ? (
-                <div className="anim-fade mt-5 rounded-tile border border-rule bg-sheet p-5">
-                  <h2 className="text-[15px] font-semibold">Sign in to join</h2>
+                <div className="anim-fade mt-6">
+                  <h2 className="text-[17px] font-semibold">Sign in to join</h2>
                   <p className="mb-4 mt-1 text-[13px] text-ink-2">Your invite is saved.</p>
                   <SignInPanel auth={auth} />
                 </div>
@@ -116,6 +117,6 @@ export function InvitePreview({ auth, home }: { auth: AuthApi | null; home: stri
           </div>
         )}
       </StepSwap>
-    </Doorway>
+    </Door>
   );
 }

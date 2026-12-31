@@ -52,7 +52,7 @@ async function signUp(name = 'Test Student') {
     await p.getByRole('button', { name: 'Accept and continue' }).click();
   }
   await p.locator('#ec-email').fill('student@example.com');
-  await p.getByRole('button', { name: 'Email me a code' }).click();
+  await p.getByRole('button', { name: 'Send the code' }).click();
   await p.getByLabel('6-digit code').fill('123456');
   await p.locator('#nm').fill(name);
   await p.getByRole('button', { name: 'Continue' }).click();
@@ -62,17 +62,17 @@ async function signUp(name = 'Test Student') {
 
 await step('a first visit shows the welcome page, not the app', async () => {
   await go('/today');
-  expect(await p.getByRole('heading', { level: 1 }).innerText().then((t) => /students know/i.test(t)), 'no one-line pitch');
+  expect(await p.getByRole('heading', { level: 1 }).innerText().then((t) => /Sign in to start it/i.test(t)), 'no one-line pitch');
   // Signed out with accounts, a search box could only say "sign in first": it is gone.
   expect(!(await p.getByRole('search').count()), 'a dead search box is shown signed out');
-  expect(await p.getByRole('button', { name: 'Have an invite code?' }).count(), 'no invite disclosure');
+  expect(await p.getByRole('button', { name: 'I have an invite code' }).count(), 'no invite disclosure');
   expect(await p.getByText('We never ask for your college portal password.').first().count(), 'no portal line');
   expect(!(await p.getByRole('heading', { name: 'Today', exact: true }).count()), 'app opened without sign-in');
   const wide = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(!wide, 'sideways scroll');
 });
 await step('welcome page: a code leads to the class preview', async () => {
-  await p.getByRole('button', { name: 'Have an invite code?' }).click();
+  await p.getByRole('button', { name: 'I have an invite code' }).click();
   await p.getByLabel('Invite code or link').fill('DEMO1234');
   await p.getByRole('button', { name: 'Look up' }).click();
   await p.waitForURL(/\/j\/DEMO1234/);
@@ -135,7 +135,7 @@ await step('sign up: email code, name, confirm the class, land on Today', async 
   await p.getByLabel(/I accept the terms/).check();
   await p.getByRole('button', { name: 'Accept and continue' }).click();
   await p.locator('#ec-email').fill('student@example.com');
-  await p.getByRole('button', { name: 'Email me a code' }).click();
+  await p.getByRole('button', { name: 'Send the code' }).click();
   await p.getByLabel('6-digit code').fill('123456');
   await p.locator('#nm').fill('Test Student');
   await p.getByRole('button', { name: 'Continue' }).click();
@@ -266,11 +266,12 @@ await step('timetable: edit my copy, then undo', async () => {
 });
 await step('classroom: notices come first, a pasted notice lands in the stream, adding can be undone', async () => {
   await go('/classroom');
-  const stream = p.getByRole('heading', { name: 'From your class' });
+  const stream = p.getByRole('heading', { name: 'Notices', exact: true });
   const subj = p.getByRole('heading', { name: 'Subjects' });
   const [ys, yj] = [await stream.boundingBox(), await subj.boundingBox()];
   expect(ys && yj && ys.y < yj.y, 'notices are not above the subjects');
   expect(!(await p.getByText(/new notices$/).count()), 'the fake notices pill is back');
+  await p.getByTestId('class-paste').click();
   await p.locator('#paste-notice').fill('Submit the CN assignment before Friday');
   // "Before Friday" is read, then confirmed: an inferred date is never added on its own.
   if (await p.getByRole('button', { name: /^Yes, / }).count()) await p.getByRole('button', { name: /^Yes, / }).click();
@@ -283,10 +284,33 @@ await step('classroom: notices come first, a pasted notice lands in the stream, 
   expect(!(await p.locator('[data-card]').count()), 'undo did not take the card back');
 });
 await step('classroom: a guessed date is never printed as fact', async () => {
+  if (!(await p.locator('#paste-notice').count())) await p.getByTestId('class-paste').click();
   await p.locator('#paste-notice').fill('Lab record submission on 5/1');
   const due = p.getByText(/^Due .* or .*\?$/);
   await due.waitFor({ timeout: 5000 });
   await p.getByRole('button', { name: 'Clear' }).click();
+});
+await step('questions: ask the class, open it, answer it, take it back', async () => {
+  await go('/classroom/questions');
+  const q = 'Why does BFS need a queue and not a stack?';
+  await p.getByTestId('ask-bar').click();
+  const form = p.getByRole('form', { name: 'Ask a question' });
+  await form.getByLabel('Your question, in one line').fill(q);
+  await form.locator('.btn-primary, .btn-secondary').click();
+  await p.getByRole('link', { name: new RegExp(q.replace('?', '\\?')) }).first().click();
+  await p.waitForURL(/\/classroom\/questions\/.+/);
+  await p.getByRole('heading', { name: q }).waitFor();
+  // A phone number never goes out: the words stay in the box and the reason is said.
+  await p.getByRole('button', { name: 'Add your own answer' }).first().click();
+  await p.getByLabel('Your answer', { exact: true }).fill('Call me on 9847012345');
+  await p.getByRole('button', { name: 'Send answer' }).click();
+  await p.getByRole('alert').first().waitFor();
+  await p.getByLabel('Your answer', { exact: true }).fill('A queue visits level by level, so the first time you reach a node is the shortest way.');
+  await p.getByRole('button', { name: 'Send answer' }).click();
+  await p.getByText('A queue visits level by level').first().waitFor();
+  await p.locator('#main').getByRole('button', { name: 'Remove', exact: true }).first().click();
+  await p.getByRole('button', { name: 'Remove', exact: true }).first().click();
+  await p.getByText(/^Removed your/).first().waitFor();
 });
 await step('search to practice: shaky topic offers Practise, Close returns to the search', async () => {
   await go('/search?q=' + encodeURIComponent('Why does Dijkstra fail with negative edge weights?'));
@@ -328,7 +352,7 @@ await step('you: a tapped study day, a new target and a new mark', async () => {
   const days = p.locator('#activity .you-day[data-k="4"]:visible');
   await days.last().click();
   await p.locator('#activity [aria-live]').getByText(/min over/).waitFor();
-  await p.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  await p.getByRole('button', { name: 'Change the numbers' }).first().click();
   await p.getByLabel('CGPA target').fill('8.2');
   await p.getByRole('button', { name: 'Save' }).click();
   await p.getByRole('region', { name: 'Your grades' }).getByText('8.2', { exact: true }).waitFor();
@@ -408,13 +432,15 @@ await step('people: everyone is listed once, and someone with no chat yet can be
 });
 await step('people: join a group from the invite, and it opens', async () => {
   await p.getByRole('link', { name: 'Back to People' }).click();
+  // One thing waits at a time: Next goes past the chat request to the group.
+  if (!(await p.getByRole('button', { name: 'Accept: Exam week revision' }).count())) await p.getByRole('button', { name: /^Next/ }).click();
   await p.getByRole('button', { name: 'Accept: Exam week revision' }).click();
   await p.waitForURL(/\/messages\/demo-group-1/);
   await p.getByRole('log').getByText(/one module a night/).waitFor();
   await p.getByRole('link', { name: 'Back to People' }).click();
   await p.getByRole('button', { name: 'Groups', exact: true }).click();
   await p.getByRole('link', { name: /Exam week revision/ }).waitFor();
-  expect(!(await p.getByText('Waiting for you').count()), 'the answered invite is still waiting');
+  expect(!(await p.getByText('wants you in Exam week revision').count()) && !(await p.getByRole('button', { name: /Exam week revision$/ }).count()), 'the answered invite is still waiting');
 });
 await step('people: a request to another college picks its topic from the question', async () => {
   await go('/messages');
@@ -807,7 +833,7 @@ await step('Me: My reports, a correction and the grievance officer; the footer h
   expect(!(await p.getByRole('link', { name: 'Takedown log' }).count()), 'the takedown log is still in the footer');
   await p.getByTestId('me-rows').getByRole('link', { name: /^Account and data/ }).click();
   await p.waitForURL(/\/me\/account$/);
-  await p.locator('#main').getByRole('link', { name: 'Ask for a correction' }).waitFor();
+  await p.locator('#main').getByRole('link', { name: 'Something about me is wrong' }).waitFor();
   await go('/me/help');
   const rights = p.getByTestId('me-help');
   await rights.waitFor();
@@ -985,7 +1011,7 @@ async function signUpQ(name) {
     await q.getByRole('button', { name: 'Accept and continue' }).click();
   }
   await q.locator('#ec-email').fill(`${name.toLowerCase().replace(/\W+/g, '')}@example.com`);
-  await q.getByRole('button', { name: 'Email me a code' }).click();
+  await q.getByRole('button', { name: 'Send the code' }).click();
   await q.getByLabel('6-digit code').fill('123456');
   await q.locator('#nm').fill(name);
   await q.getByRole('button', { name: 'Continue' }).click();

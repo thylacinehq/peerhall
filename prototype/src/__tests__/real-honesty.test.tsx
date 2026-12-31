@@ -55,14 +55,14 @@ afterEach(() => {
 });
 
 describe('a real class sees no empty demo furniture', () => {
-  it('Subject page: the margin is the files on the module, with no Dated/Kept/Doubts tabs and no Ask', async () => {
+  it('Subject page: the margin holds the module\'s questions and files, with no Dated or Kept tab and nothing from the demo', async () => {
     await load(true);
     const html = await page('../features/classroom/SubjectPage', 'SubjectPage', '/classroom/s-1', '/classroom/:subjectId');
     expect(html).toContain('Zebra Studies');
     expect(html).toContain('aria-label="Margin"');
-    expect(html).toContain('No files on this module yet');
-    expect(html).not.toContain('role="tablist"');
-    for (const s of ['Dated', 'Doubts', 'Ask about this module', 'Ask the first question', 'Ask about it']) expect(html, s).not.toContain(s);
+    expect(html).toContain('id="margin-questions"');
+    expect(html).toContain('id="margin-files"');
+    for (const s of ['Dated', 'Doubts', 'Kept', '% right', 'Practise']) expect(html, s).not.toContain(s);
   });
 
   it('Search: no "asked most in past papers" box while the class has no past paper', async () => {
@@ -105,7 +105,7 @@ describe('the demo keeps all of it', () => {
     await load(false);
     const html = await page('../features/classroom/SubjectPage', 'SubjectPage', '/classroom/daa', '/classroom/:subjectId');
     expect(html).toContain('role="tablist"');
-    expect(html).toContain('Doubts');
+    for (const s of ['Questions', 'Dated', 'Kept']) expect(html, s).toContain(s);
     expect(html).toContain('Ask');
   }, 30_000);
 

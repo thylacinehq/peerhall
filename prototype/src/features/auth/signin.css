@@ -1,0 +1,470 @@
+/*
+ * The page between the landing page and Home. Words on the left, the blank notebook page on the right (on a phone the
+ * page is on top). The page itself is one element outside React (paper.ts), so it never blinks between steps.
+ *
+ * The first two rules are the frame: where the page and the words sit, in screen units. The landing page ends in this
+ * frame and first.js paints it before the app has loaded, so the same two rules are in the landing generator
+ * (build.py, FRAME) and in public/first.js. signin-frame.test.ts fails when the three differ.
+ */
+/* frame:start */
+html{--p-u:calc(1/var(--zoom,1));--p-r:calc(clamp(13.44px,min(1.0417vw,1.852vh),35.2px)*var(--p-u));--p-pad:clamp(calc(var(--p-r)*1.25),calc(3.6vw*var(--p-u)),calc(var(--p-r)*6));--p-g:calc(var(--p-r)*1.6);--p-x:calc(38.9vw*var(--p-u));--p-y:var(--p-g);--p-w:calc(100vw*var(--p-u) - var(--p-x) - var(--p-g));--p-h:calc(100svh*var(--p-u) - var(--p-g)*2);--p-t:max(calc(var(--p-r)*5),calc(25.2svh*var(--p-u)));--p-f:calc(var(--p-r)*4.4);--p-i:max(var(--p-w),calc(var(--p-h)*.7777));--p-c:calc(var(--p-r)*1.4667)}
+@media(max-aspect-ratio:1/1){html{--p-r:calc(clamp(13.44px,min(4.103vw,2.2vh),30.4px)*var(--p-u));--p-x:var(--p-r);--p-y:calc(var(--p-r)*5.125);--p-w:calc(100vw*var(--p-u) - var(--p-r)*2);--p-h:calc(30.6svh*var(--p-u));--p-t:calc(var(--p-y) + var(--p-h) + var(--p-r)*1.5);--p-f:calc(var(--p-r)*2.75)}}
+/* frame:end */
+
+@font-face {
+  font-family: 'Peerhall Door';
+  font-weight: 500 800;
+  font-display: swap;
+  src: url('/about/img/manrope.woff2') format('woff2');
+}
+
+html[data-paper] {
+  background: var(--paper);
+}
+html[data-paper] body {
+  background: none;
+}
+
+/* The page. The box is the photo from its top line down; .pp-b slides up inside it to say how much of it shows, and
+   .pp-i slides back by as much, so cutting the page shorter only ever moves layers. */
+#ph-paper {
+  position: fixed;
+  z-index: -1;
+  left: var(--p-x);
+  top: var(--p-y);
+  width: var(--p-w);
+  height: calc(var(--p-i) * 1.2858);
+  overflow: hidden;
+  border-radius: var(--p-c);
+  transform-origin: 0 0;
+  pointer-events: none;
+  user-select: none;
+  --cut: calc(var(--p-i) * 1.2858 - var(--p-h));
+}
+#ph-paper .pp-b,
+#ph-paper .pp-i {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.45s cubic-bezier(0.5, 0, 0.15, 1);
+}
+#ph-paper .pp-b {
+  overflow: hidden;
+  border-radius: var(--p-c);
+  transform: translateY(calc(var(--cut) * -1));
+}
+#ph-paper .pp-i {
+  transform: translateY(var(--cut));
+}
+#ph-paper .pp-s {
+  position: absolute;
+  left: calc((var(--p-w) - var(--p-i)) / 2);
+  top: calc(var(--p-i) * -0.1753);
+  width: var(--p-i);
+  height: calc(var(--p-i) * 1.4611);
+}
+#ph-paper img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* As tall as the part of the page that shows; paper.ts reads it to find the middle. */
+#ph-paper .pp-h {
+  position: absolute;
+  visibility: hidden;
+  width: 0;
+  height: calc(var(--p-i) * 1.2858 - var(--cut));
+}
+/* Your name, and the line under it. Each is uncovered by a sliding window, never by a changing clip. */
+#ph-paper .pp-w {
+  position: absolute;
+  overflow: hidden;
+  transform: translateX(-101%);
+}
+#ph-paper .pp-w > * {
+  transform: translateX(101%);
+}
+#ph-paper .pp-name {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  color: oklch(0.42 0.085 185);
+}
+#ph-paper .pp-name g {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#ph-paper .pp-class g[data-key^='label'] {
+  opacity: 0.76;
+}
+#ph-paper .pp-class text {
+  fill: currentColor;
+  font: 500 21px 'Peerhall Door', Manrope, sans-serif;
+}
+#ph-paper .pp-name path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* A name in a script the pen does not know: the reader's own font, on the same line. */
+#ph-paper .pp-other {
+  inset: calc(var(--p-i) * (var(--ny, 324) - 71) / 720) 10% auto;
+  rotate: var(--nr, 0rad);
+  text-align: center;
+  width: auto;
+  height: auto;
+  overflow: hidden;
+  font: 500 calc(var(--p-i) * 0.075) / calc(var(--p-i) * 0.118) 'Peerhall Door', Manrope, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#ph-paper .pp-line {
+  left: calc(var(--p-i) * (720 - var(--nw, 440)) / 1440);
+  width: calc(var(--p-i) * var(--nw, 440) / 720);
+  top: calc(var(--p-i) * (var(--ny, 324) + 17) / 720);
+  height: 1.7%;
+  rotate: var(--nr, 0rad);
+}
+#ph-paper .pp-line svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#ph-paper .pp-line path {
+  fill: none;
+  stroke: oklch(0.55 0.11 178);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+
+/* The words. */
+.door {
+  position: relative;
+  min-height: calc(100svh * var(--p-u));
+  color: var(--ink);
+  font-family: 'Peerhall Splash', 'Peerhall Door', Manrope, sans-serif;
+  font-weight: 500;
+  font-size: calc(var(--p-r) * 1.12);
+  line-height: 1.5;
+}
+.door-top {
+  position: absolute;
+  left: var(--p-pad);
+  top: calc(var(--p-r) * 1.25);
+  width: calc(var(--p-x) - var(--p-pad) - var(--p-r) * 2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--p-r);
+}
+.door-mark {
+  font: 800 calc(var(--p-r) * 1.375) / calc(var(--p-r) * 3.0625) 'Peerhall Splash', 'Peerhall Door', Manrope, sans-serif;
+  letter-spacing: -0.04em;
+}
+.door-who {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+.door-col {
+  padding: var(--p-t) 0 calc(var(--p-r) * 2.5) var(--p-pad);
+  width: min(calc(var(--p-x) - var(--p-r) * 2.4), calc(var(--p-pad) + var(--p-r) * 30));
+}
+.door-col :is(h1, .door-h) {
+  font-size: calc(var(--p-r) * 2.6);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.door[data-kind='sign'] h1 {
+  font-size: var(--p-f);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+}
+.door[data-kind='sign'] h1 + p {
+  margin: calc(var(--p-r) * 1.2) 0 calc(var(--p-r) * 1.85);
+  font-size: calc(var(--p-r) * 1.33);
+  line-height: 1.4;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+html[data-paper='join'] .door-col h1 + p {
+  margin-top: calc(var(--p-r) * 0.7);
+  font-size: max(calc(var(--p-r) * 1.12), 15px);
+}
+/* The small print of every step, at a size that belongs beside these headings. */
+.door-col :is(p, dl, label, li, .label-caps, legend) {
+  font-size: max(calc(var(--p-r) * 1), 14px);
+}
+.door-col :is(button, a):not(.btn, .press, li *) {
+  font-size: max(calc(var(--p-r) * 1), 14px);
+}
+.door-col .btn {
+  height: auto;
+  min-height: max(calc(var(--p-r) * 3.73), 46px);
+  font-size: max(calc(var(--p-r) * 1.12), 15px);
+  font-weight: 700;
+  white-space: normal;
+}
+.door-col .btn-secondary {
+  border: 1px solid var(--rule);
+}
+.door-col .btn-tertiary {
+  min-height: 44px;
+  font-size: max(var(--p-r), 14px);
+}
+.door-col input:not([type='radio'], [type='checkbox'], .code-input) {
+  height: max(calc(var(--p-r) * 3.73), 46px);
+  padding-inline: calc(var(--p-r) * 1.5);
+  font-size: max(calc(var(--p-r) * 1.12), 16px);
+  background: var(--sheet);
+}
+.door-col .door-note {
+  font-size: max(calc(var(--p-r) * 0.94), 13.5px);
+}
+.door-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+.door-link > span {
+  border-bottom: 2px solid var(--ink-2);
+  padding: 0.25em 0;
+}
+.door-col .door-fin {
+  display: flex;
+  gap: 0 1.6em;
+  margin-top: calc(var(--p-r) * 1.2);
+}
+.door-fin a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 0.25em;
+}
+.door-fin a:hover {
+  text-decoration-color: currentColor;
+}
+/* What this wait is for: said once it is slow. */
+.door-wait {
+  color: var(--ink-2);
+}
+/* The first paint had these words already: only what is new comes in. */
+.door-in {
+  animation: door-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes door-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--p-r) * 1.2));
+  }
+}
+/* The class being started, written on the page itself. A button lies over each answer that can be changed. */
+.page-lines {
+  display: none;
+}
+@media (min-width: 1024px) and (min-aspect-ratio: 1/1) {
+  .door-line {
+    display: none;
+  }
+  .page-lines {
+    position: fixed;
+    display: block;
+    left: calc(var(--p-x) + (var(--p-w) - var(--p-i)) / 2);
+    top: var(--p-y);
+    width: 0;
+    height: 0;
+  }
+  .page-line {
+    --k: calc(var(--p-i) / 720);
+    position: absolute;
+    left: calc(44 * var(--k));
+    top: calc((var(--y) - 126.2 - 29) * var(--k));
+    width: calc(664 * var(--k));
+    height: calc((37.6 * var(--n)) * var(--k));
+    border-radius: calc(10 * var(--k));
+    transition: background-color 0.15s;
+  }
+  .page-line > span {
+    position: absolute;
+    right: calc(9 * var(--k));
+    top: 50%;
+    color: oklch(0.42 0.085 185);
+    font-size: calc(13 * var(--k));
+    font-weight: 700;
+    opacity: 0;
+    transform: translateY(-50%);
+    transition: opacity 0.15s;
+  }
+  .page-line:is(:hover, :focus-visible) {
+    background: oklch(0.55 0.11 178 / 0.14);
+  }
+  .page-line:is(:hover, :focus-visible) > span {
+    opacity: 1;
+  }
+  .page-line:focus-visible {
+    outline: 2px solid oklch(0.42 0.085 185);
+    outline-offset: 1px;
+  }
+  /* Steps over the page only fade: inside a moving step, fixed would mean fixed to the step. */
+  .door [data-step]:has(.page-lines) {
+    animation-name: fade-in;
+  }
+}
+
+/* The screens built on Centered (a sign-in that could not be checked, the staging notice) take the same frame while
+   the page is up. */
+html[data-paper] .centered {
+  display: block;
+  position: relative;
+  min-height: calc(100svh * var(--p-u));
+  padding: var(--p-t) 0 calc(var(--p-r) * 2.5) var(--p-pad);
+  background: none;
+}
+html[data-paper] .centered::before {
+  content: 'peerhall';
+  position: absolute;
+  left: var(--p-pad);
+  top: calc(var(--p-r) * 1.25);
+  font: 800 calc(var(--p-r) * 1.375) / calc(var(--p-r) * 3.0625) 'Peerhall Splash', 'Peerhall Door', Manrope, sans-serif;
+  letter-spacing: -0.04em;
+}
+html[data-paper] .centered .wordmark {
+  display: none;
+}
+html[data-paper] .centered > div {
+  max-width: none;
+  width: min(calc(var(--p-x) - var(--p-pad) - var(--p-r) * 2.4), calc(var(--p-r) * 30));
+  text-align: left;
+}
+
+/* The 18+ and terms box is a step in the same place: its words take the left column and the page stays in view. */
+html[data-paper] [aria-labelledby='gate-title'] > div {
+  inset: 0 auto 0 0;
+  width: calc(var(--p-x) - 1px);
+  background: var(--paper);
+  backdrop-filter: none;
+}
+html[data-paper] [aria-labelledby='gate-title'] > form {
+  /* At the height of the other steps, or higher when the box needs the room. */
+  --top: max(calc(var(--p-r) * 4.6), min(var(--p-t), calc(100svh * var(--p-u) - var(--p-r) * 42)));
+  inset: calc(var(--top) - 4px) auto auto calc(var(--p-pad) - 4px);
+  width: min(calc(var(--p-x) - var(--p-pad) - var(--p-r) * 2), calc(var(--p-r) * 30));
+  max-height: calc(100svh * var(--p-u) - var(--top) - var(--p-r));
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-family: 'Peerhall Splash', 'Peerhall Door', Manrope, sans-serif;
+}
+html[data-paper] [aria-labelledby='gate-title'] h2 {
+  font-size: calc(var(--p-r) * 2.6);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+}
+html[data-paper] [aria-labelledby='gate-title'] :is(h2 + p, label, legend) {
+  font-size: max(var(--p-r), 14px);
+}
+html[data-paper] [aria-labelledby='gate-title'] .btn {
+  height: auto;
+  min-height: max(calc(var(--p-r) * 3.73), 46px);
+  font-size: max(calc(var(--p-r) * 1.12), 15px);
+  font-weight: 700;
+}
+
+/* While the class loads under the page, Home is there but not seen; then the page goes to its place. */
+html:is([data-paper='in'], [data-paper='go']) {
+  overflow: hidden;
+}
+html:is([data-paper='in'], [data-paper='go']) .door {
+  position: fixed;
+  inset: 0;
+  z-index: 71;
+  pointer-events: none;
+}
+html[data-paper='in'] .door-col button {
+  pointer-events: auto;
+}
+/* The staging site's own button waits as well. */
+html:is([data-paper='in'], [data-paper='go']) [data-testid='whats-new'] {
+  visibility: hidden;
+}
+html[data-paper='in'] #root > :has(#main) {
+  opacity: 0;
+}
+html[data-paper='go'] #ph-paper {
+  z-index: 70;
+  will-change: transform;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  #ph-paper {
+    position: absolute;
+  }
+  /* Longer steps get the room: only the top of the page stays. */
+  html[data-paper='join'] {
+    --p-h: calc(var(--p-r) * 9);
+  }
+  .door-top {
+    width: auto;
+    right: var(--p-pad);
+  }
+  .door-col {
+    width: auto;
+    padding-right: var(--p-pad);
+  }
+  .door-col :is(h1, .door-h),
+  html[data-paper] [aria-labelledby='gate-title'] h2 {
+    font-size: calc(var(--p-r) * 1.9);
+  }
+  .door[data-kind='sign'] h1 + p {
+    margin: calc(var(--p-r) * 0.6) 0 calc(var(--p-r) * 1.25);
+    font-size: calc(var(--p-r) * 1.125);
+  }
+  html[data-paper] .centered {
+    padding-right: var(--p-pad);
+  }
+  html[data-paper] .centered > div {
+    width: auto;
+  }
+  html[data-paper] [aria-labelledby='gate-title'] > div {
+    inset: calc(var(--p-y) + var(--p-h) + 1px) 0 0 0;
+    width: auto;
+  }
+  html[data-paper] [aria-labelledby='gate-title'] > form {
+    inset: auto 0 0 0;
+    width: auto;
+    max-height: calc(100dvh * var(--p-u) - var(--p-r) * 4.6);
+    padding: calc(var(--p-r) * 1.4) var(--p-pad) max(1.25rem, env(safe-area-inset-bottom));
+    background: var(--paper);
+  }
+}
+/* A phone held sideways. */
+@media (min-aspect-ratio: 1/1) and (max-height: 480px) {
+  .door[data-kind='sign'] h1,
+  .door-col :is(h1, .door-h) {
+    font-size: calc(var(--p-r) * 2.2);
+  }
+  .door[data-kind='sign'] h1 + p {
+    margin: calc(var(--p-r) * 0.6) 0 calc(var(--p-r) * 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .door-in {
+    animation: fade-in 0.12s linear both;
+  }
+  #ph-paper .pp-b,
+  #ph-paper .pp-i {
+    transition: none;
+  }
+}

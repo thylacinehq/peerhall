@@ -228,7 +228,7 @@ export function EmailCode({
         }}
       >
         <BackButton onClick={onBack}>Back</BackButton>
-        <label htmlFor="ec-email" className="label-caps text-ink-3">
+        <label htmlFor="ec-email" className={headed ? 'sr-only' : 'label-caps text-ink-3'}>
           Email
         </label>
         <input
@@ -271,7 +271,7 @@ export function EmailCode({
         <ErrorLine id={errId} message={error} className="mt-2" />
         <p className="mt-2 text-[12.5px] text-ink-3">Any email you read works.</p>
         <button type="submit" disabled={!email.trim()} aria-disabled={busy !== null || undefined} className="btn btn-primary mt-3 w-full justify-center">
-          <BusyLabel state={busy === 'send' ? 'busy' : 'rest'} rest="Email me a code" busy="Sending the code" />
+          <BusyLabel state={busy === 'send' ? 'busy' : 'rest'} rest="Send the code" busy="Sending the code" />
         </button>
       </form>
     );
@@ -401,7 +401,7 @@ function CodeSlots({
             <span
               key={i}
               style={busy ? { animationDelay: `${i * 30}ms` } : undefined}
-              className={`relative grid h-[52px] w-11 place-items-center rounded-card border bg-sunk font-mono text-[22px] font-medium text-ink transition-colors duration-[var(--dur-fast)] lg:w-[52px] ${
+              className={`relative grid h-[52px] w-11 place-items-center rounded-card border bg-sunk font-mono text-[22px] font-medium text-ink transition-colors duration-[var(--dur-fast)] lg:w-[clamp(44px,calc(var(--p-r,16px)*3.4),64px)] ${
                 busy ? 'slot-sweep border-rule opacity-70' : at ? 'border-verdigris' : 'border-rule'
               }`}
             >

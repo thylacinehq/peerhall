@@ -24,16 +24,6 @@
   animation: arc-draw var(--dur-slow) var(--ease-out) both;
 }
 
-/* The one thing to do now: a step lighter than every other card, so the eye lands here first. */
-:root[data-theme='dark'] .hero {
-  background: color-mix(in oklch, var(--sunk) 78%, var(--sheet));
-  border-color: color-mix(in oklch, var(--ink) 11%, var(--rule));
-}
-
-/* The grey button's usual fill is this card's own colour. */
-.hero .btn-secondary {
-  background: var(--rule);
-}
 .home > section:first-child,
 .home > .home-me:first-child + section {
   margin-top: 0;
@@ -204,36 +194,6 @@
 }
 
 /* The laptop sidebar: no grey column, just cards on the page. The class that is on is the one bright thing in it. */
-.home-side {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  gap: 20px;
-  width: calc(316px + var(--gut));
-  height: 100%;
-  overflow-y: auto;
-  /* It still scrolls, but shows no bar (founder, 2026-12-29). */
-  scrollbar-width: none;
-  padding: var(--gut) 0 var(--gut) var(--gut);
-}
-.home-side-card {
-  border: 1px solid var(--rule);
-  border-radius: 22px;
-  background: var(--sheet);
-  padding: 16px 18px;
-}
-.home-side-ask {
-  background: var(--sunk);
-}
-.now-card {
-  border-radius: 22px;
-  background: var(--ink);
-  padding: 18px;
-  color: var(--paper);
-}
-.now-card + .home-side-card {
-  margin-top: 20px;
-}
 .now-code {
   margin-top: 12px;
   overflow-wrap: anywhere;

@@ -21,6 +21,7 @@ import { createNoticesApi, toItem, type ItemRow } from './notices';
 import { CALENDAR_ROW } from '../../ingest/layers';
 import { createFilesApi } from './supabase-files';
 import { lazyMod } from './lazy-mod';
+import { lazyQuestions } from './lazy-questions';
 import type { Api, ClassStage, Classmate, Confirmer, GroupInvite, NoteFile, NotesData, Report, ServerHit, SlotInfo, Syllabus, Topic } from './types';
 
 interface ConfirmerRow { display_name: string; counts: boolean; new_member: boolean }
@@ -92,7 +93,12 @@ const chunks = <T>(xs: T[], n = IN_CHUNK) => Array.from({ length: Math.ceil(xs.l
 export function createSupabaseApi(client: SupabaseClient): Api {
   const listeners = new Map<Topic, Set<() => void>>();
   let chatTimer: number | undefined;
-  const notify = (t: Topic) => listeners.get(t)?.forEach((cb) => cb());
+  // The week as one read, shared by the page and its sidebar while it is on its way. Any change to it starts a new one.
+  let week: ReturnType<Api['timetable']['get']> | undefined;
+  const notify = (t: Topic) => {
+    if (t === 'timetable') week = undefined;
+    listeners.get(t)?.forEach((cb) => cb());
+  };
 
   // Classmates edit the timetable too, and nothing pushes their edits here. While anything watches the timetable, its
   // row ids are read once a minute while the tab is visible, and again when it becomes visible. A write replaces the
@@ -344,6 +350,30 @@ export function createSupabaseApi(client: SupabaseClient): Api {
     notify('timetable');
   }
 
+  async function readWeek(): ReturnType<Api['timetable']['get']> {
+    const { c, l, rows, tt, slots } = await currentTimetable();
+    const all: Record<ID, SlotInfo> = {};
+    const order: ID[] = [];
+    for (const id of l.syllabus.subjectIds) {
+      const n = l.syllabus.nodes.find((x) => x.id === id)!;
+      all[id] = { code: n.code ?? n.name, name: n.name, lab: false, subjectId: id };
+      order.push(id);
+    }
+    for (const [id, info] of Object.entries(slots)) {
+      all[id] = info;
+      order.push(id);
+    }
+    // A subject from another semester can still sit in the grid; describe it too.
+    for (const r of rows) {
+      if (r.subject_id && !all[r.subject_id]) {
+        const n = l.syllabus.nodes.find((x) => x.id === r.subject_id);
+        if (n) all[r.subject_id] = { code: n.code ?? n.name, name: n.name, lab: false, subjectId: n.id };
+      }
+    }
+    const setByName = tt.setBy ? (await names([tt.setBy]))[tt.setBy] : undefined;
+    return { tt, slots: all, slotOrder: order, edited: false, collegeShort: c.collegeShort, setByName, editableBy: c.role === 'none' ? 'none' : 'member' };
+  }
+
   return {
     backend: 'supabase',
     subscribe(topic, cb) {
@@ -371,6 +401,14 @@ export function createSupabaseApi(client: SupabaseClient): Api {
         m.createSupabaseChat(client, async () => {
           const c = await ctx();
           return { userId: c.userId, classId: c.classId };
+        }, () => notify('chat')),
+      ),
+    ),
+    questions: lazyQuestions(() =>
+      import('./supabase-questions').then((m) =>
+        m.createSupabaseQuestions(client, ctx, async () => {
+          const { nodes, subjectIds } = (await loaded()).syllabus;
+          return nodes.filter((n) => subjectIds.includes(n.id)).map((n) => n.code ?? '');
         }),
       ),
     ),
@@ -699,28 +737,13 @@ export function createSupabaseApi(client: SupabaseClient): Api {
     },
 
     timetable: {
-      async get() {
-        const { c, l, rows, tt, slots } = await currentTimetable();
-        const all: Record<ID, SlotInfo> = {};
-        const order: ID[] = [];
-        for (const id of l.syllabus.subjectIds) {
-          const n = l.syllabus.nodes.find((x) => x.id === id)!;
-          all[id] = { code: n.code ?? n.name, name: n.name, lab: false, subjectId: id };
-          order.push(id);
-        }
-        for (const [id, info] of Object.entries(slots)) {
-          all[id] = info;
-          order.push(id);
-        }
-        // A subject from another semester can still sit in the grid; describe it too.
-        for (const r of rows) {
-          if (r.subject_id && !all[r.subject_id]) {
-            const n = l.syllabus.nodes.find((x) => x.id === r.subject_id);
-            if (n) all[r.subject_id] = { code: n.code ?? n.name, name: n.name, lab: false, subjectId: n.id };
-          }
-        }
-        const setByName = tt.setBy ? (await names([tt.setBy]))[tt.setBy] : undefined;
-        return { tt, slots: all, slotOrder: order, edited: false, collegeShort: c.collegeShort, setByName, editableBy: c.role === 'none' ? 'none' : 'member' };
+      get() {
+        if (week) return week;
+        const mine = readWeek();
+        week = mine;
+        const drop = () => void (week === mine && (week = undefined));
+        mine.then(drop, drop);
+        return mine;
       },
       async setSlot(day, period, slot) {
         const cur = await currentTimetable();

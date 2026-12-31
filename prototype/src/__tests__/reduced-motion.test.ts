@@ -20,7 +20,9 @@ async function css(file = '../styles/index.css') {
 }
 
 /** Screen stylesheets loaded with their own chunk. Each carries its own one reduced-motion block. */
-const CHUNK_CSS = ['../features/home/home.css', '../features/messages/people.css', '../features/me/me.css'];
+const CHUNK_CSS = ['../features/home/home.css', '../features/messages/people.css', '../features/me/me.css', '../features/auth/signin.css'];
+/** Nothing in these moves, so they need no reduced-motion block. */
+const STILL_CSS = ['../features/classroom/class.css', '../ui/frame.css', '../features/search/search.css', '../features/questions/questions.css', '../features/notes/notes.css'];
 
 /** The body of the one @media (prefers-reduced-motion: reduce) block, braces balanced. */
 function reducedBlocks(text: string): string[] {
@@ -62,10 +64,14 @@ describe('reduced motion', () => {
     expect(reducedBlocks(await css(file))).toHaveLength(1);
   });
 
+  it.each(STILL_CSS.map((f) => [f]))('%s has no motion', async (file) => {
+    expect(await css(file)).not.toMatch(/animation|transition|@keyframes/);
+  });
+
   it('every stylesheet under src is checked here', async () => {
     const fs = (await import(/* @vite-ignore */ fsName)) as { readdirSync: (p: URL, o: { recursive: true }) => string[] };
     const all = fs.readdirSync(new URL('../', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.css')).map((f) => `../${f.replace(/\\/g, '/')}`);
-    expect(all.sort()).toEqual(['../styles/index.css', ...CHUNK_CSS].sort());
+    expect(all.sort()).toEqual(['../styles/index.css', ...CHUNK_CSS, ...STILL_CSS].sort());
   });
 
   it('turns press scale off', async () => {

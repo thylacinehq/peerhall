@@ -1,33 +1,57 @@
 import { describe, expect, it } from 'vitest';
-import classSrc from '../ClassroomPage.tsx?raw';
+import page from '../ClassroomPage.tsx?raw';
+import shell from '../../../shell/Shell.tsx?raw';
 
-// Issue #6: the side column carried the subjects and ran far below a short stream, leaving a tall empty region.
-const src = classSrc;
-const page = src.slice(src.indexOf('export function ClassroomPage()'), src.indexOf('// ---------- Now strip'));
-const aside = page.slice(page.indexOf('<aside'), page.indexOf('</aside>'));
+// Vitest gives a stylesheet imported with ?raw as an empty string, so it is read from disk. A variable module name keeps
+// tsc from needing Node's types.
+const fsName = 'node:fs';
+const { readFileSync } = (await import(/* @vite-ignore */ fsName)) as { readFileSync: (u: URL, e: string) => string };
+const css = readFileSync(new URL('../class.css', import.meta.url), 'utf8');
+const body = page.slice(page.indexOf('export function ClassroomPage()'), page.indexOf('// ---------- Now strip'));
+const at = (s: string) => {
+  const i = body.indexOf(s);
+  expect(i, s).toBeGreaterThan(-1);
+  return i;
+};
 
-describe('class page layout (issue #6)', () => {
-  it('the subjects sit in the main column, under the stream, not in the side column', () => {
-    expect(aside).not.toContain('<Subjects');
-    // Auto-placement: stream first, the side column (spanning two rows) second, subjects third land in row 2 left.
-    const at = (s: string) => page.indexOf(s);
-    expect(at('<Stream ')).toBeLessThan(at('<aside'));
-    expect(at('</aside>')).toBeLessThan(at('<Subjects />'));
+describe('class page layout', () => {
+  it('goes lead card, add bar, notices and questions, then what a class needs now and then', () => {
+    expect(at('<NewNotice')).toBeLessThan(at('<ClassAddBar'));
+    expect(at('<ClassAddBar')).toBeLessThan(at('<Notices'));
+    expect(at('<Notices')).toBeLessThan(at('<ClassQuestions'));
+    expect(at('<ClassQuestions')).toBeLessThan(at('{top && <ExamCard'));
   });
 
-  it('the side column keeps the short cards, with Invite as one card', () => {
-    expect(aside).toContain('<ExamCard');
-    expect(aside.match(/<InviteClassmates/g)).toHaveLength(1);
-    expect(aside).toContain('xl:row-span-2');
+  it('the notice in the lead card is not in the list as well', () => {
+    expect(body).toContain('all.filter((i) => i.id !== top.id)');
   });
 
-  it('the second row is flexible, so a tall side column never pushes the subjects away from the stream', () => {
-    expect(page).toContain('xl:grid-rows-[auto_1fr]');
+  it('the exam is drawn once: it leads when nothing is new, and is a card further down when something is', () => {
+    expect(body.match(/<ExamCard/g)).toHaveLength(2);
+    expect(body).toContain('{top && <ExamCard quiet />}');
   });
 
-  it('on a phone the source order holds: stream, then the exam, then subjects', () => {
-    const at = (s: string) => page.indexOf(s);
-    expect(at('<Stream ')).toBeLessThan(at('<ExamCard'));
-    expect(at('<ExamCard')).toBeLessThan(at('<Subjects />'));
+  it('the subjects are on the page only where there is no sidebar', () => {
+    expect(body).toContain('{!wide && <Subjects />}');
+  });
+
+  it('every other card keeps its buttons quiet, so the lead card has the one teal button', () => {
+    expect(body).toContain('<ElectivePicks onChange={onPicked} quiet />');
+    expect(body).toContain('<InviteClassmates quiet />');
+  });
+
+  it('questions show only when the server has them', () => {
+    expect(body).toContain('{api.questions && <ClassQuestions />}');
+    expect(body).toContain("data-two={api.questions ? '' : undefined}");
+  });
+
+  it('notices are not set in the reading serif', () => {
+    expect(page).not.toMatch(/font-(serif|read)/);
+    expect(css).toContain('.feed-title');
+    expect(css).not.toMatch(/font-family/);
+  });
+
+  it('every class route has the class sidebar', () => {
+    expect(shell).toContain("under(pathname, '/classroom') ? <Suspense fallback={<SideGap />}><ClassSide />");
   });
 });

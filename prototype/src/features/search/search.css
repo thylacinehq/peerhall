@@ -1,0 +1,291 @@
+/*
+ * Search in the shared frame (ui/frame.css). Loaded with the Search page and its sidebar, never with the first download.
+ * Nothing in here moves on its own: the box's slide from the lead card to the top is in SearchPage.
+ */
+
+/* ---------- Sidebar ---------- */
+.search-where {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+/* "Everyone on your syllabus" is the widest circle's name when the board has no short one. */
+.search-where[data-long] {
+  font-size: 26px;
+}
+.search-row {
+  display: flex;
+  width: calc(100% + 16px);
+  min-height: 36px;
+  align-items: center;
+  gap: 12px;
+  margin-inline: -8px;
+  border-radius: 10px;
+  padding: 0 8px;
+  text-align: left;
+  font-size: 14.5px;
+}
+.search-row[aria-checked='true'] {
+  background: var(--fill);
+  font-weight: 700;
+}
+.search-row > :last-child:not(:first-child) {
+  margin-left: auto;
+}
+@media (hover: hover) and (pointer: fine) {
+  .search-row:hover {
+    background: var(--fill);
+  }
+}
+
+/* ---------- The box: the lead card before a search, a pill on its own once there is one ---------- */
+.search-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  border: 1.5px solid var(--rule);
+  border-radius: 30px;
+  background: var(--rail);
+  padding: 0 18px;
+}
+.search-box > svg,
+.search-box > button,
+.search-box > kbd {
+  flex: none;
+}
+.search-box > svg {
+  margin-top: 19px;
+}
+.search-box > button {
+  margin-top: 12px;
+}
+.search-box > kbd {
+  margin-top: 18px;
+}
+.search-box > textarea {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  resize: none;
+  overflow-y: auto;
+  background: transparent;
+  padding: 16px 0;
+  font-size: 16px;
+  line-height: 24px;
+}
+.search-box > textarea,
+.search-box > textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.search-box > textarea::placeholder {
+  color: var(--ph);
+}
+.search-key {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 1px 8px;
+  color: var(--ink-2);
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+}
+.search-lead {
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  background: var(--sheet);
+  padding: 20px;
+}
+.search-lead h1 {
+  margin: 8px 0 18px;
+  font-size: clamp(1.625rem, 1.1rem + 1.6vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.search-pill {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 32px;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 3px 12px;
+  color: var(--ink-2);
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.search-pill[aria-pressed='true'] {
+  border-color: var(--ink-3);
+  background: var(--fill);
+  color: var(--ink);
+  font-weight: 700;
+}
+@media (hover: hover) and (pointer: fine) {
+  .search-pill:hover {
+    border-color: var(--ink-3);
+    color: var(--ink);
+  }
+}
+/* Stays in reach while the results scroll under it. */
+.search-top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin-inline: -1rem;
+  background: var(--paper);
+  padding: 12px 1rem 6px;
+}
+@media (min-width: 640px) {
+  .search-top {
+    margin-inline: -1.5rem;
+    padding-inline: 1.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  .search-lead {
+    padding: 32px 32px 0;
+  }
+  .search-top {
+    margin: calc(-1 * var(--gut)) calc(-1 * var(--gut)) 0;
+    padding: var(--gut) var(--gut) 6px;
+  }
+  .search-box {
+    gap: 16px;
+    border-radius: 34px;
+    padding: 0 22px;
+  }
+  .search-box > textarea {
+    padding: 20px 0;
+    font-size: 19px;
+  }
+  .search-box > svg {
+    margin-top: 23px;
+  }
+  .search-box > button {
+    margin-top: 16px;
+  }
+  .search-box > kbd {
+    margin-top: 22px;
+  }
+}
+
+/* ---------- The one card under it: two columns when there is room, whatever the window is ---------- */
+.search-fit {
+  container-type: inline-size;
+}
+.search-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+}
+.search-card h2 {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.search-card section > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+@media (min-width: 1024px) {
+  .search-card {
+    border: 1px solid var(--rule);
+    border-radius: 22px;
+    background: var(--sheet);
+    padding: 24px;
+  }
+}
+@container (min-width: 740px) {
+  .search-card[data-two] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 32px;
+  }
+  .search-card[data-two='pages'] {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+  /* One kind on its own: its cards sit in two columns, each as tall as it needs. */
+  .search-card[data-one] .search-list {
+    display: block;
+    columns: 2;
+    column-gap: 16px;
+  }
+  .search-card[data-one] .search-list > li {
+    break-inside: avoid;
+    padding-bottom: 8px;
+  }
+}
+.search-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.search-hit {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+  padding: 12px 16px;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.45;
+}
+@media (min-width: 1024px) {
+  .search-hit {
+    background: var(--paper);
+  }
+}
+a.search-hit,
+button.search-hit {
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  a.search-hit:hover,
+  button.search-hit:hover {
+    border-color: var(--ink-3);
+  }
+}
+.search-page {
+  display: grid;
+  width: calc(100% + 16px);
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 8px;
+  margin-inline: -8px;
+  border-radius: 10px;
+  padding: 11px 8px;
+  text-align: left;
+}
+@media (hover: hover) and (pointer: fine) {
+  .search-page:hover {
+    background: var(--fill);
+  }
+}
+.search-times {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border: 3px solid var(--ink-2);
+  border-radius: 50%;
+  font-size: 15px;
+  font-weight: 700;
+}
+.search-kept {
+  margin: 10px 0 12px;
+  font-family: Newsreader, Georgia, serif;
+  font-size: 17px;
+  line-height: 1.5;
+}

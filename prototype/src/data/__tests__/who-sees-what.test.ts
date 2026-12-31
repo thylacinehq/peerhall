@@ -146,7 +146,7 @@ describe('the grievance officer', () => {
     for (const f of ['legal/LegalDoc.tsx', 'legal/HelpPage.tsx', 'legal/TakedownPage.tsx', 'legal/PrivacyPage.tsx', 'legal/TermsPage.tsx', 'me/MePage.tsx', 'me/MeScreens.tsx']) {
       expect(read(f)).not.toMatch(/<Fact of="officer/);
     }
-    for (const f of ['legal/HelpPage.tsx', 'legal/TakedownPage.tsx', 'me/MeScreens.tsx']) expect(read(f)).toContain('<GrievanceContact');
+    for (const f of ['legal/HelpPage.tsx', 'legal/TakedownPage.tsx']) expect(read(f)).toContain('<GrievanceContact');
   });
 });
 

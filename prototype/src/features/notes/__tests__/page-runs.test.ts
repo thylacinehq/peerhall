@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import notesSrc from '../NotesPage.tsx?raw';
+import { beforeAll, describe, expect, it } from 'vitest';
+import notesSrc from '../ReaderSide.tsx?raw';
 import { pageRuns, runAt, runPagesText } from '../page-runs';
 import type { PageTag } from '../data';
 
@@ -63,25 +63,30 @@ describe('pageRuns: "Where these pages go" rows (issues #4, #5)', () => {
 });
 
 describe('the list scrolls on its own on wide screens (issues #4, #5)', () => {
-  const src = notesSrc;
-  const at = src.indexOf('>Where these pages go</p>');
-  const list = src.slice(at);
-  const ol = list.match(/<ol[\s\S]*?className="([^"]*)"/)?.[1] ?? '';
+  const [side, below] = notesSrc.split('export function ReaderBelow(');
+  let css = '';
+  // Vitest blanks CSS imports, so the file is read from disk. A variable module name keeps tsc from needing Node typings.
+  beforeAll(async () => {
+    const name = 'node:fs';
+    const fs = (await import(/* @vite-ignore */ name)) as { readFileSync: (u: URL, e: string) => string };
+    css = fs.readFileSync(new URL('../notes.css', import.meta.url), 'utf8');
+  });
 
-  it('the list has a viewport-tied max height and its own vertical scroll', () => {
-    expect(ol).toMatch(/xl:max-h-\[[^\]]*100dvh[^\]]*\]/);
-    expect(ol).toContain('xl:overflow-y-auto');
-    expect(ol).not.toContain('xl:overflow-visible');
+  it('beside the page the list gives way first and has its own scroll, so the card under it stays in sight', () => {
+    expect(side).toContain('className="home-side-card read-list"');
+    expect(css).toMatch(/\.read-list \{[^}]*flex: 0 1 auto/);
+    expect(css).toMatch(/\.read-list > ol \{[^}]*overflow-y: auto/);
+    expect(css).toMatch(/\.home-side > :not\(\.read-list\) \{\s*flex-shrink: 0/);
   });
 
   it('the narrow-screen strip still scrolls sideways', () => {
+    const ol = below.match(/<ol[\s\S]*?className="([^"]*)"/)?.[1] ?? '';
     expect(ol).toMatch(/(^| )flex( |$)/);
     expect(ol).toMatch(/(^| )overflow-x-auto( |$)/);
   });
 
   it('the card around it never shrinks inside the rail (a shrunk overflow-hidden card is what cut it off)', () => {
-    const before = [...src.slice(0, at).matchAll(/<section className="([^"]*)"/g)];
-    const section = before[before.length - 1]?.[1] ?? '';
-    expect(section).toContain('shrink-0');
+    const before = [...below.slice(0, below.indexOf('>In this file</p>')).matchAll(/<section className="([^"]*)"/g)];
+    expect(before[before.length - 1]?.[1]).toContain('shrink-0');
   });
 });

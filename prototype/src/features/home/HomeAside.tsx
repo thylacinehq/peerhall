@@ -1,21 +1,24 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
 import clsx from 'clsx';
-import { ANSWER_DRAFTS_KEY } from '../../data/signout-clear';
-import { askedYou } from '../../data/seed-student';
-import { isLab, nextPortion, nodesById, peopleById, slotInfo, subjectOf, useApp } from '../../data/store';
+import { isLab, nextPortion, nodesById, slotInfo, subjectOf, useApp } from '../../data/store';
 import type { StudyBlock, Weekday } from '../../data/types';
 import { blocksOn, dayPlan, endOf, nextClassDay, toMin } from '../../data/week';
 import { useQuery } from '../../data/api/hooks';
 import { api } from '../../data/api';
+import { explain } from '../../data/api/errors';
 import { REAL } from '../../data/mode';
 import { Avatar } from '../../ui/Avatar';
 import { Icon } from '../../ui/Icon';
 import { StateView } from '../../ui/StateView';
 import { Tile } from '../../ui/Tile';
 import { formatClock, formatDate } from '../../ui/intl';
+import { keepDraft, readDrafts } from '../questions/answer-drafts';
+import { firstOf, placeOf } from '../questions/logic';
+import { markSent, useForMe } from '../reveal/for-me';
 import { NewNote } from '../reveal/Reveal';
 import { answerHint, periodProgress } from './home-logic';
+import '../../ui/frame.css';
 import './home.css';
 
 /*
@@ -44,11 +47,7 @@ export function HomeSidebar({ today, asked }: { today: boolean; asked: boolean }
   return (
     <aside aria-label="Today" className="home-side">
       {today && <NowThen />}
-      {asked && (
-        <section aria-labelledby="asked-h" className="home-side-card home-side-ask">
-          <AskedList bare />
-        </section>
-      )}
+      {asked && <AskedList bare className="home-side-card home-side-ask" />}
     </aside>
   );
 }
@@ -257,72 +256,66 @@ function MyPlan({ now }: { now: Date }) {
 
 // ---------- asked you ----------
 
-// Session only, and cleared on sign-out so the next person in this tab never sees it.
-const DRAFT_KEY = ANSWER_DRAFTS_KEY;
-const readDrafts = (): Record<string, string> => {
-  try {
-    return JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as Record<string, string>;
-  } catch {
-    return {};
-  }
-};
-const writeDrafts = (d: Record<string, string>) => {
-  try {
-    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d));
-  } catch {
-    /* private mode: the draft lives only while the composer is open */
-  }
-};
-
 export function AskedTile({ className }: { className?: string }) {
-  return (
-    <section aria-labelledby="asked-h" className={clsx('rounded-tile border border-rule bg-sheet p-5', className)}>
-      <AskedList />
-    </section>
-  );
+  return <AskedList className={clsx('rounded-tile border border-rule bg-sheet p-5', className)} />;
 }
 
-/** Questions classmates asked this student, answered in place. `bare` is the sidebar, which shows one at a time. */
-function AskedList({ bare }: { bare?: boolean }) {
+/**
+ * Questions this student was picked for, answered in place. `bare` is the sidebar, which shows one at a time. Nothing
+ * is drawn while there is nobody waiting, while it loads, or where the server has no questions. The reveal reads the list.
+ */
+function AskedList({ bare, className }: { bare?: boolean; className: string }) {
+  const asked = useForMe((s) => s.list);
+  const sent = useForMe((s) => s.sent);
   const [open, setOpen] = useState<string | undefined>();
-  const [sent, setSent] = useState<Record<string, boolean>>({});
   const [drafts, setDrafts] = useState(readDrafts);
   const [hint, setHint] = useState<string | undefined>();
-  const [at, setAt] = useState(0);
-  const shown = bare ? askedYou.slice(at, at + 1) : askedYou;
-  const waiting = askedYou.filter((a) => !sent[a.id]).length;
-  const setDraft = (id: string, text: string) => {
-    const next = { ...drafts, [id]: text };
-    if (!text) delete next[id];
-    setDrafts(next);
-    writeDrafts(next);
+  // Answers the server keeps back for a check: the row must not say the asker has them.
+  const [held, setHeld] = useState<Record<string, boolean>>({});
+  const [turn, setAt] = useState(0);
+  if (!asked.length) return null;
+  // A new read can be shorter than the one this person was stepping through.
+  const at = turn % asked.length;
+  const shown = bare ? asked.slice(at, at + 1) : asked;
+  const waiting = asked.filter((a) => !sent[a.id]).length;
+  const setDraft = (id: string, text: string) => setDrafts(keepDraft(id, text));
+  // Shown as sent at once. If the server refuses, the form comes back with the words still in it and the reason.
+  const send = async (id: string, text: string) => {
+    markSent(id, true);
+    setOpen(undefined);
+    try {
+      const made = await api.questions!.answer(id, { body: text.trim() });
+      setHeld((h) => ({ ...h, [id]: !!made.held }));
+      setDraft(id, '');
+    } catch (e) {
+      markSent(id, false);
+      setOpen(id);
+      setHint(explain(e));
+    }
   };
   return (
-    <>
+    <section aria-labelledby="asked-h" className={className}>
       <h2 id="asked-h" className="text-[18px] font-bold leading-tight tracking-[-0.01em]">
         Asked you {waiting > 0 && <span className="text-[13px] font-semibold text-ink-2">{waiting}</span>}
       </h2>
       <NewNote id="tile:asked" />
-      {waiting === 0 && Object.keys(sent).length === 0 ? (
-        <p className="mt-2 text-[13.5px] text-ink-2">Nobody is waiting on you.</p>
-      ) : (
-        <ul className={clsx('mt-3', !bare && 'grid gap-3 sm:grid-cols-2')}>
+      <ul className={clsx('mt-3', !bare && 'grid gap-3 sm:grid-cols-2')}>
           {shown.map((a) => {
-            const fromName = peopleById.get(a.fromId)?.name.split(' ')[0] ?? 'them';
-            const where = `${subjectOf(a.nodeId)?.code} ${nodesById.get(a.nodeId)?.code}`;
+            const fromName = a.askedBy ? firstOf(a.askedBy.name) : 'A student';
+            const where = placeOf(a).code;
             const text = drafts[a.id] ?? '';
             return (
               <li key={a.id} className={bare ? undefined : 'rounded-[14px] border border-rule p-3.5'}>
                 <p className="flex items-center gap-2 text-[12px] text-ink-2">
-                  <Avatar id={a.fromId} size={28} />
+                  {a.askedBy && <Avatar id={a.askedBy.id} name={a.askedBy.name} size={28} />}
                   <span className="text-[13px] font-semibold text-ink">{fromName}</span>
                   <span className="font-mono">{where}</span>
                 </p>
-                <p className="mt-2 text-[14.5px] leading-normal">{a.text}</p>
+                <p className="mt-2 text-[14.5px] leading-normal"><Link to={`/classroom/questions/${a.id}`} className="hoverable:underline">{a.title}</Link></p>
                 {sent[a.id] ? (
                   <p role="status" className="anim-appear mt-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-ink">
                     <Icon name="check" size={14} className="anim-stamp shrink-0" />
-                    Sent to {fromName}. If it helps, it is kept on {where}.
+                    {held[a.id] ? 'Your answer is being checked. Only you see it until then.' : <>Sent to {fromName}.{where && ` If it helps, it is kept on ${where}.`}</>}
                   </p>
                 ) : open === a.id ? (
                   <form
@@ -331,10 +324,7 @@ function AskedList({ bare }: { bare?: boolean }) {
                       e.preventDefault();
                       const h = answerHint(text);
                       setHint(h);
-                      if (h) return;
-                      setSent({ ...sent, [a.id]: true });
-                      setOpen(undefined);
-                      setDraft(a.id, '');
+                      if (!h) void send(a.id, text);
                     }}
                   >
                     <textarea
@@ -376,13 +366,12 @@ function AskedList({ bare }: { bare?: boolean }) {
               </li>
             );
           })}
-        </ul>
-      )}
-      {bare && askedYou.length > 1 && (
+      </ul>
+      {bare && asked.length > 1 && (
         <p className="mt-3 flex items-center justify-between text-[13px] text-ink-2">
           <button
             onClick={() => {
-              setAt((at + 1) % askedYou.length);
+              setAt((at + 1) % asked.length);
               setOpen(undefined);
               setHint(undefined);
             }}
@@ -390,9 +379,9 @@ function AskedList({ bare }: { bare?: boolean }) {
           >
             Next question
           </button>
-          <span role="status">{at + 1} of {askedYou.length}</span>
+          <span role="status">{at + 1} of {asked.length}</span>
         </p>
       )}
-    </>
+    </section>
   );
 }

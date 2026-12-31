@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { AuthApi } from '../../data/api/auth';
 import type { ClassAnswers, ClassesApi, College, Programme, StageInfo, University } from '../../data/api/classes-types';
 import { explain } from '../../data/api/errors';
@@ -11,6 +11,8 @@ import { MAX_DIVISION, matches, normalizeDivision, saveNewClass, stageOptions } 
 import { classLabel, clearDraft, draftSummary, regionLine, isNightHour, lastChecked, loadDraft, progressFor, requestedBody, saveDraft, slipLine, slipRows, type SlipRow, type WizardStep as Step } from './joinSteps';
 import { Progress, StepSwap } from './Doorway';
 import { rememberCode } from './onboarding';
+import { writeClass } from './paper';
+import type { Spot } from './page-hand';
 
 type Mode = 'list' | 'add' | 'sent';
 
@@ -127,7 +129,7 @@ export function StartClass({ auth, email, onBack, onHaveCode, onDone }: Props) {
   const onReview = step === 'review';
 
   return (
-    <div className="lg:grid lg:grid-cols-[minmax(0,26rem)_20rem] lg:items-start lg:gap-12 min-[1600px]:grid-cols-[minmax(0,28rem)_22rem]">
+    <div>
       <div className="min-w-0">
         {resumed && college && (
           <p className="anim-fade mb-4 flex flex-wrap items-baseline gap-x-2 rounded-card bg-sunk px-3.5 py-2.5 text-[13px] text-ink-2">
@@ -243,12 +245,48 @@ export function StartClass({ auth, email, onBack, onHaveCode, onDone }: Props) {
           </button>
         )}
       </div>
-      <aside aria-label="Your class so far" className="hidden lg:sticky lg:top-24 lg:block">
-        <Slip rows={rows} jumpable={jumpable} onJump={jump} outlined={onReview} live={live} />
-      </aside>
+      <PageLines rows={rows} jumpable={jumpable} onJump={jump} />
     </div>
   );
 }
+
+/**
+ * Laptop: the class is written on the notebook page itself (paper.ts), a row for each question. What React adds is
+ * the answers for a screen reader, and over each one that can be changed a button the size of the writing.
+ */
+function PageLines({ rows, jumpable, onJump }: { rows: SlipRow[]; jumpable: (r: SlipRow) => boolean; onJump: (r: SlipRow) => void }) {
+  const [spots, setSpots] = useState<Spot[]>([]);
+  // The label is already on the row: "Semester - 6", not "Semester - Semester 6".
+  const words = JSON.stringify(rows.map((r) => ({ id: r.step, label: r.k, text: r.v?.startsWith(`${r.k} `) ? r.v.slice(r.k.length + 1) : r.v })));
+  useEffect(() => {
+    const room = window.matchMedia(PAGE_ROOM);
+    const draw = () => writeClass(room.matches ? JSON.parse(words) : [], setSpots);
+    draw();
+    room.addEventListener('change', draw);
+    return () => room.removeEventListener('change', draw);
+  }, [words]);
+  // Leaving without a class (Back, or a code turned up) takes the writing away. A class that started keeps it.
+  const started = useRef(false);
+  started.current = document.documentElement.dataset.paper === 'in';
+  useEffect(() => () => void (started.current || document.documentElement.dataset.paper === 'in' ? undefined : writeClass([], null)), []);
+  return (
+    <aside aria-label="Your class so far" className="page-lines" data-testid="class-lines">
+      {rows.map((r) => {
+        const s = spots.find((x) => x.id === r.step);
+        const style = { '--y': s?.y, '--n': s?.lines } as CSSProperties;
+        return s && jumpable(r) ? (
+          <button key={r.step} type="button" onClick={() => onJump(r)} aria-label={`Change ${r.k.toLowerCase()}: ${r.v}`} className="page-line" style={style}>
+            <span aria-hidden="true">Change</span>
+          </button>
+        ) : (
+          <p key={r.step} className="sr-only">{r.k}: {r.v ?? 'not answered yet'}</p>
+        );
+      })}
+    </aside>
+  );
+}
+/** Wide enough for the page to sit beside the words. The same rule is in signin.css (.page-lines, .door-line). */
+const PAGE_ROOM = '(min-width: 1024px) and (min-aspect-ratio: 1/1)';
 
 /** "Live": the stamp that lands when a class starts. Ink, not teal: teal stays on the button to press. */
 function LiveStamp() {
@@ -299,9 +337,9 @@ function SlipLine({ rows, jumpable, onJump }: { rows: SlipRow[]; jumpable: (r: S
   const [open, setOpen] = useState(false);
   const line = slipLine(rows);
   // An empty line of the same height holds the heading still between the first step and the second.
-  if (!line) return <div aria-hidden="true" className="mt-3 h-5 lg:hidden" />;
+  if (!line) return <div aria-hidden="true" className="door-line mt-3 h-5" />;
   return (
-    <div className="anim-fade mt-3 lg:hidden">
+    <div className="door-line anim-fade mt-3">
       {/* 44px to the finger, 20px to the eye: the negative margin keeps the line where it was. Truncation sits on the
           inner span, because overflow on the button itself would clip the .hit layer. */}
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} title={line} className="press -my-3 flex min-h-11 w-full items-center text-left text-[12.5px] text-ink-2">

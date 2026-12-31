@@ -4,6 +4,7 @@ import type { PlacedPage } from '../../placement/review';
 import type { LocalFile } from '../local-db';
 import type { AgeAnswer, Consent, OptionalConsent, OptionalConsents, ReasonId, Removal, Takedown } from '../legal-rules';
 import type { ModApi } from './mod-types';
+import type { QuestionsApi } from './questions-types';
 import type {
   ClassTimetable,
   ID,
@@ -470,6 +471,9 @@ export interface Api {
     block(chatId: ID): Promise<void>;
     counts(): Promise<{ chats: number; requests: number }>;
   };
+
+  /** Class questions and their answers (questions-types.ts). Optional: older fakes leave it out. */
+  questions?: QuestionsApi;
 
   /** The moderator console. Admins only; the server checks again. */
   mod: ModApi;

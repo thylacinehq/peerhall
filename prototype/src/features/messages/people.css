@@ -1,30 +1,270 @@
-/* People: the list and the open chat share the window, so both grow with it. */
-.people-list {
-  width: 100%;
+/*
+ * People in the shared frame (ui/frame.css): the list is the page's column of cards, the open chat one tall card with the
+ * writing bar under it. A phone shows one of the two at a time, edge to edge.
+ */
+.people-frame {
+  display: flex;
+  height: 100%;
+  min-height: 0;
 }
-@media (min-width: 1024px) {
-  .people-list {
-    width: clamp(20rem, 25vw, 26rem);
+.home-side.people-side {
+  gap: 12px;
+}
+.people-main {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.people-card {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+.people-title h1 {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+@media (max-width: 1023.98px) {
+  .home-side.people-side {
+    width: 100%;
+    padding: 16px;
+  }
+  .people-frame[data-open] > .people-side,
+  .people-frame:not([data-open]) > .people-main,
+  .people-wait[data-idle] {
+    display: none;
   }
 }
-/* The chat fills its side of the window; only a bubble is capped, so its lines stay easy to read. */
+@media (min-width: 1024px) {
+  .people-main {
+    gap: 20px;
+    padding: var(--gut);
+  }
+  .people-card {
+    border: 1px solid var(--rule);
+    border-radius: 22px;
+    background: var(--sheet);
+  }
+  /* The bright card names the page here; the heading stays for screen readers. */
+  .people-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* ---------- The list ---------- */
+.people-wait,
+.people-side > .home-side-card {
+  flex: none;
+}
+.people-wait:focus {
+  outline: none;
+}
+/* Teal is too faint on the bright card. */
+.people-wait .now-card :focus-visible {
+  outline-color: var(--paper);
+}
+.people-who {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.people-said {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: color-mix(in oklch, var(--paper) 72%, var(--ink));
+  font-size: 13px;
+}
+.home-side-card.people-first {
+  padding-bottom: 10px;
+}
+.home-side-card.people-rest {
+  padding-top: 6px;
+  padding-bottom: 10px;
+}
+/* The filter fills the card, one equal part each. */
+.people-first > .inline-flex {
+  display: flex;
+}
+.people-first > .inline-flex > button {
+  flex: 1;
+  height: 30px;
+  font-size: 13.5px;
+}
+.people-h {
+  margin: 12px 0 4px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.people-row {
+  display: flex;
+  width: calc(100% + 20px);
+  align-items: center;
+  gap: 12px;
+  margin-inline: -10px;
+  border-radius: 14px;
+  padding: 6px 10px;
+  text-align: left;
+}
+.people-row[aria-current] {
+  background: var(--fill);
+}
+@media (hover: hover) and (pointer: fine) {
+  .people-row:hover {
+    background: var(--fill);
+  }
+}
+@media (pointer: coarse) {
+  .people-row {
+    min-height: 52px;
+  }
+}
+/* The dot's ring is the colour of the card it sits on. */
+.people-rest .people-face > :last-child:not(:first-child) {
+  border-color: var(--sunk);
+}
+
+/* ---------- The chat ---------- */
+.people-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--rule);
+  padding: 12px;
+}
+.people-log {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 16px 12px;
+}
+.people-foot {
+  flex: none;
+  padding: 6px 12px max(0.75rem, env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  .people-head {
+    padding: 20px 28px;
+  }
+  .people-log {
+    padding: 24px 28px;
+  }
+  .people-foot {
+    padding: 0;
+  }
+}
+.people-write {
+  display: flex;
+  min-height: 60px;
+  align-items: flex-end;
+  gap: 12px;
+  border: 1px solid color-mix(in oklch, var(--ink) 13%, var(--rule));
+  border-radius: 30px;
+  background: var(--sheet);
+  padding: 11px 12px;
+}
+:root[data-theme='dark'] .people-write {
+  background: color-mix(in oklch, var(--sunk) 78%, var(--sheet));
+}
+.people-write > textarea {
+  display: block;
+  min-width: 0;
+  max-height: 140px;
+  flex: 1;
+  resize: none;
+  background: transparent;
+  padding: 6px 4px;
+  font-size: 16px;
+  line-height: 24px;
+}
+.people-write > textarea,
+.people-write > textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.people-write > textarea::placeholder {
+  color: var(--ph);
+}
+.people-round {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+}
+.people-round:not(.btn-primary) {
+  background: var(--fill);
+  color: var(--ink-3);
+}
+/* Only a bubble is capped, so its lines stay easy to read. */
 .people-bubble {
   max-width: min(82%, 40rem);
+  padding: 10px 16px;
+  font-size: 15px;
+  line-height: 1.45;
 }
-/* The arrow that opens a message's menu. It fades in over the bubble's own colour, so the text under it stays clean. */
+.people-status {
+  max-width: min(82%, 40rem);
+}
+.people-theirs {
+  background: var(--sheet);
+}
+.people-mine {
+  background: var(--sunk);
+}
+@media (min-width: 1024px) {
+  .people-theirs {
+    background: var(--paper);
+  }
+  .people-mine {
+    background: color-mix(in oklch, var(--ink) 6%, var(--sunk));
+  }
+}
+/* The arrow that opens a message's menu sits beside the bubble, so it never covers a word. */
 .people-arrow {
   position: absolute;
-  top: 3px;
-  right: 3px;
+  top: 50%;
+  left: calc(100% + 8px);
   display: grid;
   width: 30px;
   height: 30px;
   place-items: center;
+  translate: 0 -50%;
   border-radius: 999px;
-  background: inherit;
+  background: var(--fill);
   color: var(--ink-2);
   opacity: 0;
   transition: opacity 120ms ease-out;
+}
+.people-arrow[data-mine] {
+  right: calc(100% + 8px);
+  left: auto;
+}
+/* Covers the gap, so the pointer can cross from the bubble to the arrow. */
+.people-arrow::before {
+  content: '';
+  position: absolute;
+  inset: -7px -10px;
 }
 .people-arrow:focus-visible,
 .people-bubble[data-open] > .people-arrow {

@@ -5,6 +5,9 @@ import { localDay } from '../../ui/intl';
 /** Messages from one author closer than this sit in one run: one time stamp, under the last. */
 export const RUN_GAP_MS = 5 * 60_000;
 
+/** How many of a chat's newest messages are read at once. A thread this long may have older ones that are not shown. */
+export const THREAD_MAX = 300;
+
 export type ThreadItem =
   | { kind: 'day'; key: string; label: string }
   | { kind: 'msg'; key: string; m: ChatMessage; first: boolean; last: boolean };

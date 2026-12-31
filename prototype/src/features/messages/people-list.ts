@@ -57,3 +57,18 @@ export function peopleSections(rows: PersonRow[], myModule?: string): { id: stri
     { id: 'teacher', rows: rest.filter((r) => r.ring === 'teacher') },
   ].filter((s) => s.rows.length > 0);
 }
+
+/**
+ * The chat a laptop shows beside the list when none was picked: the last one written in. Once one is showing it stays,
+ * so a message arriving in another chat never swaps the one being read; it changes only when that chat is gone.
+ */
+export function besideChat(chats: Pick<ChatSummary, 'id' | 'at' | 'last'>[], showing?: string): string | undefined {
+  if (showing && chats.some((c) => c.id === showing)) return showing;
+  return chats.filter((c) => c.last).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0]?.id;
+}
+
+/** Which waiting item the card shows: the request open beside it, else where "Next" got to, kept inside the list. */
+export function waitingAt(ids: string[], at: number, open?: string): number {
+  const i = open ? ids.indexOf(open) : -1;
+  return i >= 0 ? i : ids.length ? at % ids.length : 0;
+}

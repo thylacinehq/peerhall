@@ -170,7 +170,7 @@ export function SignInPanel({
   useEffect(() => onStep?.(step, email), [step, email, onStep]);
   const enter = backward ? 'anim-step-back' : 'anim-step';
   const onEmailStep = useCallback((s: EmailStep) => setEmailStep(s), []);
-  const ring = 'ring-1 ring-ink-3 ring-offset-2 ring-offset-sheet';
+  const ring = 'ring-1 ring-ink-3 ring-offset-2 ring-offset-paper';
 
   return (
     <div>
@@ -199,7 +199,7 @@ export function SignInPanel({
             }}
           />
         ) : (
-          <div key="choose" className={`grid gap-2.5 ${prev.current === 'choose' ? '' : enter}`}>
+          <div key="choose" className={`grid gap-3 ${prev.current === 'choose' ? '' : enter}`}>
             {real && consented && gis === 'ready' ? (
               <div className="grid justify-items-center">
                 <div ref={slot} aria-busy={busy} className="flex min-h-11 w-full max-w-[400px] justify-center [color-scheme:light]" />
@@ -215,7 +215,7 @@ export function SignInPanel({
                 onClick={() => !busy && setWant('google')}
                 disabled={real && consented && gis === 'idle'}
                 aria-disabled={busy || undefined}
-                className={`btn btn-primary h-11 w-full justify-center text-[14px] ${last?.method === 'google' ? ring : ''}`}
+                className={`btn btn-primary w-full justify-center ${last?.method === 'google' ? ring : ''}`}
               >
                 {real && consented && gis === 'idle' && !busy ? 'Loading Google' : <BusyLabel state={busy ? 'busy' : 'rest'} rest="Continue with Google" busy="Opening Google" />}
               </button>
@@ -223,9 +223,8 @@ export function SignInPanel({
             <button
               onClick={() => !busy && setWant('email')}
               aria-disabled={busy || undefined}
-              className={`btn btn-secondary h-11 w-full justify-center gap-2 text-[14px] ${last?.method === 'email' ? ring : ''}`}
+              className={`btn btn-secondary w-full justify-center gap-2 ${last?.method === 'email' ? ring : ''}`}
             >
-              <Icon name="at" size={16} aria-hidden="true" />
               Use email
             </button>
             {real && inAppBrowser(navigator.userAgent) && (
@@ -244,8 +243,8 @@ export function SignInPanel({
         )}
       </Morph>
       {/* Shown on every step, most of all while the student is typing their details. */}
-      <p className="mt-4 flex items-center gap-1.5 text-[12.5px] text-ink-3">
-        <Icon name="lock" size={13} aria-hidden="true" className="flex-none" />
+      <p className="door-note mt-4 flex items-center gap-1.5 text-[12.5px] text-ink-2">
+        <Icon name="lock" size={15} aria-hidden="true" className="flex-none" />
         {NO_PORTAL}
       </p>
     </div>

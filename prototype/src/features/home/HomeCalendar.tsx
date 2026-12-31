@@ -553,7 +553,7 @@ function ItemRow({
           <p className="mt-1 whitespace-pre-line">{it.body || it.title}</p>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
             <Link to="/classroom" className={linkCls}>
-              See it in From your class
+              See it in your class notices
             </Link>
             {it.cardId && <SeenVia itemId={it.cardId} count={it.seenVia ?? 0} title={it.title} wide={it.wide} />}
           </div>

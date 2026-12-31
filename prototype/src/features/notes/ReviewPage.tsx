@@ -14,6 +14,11 @@ import { Thumb } from './Thumb';
 import { showToast } from '../../ui/Toast';
 import { SuccessCheck } from '../../ui/Feedback';
 import { plural } from '../../ui/plural';
+import { IconBtn } from './ReaderToolbar';
+import { NoSide, SideSlot, useMinWidth } from './SideSlot';
+import '../../ui/frame.css';
+import '../home/home.css';
+import './notes.css';
 
 /**
  * Page by page: where each page of a file added on this device was placed, how sure the reader is,
@@ -46,7 +51,9 @@ export function ReviewPage() {
 
   if (!f) {
     return (
-      isLocalId(fileId) && !ready ? (
+      <>
+      <NoSide />
+      {isLocalId(fileId) && !ready ? (
         <StateView kind="loading" variant="page" label="Opening your file" />
       ) : (
         <StateView
@@ -55,7 +62,8 @@ export function ReviewPage() {
           body="Only files you added on this device can be checked here. This one is not on this device."
           primary={{ label: 'Back to notes', to: '/notes' }}
         />
-      )
+      )}
+      </>
     );
   }
   return <Review f={f} />;
@@ -65,6 +73,7 @@ function Review({ f }: { f: LocalFile }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const setPages = useLocalFiles((s) => s.setPages);
+  const wide = useMinWidth(1280);
   const [view, setView] = useState<'look' | 'all'>('look');
   const [fixing, setFixing] = useState<number | null>(() => Number(params.get('page')) || null);
   const [saveError, setSaveError] = useState(false);
@@ -114,10 +123,92 @@ function Review({ f }: { f: LocalFile }) {
     // Downloads are silent on most systems: say it happened, and name the file.
     showToast({ text: 'Downloaded', detail: name });
   };
+  const labelsNote = (
+    <details className="mt-1 text-[13px] text-ink-2">
+      <summary className="hit inline-flex min-h-9 cursor-pointer items-center underline decoration-dotted underline-offset-[3px]">What are labels?</summary>
+      <p className="anim-appear mt-1 max-w-read leading-snug">
+        Pages you check or fix become labels: a page range with its module and topic. The rest are only the reader's guess, so they are left out. Pages with no text, such as photos, are never guessed.
+      </p>
+    </details>
+  );
+  // The one way to accept every page. The toast can take it back. Once all are checked, labels are the next thing.
+  const accept = toAccept > 0 && (
+    <button onClick={allCorrect} className="btn btn-primary">
+      <Icon name="check" size={16} /> All correct
+    </button>
+  );
+  const saveLabels = (
+    <button onClick={save} disabled={c.checked === 0} className={clsx('btn', toAccept > 0 ? 'btn-tertiary disabled:cursor-not-allowed disabled:opacity-50' : 'btn-primary')}>
+      {c.checked === 0 ? 'Download labels (check a page first)' : 'Download labels (CSV)'}
+    </button>
+  );
+  const saveFailed = saveError && (
+    <p role="alert" className="mt-3 text-[13px] text-copper-ink">
+      This browser could not save your change. It may be out of space.
+    </p>
+  );
+  const sure = [
+    ['High', c.high, false],
+    ['Medium', c.medium, false],
+    ['Low', c.low, true],
+    ['No text', c.noText, true],
+  ] as const;
   const where = (p: PlacedPage) => (p.module ? `${subject?.code ?? ''} ${p.module}` : '');
 
+  const openFile = (
+    <Link to={`/notes/${f.id}`} className="btn btn-secondary">
+      <Icon name="file" size={15} /> Open the file
+    </Link>
+  );
   return (
     <div className="px-4 pb-24 pt-5 sm:px-6 lg:p-[var(--gut)]">
+      {wide ? (
+        <>
+          <SideSlot label="Where it stands">
+            <section aria-label="Checked so far" className="now-card">
+              <p className="flex justify-between gap-3 text-[13px] font-semibold">
+                <span>You are checking</span>
+                <span>{plural(f.pages.length, 'page')}</span>
+              </p>
+              <p className="now-code">{toLook ? `${toLook} to check` : 'All checked'}</p>
+              <p title={title} className="truncate text-[14.5px] leading-snug">{[subject?.code, title].filter(Boolean).join(', ')}</p>
+              <div className="read-track" role="img" aria-label={`${c.checked} of ${f.pages.length} pages checked`}>
+                <i className="transition-transform duration-300" style={{ transform: `scaleX(${c.checked / f.pages.length})` }} />
+              </div>
+            </section>
+            <section aria-labelledby="sure-h" className="home-side-card">
+              <h2 id="sure-h" className="mb-1 text-[13px] text-ink-2">How sure Peerhall is</h2>
+              <ul>
+                {sure.map(([k, n, shaky]) => (
+                  <li key={k} className="flex min-h-9 items-center justify-between text-[14.5px]">
+                    <span className={shaky && n ? 'font-semibold text-copper-ink' : undefined}>{k}</span>
+                    <span className="text-[13px] text-ink-2">{n || 'none'}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section aria-labelledby="labels-h" className="home-side-card home-side-ask">
+              <h2 id="labels-h" className="text-[18px] font-bold leading-tight tracking-[-0.01em]">Labels</h2>
+              <p className="mt-2 text-[14px] leading-normal text-ink-2">Only checked pages become labels.</p>
+              {labelsNote}
+              <div className="mt-3">{saveLabels}</div>
+            </section>
+          </SideSlot>
+          <section className="note-list mb-5">
+            <div className="flex items-center gap-3">
+              <IconBtn icon="chevron" label="Back to notes" tip="Back to notes" flip onClick={() => navigate('/notes')} />
+              <div className="min-w-0 flex-1">
+                <h1 className="text-[18px] font-semibold tracking-[-0.015em]">Check placements</h1>
+                <p className="truncate text-[13px] text-ink-2">{title}, only on this device</p>
+              </div>
+              {openFile}
+              {accept}
+            </div>
+            {saveFailed}
+          </section>
+        </>
+      ) : (
+      <>
       <div className="flex flex-wrap items-center gap-3">
         <button onClick={() => navigate('/notes')} className="btn btn-tertiary -ml-2">
           <Icon name="chevron" size={16} className="rotate-180" /> Notes
@@ -131,26 +222,14 @@ function Review({ f }: { f: LocalFile }) {
               <span className="break-all text-ink-2">{title}</span> · {subject?.code} · {f.pages.length} pages · only on this device
             </>
           }
-          pill={
-            <Link to={`/notes/${f.id}`} className="btn btn-secondary">
-              <Icon name="file" size={15} /> Open the file
-            </Link>
-          }
+          pill={openFile}
         />
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-3 lg:items-start">
-        <Tile className="lg:col-span-3" title="Where it stands">
+        <Tile className="mt-4" title="Where it stands">
           <ul className="mt-3 flex flex-wrap gap-2 text-[13px]" aria-label="How sure the reader is">
-            {(
-              [
-                ['High', c.high, 'border-rule text-ink'],
-                ['Medium', c.medium, 'border-rule text-ink'],
-                ['Low', c.low, 'border-dashed border-copper text-copper-ink'],
-                ['No text', c.noText, 'border-dashed border-copper text-copper-ink'],
-              ] as const
-            ).map(([k, n, tone]) => (
-              <li key={k} className={clsx('inline-flex h-8 items-center gap-2 rounded-full border px-3', tone, n === 0 && 'opacity-50')}>
+            {sure.map(([k, n, shaky]) => (
+              <li key={k} className={clsx('inline-flex h-8 items-center gap-2 rounded-full border px-3', shaky ? 'border-dashed border-copper text-copper-ink' : 'border-rule text-ink', n === 0 && 'opacity-50')}>
                 {k} <span className="font-mono text-[13px] font-medium">{n}</span>
               </li>
             ))}
@@ -158,12 +237,7 @@ function Review({ f }: { f: LocalFile }) {
           <p className="mt-3 text-[14px]">
             <b className="font-mono font-semibold">{c.checked}</b> of <b className="font-mono font-semibold">{f.pages.length}</b> checked. Only checked pages become labels.
           </p>
-          <details className="mt-1 text-[13px] text-ink-2">
-            <summary className="hit inline-flex min-h-9 cursor-pointer items-center underline decoration-dotted underline-offset-[3px]">What are labels?</summary>
-            <p className="anim-appear mt-1 max-w-read leading-snug">
-              Pages you check or fix become labels: a page range with its module and topic. The rest are only the reader's guess, so they are left out. Pages with no text, such as photos, are never guessed.
-            </p>
-          </details>
+          {labelsNote}
           {/* Checked pages fill in ink, not teal: progress is not the next thing to press. */}
           <span className="mt-3 flex h-2 w-full gap-[2px]" role="img" aria-label={`${c.checked} of ${f.pages.length} pages checked`}>
             {f.pages.map((p) => (
@@ -171,25 +245,16 @@ function Review({ f }: { f: LocalFile }) {
             ))}
           </span>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            {/* The one way to accept every page. The toast can take it back. Once all are checked, labels are the next thing. */}
-            {toAccept > 0 && (
-              <button onClick={allCorrect} className="btn btn-primary">
-                <Icon name="check" size={16} /> All correct
-              </button>
-            )}
-            <button onClick={save} disabled={c.checked === 0} className={clsx('btn', toAccept > 0 ? 'btn-tertiary disabled:cursor-not-allowed disabled:opacity-50' : 'btn-primary')}>
-              {c.checked === 0 ? 'Download labels (check a page first)' : 'Download labels (CSV)'}
-            </button>
+            {accept}
+            {saveLabels}
           </div>
-          {saveError && (
-            <p role="alert" className="mt-3 text-[13px] text-copper-ink">
-              This browser could not save your change. It may be out of space.
-            </p>
-          )}
+          {saveFailed}
         </Tile>
+      </>
+      )}
 
         <Tile
-          className="lg:col-span-3"
+          className={wide ? undefined : 'mt-4'}
           title={
             <>
               Pages <span className="font-mono text-[12px] font-medium text-ink-3">{rows.length + folded}</span>
@@ -274,7 +339,6 @@ function Review({ f }: { f: LocalFile }) {
             </button>
           )}
         </Tile>
-      </div>
 
       {fixing !== null && (
         <FixSheet

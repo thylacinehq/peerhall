@@ -24,96 +24,60 @@ type Step = {
 
 export const STEPS: Step[] = [
   {
-    id: '2026-12-21-me-screens',
-    route: '/me',
-    target: '[data-testid="me-rows"]',
-    title: 'Me: one row, one screen',
-    body: 'People, Settings, Help and reports, and Account and data each open their own screen, like a phone\'s settings. Each row says what is inside, such as how many reports are open.',
+    id: '2026-12-30-home',
+    route: '/today',
+    target: '.hero',
+    title: 'Every page now looks like Home',
+    body: 'The laptop design is finished: one bright card on the left, one card with the thing to do now, and the same space around everything.',
   },
   {
-    id: '2026-12-17-search',
+    id: '2026-12-30-class',
+    route: '/classroom',
+    target: '.hero',
+    title: 'Class: what is new, one at a time',
+    body: 'The newest notice comes first. "Got it" shows the next one. Notices sit beside the questions your class asked.',
+  },
+  {
+    id: '2026-12-30-questions',
+    route: '/classroom/questions',
+    target: '[data-testid="ask-bar"]',
+    title: 'Questions your class can answer',
+    body: 'Ask on a module, answer, or say you have the same doubt. The most helpful answer goes to the top and stays on its module. A doubtful post waits for a moderator.',
+  },
+  {
+    id: '2026-12-30-timetable',
+    route: '/classroom/timetable',
+    target: 'h1',
+    title: 'The week on one screen',
+    body: 'The class that is on now is bright. A free period offers to hold a study block that only you see.',
+  },
+  {
+    id: '2026-12-30-notes',
+    route: '/notes',
+    target: '.hero',
+    title: 'Notes: files that need you come first',
+    body: 'A file with pages Peerhall could not place asks for a look. Everything else is listed below, newest first.',
+  },
+  {
+    id: '2026-12-30-search',
     route: '/search',
     target: 'textarea, input[type="search"]',
-    title: 'Search your class',
-    body: 'Search looks through the notes and past questions your class can see. A past question opens its paper on the right page.',
+    title: 'Search is one box',
+    body: 'Type, and note pages show on the left with everything else on the right. Where to look is on the side.',
   },
   {
-    id: '2026-12-14b-classroom',
-    route: '/classroom',
-    target: 'h1',
-    title: 'Classroom: notices first',
-    body: 'Notices are on top, with the notice box above them. Each subject row shows which of its modules have notes. Add, Clear and Remove can be undone.',
-  },
-  {
-    id: '2026-12-14b-add-file',
-    route: '/notes',
-    target: '[aria-label="Add a file"]',
-    title: 'Notes and Add a file',
-    body: 'Drop or paste a file, give it a name, and Peerhall warns when it looks like the wrong subject ("looks like CN, not DAA"). Delete and hide have an undo toast. In the reader, "Wrong topic?" moves pages with undo, and the uploader shows as "a classmate" on teacher slides and past papers.',
-  },
-  {
-    id: '2026-12-14b-me',
-    route: '/me',
-    target: '[data-testid="me-rows"]',
-    title: 'Me, regrouped',
-    body: 'Help and reports holds My reports and the grievance contact. Account and data holds asking for a correction, downloading your data and signing out everywhere.',
-  },
-  {
-    id: '2026-12-14b-messages',
+    id: '2026-12-30-people',
     route: '/messages',
     target: 'h1',
-    title: 'Messages',
-    body: 'Day separators, messages grouped by sender, and a draft kept for each chat. Report appears when you hover or tap a message.',
+    title: 'People: who is waiting, then everyone',
+    body: 'Requests come one at a time in the bright card. A long chat now shows its newest messages.',
   },
   {
-    id: '2026-12-14b-report-signed-out',
-    route: '/takedown',
-    target: '[data-tour="copyright-36h"]',
-    title: 'Anyone can report, even without an account',
-    body: 'Rights holders are rarely users, so the form takes reports signed out too (those never hide anything by themselves). Each report gets a due date: 2 hours for impersonation and intimate images, 3 for a government order. Nothing alerts the team yet, so check the console.',
-  },
-  {
-    id: '2026-12-14b-help',
-    route: '/help',
+    id: '2026-12-30-help',
+    route: '/me/help',
     target: 'h1',
-    title: 'Help gives a reference number',
-    body: 'Help opens on the right topic and every message gets a reference like PH-XXXXXXXX. The grievance officer shows as "being appointed" until named.',
-  },
-  {
-    id: '2026-12-14-class-count',
-    route: '/today',
-    target: '[data-testid="new-class-card"]',
-    title: 'Your class, counted for real',
-    body: 'The class card now asks the server how many people joined. Once a classmate is in, it says so instead of "You are the first one here".',
-    where: 'Shows on Today for a class you started.',
-  },
-  {
-    id: '2026-12-14-invite-once',
-    route: '/today',
-    title: 'Invite links ask once',
-    body: 'Opening an invite link and then signing in no longer asks "Is this your class?" a second time.',
-    where: 'Try it from a signed-out (private) window.',
-  },
-  {
-    id: '2026-12-14-who-made',
-    route: '/notes',
-    target: '[aria-label="Add a file"]',
-    title: 'Who made this?',
-    body: "After a file is placed, you say who made it: your own notes, a teacher's, a past paper or a book. Books stay in your class. The rest can reach everyone on the same syllabus, or just your class with one tap.",
-  },
-  {
-    id: '2026-12-14-copyright',
-    route: '/takedown',
-    target: '[data-tour="copyright-36h"]',
-    title: 'Copyright reports: due in 36 hours',
-    body: "A copyright report that names a file is due within 36 hours: a moderator hides the file while we check. The person who shared it finds it under \"Your removed files\" and can object. The same file can't be uploaded again.",
-  },
-  {
-    id: '2026-12-14-takedown-log',
-    route: '/takedown/log',
-    target: 'h1',
-    title: 'The takedown log',
-    body: 'Every report shows its due dates. A copyright report shows "Late" if the 36 hours pass without the file being hidden.',
+    title: 'Help is a form on the page',
+    body: 'Write what went wrong and send it. Your last reports and their replies are under it.',
   },
 ];
 
@@ -241,11 +205,15 @@ function Tour() {
   // New steps play by themselves once, a moment after the app settles. Practice is full screen; wait for the shell.
   useEffect(() => {
     if (pathname.startsWith('/practice') || pathname.startsWith('/mod') || !freshSteps().length) return;
-    const t = setTimeout(() => {
+    let t = 0;
+    const begin = () => {
+      // The sign-in page is still turning into Home (features/auth/paper.ts): look again when it is gone.
+      if (document.documentElement.dataset.paper) return void (t = window.setTimeout(begin, 1500));
       // Seen once it starts: signing in again, a refresh or a closed tab mid-tour never plays it a second time (#10).
       const fresh = beginAutoplay();
       if (fresh.length) setQueue((q) => q ?? fresh);
-    }, 1500);
+    };
+    t = window.setTimeout(begin, 1500);
     return () => clearTimeout(t);
     // Only on first mount: later route changes are the tour's own.
     // eslint-disable-next-line react-hooks/exhaustive-deps

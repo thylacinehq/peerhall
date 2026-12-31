@@ -2,23 +2,30 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../data/api';
 import { useLegal } from '../../data/legal';
 import { COUNT_MIN, K_CLASS, type OptionalConsent } from '../../data/legal-rules';
-import { Switch } from '../../ui/Switch';
+import { Icon } from '../../ui/Icon';
 import { ErrorLine } from '../../ui/Feedback';
+import { useReveal } from '../reveal/useReveal';
+import { SwitchRow } from './MeParts';
+import { ShowEverything } from './ShowEverything';
 import { fromAccount } from './me-logic';
 
 /** How long "Not saved. Try again." stays under a switch the server refused. */
 export const NOT_SAVED_MS = 4000;
 
-const ROWS: { kind: OptionalConsent; title: string; body: string }[] = [
+const ROWS: { kind: OptionalConsent; title: string; body: string; on: string; off: string }[] = [
   {
     kind: 'personalise',
     title: 'Choose notes for me from what I open and practise',
-    body: 'Picks the pages that fit your weak modules and your next exam. It is worked out on this device, and only you see it. Off: picks use your class\'s exam date alone.',
+    body: 'Worked out on this device. Only you see it.',
+    on: 'Picks fit your weak modules and your next exam',
+    off: "Picks use your class's exam date alone",
   },
   {
     kind: 'class_stats',
     title: 'Let counts from my class include me',
-    body: `A count such as "Kept by 9 in your class" shows only when ${COUNT_MIN} or more people are in it and ${K_CLASS} or more in your class have said yes. It never shows names. Off: you are not counted.`,
+    body: `Shows only when ${COUNT_MIN} or more people are in it and ${K_CLASS} or more in your class have said yes. Never names.`,
+    on: 'You can be one of "Kept by 9 in your class"',
+    off: 'You are not counted',
   },
 ];
 
@@ -29,6 +36,7 @@ const ROWS: { kind: OptionalConsent; title: string; body: string }[] = [
 export function WhatPeerhallUses() {
   const optional = useLegal((s) => s.optional);
   const set = useLegal((s) => s.setOptional);
+  const legacy = useReveal((s) => !!s.rec?.legacy);
 
   // A signed-in account may have chosen on another device: the account's answer wins, on or off. A switch turned
   // off on the phone turns off here too. No row on the account means off, the default every consent starts at.
@@ -64,23 +72,22 @@ export function WhatPeerhallUses() {
   };
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h3 className="text-[14px] font-semibold">What Peerhall uses</h3>
-        <p className="mt-0.5 max-w-read text-[12.5px] text-ink-2">Your marks, attendance and college portal are never used. These two are off until you switch them on.</p>
+    <section aria-labelledby="uses-h" className="me-card">
+      <div className="me-part-top">
+        <h2 id="uses-h">What Peerhall uses</h2>
+        {/* Show everything is already on for an account from before the calm first week, so this speaks of the two uses. */}
+        <span className="text-[13px] text-ink-2">{legacy ? 'The first two are off until you switch them on' : 'Off until you switch them on'}</span>
       </div>
       {ROWS.map((r) => (
-        <div key={r.kind}>
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0 max-w-read">
-              <p id={`opt-${r.kind}`} className="text-[14px] font-semibold">{r.title}</p>
-              <p className="text-[12.5px] text-ink-2">{r.body}</p>
-            </div>
-            <Switch on={optional[r.kind]} onChange={(next) => flip(r.kind, next)} labelledBy={`opt-${r.kind}`} />
-          </div>
+        <SwitchRow key={r.kind} id={`opt-${r.kind}`} title={r.title} body={r.body} on={optional[r.kind]} whenOn={r.on} whenOff={r.off} onChange={(next) => flip(r.kind, next)}>
           <ErrorLine id={`opt-${r.kind}-err`} message={failed === r.kind ? 'Not saved. Try again.' : null} className="mt-1.5" />
-        </div>
+        </SwitchRow>
       ))}
-    </div>
+      <ShowEverything />
+      <p className="flex items-center gap-2 border-t border-rule pt-4 text-[13.5px] text-ink-2">
+        <Icon name="lock" size={16} className="shrink-0" />
+        Your marks, attendance and college portal are never used.
+      </p>
+    </section>
   );
 }

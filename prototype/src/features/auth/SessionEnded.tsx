@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router';
 import type { AuthApi } from '../../data/api/auth';
-import { Centered, Wordmark } from './Centered';
+import { Door } from './Door';
 import { SignInPanel } from './SignInPanel';
 import { clearAccountGone, markSignedOutByUser, sharedFilesWereDeleted } from './onboarding';
 import { REAL } from '../../data/mode';
@@ -8,17 +8,16 @@ import { REAL } from '../../data/mode';
 /** L1. There was a session on this device and it is gone. Sign back in and land on the same page. */
 export function SessionExpired({ auth }: { auth: AuthApi }) {
   return (
-    <Centered left>
-      <Wordmark />
-      <h1 className="anim-appear mt-6 text-[24px] font-semibold leading-tight tracking-[-0.02em]">You were signed out</h1>
+    <Door>
+      <h1 className="anim-appear text-[24px] font-semibold leading-tight tracking-[-0.02em]">You were signed out</h1>
       <p className="mt-1.5 text-[13.5px] text-ink-2">Your sign-in ran out, or it was ended on another device. Sign in again to carry on. Anything saved on this device is still here.</p>
-      <div className="anim-appear mt-5 rounded-tile border border-rule bg-sheet p-5">
+      <div className="anim-appear mt-6">
         <SignInPanel auth={auth} />
       </div>
       <button onClick={() => { markSignedOutByUser(); window.location.reload(); }} className="hit mt-4 text-[12.5px] font-semibold text-ink-2 underline hoverable:text-ink">
         Use a different account
       </button>
-    </Centered>
+    </Door>
   );
 }
 
@@ -32,9 +31,8 @@ export function AccountDeleted() {
   };
   const sharedGone = sharedFilesWereDeleted();
   return (
-    <Centered left>
-      <Wordmark />
-      <h1 className="anim-appear mt-6 text-[24px] font-semibold leading-tight tracking-[-0.02em]">Your account is deleted</h1>
+    <Door>
+      <h1 className="anim-appear text-[24px] font-semibold leading-tight tracking-[-0.02em]">Your account is deleted</h1>
       <p className="mt-1.5 text-[13.5px] text-ink-2">You are signed out. You can start again with a new account whenever you like.</p>
       <div className="anim-appear mt-5 rounded-tile border border-rule bg-sheet p-5 text-[14px] leading-snug">
         <h2 className="text-[13px] font-semibold">Deleted</h2>
@@ -55,6 +53,6 @@ export function AccountDeleted() {
       <button onClick={restart} className="btn btn-secondary mt-5 w-full justify-center">
         Back to the start
       </button>
-    </Centered>
+    </Door>
   );
 }

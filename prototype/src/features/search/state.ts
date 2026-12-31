@@ -60,6 +60,9 @@ export const scopeCount = (n: number, more = false, real = REAL) => {
   return real ? plural(n, `${pre}page`) : plural(n, `${pre}match`, `${pre}matches`);
 };
 
+/** The bare number, for a column whose heading names the unit. "60+" where the server stopped counting. */
+export const countOnly = (n: number, real = REAL) => (real && n >= SERVER_LIMIT ? `${n}+` : String(n));
+
 /** The line under a page count: "in 2 files". Only where every match is a page, so the two numbers line up. */
 export const inFiles = (files: number, real = REAL) => (real && files > 0 ? `in ${plural(files, 'file')}` : '');
 
@@ -101,4 +104,16 @@ export function radioKey(key: string, at: number, n: number): number | undefined
   if (key === 'Home') return 0;
   if (key === 'End') return n - 1;
   return undefined;
+}
+
+/**
+ * Where a wider look finds more, how much more, and whose files those are. Everyone's count holds the college's too, so
+ * where nothing lies beyond the college, the college is the place to look.
+ */
+export function widerThan(circle: Circle, counts: Record<Circle, number>): { next: Circle; more: number; where: string } | null {
+  const beyond = counts.ktu > counts.college;
+  const next: Circle = beyond ? 'ktu' : 'college';
+  if (circle === 'ktu' || (circle === 'college' && !beyond) || counts[next] <= counts[circle]) return null;
+  const inCollege = circle === 'class' && counts.college > counts.class;
+  return { next, more: counts[next] - counts[circle], where: !beyond ? 'your college' : inCollege ? 'your college and others' : 'other colleges' };
 }

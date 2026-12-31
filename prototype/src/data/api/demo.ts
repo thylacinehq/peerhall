@@ -17,6 +17,7 @@ import { confirmersOf, createDemoGroups } from './demo-groups';
 import { emitChat, onChatChange } from './chat-bus';
 import { lazyChat } from './lazy-chat';
 import { lazyMod } from './lazy-mod';
+import { lazyQuestions } from './lazy-questions';
 import { emptyWeek } from '../../features/classroom/week-setup';
 import { createWideBoard, isWaiting } from './demo-wide';
 import { settled, type Api, type ClassPreview, type NotesData, type Syllabus, type Topic } from './types';
@@ -214,6 +215,7 @@ export const demoApi: Api = {
   ...demoGroups,
   chat,
   mod: lazyMod(() => import('./demo-mod').then((m) => m.demoMod)),
+  questions: lazyQuestions(() => import('./demo-questions').then((m) => m.demoQuestions)),
 
   consent: {
     current: () => settled(useLegal.getState().consent),

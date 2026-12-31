@@ -22,6 +22,7 @@ import { LATE_LINE, arc, heroEyebrow, homeGreeting, isExamEve, pickFallback, pic
 import { FirstRunToday } from './FirstRunToday';
 import { HomeNotices } from './HomeCalendar';
 import { AskedTile, TodayTile, useWide } from './HomeAside';
+import '../../ui/frame.css';
 import './home.css';
 
 const ShelfTile = lazy(() => import('./ShelfTile'));
@@ -56,7 +57,7 @@ export function HomePage() {
   const top = (eyebrow?: string) => <HeroTop first={name ? name.split(' ')[0] : ''} eyebrow={eyebrow} examDays={t.statExam ? examDays : undefined} />;
 
   return (
-    <div className="home relative w-full px-4 pb-14 pt-5 lg:p-[var(--gut)]">
+    <div data-home={files.status} className="home relative w-full px-4 pb-14 pt-5 lg:p-[var(--gut)]">
       {!v.tabs.me && (
         <div className="home-me mb-3 flex justify-end lg:hidden">
           <Link to="/me" aria-label="Your notebook" className="hit rounded-full">

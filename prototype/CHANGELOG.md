@@ -5,6 +5,24 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq.github.io/peerhall/
 
+## 0.20.0 (2026-12-31, on staging)
+**The new laptop design is finished.** Every page has Home's frame: a column of cards beside the menu with one bright card on top, one card that says what to do now with the only teal button, and the same space on all sides.
+
+- **Signing in continues the front page.** The camera moves in on the empty page, your name is written on it, the line under the name draws as your class loads, and the page turns into the first card on Home. That page is the loading screen now. If loading takes long it says what it is waiting for, and if it fails you can try again there. Someone already signed in goes straight to Home.
+- **Starting a class writes it on that page.** On a laptop, College, Programme, Semester and Division are written under your name as you answer, and clicking a row takes you back to change it.
+- **Class questions are real.** Ask your class, your college or everyone on your syllabus, on a module. Answer in words, or point at a page of a note. Say you have the same doubt, or that an answer helped: the most helpful answer goes to the top. Votes count once someone has been in the class for 72 hours. Pick a classmate by name and it shows on their Home under Asked you; only they see why. Questions and answers go through the same academic-only check as chat, a doubtful one waits for a moderator, and anyone can report one. Deleting your account takes your name off what you posted.
+- **Class shows what is new, one notice at a time**, then notices beside questions. The timetable is the whole week on one card with the class that is on now, labs as tall blocks and your own study blocks.
+- **Subject lists modules shakiest first**, with the module's questions, dates and kept answers in the margin at full height.
+- **Notes puts files that need a look first.** Reading a file, the two side columns are one, so the page gets more room.
+- **Search is one box.** Results fit one screen: note pages on the left, kept answers, past questions and messages on the right.
+- **People shows who is waiting in one bright card**, then everyone, with the chat beside it. A chat with more than 300 messages now shows the newest ones; it used to stop at the oldest.
+- **Settings says what each switch does when it is on and when it is off.** Account and data starts with your data. The help form is on its page, with your last reports under it.
+- Admins have a Moderation link on You on a laptop too.
+- **Chat says what happened.** A refused message comes back to the box with the reason, and a sent one shows at once. Until the AI message check is on, requests to and from people outside the class are hidden, because replies could not be delivered.
+- Class and its sidebar say "loading" or "did not load" where they used to say there was nothing.
+
+Not here for real classes yet: module strength and practice, typed grades and marks, study days, group chats, and answers checked by a teacher. Those parts stay hidden.
+
 ## 0.19.0 (2026-12-30, on staging)
 **The front page is new.** Scrolling moves one camera through one story: the notes, notices and dates of a term scattered over five apps, one page a classmate wrote, and what Peerhall does with it.
 
@@ -13,7 +31,7 @@ Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq
 - Tapping the name in the corner runs the story back to the start. Questions and image credits open over the last scene.
 - It fits small phones and phones held sideways, keeps your place when the screen turns, and downloads less on a phone.
 
-The new laptop design, not finished: Class, Subject, Search and the questions screens still have the old one.
+The new laptop design, first part (0.20.0 finishes it):
 
 - **Home starts with the one thing to do now.** That card comes first and is the biggest, with the only teal button on the page. Under it, one bar takes a pasted notice or a dropped PDF or photo, then the calendar and Read next. On a laptop, today's classes and the questions classmates asked you sit in the sidebar: one bright card for the class that is on with the minutes left, the rest of the day under it, and one question at a time. The three numbers at the top, Coming up, How ready you are and Your subjects are gone from Home: the calendar has the dates and Class has the subjects.
 - **Tap the place you are in to start over.** Tapping Home while on Home, or Class while on Class, takes that screen back to how it first opens: top of the page, everything closed. Every place in the menu does it, on a laptop and a phone.

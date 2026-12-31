@@ -72,15 +72,15 @@ describe('a real class sees its placed files on the module they were placed on',
     expect(marginOf('m-2').files).toEqual([]);
   });
 
-  it('Subject page: Module 1 shows its notes and a Files notch, Module 2 still says it has none', async () => {
+  it('Subject page: Module 1 shows its notes and its file count, Module 2 still says it has none', async () => {
     await load();
     const html = await subjectPage();
     expect(html).toContain('1/2 modules');
-    expect(html).toContain('4p notes');
-    expect(html).not.toContain('No notes for Module 1 yet');
-    expect(html).toContain('No notes for Module 2 yet');
+    expect(html).toContain('4 pages');
+    expect(html.match(/No notes yet/g)).toHaveLength(1);
+    expect(html.indexOf('No notes yet')).toBeGreaterThan(html.indexOf('id="m-2"'));
     expect(html).toContain('1 file');
-    expect(html).toContain('Open the margin: 1 file');
+    expect(html).toContain('Files 1');
   });
 
   it('the "no class notes" fallback names no university', async () => {

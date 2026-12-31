@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { REASON, screenMessage, mediaAllowed } from '../../chat/moderation-rules';
 import { features } from '../features';
+import { THREAD_MAX } from '../../features/messages/thread-shape';
 import type { Api, ChatMessage, ChatMessageState, ChatSummary, MessageRequest, SentRequest } from './types';
 
 /**
@@ -41,10 +42,11 @@ type Answer = { data: unknown; error: { message: string; code?: string } | null 
 const TOGETHER_MS = 1000;
 const must = <T>(r: { data: unknown; error: { message: string; code?: string } | null }): T => (r.error ? fail(r.error) : (r.data as T));
 
-export function createSupabaseChat(client: SupabaseClient, me: () => Promise<{ userId: string; classId: string }>): Api['chat'] {
-  const summary = (r: ChatRow): ChatSummary => ({
+/** `changed` tells the screens after a write here, so what was sent or answered shows at once and not at the next poll. */
+export function createSupabaseChat(client: SupabaseClient, me: () => Promise<{ userId: string; classId: string }>, changed: () => void = () => {}): Api['chat'] {
+  const summary = (r: ChatRow & { classmate: boolean }): ChatSummary => ({
     id: r.conversation_id, kind: r.kind, title: r.kind === 'dm' ? r.peer_name : r.name ?? 'Group', college: r.peer_college ?? undefined,
-    classmate: true, peerId: r.peer_id ?? undefined, last: r.last_body ?? undefined, at: r.last_at,
+    classmate: r.classmate, peerId: r.peer_id ?? undefined, last: r.last_body ?? undefined, at: r.last_at,
   });
   // One poll tick wakes every watcher, and several ask for the same thing. Reads that start together share the answer;
   // a write drops it, so what is read after the write shows the write.
@@ -59,7 +61,26 @@ export function createSupabaseChat(client: SupabaseClient, me: () => Promise<{ u
     answer.then(drop, drop);
     return answer;
   };
-  const chatRows = async () => must<ChatRow[]>(await ask('my_chats')).filter((r) => r.kind === 'dm');
+  // Who of the people in these chats is in this class. Each is asked for once; somebody who came in through a request is not.
+  const inClass = new Map<string, boolean>();
+  const wrote = () => {
+    asking.clear();
+    changed();
+  };
+  const chatRows = async () => {
+    const rows = must<ChatRow[]>(await ask('my_chats')).filter((r) => r.kind === 'dm');
+    if (!rows.length) return [];
+    const { classId } = await me();
+    const key = (peer: string) => `${classId}:${peer}`;
+    const ids = rows.flatMap((r) => (r.peer_id && !inClass.has(key(r.peer_id)) ? [r.peer_id] : []));
+    if (ids.length) {
+      const { data } = await client.from('class_members').select('user_id').eq('class_id', classId).in('user_id', ids);
+      const mates = new Set(((data ?? []) as { user_id: string }[]).map((m) => m.user_id));
+      // A read that failed is asked again next time, and until then says what it always said.
+      if (data) ids.forEach((id) => inClass.set(key(id), mates.has(id)));
+    }
+    return rows.map((r) => ({ ...r, classmate: r.peer_id ? inClass.get(key(r.peer_id)) ?? true : true }));
+  };
 
   return {
     async list() {
@@ -69,9 +90,11 @@ export function createSupabaseChat(client: SupabaseClient, me: () => Promise<{ u
       const { userId } = await me();
       const row = (await chatRows()).find((r) => r.conversation_id === id);
       if (!row) return undefined;
+      // The newest ones, asked for newest first and then turned round. Oldest first, a chat past the limit never
+      // showed anything new.
       const rows = must<MsgRow[]>(
-        await client.from('conversation_messages').select('id,author_id,body,state,category,hidden,created_at').eq('conversation_id', id).order('created_at', { ascending: true }).limit(300),
-      );
+        await client.from('conversation_messages').select('id,author_id,body,state,category,hidden,created_at').eq('conversation_id', id).order('created_at', { ascending: false }).limit(THREAD_MAX),
+      ).reverse();
       const messages: ChatMessage[] = rows.map((m) => ({
         id: m.id, mine: m.author_id === userId, author: m.author_id === userId ? 'You' : row.peer_name, body: m.body, at: m.created_at,
         state: shownState(m.state, m.category),
@@ -86,11 +109,12 @@ export function createSupabaseChat(client: SupabaseClient, me: () => Promise<{ u
       const t = await this.thread(id);
       const verdict = screenMessage(text, { mutualReply: !!t?.mediaOpen, stranger: t ? !t.classmate : false, recent: t?.messages.filter((m) => m.mine).map((m) => m.body) });
       // Clear hits never leave the browser; the server would block them too, but then it would count a strike.
-      if (verdict.verdict === 'block') return { id: `local-${Date.now()}`, mine: true, author: 'You', body: text, at: new Date().toISOString(), state: 'blocked', reason: verdict.reason };
+      // Thrown, so the words go back in the box with the reason: nothing was stored that the chat could show.
+      if (verdict.verdict === 'block') throw new Error(verdict.reason);
       const row = must<MsgRow>(
         await client.from('conversation_messages').insert({ conversation_id: id, author_id: userId, body: text }).select('id,author_id,body,state,category,hidden,created_at').single(),
       );
-      asking.clear();
+      wrote();
       return {
         id: row.id, mine: true, author: 'You', body: row.body, at: row.created_at, state: shownState(row.state, row.category),
         reason: row.state === 'blocked' ? REASON[(row.category ?? 'contact') as keyof typeof REASON] : undefined,
@@ -100,7 +124,8 @@ export function createSupabaseChat(client: SupabaseClient, me: () => Promise<{ u
       const c = await me();
       if (personId === c.userId) return { mode: 'none' };
       const { data } = await client.from('class_members').select('user_id').eq('class_id', c.classId).eq('user_id', personId).limit(1);
-      return { mode: data?.length ? 'direct' : 'request' };
+      // A chat outside the class delivers nothing until the AI check is on, so none is started before that.
+      return { mode: data?.length ? 'direct' : features.moderation ? 'request' : 'none' };
     },
     async open(personId) {
       const { userId } = await me();
@@ -109,10 +134,12 @@ export function createSupabaseChat(client: SupabaseClient, me: () => Promise<{ u
       if (have[0]) return have[0].id;
       const conv = must<{ id: string }>(await client.from('conversations').insert({ kind: 'dm', dm_key: key, created_by: userId }).select('id').single());
       must(await client.from('conversation_members').insert([{ conversation_id: conv.id, user_id: userId }, { conversation_id: conv.id, user_id: personId }]));
-      asking.clear();
+      wrote();
       return conv.id;
     },
     async requests() {
+      // Kept on the server, shown again once the AI check is on: accepting one now opens a chat that cannot deliver.
+      if (!features.moderation) return [];
       return must<ReqRow[]>(await ask('my_message_requests')).map((r): MessageRequest => ({
         id: r.id, from: r.sender_name, college: r.sender_college ?? '', topic: { kind: r.topic_kind, ref: r.topic_ref, label: r.topic_label }, firstMessage: r.first_message, at: r.created_at,
       }));
@@ -124,7 +151,7 @@ export function createSupabaseChat(client: SupabaseClient, me: () => Promise<{ u
     },
     async respond(requestId, action) {
       const { data, error } = await client.rpc('respond_message_request', { p_request: requestId, p_action: action });
-      asking.clear();
+      wrote();
       if (error) fail(error);
       return (data as string | null) ?? null;
     },
@@ -143,9 +170,10 @@ export function createSupabaseChat(client: SupabaseClient, me: () => Promise<{ u
       const row = (await chatRows()).find((r) => r.conversation_id === chatId);
       if (!row?.peer_id) return;
       must(await client.from('chat_blocks').upsert({ blocker_id: userId, blocked_id: row.peer_id }, { ignoreDuplicates: true }));
-      asking.clear();
+      wrote();
     },
     async counts() {
+      if (!features.moderation) return { chats: (await chatRows()).length, requests: 0 };
       const [chats, reqs] = await Promise.all([chatRows(), ask('my_message_requests')]);
       return { chats: chats.length, requests: ((reqs.data ?? []) as unknown[]).length };
     },

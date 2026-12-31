@@ -18,8 +18,11 @@ export const DEMO_SAMPLE_SHA256: ReadonlySet<string> = new Set([
   '1e3d2d19c4970fb8c9ee3906f2cc552bbde674c29dfbe1138cee57ffaed6781a', // r-daa-greedy.pdf
   '1c424ac7c3e6fc0ac652785a648daed6a32ea21e5b15f4940326a584ea9c7552', // r-daa-m1-ppt.pdf
   '6ec62f7e4d24a266c01dd918de1c14ede7646a84087ab7821bb8a8cb1738c31d', // r-daa-qp24.pdf
+  '7e2f679a2b82a8725fcefa961b9878293739ba57761e734457cd6b3fe305bb35', // r-dbms-norm.pdf
+  '0c077eacd204a723d52cfcb4eaf25a1091f975b07d421241c3b0a07d2219f3f4', // r-dsa-trees.pdf
   '18b3911c99889c4155e6767a7909ac6bdf2312786eae6fd921b73f9b01b7c3c5', // r-mc-m3.pdf
   'fc7a1bfdf82f0d6f499745943563644ed48e696389b0114ce970fca1169fc627', // r-ml-svm.pdf
+  '98ccc519ed1652ad782830478e93ebd4f611da512907683a6d6a7fdd27f8d70a', // r-os-sched.pdf
   '738b70d69ac0a95cede72e1461324717ef698db0aea3ce9dc58f68a780d6a403', // r-series-tt.pdf
 ]);
 
