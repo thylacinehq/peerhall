@@ -1,3 +1,4 @@
+import { BackArrow } from '../../ui/BackArrow';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import clsx from 'clsx';
@@ -134,9 +135,12 @@ function Question({ id, a }: { id: ID; a: QuestionsApi }) {
   return (
     <div className="q-page w-full px-4 pb-14 pt-5 lg:p-[var(--gut)]">
       <section className="q-hero hero anim-appear rounded-tile border border-rule bg-sheet p-5 lg:p-8" aria-labelledby="q-title">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-[14px] text-ink-2">
+        <div className="flex items-center gap-3">
+          <BackArrow to="/classroom/questions" className="-my-2" />
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-[14px] text-ink-2">
           <p>Question{code && <> <span aria-hidden="true" className="q-slash">/</span> <span className="font-mono text-[12px]">{code}</span></>}</p>
           <p>{[answersLine(answers.length), q.sameDoubt > 0 && `${q.sameDoubt} ${q.sameDoubt === 1 ? 'has' : 'have'} this doubt too`].filter(Boolean).join(' · ')}</p>
+          </div>
         </div>
         <h1 id="q-title" className="q-hero-title" data-long={q.title.length > 60 || undefined}>{q.title}</h1>
         {q.body && <p className="q-hero-read">{q.body}</p>}
@@ -167,7 +171,7 @@ function Question({ id, a }: { id: ID; a: QuestionsApi }) {
           {q.mine
             ? asking !== 'question' && <button type="button" onClick={() => setAsking('question')} className={linkCls}>Remove</button>
             : <button type="button" aria-label="Report this question" onClick={() => setReport({ questionId: q.id })} className={linkCls}>Report</button>}
-          <Link to="/classroom/questions" className={clsx(linkCls, 'ml-2')}>Back to all questions</Link>
+          <Link to="/classroom/questions" className={clsx(linkCls, 'ml-2')}>All questions</Link>
         </Asker>
       </section>
 

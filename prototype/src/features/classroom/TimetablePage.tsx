@@ -1,3 +1,4 @@
+import { BackArrow } from '../../ui/BackArrow';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import clsx from 'clsx';
@@ -35,7 +36,10 @@ export function TimetablePage() {
   if (q.status !== 'ready' || syl.status !== 'ready') {
     return (
       <div className={box}>
-        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Timetable</h1>
+        <div className="flex items-center gap-3">
+          <BackArrow to="/classroom" />
+          <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Timetable</h1>
+        </div>
         <QueryView q={q.status === 'ready' ? syl : q} what="The timetable" loading="Reading your class week">
           {() => null}
         </QueryView>
@@ -63,11 +67,14 @@ function TimetableBody({ td, syl, box }: { td: TimetableData; syl: SyllabusIndex
       <>
       <Crumbs items={[{ label: td.collegeShort }, { label: tt.classLabel, to: '/classroom' }, { label: 'Timetable' }]} />
       <header className="mt-2 flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-start gap-3">
+          <BackArrow to="/classroom" />
+          <div className="min-w-0">
           <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Timetable</h1>
           <p className="mt-0.5 text-[13px] text-ink-2">
             {timetableStamp(tt, setBy, (iso) => formatDate(new Date(iso), { day: 'numeric', month: 'short' }))}
           </p>
+          </div>
         </div>
         {td.editableBy !== 'none' && (
           <Segmented

@@ -154,13 +154,13 @@ export interface ClassRow { id: string; label: string; text: string | null }
 export interface Spot { id: string; y: number; lines: number }
 
 /** Small enough that a tall letter stays under the line above. An answer too long for one line takes two or three. */
-const SMALL = 0.036;
+const SMALL = 0.032;
 const SMALL_PEN = 1.9;
 const LABEL_X = 56;
 const LABEL_ROOM = 126;
 const DASH_X = 192;
 const TEXT_X = 222;
-const TEXT_ROOM = 430;
+const TEXT_ROOM = 412;
 /** From the name's line down to the middle of the name and its rows together, with room for two long answers. */
 const BLOCK = -104;
 const wide = (text: string) => [...text.normalize('NFC')].reduce((n, c) => n + (letter(c)?.[0] ?? 420), 0);

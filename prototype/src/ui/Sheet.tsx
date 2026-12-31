@@ -1,3 +1,4 @@
+import { useBackCloses } from './back-closes';
 import { isTopModal, openModal, tabStops } from './modal-stack';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -47,6 +48,7 @@ export function Sheet({
     setLeaving(true);
     window.setTimeout(() => close.current(), SHEET_EXIT_MS);
   }, []);
+  useBackCloses(requestClose, dismissable);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const p = panel.current;

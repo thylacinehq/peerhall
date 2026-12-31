@@ -1,8 +1,11 @@
-import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { BackArrow } from '../../ui/BackArrow';
+import { SignedInContext } from '../auth/signedIn';
+import { Children, isValidElement, useContext, useEffect, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
 import { ACK_HOURS, CONSENT_VERSION, RESOLVE_DAYS } from '../../data/legal-rules';
 import { GRIEVANCE, GRIEVANCE_PENDING } from '../../data/grievance';
-import { Pill } from '../../ui/Bento';
+import '../../ui/frame.css';
+import './legal.css';
 
 export const NOT_AFFILIATED = 'Peerhall is not affiliated with APJ Abdul Kalam Technological University.';
 
@@ -13,9 +16,9 @@ export const NOT_AFFILIATED = 'Peerhall is not affiliated with APJ Abdul Kalam T
  * officer only through GrievanceContact, which says "being appointed" while it is null, never the placeholder.
  */
 export const FACTS: Record<'companyName' | 'companyAddress' | 'contactEmail' | 'officerName' | 'officerEmail', string | null> = {
-  companyName: null,
+  companyName: 'thylacine',
   companyAddress: null,
-  contactEmail: null,
+  contactEmail: 'thylacineworks@gmail.com',
   officerName: GRIEVANCE.name,
   officerEmail: GRIEVANCE.email,
 };
@@ -27,46 +30,86 @@ const TBA = TO_BE_ADDED;
 /** One company fact, or a visible placeholder. The officer goes through GrievanceContact instead. */
 export function Fact({ of }: { of: Exclude<keyof typeof FACTS, 'officerName' | 'officerEmail'> }) {
   const v = FACTS[of];
-  return v ? <span className="font-mono text-[13.5px]">{v}</span> : <span className="font-mono text-[13.5px] text-ink-3" data-missing={of}>{TBA}</span>;
+  return v ? <span className="break-words">{v}</span> : <span className="font-mono text-[13.5px] text-ink-3" data-missing={of}>{TBA}</span>;
 }
 
-/** One page of legal text: a title, the draft marker, then sections in plain prose. */
+interface Row { id: string; title: string; body: ReactNode[] }
+const idOf = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** The page's sections: each h2 and what follows it, up to the next one. */
+export function sections(children: ReactNode): Row[] {
+  const rows: Row[] = [];
+  for (const c of Children.toArray(children)) {
+    if (isValidElement<{ id?: string; children?: ReactNode }>(c) && c.type === 'h2') {
+      const title = String(c.props.children);
+      rows.push({ id: c.props.id ?? idOf(title), title, body: [] });
+    } else rows[rows.length - 1]?.body.push(c);
+  }
+  return rows;
+}
+
+/** One page of legal text: what it is and its sections beside it, then each section in plain prose. */
 export function LegalDoc({ title, children }: { title: string; children: ReactNode }) {
+  const rows = sections(children);
+  const signedIn = useContext(SignedInContext);
+  const { hash, key, pathname } = useLocation();
+  // `key`: the same section tapped twice scrolls to it twice.
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [hash, key]);
   return (
-    <div className="w-full px-4 pb-24 pt-5 lg:p-[var(--gut)]">
-      <header className="flex max-w-read flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
-          <p className="mt-0.5 font-mono text-[12px] text-ink-3">Version {CONSENT_VERSION}</p>
-        </div>
-        {!LEGAL_COMPLETE && <Pill tone="none">Draft: some details are still to be added</Pill>}
-      </header>
-      <article className="mt-5 max-w-read rounded-tile border border-rule bg-sheet p-5 lg:p-7 [&_a]:text-verdigris-ink [&_a]:underline [&_h2]:mt-7 [&_h2]:text-[17px] [&_h2]:font-semibold [&_h2:first-child]:mt-0 [&_li]:mt-1.5 [&_p]:mt-2 [&_p]:text-[15px] [&_p]:leading-relaxed [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:text-[15px] [&_ul]:leading-relaxed">
-        {children}
+    <div className="legal px-4 pb-24 pt-5">
+      <div className="legal-side">
+        <header className="now-card">
+          <div className="flex items-center gap-3">
+            <BackArrow to={signedIn ? '/me' : '/'} />
+            <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
+          </div>
+          <p className="mt-1 text-[13px]">Version {CONSENT_VERSION}</p>
+          {!LEGAL_COMPLETE && <p className="mt-3 text-[13.5px] leading-snug">This is a draft. Some details are still to be added.</p>}
+        </header>
+        <nav aria-label="On this page" className="home-side-card hidden lg:block">
+          <ul className="-my-1">
+            {rows.map((r) => (
+              <li key={r.id}>
+                <Link to={`#${r.id}`} replace className="block py-1.5 text-[13.5px] leading-snug text-ink-2 hoverable:text-ink">{r.title}</Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <LegalLinks on={pathname} className="!mt-0 hidden px-[18px] lg:flex" />
+      </div>
+      <article className="legal-text mt-5 rounded-tile border border-rule bg-sheet p-5 lg:mt-0">
+        {rows.map((r) => (
+          <section key={r.id} id={r.id} className="legal-row" aria-labelledby={`${r.id}-h`}>
+            <h2 id={`${r.id}-h`}>{r.title}</h2>
+            <div className="legal-body">{r.body}</div>
+          </section>
+        ))}
       </article>
-      <LegalLinks />
+      <LegalLinks className="lg:hidden" />
     </div>
   );
 }
 
-export function LegalLinks({ className = '' }: { className?: string }) {
+/** `on`: the legal page these links sit on. It has its own list of sections, so it leaves out itself and the officer. */
+export function LegalLinks({ className = '', on }: { className?: string; on?: string }) {
   const link = 'hit text-[13px] text-ink-2 underline-offset-2 hoverable:text-ink hoverable:underline';
   return (
     <nav aria-label="Legal" className={`mt-6 flex flex-wrap gap-x-5 gap-y-2 ${className}`}>
-      <Link to="/terms" className={link}>Terms of use</Link>
-      <Link to="/privacy" className={link}>Privacy notice</Link>
-      <Link to="/privacy#grievance" className={link}>Grievance officer</Link>
+      {on !== '/terms' && <Link to="/terms" className={link}>Terms of use</Link>}
+      {on !== '/privacy' && <Link to="/privacy" className={link}>Privacy notice</Link>}
+      {!on && <Link to="/privacy#grievance" className={link}>Grievance officer</Link>}
       <Link to="/help" className={link}>Report a problem</Link>
       <Link to="/takedown" className={link}>Report content</Link>
     </nav>
   );
 }
 
-/** The grievance officer block. Name and email stay placeholders until the owner names someone. */
+/** The text of the grievance officer section. Name and email stay placeholders until the owner names someone. */
 export function GrievanceOfficer() {
   return (
     <>
-      <h2 id="grievance" className="scroll-mt-5">Grievance officer</h2>
       <p>If something is wrong, write to our grievance officer. We reply to every complaint.</p>
       <ul>
         <li>

@@ -132,6 +132,13 @@ Status: on staging since 2026-12-31 (c95dae9), awaiting the founder's check ther
 - Hidden until its server part is on: message requests to and from people outside the class (founder, 2026-12-31).
 - Later: a teacher badge approved after proof (issue #7), a shorter way to Messages on a phone, saving typed grades and marks, module strength for real classes.
 
+## 0.20.1: a way back from every page (founder, 2026-12-31)
+Status: founder checked it on localhost and asked for staging, 2026-12-31. Three agents clicked through every page first.
+- Rule: the six menu places have no arrow; every page below one has the same arrow, top left. It goes back one step inside the app, else to the page above. Sheets keep Close and Escape.
+- Terms and Privacy in the shared page frame, with the company name and contact email. Still to add: an address and the grievance officer.
+- The sign-in page writes in EMS Tech, the Explain pen's hand, instead of EMS Qwandry (founder: one hand for both).
+- Later: Escape does not close the open box on Class ("Ask your class") and Home ("Paste a notice"); Help forgets a typed message when you leave it; an open moderation case on a phone is not in the history; no way back on an invite after "Join this class"; "Show more" lists and an opened module close again when you come back.
+
 ## Next: semester clock (founder, 2026-12-31)
 Status: not started. Planned for 0.21.0, after 0.20.0 is on staging.
 Why: "New term?" on Class counts 6 months (12 where a stage is a year) from the day the class was made, not from when the semester began, so it can ask months late.

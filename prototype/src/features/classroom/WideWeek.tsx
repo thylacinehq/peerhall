@@ -1,3 +1,4 @@
+import { BackArrow } from '../../ui/BackArrow';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../data/api';
@@ -70,8 +71,9 @@ export function WideWeek({ td, syl, editing, run, onDone }: { td: TimetableData;
 
   return (
     <section aria-labelledby="week-h" className="anim-appear mt-5 rounded-tile border border-rule bg-sheet p-6 first:mt-0">
-      <div className="flex items-center justify-between gap-4">
-        <h1 id="week-h" className="text-[30px] font-semibold leading-[1.2] tracking-[-0.02em]">{editing ? (shared ? 'Edit for the class' : 'Edit your copy') : 'This week'}</h1>
+      <div className="flex items-center gap-4">
+        {!editing && <BackArrow to="/classroom" />}
+        <h1 id="week-h" className="min-w-0 flex-1 text-[30px] font-semibold leading-[1.2] tracking-[-0.02em]">{editing ? (shared ? 'Edit for the class' : 'Edit your copy') : 'This week'}</h1>
         {editing ? (
           <button type="button" onClick={onDone} className="btn btn-secondary">Done</button>
         ) : (

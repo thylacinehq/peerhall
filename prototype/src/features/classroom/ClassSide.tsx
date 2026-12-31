@@ -154,7 +154,6 @@ function SubjectCards({ s }: { s: KNode }) {
             Past papers
           </Row>
         )}
-        <Row to="/classroom">Back to your class</Row>
       </nav>
     </div>
   );

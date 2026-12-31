@@ -382,7 +382,7 @@ await step('messages: open a classmate chat, send a normal message, get a reply'
 });
 await step('messages: a half-typed message survives leaving the chat, and shows as a draft', async () => {
   await p.getByLabel(/^Message Fathima/).fill('half a question about relaxation');
-  await p.getByRole('link', { name: 'Back to People' }).click();
+  await p.getByRole('link', { name: 'Back', exact: true }).click();
   await p.getByRole('link', { name: /Fathima Rasheed/ }).getByText(/Draft:/).waitFor();
   await p.getByRole('link', { name: /Fathima Rasheed/ }).click();
   const v = await p.getByLabel(/^Message Fathima/).inputValue();
@@ -411,7 +411,7 @@ await step('messages: report a message through the sheet', async () => {
   await sheet.getByRole('button', { name: 'Done' }).click();
 });
 await step('messages: accept the request from another college and land in the chat', async () => {
-  await p.getByRole('link', { name: 'Back to People' }).click();
+  await p.getByRole('link', { name: 'Back', exact: true }).click();
   await p.getByRole('link', { name: /Ameen K wants to chat/ }).click();
   await p.locator('article').getByText('Dijkstra, Module 3').waitFor();
   expect(/not in your class/.test(await p.locator('article').innerText()), 'no class note');
@@ -431,13 +431,13 @@ await step('people: everyone is listed once, and someone with no chat yet can be
   await p.getByLabel(/^Message Sneha/).waitFor();
 });
 await step('people: join a group from the invite, and it opens', async () => {
-  await p.getByRole('link', { name: 'Back to People' }).click();
+  await p.getByRole('link', { name: 'Back', exact: true }).click();
   // One thing waits at a time: Next goes past the chat request to the group.
   if (!(await p.getByRole('button', { name: 'Accept: Exam week revision' }).count())) await p.getByRole('button', { name: /^Next/ }).click();
   await p.getByRole('button', { name: 'Accept: Exam week revision' }).click();
   await p.waitForURL(/\/messages\/demo-group-1/);
   await p.getByRole('log').getByText(/one module a night/).waitFor();
-  await p.getByRole('link', { name: 'Back to People' }).click();
+  await p.getByRole('link', { name: 'Back', exact: true }).click();
   await p.getByRole('button', { name: 'Groups', exact: true }).click();
   await p.getByRole('link', { name: /Exam week revision/ }).waitFor();
   expect(!(await p.getByText('wants you in Exam week revision').count()) && !(await p.getByRole('button', { name: /Exam week revision$/ }).count()), 'the answered invite is still waiting');

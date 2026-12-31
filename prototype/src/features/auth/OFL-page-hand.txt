@@ -1,7 +1,7 @@
 The handwriting on the sign-in page (page-hand.json)
 
-Copyright 2011 The Qwigley Project Authors (https://github.com/googlefonts/qwigley)
-for Qwigley. EMS Qwandry is a single-line derivative of it by Evil Mad Scientist Laboratories
+Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com), for Architects Daughter.
+EMS Tech is a single-line (engraving) derivative of it by Evil Mad Scientist Laboratories
 (Sheldon B. Michaels; SVG font conversion by Windell H. Oskay), from https://gitlab.com/oskay/svg-fonts.
 page-hand.json is a further derivative (letters kept, strokes split, numbers rounded) made by
 prototype/scripts/build-page-hand.mjs for Peerhall.

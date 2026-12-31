@@ -1,5 +1,5 @@
+import { BackArrow } from '../../ui/BackArrow';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
 import clsx from 'clsx';
 import { api } from '../../data/api';
 import type { CaseDetail, CaseKind, CaseSummary, ModAction } from '../../data/api/mod-types';
@@ -181,10 +181,7 @@ function Console() {
   return (
     <div className="flex h-full min-h-0 flex-col bg-paper text-ink" data-mod-console>
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-4 py-3 lg:px-6">
-        <Link to="/today" className="btn btn-tertiary -ml-2 gap-1" aria-label="Back to the app">
-          <Icon name="chevron" size={14} className="rotate-180" />
-          <span className="hidden sm:inline">App</span>
-        </Link>
+        <BackArrow to="/me" />
         <h1 className="text-[17px] font-semibold tracking-[-0.01em]">Moderation</h1>
         <p className="font-mono text-[12px] text-ink-2" aria-live="polite">
           {cases.length === 0 ? 'Nothing waiting' : `${cases.length} waiting`}

@@ -1,6 +1,6 @@
 import { REAL } from '../../data/mode';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { CIRCLES, circleName, kindChips, pagesMatch, publishCounts, radioKey, scopeCount, useSearchState, widerThan } from './state';
 import { inCurrentStage, useServerSearch, type ServerSearch } from './server';
 import { SchemeToggle, groupScheme } from './scheme-filter';
@@ -84,6 +84,8 @@ function useSlide(start: boolean) {
 
 export function SearchPage() {
   const { q, circle, kind, exact, set } = useSearchState();
+  const { state } = useLocation();
+  const cameBy = useNavigationType();
   const [text, setText] = useState(q);
   const input = useRef<HTMLTextAreaElement>(null);
   const results = useRef<HTMLDivElement>(null);
@@ -99,7 +101,9 @@ export function SearchPage() {
   useEffect(() => {
     const el = input.current;
     if (!el) return;
-    if (el.value && window.matchMedia('(pointer: coarse)').matches) return;
+    // The first letter was typed in the box on Notes: the rest has to land here.
+    const typing = cameBy !== 'POP' && (state as { typing?: boolean } | null)?.typing;
+    if (el.value && !typing && window.matchMedia('(pointer: coarse)').matches) return;
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   }, []);

@@ -141,11 +141,6 @@ function Gate({ auth, children }: { auth: AuthApi; children: ReactNode }) {
   }, [app, open, status]);
 
   // One tree for open and signed-in pages, so going between them keeps the shell instead of building it again.
-  // #main stays too, so it is put back at its top here.
-  useLayoutEffect(() => {
-    // Braces on purpose: scrollTo can return a promise, and React would take it for a cleanup function.
-    document.getElementById('main')?.scrollTo(0, 0);
-  }, [open]);
   return (
     <SignedInContext.Provider value={!open || state.status === 'ready'}>
       <Suspense fallback={null}>

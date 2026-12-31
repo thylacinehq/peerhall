@@ -1,3 +1,4 @@
+import { BackArrow } from '../../ui/BackArrow';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import clsx from 'clsx';
@@ -94,12 +95,14 @@ function Questions({ a }: { a: QuestionsApi }) {
 
   return (
     <div className="q-page w-full px-4 pb-14 pt-5 lg:p-[var(--gut)]">
-      <Link to="/classroom" className={clsx(linkCls, 'self-start lg:hidden')}>Back to your class</Link>
       <h1 className="sr-only">All questions</h1>
 
       {top.status === 'loading' ? (
         <section aria-busy="true" className={HERO}>
-          <Skel w="30%" h={14} />
+          <div className="flex items-center gap-3">
+            <BackArrow to="/classroom" className="-my-2" />
+            <Skel w="30%" h={14} />
+          </div>
           <Skel w="65%" h={34} r={10} className="mt-5" />
           <Skel w="50%" h={16} className="mt-4" />
           <Skel w={150} h={46} r={23} className="mt-6" />
@@ -108,14 +111,19 @@ function Questions({ a }: { a: QuestionsApi }) {
         <HelpCard key={hero.id} q={hero} board={board} quiet={asking} onNext={help.length > 1 ? () => setTurn((t) => t + 1) : undefined} onAnswer={() => navigate(`/classroom/questions/${hero.id}`, { state: { answer: true } })} />
       ) : top.status === 'ready' ? (
         <section className={HERO}>
-          <p className="text-[14px] text-ink-2">Your class</p>
+          <div className="flex items-center gap-3 text-[14px] text-ink-2">
+            <BackArrow to="/classroom" className="-my-2" />
+            <p>Your class</p>
+          </div>
           <h2 className="q-hero-title">{top.data.all + added.length ? 'Nothing is waiting for you' : 'Ask the first question'}</h2>
           <p className="q-hero-read">{top.data.all + added.length ? 'Nobody in your class needs an answer from you right now.' : 'Your class sees it, and the answer stays on its module for everyone.'}</p>
           <div className="q-hero-acts">
             <button type="button" onClick={() => setAsking(true)} className={clsx('btn h-[46px] px-7 text-[15px] max-sm:w-full', asking ? 'btn-secondary' : 'btn-primary')}>Ask a question</button>
           </div>
         </section>
-      ) : null}
+      ) : (
+        <BackArrow to="/classroom" />
+      )}
 
       <AskBar label="Ask a question" hint="Goes to your class first" open={asking} setOpen={setAsking} onAsked={onAsked} />
 
@@ -168,9 +176,12 @@ function HelpCard({ q, board, quiet, onNext, onAnswer }: { q: ClassQuestion; boa
   const code = placeOf(q).code;
   return (
     <section aria-labelledby="q-help" className={HERO}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-[14px] text-ink-2">
+      <div className="flex items-center gap-3">
+        <BackArrow to="/classroom" className="-my-2" />
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-[14px] text-ink-2">
         <p>{words.eyebrow}{code && <> <span aria-hidden="true" className="q-slash">/</span> <span className="font-mono text-[12px]">{code}</span></>}</p>
         <p>{answersLine(q.answers)}</p>
+        </div>
       </div>
       <h2 id="q-help" className="q-hero-title" data-long={q.title.length > 60 || undefined}><Link to={`/classroom/questions/${q.id}`} className="hoverable:underline">{q.title}</Link></h2>
       <p className="q-hero-read">{words.reason}</p>

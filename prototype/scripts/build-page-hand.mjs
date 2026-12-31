@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Builds src/features/auth/page-hand.json: the pen that writes your name on the sign-in page.
- *   node scripts/build-page-hand.mjs <EMSQwandry.svg>
- * SOURCE: EMS Qwandry, a single-line SVG font (gitlab.com/oskay/svg-fonts), itself derived from Qwigley by TypeSETit.
+ *   node scripts/build-page-hand.mjs <EMSTech.svg>
+ * SOURCE: EMS Tech, a single-line SVG font (gitlab.com/oskay/svg-fonts), itself derived from Architects Daughter by
+ * Kimberly Geswein. It is the Explain pen's font too (build-ems-tech.mjs); this copy keeps the accented letters of names.
  * Both are under the SIL Open Font License 1.1, and so is the output (features/auth/OFL-page-hand.txt). The SVG is read
  * as data only. Each letter is [advance, stroke, stroke, ...]; a stroke is "x y x y ..." in font units, y down.
  */

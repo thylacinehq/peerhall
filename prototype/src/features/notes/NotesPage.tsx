@@ -1,3 +1,4 @@
+import { BackArrow } from '../../ui/BackArrow';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import clsx from 'clsx';
@@ -17,7 +18,6 @@ import { MessageButton } from '../messages/MessageButton';
 import { SourceTag } from '../../ui/SourceTag';
 import { Segmented, Tile } from '../../ui/Tile';
 import { PdfReader } from './PdfReader';
-import { IconBtn } from './ReaderToolbar';
 import { SavedSheetRow } from './explain/SavedSheets';
 import { RIcon } from './reader-icons';
 import { warmReader } from './pdf-early';
@@ -325,7 +325,7 @@ function LibraryBody({ b, circle, node, topic, term, set }: { b: NotesBundle; se
             {/* Typing hands off to Search, which looks inside every page, not just titles. */}
             <input
               value=""
-              onChange={(e) => navigate(`/search?in=${circle}&q=${encodeURIComponent(e.target.value)}`)}
+              onChange={(e) => navigate(`/search?in=${circle}&q=${encodeURIComponent(e.target.value)}`, { state: { typing: true } })}
               aria-label="Search every page"
               placeholder="Search every page, or paste a question"
               className="h-full min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-[var(--ph)]"
@@ -703,7 +703,6 @@ const SIDE_AT = 1280;
 const VIEWER_BOX = 'px-4 pb-24 pt-5 sm:px-6 lg:p-[var(--gut)]';
 
 function Viewer({ fileId }: { fileId: string }) {
-  const navigate = useNavigate();
   const syl = useSyllabus();
   const q = useQuery(() => api.notes.get(fileId), [fileId]);
   if (q.status === 'loading' || syl.status === 'loading') return <ViewerSkeleton />;
@@ -711,9 +710,7 @@ function Viewer({ fileId }: { fileId: string }) {
     return (
       <div className={VIEWER_BOX}>
         <NoSide />
-        <button onClick={() => navigate(-1)} className="btn btn-tertiary -ml-2">
-          <Icon name="chevron" size={16} className="rotate-180" /> Notes
-        </button>
+        <BackArrow to="/notes" className="mb-3" />
         <QueryView q={q.status === 'ready' ? syl : q} what="This file" loading="Opening the file">
           {() => null}
         </QueryView>
@@ -781,7 +778,6 @@ function ViewerSkeleton() {
 }
 
 function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: NoteFile; uploader?: string } | undefined; syl: SyllabusIndex }) {
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const f = found?.data.file;
   const tags = found?.data.tags ?? [];
@@ -909,13 +905,7 @@ function ViewerBody({ fileId, found, syl }: { fileId: string; found: { data: Not
   const canWrite = !local && !!f.uploaderId && !!found?.uploader;
   const header = (
     <div className={clsx('flex items-center gap-3', wide ? 'mb-4' : 'flex-wrap')}>
-      {wide ? (
-        <IconBtn icon="chevron" label="Back" tip="Back" flip onClick={() => navigate(-1)} />
-      ) : (
-        <button onClick={() => navigate(-1)} className="btn btn-tertiary -ml-2">
-          <Icon name="chevron" size={16} className="rotate-180" /> Notes
-        </button>
-      )}
+      <BackArrow to="/notes" />
       <span className="order-last flex min-w-0 basis-full items-center gap-2 sm:order-none sm:basis-auto sm:flex-1">
         <SourceTag kind={f.source.kind} />
         <h1 title={f.title} className="anim-fade line-clamp-2 [overflow-wrap:anywhere] text-[18px] font-semibold tracking-[-0.015em] sm:truncate">

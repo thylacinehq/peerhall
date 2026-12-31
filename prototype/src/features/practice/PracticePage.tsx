@@ -1,6 +1,7 @@
+import { useBack } from '../../ui/BackArrow';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { REAL } from '../../data/mode';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import clsx from 'clsx';
 import { practiceCards } from '../../data/seed-student';
 import { marginOf, nodesById, resourcesById, subjectOf, useApp } from '../../data/store';
@@ -28,7 +29,6 @@ function ResultGlyph({ r }: { r: Result }) {
 
 export function PracticePage() {
   const { nodeId = '' } = useParams();
-  const navigate = useNavigate();
   const location = useLocation();
   const recordAnswer = useApp((s) => s.recordAnswer);
   const scheduleAnswer = useApp((s) => s.scheduleAnswer);
@@ -44,7 +44,7 @@ export function PracticePage() {
   const deck = frozen ?? live;
   const subject = subjectOf(nodeId);
   const node = nodesById.get(nodeId);
-  const back = practiceReturn(location.state, subject?.id, nodeId);
+  const back = useBack(practiceReturn(location.state, subject?.id, nodeId));
   const modNum = node?.code?.replace('M', '') ?? '';
   const crumb = `${subject?.code ?? 'Practice'} · Module ${modNum}`.trim();
   const moduleName = `Module ${modNum}`;
@@ -101,8 +101,9 @@ export function PracticePage() {
   // Answers are saved on every check, so closing never asks. Mid-session it says what was kept.
   const close = useCallback(() => {
     if (!finished && results.length > 0) showToast({ text: `Saved. ${results.length} of ${sessionLen} done.` });
-    navigate(back);
-  }, [finished, results.length, sessionLen, navigate, back]);
+    back();
+    // `back` reads the history when it runs.
+  }, [finished, results.length, sessionLen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -153,7 +154,7 @@ export function PracticePage() {
                 Ask your class for questions
               </button>
             )}
-            <button type="button" onClick={() => navigate(back)} className="btn btn-tertiary">
+            <button type="button" onClick={back} className="btn btn-tertiary">
               Back
             </button>
           </div>
@@ -248,7 +249,7 @@ export function PracticePage() {
                   {remaining >= SESSION ? 'Three more' : `${remaining} more`}
                 </button>
               )}
-              <button type="button" autoFocus={remaining === 0} onClick={() => navigate(back)} className={clsx('btn', remaining > 0 ? 'btn-secondary' : 'btn-primary')}>
+              <button type="button" autoFocus={remaining === 0} onClick={back} className={clsx('btn', remaining > 0 ? 'btn-secondary' : 'btn-primary')}>
                 Done
               </button>
             </div>

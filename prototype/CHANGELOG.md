@@ -5,6 +5,17 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq.github.io/peerhall/
 
+## 0.20.1 (2026-12-31, on staging)
+**Every page below the menu has a way back.** One arrow, top left, on a laptop and a phone: Timetable, subjects, questions, files, chats, Settings, Help, Terms, Privacy and reports.
+
+- The arrow goes to the page you came from, with your search or filter as you left it. If you opened the page from a link, it goes to the page above it and never leaves Peerhall.
+- A page opens at its top. Going back returns you to where you were on the page.
+- The browser's Back, or a phone's back gesture, closes an open sheet and keeps the page under it.
+- Closing practice no longer leaves it one Back away.
+- On a phone, typing in the search box on Notes keeps every letter. It used to keep only the first.
+- Your name and class on the sign-in page are written in the same hand as "Explain this page", which is easier to read.
+- Terms and Privacy fill the screen, with their sections listed on the left, and say who runs Peerhall and how to write to us.
+
 ## 0.20.0 (2026-12-31, on staging)
 **The new laptop design is finished.** Every page has Home's frame: a column of cards beside the menu with one bright card on top, one card that says what to do now with the only teal button, and the same space on all sides.
 

@@ -52,6 +52,7 @@ export function TermsPage() {
       <h2>Changes</h2>
       <p>If these terms change in a way that matters, we will ask you to accept them again.</p>
 
+      <h2 id="grievance">Grievance officer</h2>
       <GrievanceOfficer />
     </LegalDoc>
   );

@@ -1,3 +1,4 @@
+import { BackArrow } from '../../ui/BackArrow';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import clsx from 'clsx';
@@ -100,9 +101,12 @@ function Subject({ subj }: { subj: KNode }) {
   return (
     <div className="w-full px-4 pb-14 pt-5 lg:p-[var(--gut)]">
       <header className="subj-head mb-4">
-        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{subj.name}</h1>
-        <p className="mt-0.5 text-[12.5px] text-ink-2 lg:hidden">
-          <Link to="/classroom" className="hit hoverable:text-ink">{(REAL ? realClass.label : 'S5 CSE B') || 'Your class'}</Link> / {subj.code}
+        <div className="flex items-start gap-3">
+          <BackArrow to="/classroom" className="lg:hidden" />
+          <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{subj.name}</h1>
+        </div>
+        <p className="mt-1.5 text-[12.5px] text-ink-2 lg:hidden">
+          {(REAL ? realClass.label : 'S5 CSE B') || 'Your class'} / {subj.code}
           {subj.course && <> <span className="font-mono text-[12px]">{subj.course.code}</span>{subj.course.elective ? `, your ${subj.course.elective} elective` : ''}</>}
           {' '}· {teacher ? teacher.name : 'Teacher not on Peerhall yet'}
         </p>
@@ -110,6 +114,7 @@ function Subject({ subj }: { subj: KNode }) {
 
       <div className="subj">
         <div className="q-page min-w-0">
+          {!lead && <BackArrow to="/classroom" className="max-lg:hidden" />}
           {lead && (
             <Lead
               lead={lead} quiet={asking} cards={cardsOn(lead.mod.id)} pages={notes.pagesOn(lead.mod.id)} pct={rightPct(progress[lead.mod.id])}
@@ -241,9 +246,12 @@ function Lead({ lead: { mod, why }, quiet, cards, pages, pct, exam, resume, onAd
   const ring = 2 * Math.PI * 31;
   return (
     <section aria-labelledby="lead-h" className="q-hero hero anim-appear rounded-tile border border-rule bg-sheet p-5 lg:p-8">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-[14px] text-ink-2">
-        <p>{EYEBROW[why]} <span aria-hidden="true" className="q-slash">/</span> {moduleName(mod)}</p>
-        {pages > 0 && <p>{plural(pages, 'page')} of notes</p>}
+      <div className="flex items-center gap-3">
+        <BackArrow to="/classroom" className="-my-2 max-lg:hidden" />
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-[14px] text-ink-2">
+          <p>{EYEBROW[why]} <span aria-hidden="true" className="q-slash">/</span> {moduleName(mod)}</p>
+          {pages > 0 && <p>{plural(pages, 'page')} of notes</p>}
+        </div>
       </div>
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0">

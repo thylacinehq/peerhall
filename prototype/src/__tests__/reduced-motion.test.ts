@@ -22,7 +22,7 @@ async function css(file = '../styles/index.css') {
 /** Screen stylesheets loaded with their own chunk. Each carries its own one reduced-motion block. */
 const CHUNK_CSS = ['../features/home/home.css', '../features/messages/people.css', '../features/me/me.css', '../features/auth/signin.css'];
 /** Nothing in these moves, so they need no reduced-motion block. */
-const STILL_CSS = ['../features/classroom/class.css', '../ui/frame.css', '../features/search/search.css', '../features/questions/questions.css', '../features/notes/notes.css'];
+const STILL_CSS = ['../features/classroom/class.css', '../ui/frame.css', '../features/search/search.css', '../features/questions/questions.css', '../features/notes/notes.css', '../features/legal/legal.css'];
 
 /** The body of the one @media (prefers-reduced-motion: reduce) block, braces balanced. */
 function reducedBlocks(text: string): string[] {

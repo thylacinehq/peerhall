@@ -1,13 +1,8 @@
-import { useEffect } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
 import { features, isRealBuild } from '../../data/features';
 import { Fact, GrievanceOfficer, LegalDoc, NOT_AFFILIATED } from './LegalDoc';
 
 export function PrivacyPage() {
-  const { hash } = useLocation();
-  useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
-  }, [hash]);
   return (
     <LegalDoc title="Privacy notice">
       <h2>Who we are</h2>
@@ -33,7 +28,7 @@ export function PrivacyPage() {
       <h2>Crash reports</h2>
       <p>When the app breaks, it can send a short report so we can fix it. A report holds: a message with emails, numbers, web addresses and long codes removed; the names and line numbers of the app's own files; the kind of page you were on (like "a note", never which one); the app version; your browser family (like Chrome); and the time. It holds no name, account, class, file name or text you wrote. We use your network address for a moment to stop one device from flooding us, and we do not keep it with the report. Reports are deleted after 30 days. {isRealBuild ? 'They are sent to our database.' : 'In this demo they stay in your browser.'}</p>
 
-      <h2 id="chat" className="scroll-mt-5">Chat messages</h2>
+      <h2 id="chat">Chat messages</h2>
       <p>Chats are not end-to-end encrypted. We store your messages on our server, encrypted at rest, and we hold the keys. We do it on purpose: it lets us check messages, act on reports and show your chats on every device you sign in on.</p>
       <ul>
         {features.moderation ? (
@@ -102,7 +97,7 @@ export function PrivacyPage() {
       <h2>Who shared a file</h2>
       <p>Your name shows on a file you share only to people in your own class. A teacher's file or a past paper you share shows "a classmate", even to your class, and anyone outside your class sees "a classmate" too.</p>
 
-      <h2 id="deletion" className="scroll-mt-5">When you delete your account</h2>
+      <h2 id="deletion">When you delete your account</h2>
       <ul>
         <li>Deleted: your name, sign-in, notebook, practice history, and files you uploaded that are not shared.</li>
         <li>Stays, with your name removed: answers your class kept, because others rely on them.</li>
@@ -111,9 +106,10 @@ export function PrivacyPage() {
       </ul>
       <p>Files you shared with your class are your choice. By default they stay for the class, shown as from a former member, with your name removed. If you tick "Also delete the files I shared with my class", they are deleted with your account.</p>
 
+      <h2 id="grievance">Grievance officer</h2>
       <GrievanceOfficer />
 
-      <p className="!mt-7">
+      <p>
         Read the <Link to="/terms">terms of use</Link> too.
       </p>
     </LegalDoc>

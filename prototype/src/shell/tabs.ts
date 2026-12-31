@@ -5,14 +5,14 @@ export const under = (path: string, to: string) => path === to || path.startsWit
 
 /**
  * Which phone tab a path belongs to, so that tab shows as active and never hides while the student is on it.
- * Messages and Help live under the Notebook tab: without this a phone had no tab lit there and no way back.
+ * Messages, Help, the legal pages and reports live under the Notebook tab: without this a phone had no tab lit there and no way back.
  */
 export function tabOf(path: string): TabId | undefined {
   if (under(path, '/today')) return 'today';
   if (under(path, '/notes')) return 'notes';
   if (under(path, '/search')) return 'search';
   if (under(path, '/classroom')) return 'classroom';
-  if (under(path, '/me') || under(path, '/messages') || under(path, '/help')) return 'me';
+  if (under(path, '/me') || under(path, '/messages') || under(path, '/help') || under(path, '/terms') || under(path, '/privacy') || under(path, '/takedown')) return 'me';
   return undefined;
 }
 

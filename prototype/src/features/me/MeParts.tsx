@@ -1,11 +1,10 @@
+import { BackArrow } from '../../ui/BackArrow';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import clsx from 'clsx';
-import { Link } from 'react-router';
 import { institutionsById, peopleById } from '../../data/store';
 import { ME } from '../../data/seed';
 import { REAL } from '../../data/mode';
 import { realClass } from '../../data/real-boot';
-import { Icon } from '../../ui/Icon';
 import { Switch } from '../../ui/Switch';
 import '../../ui/frame.css';
 import './me.css';
@@ -36,17 +35,15 @@ export function whoIs(myName: string): { name: string; college: string; short: s
   return { name: typed || p?.name || '', college: at?.name ?? '', short: at?.short ?? '', group: p?.cohort ?? '' };
 }
 
-/** A screen under /me. The phone has the way back and the title; on a laptop MeSide says where you are, so only a screen reader gets the title. */
+/** A screen under /me. `back`: signed in, so You is above it. The phone has the way back and the title; on a laptop MeSide says where you are, so only a screen reader gets the title. */
 export function MeScreenFrame({ title, back = true, children }: { title: string; back?: boolean; children: ReactNode }) {
   return (
     // relative: the sr-only error placeholders are absolute and would otherwise stretch the whole document.
     <div className="relative w-full px-4 pb-14 pt-5 lg:p-[var(--gut)]">
-      {back && (
-        <Link to="/me" className="btn btn-tertiary -ml-2 mb-1 lg:hidden">
-          <Icon name="chevron" size={16} className="rotate-180" /> Notebook
-        </Link>
-      )}
-      <h1 className="me-h1 text-[26px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
+      <div className="flex items-center gap-3">
+        <BackArrow to={back ? '/me' : '/'} className={back ? 'lg:hidden' : undefined} />
+        <h1 className="me-h1 text-[26px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
+      </div>
       <div className="me-stack">{children}</div>
     </div>
   );

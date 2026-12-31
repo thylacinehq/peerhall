@@ -1,3 +1,4 @@
+import { useScrollMemory } from './scroll-memory';
 import { Fragment, Suspense, lazy, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useHref } from 'react-router';
 import { SignedInContext, isOpenPage } from '../features/auth/signedIn';
@@ -225,10 +226,7 @@ function ShellFrame({ again }: { again: () => void }) {
     };
   }, []);
 
-  // Each row on Me opens its own screen: it starts at its top, not where the list was scrolled to.
-  useEffect(() => {
-    if (pathname.startsWith('/me/')) document.getElementById('main')?.scrollTo(0, 0);
-  }, [pathname]);
+  useScrollMemory();
 
   // "/" or Ctrl+K searches from anywhere, unless the student is typing somewhere.
   useEffect(() => {

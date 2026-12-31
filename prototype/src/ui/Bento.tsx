@@ -1,13 +1,18 @@
+import { BackArrow } from './BackArrow';
 import type { ReactNode } from 'react';
 import clsx from 'clsx';
 
 /** One header for every page: title, a mono line under it, and a status pill on the right. */
-export function PageHeader({ title, sub, pill }: { title: ReactNode; sub: ReactNode; pill?: ReactNode }) {
+/** `back`: the page above this one. */
+export function PageHeader({ title, sub, pill, back }: { title: ReactNode; sub: ReactNode; pill?: ReactNode; back?: string }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
-        <p className="mt-0.5 text-[12.5px] text-ink-3">{sub}</p>
+      <div className="flex min-w-0 items-start gap-3">
+        {back && <BackArrow to={back} />}
+        <div className="min-w-0">
+          <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
+          <p className="mt-0.5 text-[12.5px] text-ink-3">{sub}</p>
+        </div>
       </div>
       {pill}
     </header>

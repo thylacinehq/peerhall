@@ -1,3 +1,4 @@
+import { BackArrow } from '../../ui/BackArrow';
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import clsx from 'clsx';
@@ -96,7 +97,7 @@ function RequestView({ rid }: { rid: string }) {
         return (
           <div className="min-h-0 flex-1 overflow-y-auto">
             <article aria-labelledby={h} className="mx-auto w-full max-w-[560px] px-5 py-6">
-              <Link to="/messages" className="btn btn-tertiary -ml-2 mb-2 lg:hidden"><Icon name="chevron" size={16} className="rotate-180" /> People</Link>
+              <BackArrow to="/messages" className="mb-4 lg:hidden" />
               <div className="flex items-center gap-3">
                 <Face id={r.fromId ?? r.id} name={r.from} size={48} />
                 <div className="leading-tight">
@@ -227,9 +228,7 @@ function ThreadBody({ t, focus }: { t: ChatThread; focus: boolean }) {
     <>
       <div className="people-card">
       <header className="people-head">
-        <Link to={withTab('/messages', tab)} aria-label="Back to People" className="hit grid h-9 w-9 place-items-center rounded-full text-ink-2 hoverable:bg-sunk lg:hidden">
-          <Icon name="chevron" size={18} className="rotate-180" />
-        </Link>
+        <BackArrow to={withTab('/messages', tab)} className="lg:hidden" />
         <Face id={t.kind === 'group' ? t.id : t.peerId ?? t.id} name={t.title} />
         <div className="min-w-0 flex-1 leading-tight">
           <h2 className="truncate text-[18px] font-bold leading-tight">{t.title}</h2>

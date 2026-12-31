@@ -1,3 +1,5 @@
+import { Icon } from '../../ui/Icon';
+import { ARROW } from '../../ui/BackArrow';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { AuthApi } from '../../data/api/auth';
 import type { ClassAnswers, ClassesApi, College, Programme, StageInfo, University } from '../../data/api/classes-types';
@@ -139,7 +141,14 @@ export function StartClass({ auth, email, onBack, onHaveCode, onDone }: Props) {
             </button>
           </p>
         )}
-        <Progress at={at} note={note} lit={live} />
+        <div className="flex items-center gap-4">
+          {step !== 'requested' && !live && (
+            <button type="button" onClick={back1} aria-label="Back" title="Back" className={ARROW}>
+              <Icon name="chevron" size={18} className="rotate-180" />
+            </button>
+          )}
+          <div className="min-w-0 flex-1"><Progress at={at} note={note} lit={live} /></div>
+        </div>
         {!onReview && <SlipLine rows={rows} jumpable={jumpable} onJump={jump} />}
         <div className="mt-6">
           <StepSwap k={step === 'prog' ? `prog-${mode}` : step} back={back}>
@@ -239,11 +248,6 @@ export function StartClass({ auth, email, onBack, onHaveCode, onDone }: Props) {
             )}
           </StepSwap>
         </div>
-        {step !== 'requested' && !live && (
-          <button type="button" onClick={back1} className="hit mt-5 text-[13px] font-semibold text-ink-2 hoverable:text-ink">
-            Back
-          </button>
-        )}
       </div>
       <PageLines rows={rows} jumpable={jumpable} onJump={jump} />
     </div>

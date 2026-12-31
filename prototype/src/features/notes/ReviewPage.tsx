@@ -1,5 +1,6 @@
+import { BackArrow } from '../../ui/BackArrow';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import clsx from 'clsx';
 import { isLocalId, useLocalFiles } from '../../data/local-files';
 import type { LocalFile } from '../../data/local-db';
@@ -14,7 +15,6 @@ import { Thumb } from './Thumb';
 import { showToast } from '../../ui/Toast';
 import { SuccessCheck } from '../../ui/Feedback';
 import { plural } from '../../ui/plural';
-import { IconBtn } from './ReaderToolbar';
 import { NoSide, SideSlot, useMinWidth } from './SideSlot';
 import '../../ui/frame.css';
 import '../home/home.css';
@@ -70,7 +70,6 @@ export function ReviewPage() {
 }
 
 function Review({ f }: { f: LocalFile }) {
-  const navigate = useNavigate();
   const [params] = useSearchParams();
   const setPages = useLocalFiles((s) => s.setPages);
   const wide = useMinWidth(1280);
@@ -196,7 +195,7 @@ function Review({ f }: { f: LocalFile }) {
           </SideSlot>
           <section className="note-list mb-5">
             <div className="flex items-center gap-3">
-              <IconBtn icon="chevron" label="Back to notes" tip="Back to notes" flip onClick={() => navigate('/notes')} />
+              <BackArrow to={`/notes/${f.id}`} />
               <div className="min-w-0 flex-1">
                 <h1 className="text-[18px] font-semibold tracking-[-0.015em]">Check placements</h1>
                 <p className="truncate text-[13px] text-ink-2">{title}, only on this device</p>
@@ -210,9 +209,7 @@ function Review({ f }: { f: LocalFile }) {
       ) : (
       <>
       <div className="flex flex-wrap items-center gap-3">
-        <button onClick={() => navigate('/notes')} className="btn btn-tertiary -ml-2">
-          <Icon name="chevron" size={16} className="rotate-180" /> Notes
-        </button>
+        <BackArrow to={`/notes/${f.id}`} />
       </div>
       <div className="mt-2">
         <PageHeader

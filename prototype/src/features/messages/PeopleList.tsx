@@ -1,3 +1,4 @@
+import { BackArrow } from '../../ui/BackArrow';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../data/api';
@@ -51,7 +52,10 @@ export function PeopleList({ activeId, activeRequest }: { activeId?: string; act
   return (
     <>
       <header className="people-title">
-        <h1>People</h1>
+        <div className="flex items-center gap-3">
+          <BackArrow to="/me/people" className="lg:hidden" />
+          <h1>People</h1>
+        </div>
         <p className="mt-1 text-[13px] text-ink-2">Tap anyone to message them. Studies only.</p>
       </header>
       <Waiting activeRequest={activeRequest} tab={tab} />

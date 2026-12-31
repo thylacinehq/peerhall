@@ -1,6 +1,7 @@
+import { useBack } from '../../ui/BackArrow';
 import { useContext, useState } from 'react';
 import clsx from 'clsx';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { format } from '../../ui/datefmt';
 import { api, auth } from '../../data/api';
 import { GRIEVANCE_TOPIC, grievanceDue, grievanceRef, type MyGrievance } from '../../data/grievance';
@@ -52,7 +53,8 @@ export function nextSteps(t: Pick<Takedown, 'reason' | 'link'>, hid: boolean): s
 export function TakedownPage() {
   const signedIn = useContext(SignedInContext);
   const [params] = useSearchParams();
-  const navigate = useNavigate();
+  const above = signedIn ? '/me/help' : '/';
+  const goBack = useBack(above);
   const file = params.get('file');
   const page = params.get('page');
   const title = params.get('title');
@@ -95,7 +97,7 @@ export function TakedownPage() {
   if (sent) {
     return (
       <div className="w-full px-4 pb-24 pt-5 lg:p-[var(--gut)]">
-        <PageHeader title="Report received" sub={`Reference ${sent}`} />
+        <PageHeader back={above} title="Report received" sub={`Reference ${sent}`} />
         <Tile className="mt-5 max-w-read" title="What happens next">
           <p role="status" className="mt-3 text-[15px] leading-relaxed">
             {reason && nextSteps({ reason, link }, hidesAtOnce({ reason, link }, signedIn))}{' '}
@@ -107,7 +109,7 @@ export function TakedownPage() {
                 Open My reports
               </Link>
             )}
-            <button onClick={() => navigate(-1)} className="btn btn-secondary">
+            <button onClick={goBack} className="btn btn-secondary">
               Go back
             </button>
           </div>
@@ -119,6 +121,7 @@ export function TakedownPage() {
   return (
     <div className="w-full px-4 pb-24 pt-5 lg:p-[var(--gut)]">
       <PageHeader
+        back={above}
         title="Report content"
         sub="Tell us what should not be here. We read every report."
         pill={
@@ -321,6 +324,7 @@ export function TakedownLogPage() {
   return (
     <div className="w-full px-4 pb-24 pt-5 lg:p-[var(--gut)]">
       <PageHeader
+        back={signedIn ? '/me/help' : '/'}
         title="My reports"
         sub={`${api.backend === 'demo' ? 'Reports made on this device.' : 'Reports you have made.'} Due dates follow the ${deadlineRule()}.`}
         pill={
