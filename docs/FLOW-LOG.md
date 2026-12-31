@@ -125,7 +125,7 @@ Branch `feat/batch4-me-messages` (not merged to proto/web). Status: built, await
 - Later: storage row is read-only (no offline cache exists to clear, and clearing would delete the only copy of uploads); unread dots need server data; context line under the name waits for the single "time until exam" source; "Add a Series 2 mark" literal (Batch 5 curriculum pass); arrow nudge on Send; Terms/Privacy/Takedown read FACTS in LegalDoc, now pointed at data/grievance.ts (done in the integration merge).
 
 ## 0.20.0: every laptop screen, and signing in (2026-12-30)
-Status: built, on localhost, awaiting check on staging.
+Status: on staging since 2026-12-31 (c95dae9), awaiting the founder's check there.
 - Built from the drawings: Search, results, People, You, Settings, Account, Help, Subject, All questions, one question, Class, Timetable, Notes, the reader, page review (it had no drawing), and signing in as the last page of the landing story.
 - Founder's changes on the way: the name is handwritten on a sharper page, and it sits in the middle of that page. Starting a class writes the class under the name, in the format the black box had, with the "-" kept (2026-12-31).
 - Class questions have a backend (migration 20261230000100, applied and logged).
