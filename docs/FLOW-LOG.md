@@ -157,3 +157,18 @@ Why: with real accounts only one-to-one chat with a classmate works. Group chats
 - [ ] Every member is in it from the day they join and out of it when they leave.
 - [ ] Group chats on the real database (`conversations.kind` has groups; the app shows them in the demo only).
 - [ ] Try it with two real accounts. One-to-one chat has not had that check either.
+
+## Next: a tutor that gives the page back (founder, 2027-01-02)
+Status: not started. In this order; each needs a flow the founder has checked.
+Why: "Explain this page" plays like a video. The student only presses Next.
+- [ ] **Your turn.** Every couple of steps the pen stops and asks the student to tap the answer on the page. The reply is about that tap. Start with questions whose answer is on the page; write the questions and replies with the lesson, so a tap costs no AI call. Always skippable, no score. First a clickable demo on one Dijkstra page, no AI.
+- [ ] Before students get it: someone who knows the subject checks about 20 real pages, for wrong facts as well as wrong marks.
+- [ ] **"I'm lost" on every step:** simpler, show an example, or why. Redraws that step only.
+- [ ] **Ask by pointing in the middle of a lesson** (the lasso exists), then carry on from the same step.
+- [ ] **Remember what went wrong:** a missed step comes back as a quick question before the exam. Practice is demo only today.
+- [ ] **Ask by voice.** Last: speech works differently on each browser and phone, so test that first.
+- [ ] Ready-made shapes (circuits and the like), since the tutor cannot sketch freely.
+- [ ] Compare Flash-Lite with a stronger model on the same real pages before choosing the model for hard ones.
+
+## Release checks (2027-01-02)
+- [ ] Add the accessibility check (`scripts/a11y.mjs`) to `npm run ready`. Only CI runs it, so 0.21.1 went out with CI red.
