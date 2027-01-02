@@ -121,11 +121,13 @@ export function WideWeek({ td, syl, editing, run, onDone }: { td: TimetableData;
                 const end = tt.periods[i + span - 1].end;
                 const isNow = c.day === today && mins >= toMin(p.start) && mins < toMin(end);
                 const on = lit?.day === c.day && lit.period === i;
+                // The name starts with the words on the cell, so voice control can say what it sees.
+                const untilEnd = info?.lab && span > 1;
                 return (
                   <td key={c.day} rowSpan={span}>
                     <button
                       type="button"
-                      aria-label={`${info ? `${info.code}, ` : ''}${DAY_NAMES[c.day]} ${fmtTime(p.start)} to ${fmtTime(end)}: ${info ? info.name : 'free period'}${isNow ? ', now' : ''}`}
+                      aria-label={`${info ? `${info.code} ${untilEnd ? `until ${fmtTime(end)}, ${info.name}` : info.name}, ` : ''}${DAY_NAMES[c.day]} ${fmtTime(p.start)} to ${fmtTime(end)}${info ? '' : ': free period'}${isNow ? ', now' : ''}`}
                       aria-pressed={editing ? undefined : on}
                       title={info?.name}
                       onClick={() => {
@@ -141,8 +143,8 @@ export function WideWeek({ td, syl, editing, run, onDone }: { td: TimetableData;
                     >
                       {info ? (
                         <>
-                          <b>{info.code}</b>
-                          {info.lab && span > 1 ? <span>until {fmtTime(end).replace(' ', '\u00a0')}</span> : <span className="week-name">{info.name}</span>}
+                          <b>{info.code}</b>{' '}
+                          {untilEnd ? <span>until {fmtTime(end).replace(' ', '\u00a0')}</span> : <span className="week-name">{info.name}</span>}
                         </>
                       ) : (
                         <span>Free</span>

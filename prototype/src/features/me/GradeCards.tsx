@@ -266,7 +266,7 @@ export function SeriesMarks() {
               </label>
             ) : (
               <>
-                <button type="button" aria-label={`Change the ${code} mark, ${m.got} out of ${m.max}`} onClick={() => setOpen(id)} className="me-mark-now hit ml-auto shrink-0 text-right text-[14px] tabular-nums text-ink-2 sm:w-16"><span className="font-semibold text-ink">{m.got}</span>{m.target !== undefined ? ` / ${m.target}` : ` of ${m.max}`}</button>
+                <button type="button" aria-label={`Change the ${code} mark: ${m.got}${m.target !== undefined ? ` / ${m.target} target, out` : ''} of ${m.max}`} onClick={() => setOpen(id)} className="me-mark-now hit ml-auto shrink-0 text-right text-[14px] tabular-nums text-ink-2 sm:w-16"><span className="font-semibold text-ink">{m.got}</span>{m.target !== undefined ? ` / ${m.target}` : ` of ${m.max}`}</button>
                 <span className="w-24 shrink-0 text-right text-[13px] text-ink-2">{left === undefined ? '' : left <= 0 ? <span className="font-semibold text-ink">Target met</span> : `${Math.round(left * 10) / 10} more to go`}</span>
               </>
             )}

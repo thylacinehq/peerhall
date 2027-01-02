@@ -363,7 +363,7 @@ await step('you: a tapped study day, a new target and a new mark', async () => {
   // Kept: a reload shows the same numbers.
   await p.reload({ waitUntil: 'networkidle' });
   await p.getByRole('region', { name: 'Your grades' }).getByText('8.2', { exact: true }).waitFor();
-  await p.getByRole('button', { name: 'Change the DAA mark, 44 out of 50' }).waitFor();
+  await p.getByRole('button', { name: /^Change the DAA mark: 44 .*of 50$/ }).waitFor();
 });
 
 // ---------- Messages ----------

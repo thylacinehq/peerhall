@@ -5,6 +5,9 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq.github.io/peerhall/
 
+## 0.21.2 (2027-01-02)
+**Buttons answer to the words on them.** With voice control, saying what a timetable class or a test mark shows now presses it. Nothing looks different.
+
 ## 0.21.1 (2027-01-02)
 **The sample chat shows the right day.** In the demo, messages from the day before said a weekday instead of "Yesterday" when opened between midnight and 5 am. This also stopped the release check on the live site.
 
