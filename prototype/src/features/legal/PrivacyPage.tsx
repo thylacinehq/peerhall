@@ -21,7 +21,8 @@ export function PrivacyPage() {
         <li>Uploads: the files you add and what you write about them. To show them to your class and to place them on your syllabus.</li>
         <li>Class messages: questions and answers you post in your class. To keep the answers that help.</li>
         <li>Chat messages: what you send and receive in direct chats and message requests. To deliver them, and to keep chats academic and safe.</li>
-        <li>Study activity: which modules you open, practice answers and marks you enter. To tell you what to study next.</li>
+        <li>Study activity: which modules you open and your practice answers. To tell you what to study next.</li>
+        <li>Grades and marks: the ones you type in on your own page, with your targets. To show them back to you. Nobody in your class can see them, and we do not read your college portal.</li>
       </ul>
       <p>We do not sell your data. We do not use it for ads. We do not collect your college login or password.</p>
 
@@ -45,7 +46,7 @@ export function PrivacyPage() {
       <h2>Where it is stored</h2>
       {isRealBuild ? (
         <>
-          <p>Your account, class, messages and study activity are stored with Supabase, in the Mumbai region (India). Uploaded files are kept with Cloudflare R2. This site is served by Cloudflare Pages.</p>
+          <p>Your account, class, messages, study activity, grades and marks are stored with Supabase, in the Mumbai region (India). Uploaded files are kept with Cloudflare R2. This site is served by Cloudflare Pages.</p>
           <p>Other services handle some of it for us:</p>
           <ul>
             <li>Resend sends the sign-in code email, from mail.thylacine.site. It sees your email address and the code.</li>
@@ -60,7 +61,7 @@ export function PrivacyPage() {
 
       <h2>How long we keep it</h2>
       <ul>
-        <li>Account details and study activity: until you delete your account.</li>
+        <li>Account details, study activity, grades and marks: until you delete your account.</li>
         <li>Uploads: until you remove them or delete your account.</li>
         <li>Chat messages: 1 year, then deleted. Requests and strikes go after 1 year too.</li>
         <li>A message that was reported, with the few before it, is kept for 180 days after a moderator decides, in case you want to appeal. Then it is deleted.</li>

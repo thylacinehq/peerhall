@@ -51,8 +51,8 @@ export const DEVICE_KEYS: readonly DeviceKey[] = [
   { key: 'peerhall-stage-snooze', store: 'local', scope: 'user', why: 'snoozed "new semester?" prompt' },
   { key: 'peerhall-home-counted', store: 'local', scope: 'user', why: 'first Home visit today' },
   { key: 'peerhall-pending-delete', store: 'local', scope: 'user', why: 'deletes in their undo window; never run as the next person' },
-  { key: 'peerhall-whatsnew-run', store: 'session', scope: 'user', why: 'tour in progress' },
   { key: 'peerhall-questions', store: 'local', scope: 'user', why: 'demo class questions and answers' },
+  { key: 'peerhall-grades', store: 'local', scope: 'user', why: 'demo: grades, marks and targets typed on You' },
   { key: 'peerhall-return-to', store: 'session', scope: 'user', why: 'page to land on after signing back in' },
   { key: 'peerhall-invite-confirmed', store: 'session', scope: 'user', why: '"Join this class" already said; would auto-join the next person' },
   // Consent (the 18+ answer is one person's), optional consents, shares and takedown reports. Cleared through the
@@ -70,7 +70,6 @@ export const DEVICE_KEYS: readonly DeviceKey[] = [
   { key: 'peerhall-age-refusals', store: 'local', scope: 'device', why: 'demo: a count of "under 18" answers, nothing about a person' },
   { key: 'peerhall-demo-classes', store: 'local', scope: 'device', why: 'demo: stands in for the server class table' },
   { key: 'peerhall-demo-staff', store: 'local', scope: 'device', why: 'demo: team switch for testing' },
-  { key: 'peerhall-whatsnew-seen', store: 'local', scope: 'device', why: 'staging tour step ids already shown; ids only, so it replays only after a deploy adds one (#10)' },
   { key: 'peerhall-invite-code', store: 'session', scope: 'device', why: 'the invite link opened in this tab; the next person is still asked' },
 
   // ---------- auth: owned by the auth layer ----------

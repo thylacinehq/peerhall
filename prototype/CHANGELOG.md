@@ -5,6 +5,17 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq.github.io/peerhall/
 
+## 0.21.0 (2027-01-02)
+**Your grades and marks are saved.** The You page keeps the SGPA, CGPA, targets and test marks you type in, on a laptop and a phone.
+
+- Signed in, they are saved to your account and nobody in your class can see them. They come with "Download" and go when you delete your account. Nothing is read from a college portal.
+- The page starts empty with one button to add your grades, and each subject has its own Add mark button. Leave anything you do not have yet empty.
+- Every mark has its own test name and its own full marks. Tap a mark to correct or remove it.
+- When your class moves to the next semester, "last semester" and "this semester" are asked again.
+- If a save does not reach the server, what you typed stays and the page says why.
+- The privacy notice has its own line for grades and marks.
+- The What's new tour and its button are gone from staging.
+
 ## 0.20.1 (2026-12-31, on staging)
 **Every page below the menu has a way back.** One arrow, top left, on a laptop and a phone: Timetable, subjects, questions, files, chats, Settings, Help, Terms, Privacy and reports.
 

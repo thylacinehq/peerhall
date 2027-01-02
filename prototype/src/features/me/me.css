@@ -228,6 +228,70 @@ fieldset.me-card {
   margin-top: -8px;
 }
 
+/* One mark's form opens under its own row, over the full width. */
+.me-marks li[data-open] {
+  flex-wrap: wrap;
+}
+/* A subject with no mark yet needs no bar of its own line on a phone. */
+@media (max-width: 639px) {
+  .me-marks li > [data-empty] {
+    display: none;
+  }
+}
+.me-mark-form {
+  order: 10000;
+  width: 100%;
+  margin-block: 4px 8px;
+}
+.me-mark-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.me-mark-fields > label {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.me-mark-fields > label > * {
+  width: 100%;
+  min-width: 0;
+}
+.me-mark-test:first-child {
+  grid-column: 1 / -1;
+}
+.me-mark-go {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.me-mark-now {
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 5px;
+}
+.me-mark-now:hover {
+  text-decoration-color: currentColor;
+}
+.me-grade.me-none {
+  white-space: nowrap;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 44px;
+}
+@media (min-width: 640px) {
+  .me-mark-fields {
+    display: flex;
+  }
+  .me-mark-fields > label {
+    width: 88px;
+  }
+  .me-mark-fields > .me-mark-test {
+    flex: 1;
+  }
+}
+
 /* A choice drawn as a card, with its radio inside. */
 .me-pick {
   display: flex;
@@ -539,6 +603,9 @@ input.me-name:focus {
   }
   .me-grade {
     font-size: 52px;
+  }
+  .me-grade.me-none {
+    line-height: 52px;
   }
   .me-under {
     border-top: 1px solid var(--rule);

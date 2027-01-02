@@ -357,9 +357,13 @@ await step('you: a tapped study day, a new target and a new mark', async () => {
   await p.getByRole('button', { name: 'Save' }).click();
   await p.getByRole('region', { name: 'Your grades' }).getByText('8.2', { exact: true }).waitFor();
   await p.getByRole('button', { name: 'Add a Series 2 mark' }).click();
-  await p.getByLabel('Marks out of 50').fill('44');
+  await p.getByLabel('Mark', { exact: true }).fill('44');
   await p.locator('#marks').getByRole('button', { name: 'Save' }).click();
   await p.locator('#marks li', { hasText: 'DAA' }).getByText('Target met').waitFor();
+  // Kept: a reload shows the same numbers.
+  await p.reload({ waitUntil: 'networkidle' });
+  await p.getByRole('region', { name: 'Your grades' }).getByText('8.2', { exact: true }).waitFor();
+  await p.getByRole('button', { name: 'Change the DAA mark, 44 out of 50' }).waitFor();
 });
 
 // ---------- Messages ----------

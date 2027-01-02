@@ -38,6 +38,9 @@ export function gradeAfter(overall: number, termsDone: number | undefined, thisT
   return Math.round(((overall * termsDone + thisTerm) / (termsDone + 1)) * 10) / 10;
 }
 
+/** One decimal, or two when they were typed: 8.0, 8.5, 8.25. */
+export const asGrade = (n: number) => n.toFixed(2).replace(/0$/, '');
+
 /** "8.5" or "8,5" as a grade between 0 and `scale`; null when it is not one. */
 export function readNumber(raw: string, max: number): number | null {
   const t = raw.trim().replace(',', '.');

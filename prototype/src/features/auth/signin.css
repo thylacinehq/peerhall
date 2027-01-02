@@ -394,10 +394,6 @@ html:is([data-paper='in'], [data-paper='go']) .door {
 html[data-paper='in'] .door-col button {
   pointer-events: auto;
 }
-/* The staging site's own button waits as well. */
-html:is([data-paper='in'], [data-paper='go']) [data-testid='whats-new'] {
-  visibility: hidden;
-}
 html[data-paper='in'] #root > :has(#main) {
   opacity: 0;
 }

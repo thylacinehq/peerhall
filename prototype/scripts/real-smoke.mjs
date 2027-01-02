@@ -12,7 +12,7 @@ try {
   const problems = [];
   p.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   p.on('console', (m) => { if (/Content Security Policy|Refused to connect/i.test(m.text())) problems.push(`csp: ${m.text()}`); });
-  await p.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await p.goto(BASE + '/?start', { waitUntil: 'networkidle' });
   if (!(await p.getByRole('button', { name: /Continue with Google/ }).count())) fail('no Google button');
   if (await p.getByText(/demo/i).filter({ hasText: /Demo mode/ }).count()) fail('build still says Demo mode');
   const hops = [];

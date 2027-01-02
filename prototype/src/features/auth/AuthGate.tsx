@@ -19,7 +19,7 @@ const SessionExpired = lazy(() => import('./SessionEnded').then((m) => ({ defaul
 const AccountDeleted = lazy(() => import('./SessionEnded').then((m) => ({ default: m.AccountDeleted })));
 
 // Staging only: the site is for the team (admin, developer); anyone else signed in gets a notice. The constant folds at
-// build time, so production drops the import, the chunk and the note below, exactly like WhatsNewTour in App.tsx.
+// build time, so production drops the import, the chunk and the note below.
 const STAGING = import.meta.env.VITE_STAGING_TOUR === '1';
 const StagingGate = STAGING ? lazy(() => import('../staging/StagingGate').then((m) => ({ default: m.StagingGate }))) : null;
 

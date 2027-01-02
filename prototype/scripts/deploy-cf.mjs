@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const run = (cmd, env = {}) => spawnSync(cmd, { cwd: root, shell: true, stdio: 'inherit', env: { ...process.env, ...env } });
 const must = (r, what) => { if (r.status !== 0) { console.error(`\nFAIL  ${what}`); process.exit(1); } };
 
-const DEMO = { CF: '1', VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' };
+const DEMO = { CF: '1', VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '', VITE_LANDING_FIRST: '' };
 must(run('npx vite build', DEMO), 'Cloudflare build (demo)');
 must(run('node scripts/check-cf-headers.mjs dist-cf'), 'headers check');
 

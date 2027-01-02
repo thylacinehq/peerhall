@@ -72,7 +72,6 @@ async function writeAsA() {
   ss.setItem('peerhall-start-draft', '{}');
   ss.setItem('peerhall-answer-drafts', '{"q":"x"}');
   ss.setItem('peerhall-notice-draft', 'CN test');
-  ss.setItem('peerhall-whatsnew-run', '{}');
   ss.setItem('peerhall-return-to', '/notes/f1');
   ss.setItem('peerhall-invite-confirmed', 'ABCD1234');
   useLibrary.getState().toggleSaved('res-1');
@@ -83,7 +82,6 @@ async function writeAsA() {
   ls.setItem(READER_KEY, '{"zoom":"width"}');
   ls.setItem('peerhall.explain.v1', '{"speed":1}');
   ls.setItem('peerhall-errors', '{}');
-  ls.setItem('peerhall-whatsnew-seen', '["a"]');
   ss.setItem('peerhall-invite-code', 'ABCD1234');
 }
 
@@ -111,8 +109,6 @@ function expectAGone(owner: string | null = null) {
   expect(ls.getItem(READER_KEY)).toBe('{"zoom":"width"}');
   expect(ls.getItem('peerhall.explain.v1')).toBe('{"speed":1}');
   expect(ls.getItem('peerhall-errors')).toBe('{}');
-  // The staging tour's seen step ids: signing back in must not replay it (#10).
-  expect(ls.getItem('peerhall-whatsnew-seen')).toBe('["a"]');
   expect(ss.getItem('peerhall-invite-code')).toBe('ABCD1234');
 }
 

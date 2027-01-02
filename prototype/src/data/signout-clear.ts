@@ -94,6 +94,7 @@ export async function clearUserDevice(local: Store | null = get('localStorage'),
       const [{ useLibrary }, { parsePrefs }] = await Promise.all([import('./library-store'), import('./library')]);
       useLibrary.setState({ prefs: parsePrefs(null) });
     }),
+    step(async () => (await import('../features/me/targets')).useTargets.getState().clear()),
     step(async () => {
       // Consent is one person's 18+ answer; the next person gives their own. Removals stand in for the server's
       // table, so they stay.

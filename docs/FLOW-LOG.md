@@ -47,7 +47,8 @@ Next: the founder checks staging, then says yes to the main site.
 
 ### Needs a backend
 - [ ] Questions, All questions and "Asked you" (rules under Later).
-- [ ] SGPA, CGPA, marks and targets; the guide's notes; study days older than 35 days; group chats; who is studying now. Demo only until then.
+- [x] SGPA, CGPA, marks and targets: built in 0.21.0 (migration 20270102000100). Awaiting the founder's check on localhost.
+- [ ] The guide's notes; study days older than 35 days; group chats; who is studying now. Demo only until then.
 
 ### Release, each step needs the founder's yes
 - [ ] Commit and push the redesign.

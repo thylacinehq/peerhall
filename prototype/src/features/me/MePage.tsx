@@ -11,9 +11,9 @@ import { LegalLinks } from '../legal/LegalDoc';
 import { REAL } from '../../data/mode';
 import { useMyName } from '../auth/useMyName';
 import { InviteClassmates } from '../classroom/InviteClassmates';
-import { GradesCard, SeriesMarks } from './GradeCards';
+import { GradesCard, MyGrades, SeriesMarks } from './GradeCards';
 import { GuideList, TellGuide } from './GuideNotes';
-import { HERO, HeroLine, Part, Two, useStorageUsed, useWide, whoIs } from './MeParts';
+import { Part, Two, useStorageUsed, useWide, whoIs } from './MeParts';
 import { StudyDays } from './StudyDays';
 import { useStaff } from './useStaff';
 
@@ -68,8 +68,8 @@ export function MePage() {
         </span>
       </header>
 
-      {/* 1. Profile: grades against targets, then study days and marks. A real class has nothing behind any of it yet (no
-          table for grades or marks, no guide notes, no study sessions recorded), so it stays out and the page says so. */}
+      {/* 1. Profile: grades against targets, then study days and marks. A real class has the
+          grades and marks its student types in; study days and guide notes have nothing behind them yet, so they stay out. */}
       {!REAL ? (
         <div className="me-stack">
           <GradesCard />
@@ -85,16 +85,12 @@ export function MePage() {
             </Part>
           )}
         </div>
-      ) : wide ? (
+      ) : (
         <div className="me-stack">
-          <section aria-labelledby="empty-h" className={HERO}>
-            <HeroLine left="Your page" then="nothing on it yet" right="Only you can see this page" />
-            <h2 id="empty-h" className="me-title">Grades and marks are not here yet</h2>
-            <p className="mt-3 text-[15px] text-ink-2">Peerhall does not keep them, or your study time. If that changes, they will show here and only to you.</p>
-          </section>
-          <InviteClassmates />
+          <MyGrades />
+          {wide && <InviteClassmates quiet />}
         </div>
-      ) : null}
+      )}
 
       {/* 2. One row per screen, phone-settings style: each opens its own page under /me, with a one-line summary. */}
       <nav aria-label="Notebook sections" className={clsx('lg:hidden', REAL ? 'mt-5' : 'mt-8')}>

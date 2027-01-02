@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
-import { marks } from '../../data/seed-student';
 import { useApp } from '../../data/store';
 import { Sheet } from '../../ui/Sheet';
 import { showToast } from '../../ui/Toast';
@@ -92,7 +91,7 @@ function YourData() {
   const download = async () => {
     // A real account downloads what the server holds about it. Only the demo downloads the sample notebook.
     const typed = useTargets.getState();
-    let data: unknown = { notes, marks, progress, grades: typed.grades, markTargets: typed.marks, marksAdded: typed.added };
+    let data: unknown = { notes, marks: typed.marks, progress, grades: typed.grades };
     if (auth && !isDemoAuth(auth)) {
       setExporting('busy');
       setExportNote('');
@@ -220,7 +219,7 @@ function AccountScreen() {
             body={
               features.accountDelete
                 ? REAL
-                  ? 'Removes your name, sign-in and notebook. You choose whether the files you shared stay for your class.'
+                  ? 'Removes your name, sign-in, notebook, grades and marks. You choose whether the files you shared stay for your class.'
                   : 'Removes your name, sign-in, notebook and practice history. Answers your class kept stay, with your name removed.'
                 : 'Deleting from the app is not switched on yet. Ask us and we delete it by hand.'
             }

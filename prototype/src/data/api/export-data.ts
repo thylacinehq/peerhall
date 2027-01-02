@@ -56,6 +56,9 @@ export const EXPORT_TABLES: [table: string, column: string, key?: string][] = [
   ['study_sessions', 'user_id'],
   ['study_blocks', 'user_id'],
   ['module_progress', 'user_id'],
+  // Typed on the You page (migration 20270102000100).
+  ['student_grades', 'user_id'],
+  ['student_marks', 'user_id'],
 ];
 
 /** Read through a function because RLS hides the table from this person, and the name the rows go under. */
