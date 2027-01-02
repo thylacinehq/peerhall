@@ -11,6 +11,7 @@ import { RIcon } from './reader-icons';
 import { clamp, clampZoom, frameHeight, type FitMode, type View, type ZoomPref } from './reader-math';
 import { loadPrefs, savePrefs, type ReaderPrefs } from './reader-prefs';
 import { REAL } from '../../data/mode';
+import { features } from '../../data/features';
 import { supabaseClient } from '../../data/api';
 import { checkTeam } from './explain/team';
 
@@ -20,8 +21,8 @@ const ExplainLayer = lazy(() => import('./explain/ExplainLayer').then((m) => ({ 
 const LassoLayer = lazy(() => import('./explain/lasso/LassoLayer').then((m) => ({ default: m.LassoLayer })));
 type LassoAsk = import('./explain/lasso/LassoLayer').AskRequest & { n: number };
 const COARSE = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
-/** Real builds show it only with VITE_FEATURE_EXPLAIN=1 AND to the team (the server checks again); the demo always. */
-const EXPLAIN_FLAG = import.meta.env.VITE_FEATURE_EXPLAIN === '1';
+/** Real builds show it only with VITE_FEATURE_EXPLAIN=1 AND when the server says this person may use it (checkTeam); the demo always. */
+const EXPLAIN_FLAG = features.explain;
 
 /**
  * The PDF reader: toolbar, thumbnails, the scrolling pages and present mode. It owns what a reader

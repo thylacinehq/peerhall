@@ -1,7 +1,7 @@
 # AI gateway
 
-Every model call from an Edge Function goes through `callAI` in `index.ts`. It's switched off. The only caller is
-`explain-page`, a dev-only job for the team (see "Dev-only jobs" below).
+Every model call from an Edge Function goes through `callAI` in `index.ts`. The only caller is
+`explain-page` (see "Explain this page: two sites, two keys" below).
 
 ```ts
 import { callAI } from '../_shared/ai/index.ts';
@@ -68,9 +68,30 @@ Set these as project secrets. None of them is set today.
 
 To turn AI off, unset `AI_ENABLED`. Every call then returns `'ai_off'` before it touches the database.
 
+## Explain this page: two sites, two keys
+
+Founder decision 2027-01-02. It replaces the plan to move production to Claude Haiku 5.5. Staging and the main site call
+the same deployed function, which picks by the request's Origin (`siteOf` in `explain-page/logic.ts`):
+
+| Site | Who | Key |
+|---|---|---|
+| Main site, and any origin not listed | anyone signed in who can open the file | `GEMINI_PAID_KEY` only (job `explain_page_live`) |
+| `https://staging.peerhall.pages.dev`, localhost | team only | `GEMINI_FREE_DEV_KEY` (job `explain_page`), then `GEMINI_PAID_KEY` when the free one is missing, over its call cap, rate limited (429), or not allowed to take the file |
+
+An Origin can be forged, so it never protects content. The team check does: a non-team user who claims to be staging
+gets `'not_team'`, and the gateway checks again before any devOnly job.
+
+- The live key's caps are `EXPLAIN_LIVE_USER_DAILY_MICROS` and `EXPLAIN_LIVE_CLASS_DAILY_MICROS` in `jobs.ts`, under the
+  global monthly cap. The class is the file's class.
+- Without `GEMINI_PAID_KEY` the main site's probe answers `show: false` and a call answers `'ai_off'`.
+- `GEMINI_PAID_KEY` must come from a project with an active billing account. The code can't tell: an unbilled key is a
+  free key whatever it's called.
+- To turn off the main site only, unset `GEMINI_PAID_KEY`. `AI_ENABLED` turns off both.
+- The reader shows the button only in a build with `VITE_FEATURE_EXPLAIN=1`.
+
 ## Dev-only jobs
 
-Founder decision 2026-12-15: until production moves to Claude Haiku 5.5 on a paid key, "Explain this page" runs on the
+Founder decision 2026-12-15: on staging "Explain this page" runs first on the
 founder's Gemini **free-tier** key, for **team members only** (roles admin and developer). Google may use free-tier
 prompts for training and lets people review them, so a real student's content must never reach it.
 
@@ -86,7 +107,7 @@ prompts for training and lets people review them, so a real student's content mu
   two test calls on the public sample `r-daa-greedy` page 4).
 - Even for the team, `explain-page` sends only the bundled demo sample files to the free key: a file whose stored
   `sha256` is one of `public/samples/*.pdf` AND whose page carries the sample footer (`explain-page/samples.ts`).
-  Anything else gets a 403 `{ error: "demo_only" }` and the reader says "Explain on real notes turns on when the paid
+  Anything else goes to the live key. With no live key it gets a 403 `{ error: "demo_only" }` and the reader says "Explain on real notes turns on when the paid
   AI is connected." The secret `FREE_KEY_REAL_CONTENT=1` lifts this; only the founder sets it.
 
 To turn it on for the team on staging, in order:

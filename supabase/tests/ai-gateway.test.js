@@ -77,18 +77,18 @@ describe('kill switch', () => {
     expect(g.env.reads).not.toContain('GEMINI_API_KEY');
     expect(g.provider.calls[0].key).toBe('test-key');
   });
-  it('every paid job is still off: no provider chosen; the one real adapter (gemini) serves only the devOnly job', async () => {
+  it('every paid job but explain_page_live is still off: no provider chosen', async () => {
     expect(Object.keys(PROVIDERS)).toEqual(['gemini']);
     const g = gw({ jobs: JOBS, vars: { AI_ENABLED: '1', GEMINI_PAID_KEY: 'k', ANTHROPIC_PAID_KEY: 'k' } });
     for (const job of Object.keys(JOBS)) {
-      if (JOBS[job].devOnly) continue;
+      if (JOBS[job].devOnly || job === 'explain_page_live') continue;
       expect(JOBS[job].provider).toBeNull();
       const r = await g.callAI({ ...args(), job, classId: CLASS_A });
       expect(r).toEqual({ outcome: 'ai_off', reason: 'no provider chosen for this job' });
     }
-    // The devOnly job is the only one with a provider, and it is pinned, free and counted.
+    // The explain jobs are the only ones with a provider. The devOnly one is pinned, free and counted.
     const dev = Object.entries(JOBS).filter(([, j]) => j.provider);
-    expect(dev.map(([n]) => n)).toEqual(['explain_page']);
+    expect(dev.map(([n]) => n)).toEqual(['explain_page', 'explain_page_live']);
     expect(JOBS.explain_page).toMatchObject({ provider: 'gemini', model: 'gemini-3.5-flash-lite', devOnly: true, priceInPerM: 0, priceOutPerM: 0, cacheScope: 'class' });
     expect(JOBS.explain_page.model).not.toMatch(/latest/);
     expect(JOBS.explain_page.callCaps.perUserDaily).toBeGreaterThan(0);

@@ -10,7 +10,7 @@ import { JOBS } from '../functions/_shared/ai/jobs.ts';
 import { createGateway } from '../functions/_shared/ai/gateway.ts';
 import { fakeProvider } from '../functions/_shared/ai/providers.ts';
 import { DEMO_FOOTER, DEMO_SAMPLE_SHA256 } from '../functions/explain-page/samples.ts';
-import { DEMO_ONLY_MESSAGE, handle, isDemoSample, onFreeKey } from '../functions/explain-page/logic.ts';
+import { DEMO_ONLY_MESSAGE, handle, isDemoSample } from '../functions/explain-page/logic.ts';
 
 const SAMPLES_DIR = new URL('../../prototype/public/samples/', import.meta.url);
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -28,8 +28,15 @@ const PLAN = { explanation: 'Take the best ratio first.', steps: [{ say: 'This i
 const row = (over = {}) => ({ id: FILE, class_id: CLASS, status: 'ready', taken_down_at: null, sha256: SAMPLE_SHA, share_level: 'class', ...over });
 function deps(file, extra = {}) {
   const calls = [];
-  return { calls, getFile: async () => file, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: PLAN, cached: false }; }, ...extra };
+  return { calls, site: 'staging', getFile: async () => file, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: PLAN, cached: false }; }, ...extra };
 }
+/** The live key is not connected: the gateway answers ai_off for its job. */
+const noLive = (file) => {
+  const d = deps(file);
+  const inner = d.callAI;
+  d.callAI = async (a) => { const r = await inner(a); return a.job === 'explain_page_live' ? { outcome: 'ai_off', reason: 'GEMINI_PAID_KEY is not set' } : r; };
+  return d;
+};
 const ask = (items = SAMPLE_ITEMS) => ({ fileId: FILE, page: 1, items });
 
 describe('the sample list', () => {
@@ -46,9 +53,8 @@ describe('the sample list', () => {
 });
 
 describe('on the free key, demo samples only', () => {
-  it('the job runs on the free key today', () => {
+  it('the free job is team only in the gateway too', () => {
     expect(JOBS.explain_page.devOnly).toBe(true);
-    expect(onFreeKey()).toBe(true);
   });
 
   it('a demo sample (its sha256 and its footer) is explained', async () => {
@@ -58,44 +64,44 @@ describe('on the free key, demo samples only', () => {
     expect(d.calls).toHaveLength(1);
   });
 
-  it('real notes get a clear 403 and never reach the model', async () => {
+  it('with no live key, real notes get a clear 403 and the free key is never asked', async () => {
     for (const file of [row({ sha256: REAL_SHA }), row({ sha256: null }), row({ sha256: undefined })]) {
-      const d = deps(file);
+      const d = noLive(file);
       const r = await handle(ask(ITEMS), USER, d);
       expect(r).toEqual({ status: 403, body: { error: 'demo_only', state: 'demo_only', message: DEMO_ONLY_MESSAGE } });
-      expect(d.calls).toHaveLength(0);
+      expect(d.calls.map((c) => c.job)).toEqual(['explain_page_live']);
     }
     expect(DEMO_ONLY_MESSAGE).toBe('Explain on real notes turns on when the paid AI is connected.');
   });
 
   it('needs both: a sample hash without the footer, or the footer on another file, is real content', async () => {
-    const noFooter = deps(row());
+    const noFooter = noLive(row());
     expect((await handle(ask(ITEMS), USER, noFooter)).status).toBe(403);
-    const forged = deps(row({ sha256: REAL_SHA }));
+    const forged = noLive(row({ sha256: REAL_SHA }));
     expect((await handle(ask(SAMPLE_ITEMS), USER, forged)).status).toBe(403);
-    expect(noFooter.calls.length + forged.calls.length).toBe(0);
+    expect([...noFooter.calls, ...forged.calls].map((c) => c.job)).toEqual(['explain_page_live', 'explain_page_live']);
     expect(isDemoSample(row({ sha256: SAMPLE_SHA.toUpperCase() }), SAMPLE_ITEMS)).toBe(true);
     expect(isDemoSample(row(), [{ str: `  ${DEMO_FOOTER.replace(' ', '  ')} ` }])).toBe(true);
     expect(isDemoSample(row(), [{ str: `${DEMO_FOOTER} and my notes` }])).toBe(false);
   });
 
   it('a looped question on real notes is refused the same way', async () => {
-    const d = deps(row({ sha256: REAL_SHA }));
+    const d = noLive(row({ sha256: REAL_SHA }));
     const polygon = [{ x: 0.05, y: 0.15 }, { x: 0.7, y: 0.15 }, { x: 0.7, y: 0.25 }, { x: 0.05, y: 0.25 }];
     const r = await handle({ ...ask(ITEMS), focus: { polygon, items: ['t1'], text: 'Pick the best ratio first.', question: 'Why?' } }, USER, d);
     expect(r.status).toBe(403);
-    expect(d.calls).toHaveLength(0);
+    expect(d.calls.map((c) => c.job)).toEqual(['explain_page_live']);
   });
 
   it('FREE_KEY_REAL_CONTENT=1 lets real notes through', async () => {
     const d = deps(row({ sha256: REAL_SHA }), { freeKeyRealContent: true });
     const r = await handle(ask(ITEMS), USER, d);
     expect(r).toMatchObject({ status: 200, body: { state: 'ok' } });
-    expect(d.calls).toHaveLength(1);
+    expect(d.calls.map((c) => c.job)).toEqual(['explain_page']);
   });
 
   it('the "show the button?" probe is unchanged', async () => {
-    expect(await handle({ check: true }, USER, deps(row({ sha256: REAL_SHA })))).toEqual({ status: 200, body: { team: true } });
+    expect(await handle({ check: true }, USER, deps(row({ sha256: REAL_SHA })))).toEqual({ status: 200, body: { team: true, show: true } });
   });
 
   it('index.ts reads the secret, and selects the columns the check needs', () => {
@@ -138,7 +144,7 @@ describe('the cache key', () => {
     const provider = fakeProvider({ reply: PLAN });
     const callAI = createGateway({ env: { get: (n) => ({ AI_ENABLED: '1', GEMINI_FREE_DEV_KEY: 'k' })[n] }, store, providers: { gemini: provider }, jobs: JOBS, isTeam: async () => true, log: () => {} });
     const OTHER = 'c0000000-0000-4000-8000-000000000002';
-    const run = (file) => handle(ask(), USER, { getFile: async () => file, isTeam: async () => true, callAI });
+    const run = (file) => handle(ask(), USER, { site: 'staging', getFile: async () => file, isTeam: async () => true, callAI });
     expect((await run(row({ share_level: 'public' }))).body.cached).toBe(false);
     expect((await run(row({ share_level: 'public', class_id: OTHER }))).body.cached).toBe(true);
     expect([...store.cache.keys()].every((k) => k.endsWith('|global'))).toBe(true);

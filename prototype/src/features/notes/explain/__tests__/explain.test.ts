@@ -311,6 +311,9 @@ describe('who sees the button', () => {
     expect(await checkTeam(client({}, { data: { team: true }, error: null }))).toBe(true);
     expect(await checkTeam(client({}, { data: { team: false }, error: null }))).toBe(false);
     expect(await checkTeam(client({}, { data: { team: true }, error: 'x' }))).toBe(false);
+    // A function that sends `show`: that decides. A student on the main site, then the main site with no live key.
+    expect(await checkTeam(client({}, { data: { team: false, show: true }, error: null }))).toBe(true);
+    expect(await checkTeam(client({}, { data: { team: true, show: false }, error: null }))).toBe(false);
     expect(await checkTeam(client({}, new Error('offline')))).toBe(false);
     expect(await checkTeam(client({ role: 'admin' }, new Error('x'), false))).toBe(false);
   });

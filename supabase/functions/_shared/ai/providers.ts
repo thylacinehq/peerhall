@@ -10,8 +10,8 @@ import { ProviderError, type AIProvider, type JsonSchema, type ProviderRequest, 
 // response text in an error message (logs carry error classes only).
 //
 // gemini: Gemini API generateContent (REST, v1beta). JSON out through responseMimeType + responseSchema, pictures as
-// inline_data parts. Today only devOnly jobs use it, on GEMINI_FREE_DEV_KEY (team only, see gateway.ts). Paid jobs
-// will read GEMINI_PAID_KEY. Never GEMINI_API_KEY: that is the founder's personal free-tier key.
+// inline_data parts. devOnly jobs use it on GEMINI_FREE_DEV_KEY (team only, see gateway.ts), paid jobs on
+// GEMINI_PAID_KEY. Never GEMINI_API_KEY: that is the founder's personal free-tier key.
 // ===================================================================================================================
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 

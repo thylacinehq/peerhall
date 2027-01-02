@@ -1,8 +1,8 @@
 /**
  * Where an explanation comes from. Demo build (no backend): the hand-written script for the bundled sample page, ten
  * AI-made plans for other sample pages (fixtures/examples.json), or, with the dev proxy, a live answer on any page, so
- * the feature can be seen and tested offline. Real build: the explain-page Edge Function, which only answers the
- * team (it runs on a free-tier key that must never see a student's notes). Either way the page's own text items are
+ * the feature can be seen and tested offline. Real build: the explain-page Edge Function, which picks
+ * the AI key and decides who may ask. Either way the page's own text items are
  * read here first, and every answer goes through the same cleaner, so nothing is drawn on words the page lacks.
  */
 import { REAL } from '../../../data/mode';

@@ -162,7 +162,7 @@ describe('explain-page handler', () => {
   const fileRow = { id: FILE, class_id: CLASS, status: 'ready', taken_down_at: null };
   function deps({ file = fileRow, result = { outcome: 'ok', data: GOOD, cached: false } } = {}) {
     const calls = [];
-    return { calls, getFile: async (id) => (id === FILE ? file : null), freeKeyRealContent: true, callAI: async (a) => { calls.push(a); return result; }, isTeam: async () => false };
+    return { calls, site: 'staging', getFile: async (id) => (id === FILE ? file : null), freeKeyRealContent: true, callAI: async (a) => { calls.push(a); return result; }, isTeam: async () => true };
   }
   const body = (over = {}) => ({ fileId: FILE, page: 4, items: ITEMS, topic: 'Dijkstra', ...over });
 
@@ -181,10 +181,10 @@ describe('explain-page handler', () => {
 
   it('the "show the button?" probe answers from the team check alone, and fails closed', async () => {
     const d = deps();
-    expect(await handle({ check: true }, USER, { ...d, isTeam: async (u) => u === USER })).toEqual({ status: 200, body: { team: true } });
-    expect(await handle({ check: true }, USER, d)).toEqual({ status: 200, body: { team: false } });
-    expect(await handle({ check: true }, USER, { ...d, isTeam: async () => { throw new Error('no function'); } })).toEqual({ status: 200, body: { team: false } });
-    expect(await handle({ check: true }, USER, { ...d, isTeam: async () => 'yes' })).toEqual({ status: 200, body: { team: false } });
+    expect(await handle({ check: true }, USER, { ...d, isTeam: async (u) => u === USER })).toEqual({ status: 200, body: { team: true, show: true } });
+    expect(await handle({ check: true }, USER, { ...d, isTeam: async () => false })).toEqual({ status: 200, body: { team: false, show: false } });
+    expect(await handle({ check: true }, USER, { ...d, isTeam: async () => { throw new Error('no function'); } })).toEqual({ status: 200, body: { team: false, show: false } });
+    expect(await handle({ check: true }, USER, { ...d, isTeam: async () => 'yes' })).toEqual({ status: 200, body: { team: false, show: false } });
     expect(d.calls.length).toBe(0);
   });
 
@@ -243,7 +243,7 @@ describe('explain-page handler', () => {
     const provider = fakeProvider({ reply: GOOD, tokensIn: 900, tokensOut: 200 });
     const team = new Set();
     const callAI = createGateway({ env: { get: (n) => ({ AI_ENABLED: '1', GEMINI_FREE_DEV_KEY: 'k' })[n] }, store, providers: { gemini: provider }, jobs: JOBS, isTeam: async (u) => team.has(u), log: () => {} });
-    const d = { getFile: async () => fileRow, freeKeyRealContent: true, callAI, isTeam: async (u) => team.has(u) };
+    const d = { site: 'staging', getFile: async () => fileRow, freeKeyRealContent: true, callAI, isTeam: async (u) => team.has(u) };
     expect((await handle(body(), USER, d)).body).toEqual({ state: 'not_team' });
     expect(provider.calls.length).toBe(0);
     team.add(USER);

@@ -48,6 +48,13 @@ Example C, a 0/1 knapsack table (rule t7 "max(K[i-1][w], v_i + K[i-1][w - w_i])"
 Focus: when the student loops one part of the page, a focus block comes (the part's box [x, y, w, h], then the items inside). Answer the question about THAT part: explanation in at most 80 words, 1 to 3 steps; highlights, circles and arrows start from ids in the focus block or right beside it; a note on the page goes in or beside the box; the sheet (x above 1) is always fine. Marks far from the part are thrown away. If the part cannot answer it, say so.
 ${UNTRUSTED_NOTE} Reply with JSON only.`;
 
+// The live-key explanation's money caps, micro-USD per UTC day (1 USD = 1,000,000). An explanation is one or two calls,
+// estimated at about 4,000 each (7,000 tokens in, 700 out), and each call reserves about 20,000 until it settles. The user cap must stay above the largest single reservation a page
+// can make (explain-live-key.test.js checks it), or that page could never be explained. Above both sits the global
+// monthly cap in ai_limits (5 USD unless the founder raises it), which also bounds the whole site's worst day.
+export const EXPLAIN_LIVE_USER_DAILY_MICROS = 150_000; // 0.15 USD
+export const EXPLAIN_LIVE_CLASS_DAILY_MICROS = 500_000; // 0.50 USD, everyone explaining that class's files together
+
 export const JOBS = {
   // Read a scanned or photographed page into text. Per page, the same bytes give the same text: global cache.
   scan_page: {
@@ -76,7 +83,7 @@ export const JOBS = {
   // read by people, so a student's content must never reach it. callAI enforces the team check.
   // Model: gemini-3.5-flash-lite, picked 2026-12-15 from models.list on that key (image input, JSON output) and two
   // test calls on the public sample r-daa-greedy page 4. The free tier bills nothing: price 0, and the caps count
-  // calls instead of money. Production moves to Claude Haiku 5.5 on a paid key, as a new non-devOnly job.
+  // calls instead of money. The live site's job is explain_page_live, below.
   // Class-scoped cache: the key holds the class, the page items and the question; source_file_ids = the file.
   explain_page: {
     provider: 'gemini', model: 'gemini-3.5-flash-lite',
@@ -98,6 +105,20 @@ export const JOBS = {
     // (fill, arrows), the rules ask for one non-trivial cell worked with real numbers (inputs read off the table when
     // the page has none), and Example C shows one. The cleaner drops a ring round most of the page, and a plan for a
     // page with a worked example that works no numbers out gets the needs_working retry.
+    instruction: EXPLAIN_V8,
+  },
+  // The same tutor on GEMINI_PAID_KEY: the only job the main site ever runs, for anyone who can open the file, and what
+  // the team falls back to on staging (explain-page/logic.ts picks). Not devOnly, so the gateway cannot hand it the free
+  // key. Its own job name, so its cache, ledger lines and caps are apart from the free job's.
+  // Supersedes the 2026-12-15 plan to move production to Claude Haiku 5.5 on a paid key: the founder chose Gemini, on a
+  // second, live key (2027-01-02).
+  // Price: gemini-3.5-flash-lite, standard paid tier, 0.30 USD in (text and image) and 2.50 USD out (thinking included)
+  // per 1M tokens, https://aistudio.google.com/docs/pricing read 2027-01-02. No shutdown date announced the same day,
+  // https://aistudio.google.com/docs/deprecations. Bump promptVersion here and in explain_page together.
+  explain_page_live: {
+    provider: 'gemini', model: 'gemini-3.5-flash-lite',
+    maxTokens: 2000, promptVersion: 8, priceInPerM: 0.3, priceOutPerM: 2.5,
+    cacheScope: 'class', perUserDaily: EXPLAIN_LIVE_USER_DAILY_MICROS, perClassDaily: EXPLAIN_LIVE_CLASS_DAILY_MICROS, timeoutMs: 30000,
     instruction: EXPLAIN_V8,
   },
 } satisfies Record<string, JobConfig>;

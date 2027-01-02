@@ -91,7 +91,7 @@ describe('one corrective retry in total', () => {
   const DRAWN = { work: WORK, explanation: 'Drawn.', steps: [{ say: 'This is the trick.', draw: [{ kind: 'table', at: { x: 1.1, y: 0.3 }, rows: [['', '1'], ['3', 'W'], ['2', 'S']] }] }] };
   const run = async (replies, extra) => {
     const calls = [];
-    const d = { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: replies[Math.min(calls.length, replies.length) - 1], cached: false }; } };
+    const d = { site: 'staging', getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: replies[Math.min(calls.length, replies.length) - 1], cached: false }; } };
     return { r: await handle(body(extra), USER, d), calls };
   };
 

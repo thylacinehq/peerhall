@@ -52,6 +52,9 @@ export function PrivacyPage() {
             <li>Resend sends the sign-in code email, from mail.thylacine.site. It sees your email address and the code.</li>
             <li>Google, if you choose "Continue with Google". It learns that you signed in to Peerhall.</li>
             <li>Anthropic, only for the AI message check described above, and only once that check is switched on.</li>
+            {features.explain && (
+              <li>Google's Gemini AI, only when you use "Explain this page". It gets the words on that page, a picture of the page, its syllabus topic and any question you type. We do not add your name or account, but a name written on the page is sent with it. We use Google's paid service: Google says it does not use what we send to improve its products and keeps it for a limited time to check for misuse. The Peerhall team also tests this on Google's free service, where Google may use what is sent to improve its products and people may read it.</li>
+            )}
           </ul>
           <p>Some of these services may handle data outside India. Files you add on this device stay on this device until sharing with your class is switched on.</p>
         </>

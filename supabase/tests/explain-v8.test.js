@@ -206,7 +206,7 @@ describe('the handler retries a copied table once', () => {
   const body = { fileId: FILE, page: 2, items: KNAPSACK };
   const run = async (replies) => {
     const calls = [];
-    const d = { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: replies[Math.min(calls.length, replies.length) - 1], cached: false }; } };
+    const d = { site: 'staging', getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: replies[Math.min(calls.length, replies.length) - 1], cached: false }; } };
     return { r: await handle(body, USER, d), calls };
   };
   it('a copy gets the working correction, and the worked plan replaces it', async () => {

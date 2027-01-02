@@ -1,6 +1,13 @@
 // explain-page: what a request does, free of Deno and the network so vitest drives it with fakes. index.ts supplies
 // the file lookup (under the caller's own JWT, so row-level security decides what they may read) and callAI (the
-// gateway, service role). The gateway, not this file, enforces that the job is team only.
+// gateway, service role).
+//
+// Two sites share this one function, so the site decides the key:
+//   main site, or any origin not listed in siteOf   explain_page_live only (GEMINI_PAID_KEY), for anyone who can open
+//                                                   the file. Never the free key, not even for the team.
+//   staging and localhost                           team only. explain_page (the free key) first, then explain_page_live.
+// An Origin header can be forged, so it only ever chooses between those two lists. What keeps a student's content off
+// the free key is the team check, made here and again by the gateway for every devOnly job.
 // The function does not stream (the gemini adapter calls generateContent), so a reply cut off mid-JSON is an invalid
 // reply to the gateway, not a half-drawn plan. Only the dev proxy streams; its truncation retry is resumePlan().
 import {
@@ -9,7 +16,7 @@ import {
 } from '../_shared/ai/explain-core.ts';
 import type { AIResult, JsonSchema } from '../_shared/ai/types.ts';
 import { BUSY_CODES, type CallArgs } from '../_shared/ai/gateway.ts';
-import { JOBS } from '../_shared/ai/jobs.ts';
+import type { JobName } from '../_shared/ai/jobs.ts';
 import { DEMO_FOOTER, DEMO_SAMPLE_SHA256 } from './samples.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,7 +38,7 @@ export const RETRY_WITHIN_MS = 20000;
 /** What the reader shows for 'demo_only'. */
 export const DEMO_ONLY_MESSAGE = 'Explain on real notes turns on when the paid AI is connected.';
 export type Reply =
-  | { status: 200; body: { team: boolean } }
+  | { status: 200; body: { team: boolean; show: boolean } }
   | { status: 200; body: { state: 'ok'; cached: boolean } & Explanation }
   | { status: 200; body: { state: OffState } }
   | { status: 403; body: { error: 'demo_only'; state: 'demo_only'; message: string } }
@@ -51,7 +58,11 @@ export interface Deps {
   /** Under the caller's JWT: a row they may not read is null. */
   getFile(id: string): Promise<FileRow | null>;
   callAI<T>(args: CallArgs): Promise<AIResult<T>>;
-  /** The same team check callAI uses (SQL ai_is_team). Only answers the reader's "show the button?" probe. */
+  /** Which site asked (siteOf). Anything but 'staging' is treated as the main site. */
+  site: Site;
+  /** Is the live key connected (AI_ENABLED=1 and GEMINI_PAID_KEY set)? Only answers the main site's probe. */
+  liveOn: boolean;
+  /** The same team check callAI uses (SQL ai_is_team): the staging gate, and the "show the button?" probe. */
   isTeam(userId: string): Promise<boolean>;
   /** Secret FREE_KEY_REAL_CONTENT=1: the founder allows real notes on the free key. Unset: demo samples only. */
   freeKeyRealContent?: boolean;
@@ -64,8 +75,18 @@ export function offState(r: { outcome: 'ai_off' | 'not_team' | 'over_cap' | 'err
   return r.outcome === 'error' && BUSY_CODES.has(r.code ?? '') ? 'busy' : r.outcome;
 }
 
-/** The free dev key is the active provider while the job is devOnly (the gateway then reads GEMINI_FREE_DEV_KEY). */
-export const onFreeKey = () => (JOBS.explain_page as { devOnly?: boolean }).devOnly === true;
+export type Site = 'main' | 'staging';
+/** The site behind an Origin header: staging and localhost by exact match; missing, unknown or odd is the main site. */
+export function siteOf(origin: string | null | undefined): Site {
+  return origin === 'https://staging.peerhall.pages.dev' || /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(origin ?? '') ? 'staging' : 'main';
+}
+
+const FREE: JobName = 'explain_page';
+const LIVE: JobName = 'explain_page_live';
+/** The free key cannot answer now: no key, its call cap is used up, or Google is rate limiting it. Any other failure
+ * (a bad reply, a timeout) is not a reason to spend money. */
+const freeIsOut = (r: AIResult<unknown>) =>
+  r.outcome === 'ai_off' || r.outcome === 'over_cap' || (r.outcome === 'error' && r.code === 'http_429');
 
 /**
  * A bundled demo sample, known on the server: the stored sha256 is one of the sample PDFs' AND the page sent carries
@@ -102,13 +123,19 @@ const optText = (v: unknown, max: number): string | null | undefined =>
 export async function handle(body: unknown, userId: string, deps: Deps): Promise<Reply> {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
   const bad = (error: string): Reply => ({ status: 400, body: { error } });
-  // The reader asks once whether to show the button at all. No model call, nothing read but the caller's role.
-  if (b.check === true) {
-    let team = false;
+  const staging = deps.site === 'staging';
+  const isTeam = async () => {
     try {
-      team = (await deps.isTeam(userId)) === true;
-    } catch { /* no is the safe answer */ }
-    return { status: 200, body: { team } };
+      return (await deps.isTeam(userId)) === true;
+    } catch {
+      return false; // no is the safe answer
+    }
+  };
+  // The reader asks once whether to show the button at all. No model call, nothing read but the caller's role. `team`
+  // stays in the reply for readers built before `show`.
+  if (b.check === true) {
+    const team = await isTeam();
+    return { status: 200, body: { team, show: staging ? team : deps.liveOn === true } };
   }
   if (typeof b.fileId !== 'string' || !UUID.test(b.fileId)) return bad('fileId');
   if (typeof b.page !== 'number' || !Number.isInteger(b.page) || b.page < 1 || b.page > 5000) return bad('page');
@@ -133,13 +160,15 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
   if (focus && !caught.length && !image) return bad('focus');
   const asked = focus ? focus.question : question;
 
+  // The live job has no team check in the gateway, so staging's is here, before the file or any key.
+  if (staging && !(await isTeam())) return { status: 200, body: { state: 'not_team' } };
   const file = await deps.getFile(b.fileId);
   if (!file || file.taken_down_at || !['ready', 'uploaded'].includes(file.status)) return { status: 404, body: { error: 'file' } };
   // The founder has not approved sending real student content to the free key (Google may train on free-tier prompts
-  // and have people read them). On it, only the bundled demo samples go, unless the secret says otherwise. Checked
-  // before anything is cached or counted.
-  if (onFreeKey() && deps.freeKeyRealContent !== true && !isDemoSample(file, list))
-    return { status: 403, body: { error: 'demo_only', state: 'demo_only', message: DEMO_ONLY_MESSAGE } };
+  // and have people read them). On it, only the bundled demo samples go, unless the secret says otherwise. Other
+  // files skip the free key and go straight to the live one.
+  const freeAllowed = staging && (deps.freeKeyRealContent === true || isDemoSample(file, list));
+  let jobs: JobName[] = freeAllowed ? [FREE, LIVE] : [LIVE];
   // The ledger counts per class; a file whose class is gone has nowhere to count against.
   if (!file.class_id) return { status: 200, body: { state: 'error' } };
   // A public file's answer is the same for everyone who opens the same bytes: cached once, globally, by the file's
@@ -150,8 +179,8 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
   const keyBase = shared ? `sha256:${sha}#${b.page}` : `${file.id.toLowerCase()}#${b.page}`;
 
   const trusted = `Page ${b.page} of the file.`;
-  const ask = (extra?: string, tag?: string) => deps.callAI<unknown>({
-    job: 'explain_page',
+  const request = (job: JobName, extra?: string, tag?: string) => deps.callAI<unknown>({
+    job,
     input: {
       trusted: extra ? `${trusted}\n\n${extra}` : trusted,
       untrusted: {
@@ -171,10 +200,22 @@ export async function handle(body: unknown, userId: string, deps: Deps): Promise
     // Prompt v6 does not ask for the optional `work` field, so the request schema leaves it out.
     schema: EXPLAIN_ASK_SCHEMA as JsonSchema,
   });
+  // The first key on the list that can answer; the corrective retry below starts where the first answer came from. With
+  // no live key connected the free key's own refusal stands ("used up", "busy").
+  const ask = async (extra?: string, tag?: string): Promise<AIResult<unknown>> => {
+    const r = await request(jobs[0], extra, tag);
+    if (jobs.length < 2 || !freeIsOut(r)) return r;
+    const live = await request(LIVE, extra, tag);
+    if (live.outcome === 'ai_off') return r;
+    jobs = [LIVE];
+    return live;
+  };
   const ids = new Set(list.map((i) => i.id));
   const now = deps.now ?? Date.now;
   const started = now();
   const r = await ask();
+  if (r.outcome === 'ai_off' && staging && !freeAllowed)
+    return { status: 403, body: { error: 'demo_only', state: 'demo_only', message: DEMO_ONLY_MESSAGE } };
   if (r.outcome !== 'ok') return { status: 200, body: { state: offState(r) } };
   // A looped part: marks far from it are dropped (the retry is held to the same part).
   const scope = focus ? focusScope(focus.polygon, list) : undefined;

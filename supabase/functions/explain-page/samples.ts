@@ -7,7 +7,7 @@
 // 2. the page sent carries the sample footer every sample page prints. This catches a stale list: a sample rebuilt with
 //    new text must also match its new hash (tests/explain-free-key.test.js recomputes these from the PDFs).
 // Neither is a secret: the sha256 is the uploader's own claim, so this guards against mistakes (a team member opening
-// Explain on real notes), not against a team member set on forging a hash. The job is team only either way.
+// Explain on real notes), not against a team member set on forging a hash. The free key is team only either way.
 export const DEMO_SAMPLE_SHA256: ReadonlySet<string> = new Set([
   'e026fd21dff1257535d41dfa34fb3086e58dee1a1689290d61a2a4548990681c', // r-ai-m3.pdf
   '928d950f0350cc7ddaf0da93f8a4793649210641b41b17e3551c77b13fa55844', // r-cn-lab.pdf

@@ -82,7 +82,7 @@ describe('explain-page with focus', () => {
   const fileRow = { id: FILE, class_id: CLASS, status: 'ready', taken_down_at: null };
   const deps = (data = PLAN) => {
     const calls = [];
-    return { calls, getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => false, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data, cached: false }; } };
+    return { calls, site: 'staging', getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data, cached: false }; } };
   };
   const body = (over = {}) => ({ fileId: FILE, page: 4, items: ITEMS, ...over });
 

@@ -203,7 +203,7 @@ describe('one retry for a plan that wrote nothing on the sheet', () => {
   it('asks once more with the correction, cached apart, and takes the better plan', async () => {
     const calls = [];
     const replies = [BARE, TAUGHT];
-    const d = { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: replies[calls.length - 1], cached: false }; } };
+    const d = { site: 'staging', getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: replies[calls.length - 1], cached: false }; } };
     const r = await handle(body, USER, d);
     expect(calls).toHaveLength(2);
     expect(calls[0].input.trusted).toBe('Page 2 of the file.');
@@ -215,7 +215,7 @@ describe('one retry for a plan that wrote nothing on the sheet', () => {
   it('no retry once the first answer took 20 s or more: the reader is about to give up', async () => {
     const calls = [];
     let t = 0;
-    const d = { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, now: () => t,
+    const d = { site: 'staging', getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, now: () => t,
       callAI: async (a) => { calls.push(a); t += RETRY_WITHIN_MS; return { outcome: 'ok', data: BARE, cached: false }; } };
     const r = await handle(body, USER, d);
     expect(calls).toHaveLength(1);
@@ -223,14 +223,14 @@ describe('one retry for a plan that wrote nothing on the sheet', () => {
   });
   it('a plan with notes is not retried', async () => {
     const calls = [];
-    const d = { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: TAUGHT, cached: false }; } };
+    const d = { site: 'staging', getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async (a) => { calls.push(a); return { outcome: 'ok', data: TAUGHT, cached: false }; } };
     await handle(body, USER, d);
     expect(calls).toHaveLength(1);
   });
   it('a retry that is over the cap, fails or is no better leaves the first plan', async () => {
     for (const second of [{ outcome: 'over_cap', reason: 'x' }, { outcome: 'error', reason: 'x' }, { outcome: 'ok', data: BARE, cached: false }]) {
       let n = 0;
-      const d = { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async () => (n++ ? second : { outcome: 'ok', data: BARE, cached: false }) };
+      const d = { site: 'staging', getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI: async () => (n++ ? second : { outcome: 'ok', data: BARE, cached: false }) };
       const r = await handle(body, USER, d);
       expect(r.body).toMatchObject({ state: 'ok', explanation: BARE.explanation });
     }
@@ -246,12 +246,12 @@ describe('one retry for a plan that wrote nothing on the sheet', () => {
     };
     const provider = fakeProvider({ reply: (req) => (req.user.includes(NO_SHEET_RETRY) ? TAUGHT : BARE) });
     const callAI = createGateway({ env: { get: (n) => ({ AI_ENABLED: '1', GEMINI_FREE_DEV_KEY: 'k' })[n] }, store, providers: { gemini: provider }, jobs: JOBS, isTeam: async () => true, log: () => {} });
-    const r = await handle(body, USER, { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI });
+    const r = await handle(body, USER, { site: 'staging', getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI });
     expect(store.n).toBe(2);
     expect(provider.calls).toHaveLength(2);
     expect(r.body.explanation).toBe(TAUGHT.explanation);
     // Asked again: both answers come from the cache, no new calls.
-    await handle(body, USER, { getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI });
+    await handle(body, USER, { site: 'staging', getFile: async () => fileRow, freeKeyRealContent: true, isTeam: async () => true, callAI });
     expect(provider.calls).toHaveLength(2);
   });
 });
