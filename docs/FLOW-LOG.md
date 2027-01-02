@@ -148,3 +148,12 @@ Why: "New term?" on Class counts 6 months (12 where a stage is a year) from the 
 - [ ] About a week after that date, Class asks if the semester is over: move on, or Not yet. A class never moves by itself.
 - [ ] A "Move to next semester" button that is always there.
 - No fixed length for every college; use the college's own word for a stage. Needs a migration, tested and logged.
+
+## Next: one chat for the whole class (founder, 2027-01-02)
+Status: not started. Order against the semester clock not decided.
+Why: with real accounts only one-to-one chat with a classmate works. Group chats are demo only, so a class still needs its WhatsApp group.
+- [ ] First, the AI check: the `moderate-message` function deployed and `VITE_FEATURE_MODERATION=1`. One bad message in a class chat reaches everyone.
+- [ ] Plan and flow for the founder to check: where it sits beside Messages and class questions, who can post, mute, and how a notice or a question moves out of the chat to its own place.
+- [ ] Every member is in it from the day they join and out of it when they leave.
+- [ ] Group chats on the real database (`conversations.kind` has groups; the app shows them in the demo only).
+- [ ] Try it with two real accounts. One-to-one chat has not had that check either.

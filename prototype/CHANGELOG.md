@@ -5,6 +5,9 @@ The version shows at the bottom of the Me page, so anyone giving feedback can sa
 
 Live app: https://peerhall.pages.dev. Demo with sample data: https://thylacinehq.github.io/peerhall/
 
+## 0.21.1 (2027-01-02)
+**The sample chat shows the right day.** In the demo, messages from the day before said a weekday instead of "Yesterday" when opened between midnight and 5 am. This also stopped the release check on the live site.
+
 ## 0.21.0 (2027-01-02)
 **Your grades and marks are saved.** The You page keeps the SGPA, CGPA, targets and test marks you type in, on a laptop and a phone.
 
